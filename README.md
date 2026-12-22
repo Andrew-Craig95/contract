@@ -1,17 +1,23 @@
-# Contract movement prototype (Godot 4.4+)
+# Contract, prototype v7 (Godot 4.4+)
 
-Run: Godot Project Manager > Import > select project.godot > F5.
+Run: Godot Project Manager > Import > select project.godot > F5. Use headphones.
 
-Controls: WASD, mouse, Space or scroll wheel to jump, Shift walk, Ctrl crouch,
-B buy menu, 1-3 weapons, 4 cycle grenades, right click scope,
-V cash bag, H autohop, T reset, Esc release mouse.
-Left click fire, R reload. F1-F3 pick a contract in the buy phase, F4 test money.
-Green boxes are contract cash: bank it on your blue base. Gold also goes to blue.
+**Buy phase:** F1-F3 contract, F5-F8 team spawn, B buy menu, F4 test money.
 
-Snap shot: counter-strafe from a run. As you stop, the crosshair turns gold for
-a split second: that shot has no spread and resets your recoil.
+**Move:** WASD, Space or scroll wheel to jump, Shift walk (silent), Ctrl crouch, H autohop.
 
-Bhop: jump as you land, release W in the air, hold A or D and turn the mouse
-smoothly the same way.
+**Fight:** left click fire, right click scope, R reload, 1-3 weapons.
 
-Tuning: edit the @export values at the top of player.gd.
+**Grenades:** 4 takes one out and cycles, or 5 HE, 6 flash, 7 smoke. Hold left click to line it up and
+release to throw; right click lobs it. Switching weapon cancels.
+
+**Down?** Click to watch the next teammate. Esc releases the mouse.
+
+Snap shot: counter-strafe from a run. As you stop, the crosshair turns gold for a split second:
+that shot has no spread and resets your recoil.
+
+Bhop: jump as you land, release W in the air, hold A or D and turn the mouse smoothly the same way.
+
+Rules and plans are in DESIGN.md, asset licences in CREDITS.md.
+Tuning: movement at the top of player.gd, round timing and money in match.gd, bot difficulty in bot.gd
+(SKILL, VS_PLAYER, REACT), how far sounds carry in noise.gd.

@@ -30,6 +30,10 @@ const STAND_H := 72.0 * U
 const CROUCH_H := 54.0 * U
 const STAND_EYE := 64.0 * U
 const CROUCH_EYE := 46.0 * U
+const STEPS := [preload("res://assets/sounds/step1.ogg"), preload("res://assets/sounds/step2.ogg"),
+	preload("res://assets/sounds/step3.ogg"), preload("res://assets/sounds/step4.ogg")]
+const STEP_LENGTH := 1.7    # metres between footsteps
+const QUIET_SPEED := 140.0  # u/s; slower than this is silent, so walking and crouching are
 
 var _camera: Camera3D
 var _shape: CapsuleShape3D
@@ -48,8 +52,17 @@ var armor := 0
 var helmet := false
 var money := 800
 var frozen := false
-signal died
+signal died(by: Node3D)
+const team := 0
+var game: Node
+var alive := true
+var hurt_from := Vector3.ZERO
+var hurt_time := 0.0
+
+var _walked := 0.0
+var _airborne := false
 var _weapon: Node
+var _ui: Control
 var _punch := Vector2.ZERO  # view kick in radians (yaw, pitch)
 
 func _ready() -> void:
@@ -70,16 +83,18 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	_hud = Label.new()
-	_hud.position = Vector2(20, 20)
-	_hud.add_theme_font_size_override("font_size", 22)
+	_hud.position = Vector2(24, 372)
+	_hud.add_theme_font_size_override("font_size", 15)
+	_hud.modulate.a = 0.7
 	layer.add_child(_hud)
 	collision_mask = 1
 	_weapon = preload("res://weapon.gd").new()
 	_weapon.setup(self, _camera, layer)
 	add_child(_weapon)
-	var ui := preload("res://hud.gd").new()
-	ui.setup(self, _weapon)
-	layer.add_child(ui)
+	_ui = preload("res://hud.gd").new()
+	_ui.setup(self, _weapon)
+	layer.add_child(_ui)
+
 
 	floor_max_angle = deg_to_rad(45.6)
 	Input.use_accumulated_input = false
@@ -98,12 +113,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_ESCAPE: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-			KEY_V: _has_bag = not _has_bag
 			KEY_H: auto_hop = not auto_hop
-			KEY_T: _reset()
 
 func _physics_process(delta: float) -> void:
-	if frozen:
+	if frozen or not alive:
 		velocity = Vector3.ZERO
 		return
 	_update_crouch()
@@ -134,6 +147,7 @@ func _physics_process(delta: float) -> void:
 		if jumping:
 			velocity.y = jump_velocity * U * (bag_jump_mult if _has_bag else 1.0)
 			_jump_timer = 0.0
+			noise("jump", STEPS.pick_random(), 2.0, 1.35)
 		var capped := minf(wish_speed, air_wish_cap * U * mult)
 		_accelerate(wish_dir, capped, wish_speed, air_accel, delta)
 		velocity.y -= gravity * U * delta
@@ -141,9 +155,32 @@ func _physics_process(delta: float) -> void:
 	_jump_timer = maxf(_jump_timer - delta, 0.0)
 	move_and_slide()
 	_weapon.tick(delta, wish_dir)
+	_footsteps(delta)
 
 	if global_position.y < -10.0:
-		_reset()
+		spawn_at(Vector3(0, 0, 36), 0.0)
+
+func _weapon_menu_open() -> bool:
+	return _ui._menu.visible
+
+func _footsteps(delta: float) -> void:
+	if not is_on_floor():
+		_airborne = true
+		return
+	var speed := Vector2(velocity.x, velocity.z).length()
+	_walked += speed * delta if speed > QUIET_SPEED * U else 0.0
+	if _airborne:
+		_airborne = false
+		_walked = 0.0
+		noise("land", STEPS.pick_random(), 5.0, 0.7)
+	elif _walked > STEP_LENGTH:
+		_walked = 0.0
+		noise("step", STEPS.pick_random(), 0.0, randf_range(0.92, 1.08))
+
+## Anything you do that others can hear
+func noise(kind: String, stream: AudioStream, volume := 0.0, pitch := 1.0) -> void:
+	if game:
+		game.noise.make(kind, stream, self, global_position + Vector3.UP * 0.5, volume, pitch)
 
 func _apply_friction(delta: float) -> void:
 	var speed := Vector2(velocity.x, velocity.z).length()
@@ -183,26 +220,70 @@ func _update_crouch() -> void:
 	_set_height(STAND_H)
 	_crouched = false
 
-func take_damage(amount: int) -> void:
-	health -= int(amount * (0.6 if armor > 0 else 1.0))
-	armor = maxi(armor - amount / 2, 0)
+func chest() -> Vector3:
+	return global_position + Vector3.UP * (_eye - 0.25)
+
+## pen = fraction of damage that gets through armour
+func hit(base: float, zone: String, pen: float, by: Node3D = null) -> void:
+	var dmg := base * (4.0 if zone == "head" else 1.0)
+	var covered := armor > 0 and (zone != "head" or helmet)
+	damage(int(dmg * (pen if covered else 1.0)), zone, by)
+
+func damage(amount: int, _zone: String, by: Node3D = null) -> void:
+	if not alive:
+		return
+	health -= amount
+	armor = maxi(armor - amount / 3, 0)
+	hurt_time = 1.0
+	if by:
+		hurt_from = by.global_position
 	if health <= 0:
+		health = 0
+		alive = false
 		armor = 0
 		helmet = false
-		died.emit()
+		collision_layer = 0
+		_weapon.put_away()
+		died.emit(by)
+
+func revive() -> void:
+	alive = true
+	health = 100
+	collision_layer = 1
+	hurt_time = 0.0
+
+func spawn_at(pos: Vector3, yaw: float) -> void:
+	position = pos + Vector3.UP * 0.05
+	velocity = Vector3.ZERO
+	_yaw = yaw
+	_pitch = 0.0
+	_peak = 0.0
+	reset_physics_interpolation()
 
 func _set_height(h: float) -> void:
 	_shape.height = h
 	_col.position.y = h / 2.0
 
-func _reset() -> void:
-	position = Vector3(0, 0.05, 20)
-	velocity = Vector3.ZERO
-	_peak = 0.0
-	health = 100
-	reset_physics_interpolation()
+## Chase camera on the teammate you are watching
+func _spectate(delta: float) -> void:
+	var mate: Node3D = game.watching if game else null
+	if not is_instance_valid(mate):
+		return
+	var focus := mate.get_global_transform_interpolated().origin + Vector3.UP * 1.35
+	var back := Vector3(-sin(mate.rotation.y), 0.25, -cos(mate.rotation.y)) * 2.6
+	var q := PhysicsRayQueryParameters3D.create(focus, focus + back, 1, [get_rid()])
+	var wall := get_world_3d().direct_space_state.intersect_ray(q)
+	var want: Vector3 = wall.position.lerp(focus, 0.1) if wall else focus + back
+	_camera.global_position = _camera.global_position.lerp(want, 1.0 - exp(-10.0 * delta))
+	if _camera.global_position.distance_to(focus) > 0.1:
+		_camera.look_at(focus)
 
 func _process(delta: float) -> void:
+	hurt_time = maxf(hurt_time - delta, 0.0)
+	if not alive:
+		_hud.text = ""
+		_spectate(delta)
+		return
 	var target := CROUCH_EYE if _crouched else STAND_EYE
 	_eye = move_toward(_eye, target, 4.0 * delta)
 	_camera.global_position = get_global_transform_interpolated().origin + Vector3.UP * _eye
@@ -210,6 +291,5 @@ func _process(delta: float) -> void:
 
 	var ups := Vector2(velocity.x, velocity.z).length() / U
 	_peak = maxf(_peak, ups)
-	_hud.text = "speed %d u/s   peak %d\nbag [V]: %s   autohop [H]: %s\nfps %d   tick %d\nR reload, T reset, Esc release mouse" % [
-		roundi(ups), roundi(_peak), "ON" if _has_bag else "off",
-		"ON" if auto_hop else "off", Engine.get_frames_per_second(), Engine.physics_ticks_per_second]
+	_hud.text = "%d u/s   peak %d   fps %d\nautohop [H] %s" % [
+		roundi(ups), roundi(_peak), Engine.get_frames_per_second(), "on" if auto_hop else "off"]

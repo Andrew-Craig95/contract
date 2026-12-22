@@ -56,10 +56,12 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 func _process(_delta: float) -> void:
+	_status.visible = player.alive
+	_loadout.visible = player.alive
 	if _menu.visible and not player.frozen:
 		_menu.visible = false
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	_menu.position = (size - _menu.size) / 2.0
+	_menu.position = Vector2((size.x - _menu.size.x) / 2.0, 400)
 	_status.text = "HP %d   ARMOUR %d%s   $%d" % [player.health, player.armor, " +H" if player.helmet else "", player.money]
 	var lines: Array[String] = []
 	for i in 3:
@@ -67,7 +69,10 @@ func _process(_delta: float) -> void:
 			var held: bool = weapon.nade == "" and weapon.current == weapon.slots[i]
 			lines.append("%s%s [%d]" % ["> " if held else "", weapon.slots[i], i + 1])
 	if weapon.nades.size() > 0:
-		lines.append("%s%s [4]" % ["> " if weapon.nade != "" else "", ", ".join(weapon.nades)])
+		for kind in weapon.NADES:
+			if kind in weapon.nades:
+				var n: int = weapon.nades.count(kind)
+				lines.append("%s%s%s [%d]" % ["> " if weapon.nade == kind else "", kind, " x%d" % n if n > 1 else "", 5 + weapon.NADES.keys().find(kind)])
 	if weapon.nade == "" and weapon.current != "Knife":
 		lines.append("RELOADING" if weapon._reload > 0.0 else "%d / %d" % [weapon.ammo, weapon.gun().mag])
 	_loadout.text = "\n".join(lines)
