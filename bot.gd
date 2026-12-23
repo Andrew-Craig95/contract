@@ -182,6 +182,10 @@ func _look() -> Node3D:
 	var ahead := Vector3(sin(rotation.y), 0, cos(rotation.y))
 	var best: Node3D
 	var best_dist := INF
+	# Frontier's neutral ground is initially open. Practice bots should move
+	# to their assigned objectives rather than trade harmless shots across HQs.
+	if game.is_territory():
+		best_dist = 32.0 if record.gun in ["Pistol","Deagle"] else 42.0 if record.gun=="SMG" else 75.0 if record.gun=="Sniper" else 52.0
 	for e in game.alive(1 - team):
 		var to: Vector3 = e.chest() - eye
 		var dist := to.length()

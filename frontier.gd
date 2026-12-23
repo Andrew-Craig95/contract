@@ -30,6 +30,9 @@ func build() -> void:
 	for s in [1,-1]:
 		for part in [[Vector3(0,1.7,35.5),Vector3(13,3.4,.65)],[Vector3(-9,1.7,39.5),Vector3(.65,3.4,11)],[Vector3(9,1.7,39.5),Vector3(.65,3.4,11)],[Vector3(-13.3,1.4,32),Vector3(6.5,2.8,.6)],[Vector3(13.3,1.4,32),Vector3(6.5,2.8,.6)]]:
 			a._box(part[0]*Vector3(s,1,s),part[1],"factory")
+		# Stagger the two HQ exits: prevent a 70m sightline between opposing spawn gaps.
+		for x in [-7.6,7.6]:
+			a._box(Vector3(x*s,1.5,31.6*s),Vector3(5.2,3.0,.65),"factory")
 		_sign(Vector3(0,2.7,35.86*s),"SOUTH HQ" if s==1 else "NORTH HQ",0.0 if s==1 else PI)
 		# Sparse permanent ruins, not freestanding target-room screens everywhere.
 		for part in [[Vector3(-11,1.35,12),Vector3(.6,2.7,7)],[Vector3(11,1.1,13.4),Vector3(5,2.2,.6)],[Vector3(-27.8,.65,13),Vector3(2.8,1.3,3.2)],[Vector3(28.2,.65,13),Vector3(2.8,1.3,3.2)]]:

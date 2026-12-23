@@ -47,7 +47,7 @@ Frontier is the default. Foundry and Exchange remain available offline. For the 
 | F3 | Barracks | $2,800 | N reserves a $400 forward opening at an eligible secure barracks during a later planning phase (max two operators per building). |
 | F4 | Intel tower | $2,000 | Local radar pulse (17m, 2s every 10s). |
 
-Each includes a roof, real interior walls and cover, two offset access paths on each facing side, and a centrally aligned owner-facing shortcut. Attackers must enter and clear the control room. The building footprint and general layout stay in place on capture; the owner shortcut and opposite defensive panel change sides between rounds.
+Staggered HQ exits prevent direct cross-map fighting from spawn. Each building includes a roof, real interior walls and cover, two offset access paths on each facing side, and a centrally aligned owner-facing shortcut. Attackers must enter and clear the control room. The building footprint and general layout stay in place on capture; the owner shortcut and opposite defensive panel change sides between rounds.
 
 ### Mercenaries
 
@@ -84,6 +84,8 @@ godot --headless --path . --script tests/test_briefing.gd -- --briefing-test
 godot --headless --path . --script tests/test_territory_network.gd -- --host=7124
 godot --headless --path . --script tests/test_territory_network.gd -- --join=127.0.0.1:7124
 ```
+
+The simulation smoke test runs two 35-second combat windows before advancing the clock to exercise settlement; it is not a full competitive match or a balance test.
 
 Previous economic regressions use explicit `--map=Exchange` (or `--map=Foundry` for `test_operation.gd`); previous network regressions require `--economic` on both processes.
 

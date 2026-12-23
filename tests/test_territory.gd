@@ -56,6 +56,10 @@ func run()->void:
 	check(solids>15,"proper room geometry")
 	await physics_frame
 	var space:PhysicsDirectSpaceState3D=g.arena.get_world_3d().direct_space_state
+	for x in [-6.7,6.7]:
+		for x2 in [-6.7,6.7]:
+			var gap:Dictionary=space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x,1.2,36.4),Vector3(x2,1.2,-36.4),1))
+			check(not gap.is_empty(),"opposing HQ exits block direct sightline")
 	var offset:Vector3=FR.POSITIONS[0]
 	var hit:Dictionary=space.intersect_ray(PhysicsRayQueryParameters3D.create(offset+Vector3(-7,1.2,0),offset+Vector3(0,1.2,0),1))
 	check(not hit.is_empty(),"built wall blocks ray")
@@ -183,5 +187,6 @@ func run()->void:
 	g._new_round()
 	await process_frame
 	check(g.score==[0,0] and g.plots.all(func(q):return q.kind=="") and g.treasury==[6000,6000],"rematch resets battlefield and cash")
+	await create_timer(.2).timeout
 	print("TERRITORY ",checks-failures,"/",checks," passed")
 	quit(1 if failures else 0)
