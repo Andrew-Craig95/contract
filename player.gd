@@ -63,6 +63,7 @@ var _tired := 0.0           # legs, 0 to 1
 var _side := 0.0            # last way you strafed
 var _side_time := 9.0       # seconds since you changed it
 var _duck_time := 9.0       # seconds since you last crouched or stood up
+var _duck := 0.0            # how far the view is into a crouch, 0 to 1
 var _sink := 0.0            # the view dips when you land
 var _peak := 0.0
 var health := 100
@@ -148,7 +149,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_pitch = clampf(_pitch - event.screen_relative.y * scale_rad, -1.55, 1.55)
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-			_jump_timer = jump_buffer
+			_jump_timer = _buffer()
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -160,7 +161,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_V: _hud.visible = not _hud.visible   # speed and frame rate
 			KEY_SPACE:
 				if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-					_jump_timer = jump_buffer
+					_jump_timer = _buffer()
 
 func _physics_process(delta: float) -> void:
 	if frozen or not alive:
@@ -173,13 +174,16 @@ func _physics_process(delta: float) -> void:
 
 	var jump_down := Input.is_physical_key_pressed(KEY_SPACE)
 	if jump_down and ((auto_hop and not game.network) or not _jump_was_down):
-		_jump_timer = jump_buffer
+		_jump_timer = _buffer()
 	_jump_was_down = jump_down
 
 	var x := float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
 	var z := float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))
 	var wish_dir := Vector3(x, 0, z).normalized().rotated(Vector3.UP, _yaw)
 	_move_tick(delta,wish_dir,x,Input.is_physical_key_pressed(KEY_SHIFT))
+
+func _buffer() -> float:
+	return Movement.BUFFER if game.is_economic() else jump_buffer
 
 ## Shared by real input and the deterministic in-world movement regression.
 func _move_tick(delta: float, wish_dir: Vector3, x: float, walking: bool) -> void:
@@ -203,10 +207,12 @@ func _move_tick(delta: float, wish_dir: Vector3, x: float, walking: bool) -> voi
 	var jumping := is_on_floor() and _jump_timer > 0.0
 	if game.is_economic():
 		var run_limit: float = _weapon.top_speed() * U * mult
-		velocity = Movement.step(velocity,wish_dir,is_on_floor(),jumping,wish_speed,speed*U*mult,run_limit,_crouched or walking or looting,(0.95 if has_duffle else 1.0)*(1.0-0.7*_slowed),delta)
+		velocity = Movement.step(velocity,wish_dir,is_on_floor(),jumping,wish_speed,speed*U*mult,run_limit,_crouched or walking or looting,(0.95 if has_duffle else 1.0)*(1.0-0.7*_slowed),delta,mult)
 		if jumping:
 			_jump_timer = 0.0
 			noise("jump",step_sound(global_position),0.0,1.2)
+		if Movement.LEDGE and wish_dir != Vector3.ZERO and not is_on_floor() and _airborne:
+			_catch_ledge(wish_dir * 0.3)
 	elif is_on_floor() and not jumping:
 		_apply_friction(delta)
 		_accelerate(wish_dir, wish_speed, wish_speed, 7.0 if game.is_economic() else ground_accel, delta)
@@ -288,7 +294,7 @@ func _footsteps(delta: float) -> void:
 	if _airborne:
 		_airborne = false
 		_walked = 0.0
-		_sink = maxf(_sink, 0.07)
+		_sink = maxf(_sink, Movement.DIP if game.is_economic() else 0.07)
 		noise("land", step_sound(global_position), 5.0, 0.8)
 	elif _walked > STEP_LENGTH:
 		_walked = 0.0
@@ -378,7 +384,11 @@ func set_crouched(want: bool) -> bool:
 			# Crouch jump pulls feet up without moving the head.
 			position.y += diff
 			_eye = CROUCH_EYE
+			_duck = 1.0
+			if Movement.EYE_TIME > 0.0:
+				reset_physics_interpolation()   # or the head bobs for one tick
 		return true
+	var before := global_position
 	var candidate := global_position
 	if not is_on_floor():
 		candidate.y -= diff
@@ -390,6 +400,10 @@ func set_crouched(want: bool) -> bool:
 	_set_height(STAND_H)
 	_crouched = false
 	_eye = STAND_EYE
+	if candidate != before:
+		_duck = 0.0
+		if Movement.EYE_TIME > 0.0:
+			reset_physics_interpolation()
 	return true
 
 func _height_clear(height: float, feet: Vector3) -> bool:
@@ -514,6 +528,8 @@ func spawn_at(pos: Vector3, yaw: float) -> void:
 	_crouched = false
 	_set_height(STAND_H)
 	_eye = STAND_EYE
+	_duck = 0.0
+	_sink = 0.0
 	_yaw = yaw
 	_pitch = 0.0
 	_peak = 0.0
@@ -546,14 +562,20 @@ func _process(delta: float) -> void:
 		_spectate(delta)
 		return
 	var target := CROUCH_EYE if _crouched else STAND_EYE
-	_eye = target if game.is_economic() else move_toward(_eye, target, (4.0 - 2.8 * _tired) * delta)
+	var eased: bool = game.is_economic() and Movement.EYE_TIME > 0.0
+	if eased:
+		_duck = move_toward(_duck, 1.0 if _crouched else 0.0, delta / Movement.EYE_TIME)
+		_eye = lerpf(STAND_EYE, CROUCH_EYE, smoothstep(0.0, 1.0, _duck))
+	else:
+		_duck = 1.0 if _crouched else 0.0
+		_eye = target if game.is_economic() else move_toward(_eye, target, (4.0 - 2.8 * _tired) * delta)
 	_sink *= exp(-11.0 * delta)
-	_camera.global_position = get_global_transform_interpolated().origin + Vector3.UP * (_eye - (0.0 if game.is_economic() else _sink))
+	_camera.global_position = get_global_transform_interpolated().origin + Vector3.UP * (_eye - (_sink if eased or not game.is_economic() else 0.0))
 	_camera.rotation = Vector3(_pitch + _punch.y, _yaw + _punch.x, _roll)
 
 	var ups := Vector2(velocity.x, velocity.z).length() / U
 	_peak = maxf(_peak, ups)
 	var cap: float = _weapon.top_speed() * _load() * (1.0-_slowed) * (0.55 if looting else 1.0) * Movement.HOP_LIMIT
-	_hud.text = "%d u/s   peak %d   fps %d\n%s   cap %d u/s   jump buffer %dms\nAuto-hop [H] %s" % [
-		roundi(ups), roundi(_peak), Engine.get_frames_per_second(), "GROUND" if is_on_floor() else "AIR",roundi(cap),roundi(_jump_timer*1000.0),
+	_hud.text = "%d u/s   peak %d   fps %d\n%s   cap %s u/s   jump buffer %dms\nAuto-hop [H] %s" % [
+		roundi(ups), roundi(_peak), Engine.get_frames_per_second(), Movement.preset + ("  GROUND" if is_on_floor() else "  AIR"),"-" if Movement.HOP_LIMIT > 10.0 else str(roundi(cap)),roundi(_jump_timer*1000.0),
 		"offline only" if game.network else "on" if auto_hop else "off"]
