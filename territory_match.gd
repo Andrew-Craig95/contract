@@ -35,6 +35,7 @@ var waiting_for_host:=false
 
 func is_territory()->bool:return true
 func round_limit()->float:return Territory.ROUND_TIME
+func merc_cost()->int:return Territory.MERC_COST
 func _make_hud()->Control:return TerritoryHUD.new()
 func _deal()->void:
 	deals=[]
@@ -336,7 +337,7 @@ func _end(winner:int,why:String)->void:
 	won=winner==0
 	if winner>=0:score[winner]+=1
 	# Refund a paid merc that never deployed before the round was settled.
-	for r in respawns.values():treasury[r.who.team]+=Territory.MERC_COST
+	for r in respawns.values():treasury[r.who.team]+=merc_cost()
 	respawns.clear()
 	_pay_income(winner)
 	summary=why
@@ -399,17 +400,17 @@ func merc_reason(who:Node3D)->String:
 	if merc_used[team]:return "MERC ALREADY USED"
 	if merc_match_used.has(actor_name(who)):return "OPERATOR ALREADY HIRED THIS MATCH"
 	if own<1 or other<1 or own>other or other-own>2:return "CLOSE ACTIVE ROUND ONLY"
-	if treasury[team]<Territory.MERC_COST:return "TREASURY TOO LOW"
+	if treasury[team]<merc_cost():return "TREASURY TOO LOW"
 	return ""
 
 func request_respawn(who:Node3D,kind:String)->bool:
 	if kind!="merc" or merc_reason(who)!="":return false
 	var key:=actor_name(who)
 	var team:int=who.team
-	treasury[team]-=Territory.MERC_COST
+	treasury[team]-=merc_cost()
 	merc_used[team]=true
 	respawns[key]={"who":who,"due":time+Territory.MERC_TIME,"kind":"merc"}
-	if team==0:_announce("MERC ORDERED • -$%d"%Territory.MERC_COST,"contract")
+	if team==0:_announce("MERC ORDERED • -$%d"%merc_cost(),"contract")
 	return true
 
 func _spawn_point(team:int,i:int,who:Node3D) -> Vector3:
@@ -433,7 +434,7 @@ func _update_respawns()->void:
 		var team:int=who.team
 		# Merc cannot overturn a complete wipe; refund if deployment is cancelled.
 		if consolidation_at>=0.0 or alive(team).is_empty() or alive(1-team).is_empty():
-			treasury[team]+=Territory.MERC_COST
+			treasury[team]+=merc_cost()
 			respawns.erase(key)
 			continue
 		var at:=_spawn_point(team,-1,who)
@@ -549,7 +550,7 @@ func _physics_process(delta:float)->void:
 		for team in 2:_bot_strategy(team)
 		_scout()
 		_bots_scavenge()
-		if not (network and network.team_has_humans(1)) and treasury[1]>3500:
+		if not (network and network.team_has_humans(1)) and treasury[1]>merc_cost()+ (5 if is_stake() else 1100):
 			for who in fallen[1]:
 				if request_respawn(who,"merc"):break
 	state_left-=delta

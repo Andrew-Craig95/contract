@@ -29,11 +29,12 @@ const NetSession := preload("res://network_session.gd")
 const Lanes := preload("res://lanes.gd")
 const Frontier := preload("res://frontier.gd")
 const TerritoryMatch := preload("res://territory_match.gd")
+const StakeMatch := preload("res://stake_match.gd")
 const Foundry := preload("res://foundry.gd")
 const Exchange := preload("res://exchange.gd")
 var exchange: RefCounted = null
 
-var map_name := "Frontier"  # or "Houses", the first map
+var map_name := "Stake"  # or "Houses", the first map
 var lanes: RefCounted = null
 var nav_region: NavigationRegion3D
 var boxes: Array = []  # [centre, size] of every obstacle, for the minimap
@@ -67,8 +68,8 @@ func _ready() -> void:
 	_dress.arena = self
 	add_child(_dress)
 	_add_light()
-	if map_name in ["Exchange", "Foundry", "Frontier"]:
-		exchange = Frontier.new() if map_name == "Frontier" else Foundry.new() if map_name == "Foundry" else Exchange.new()
+	if map_name in ["Exchange", "Foundry", "Frontier", "Stake"]:
+		exchange = Frontier.new() if map_name in ["Frontier","Stake"] else Foundry.new() if map_name == "Foundry" else Exchange.new()
 		exchange.a = self
 		_materials.floor.albedo_color = Color(0.83,0.87,0.89)
 		_materials.floor.normal_scale = 0.25
@@ -113,7 +114,7 @@ func _ready() -> void:
 	_bake_navigation()
 
 	var player := Player.new()
-	var game: Node = Match.new() if "--legacy" in OS.get_cmdline_user_args() else TerritoryMatch.new() if map_name == "Frontier" else EconomicMatch.new()
+	var game: Node = Match.new() if "--legacy" in OS.get_cmdline_user_args() else StakeMatch.new() if map_name == "Stake" else TerritoryMatch.new() if map_name == "Frontier" else EconomicMatch.new()
 	game.player = player
 	game.arena = self
 	player.game = game
@@ -130,24 +131,24 @@ func _ready() -> void:
 		add_child(net)
 	# First round may contain no construction orders. Bake after the scene is
 	# mounted so the static collider source is present even on an empty field.
-	if map_name=="Frontier":_bake_navigation.call_deferred()
+	if map_name in ["Frontier","Stake"]:_bake_navigation.call_deferred()
 	_smooth_textures()
 
 ## Set in the menu. Tests can ask for one with -- --map=Houses
 func _chosen_map() -> String:
 	if NetConfig.mode != "practice" and not "--legacy" in OS.get_cmdline_user_args():
-		return "Foundry" if "--economic" in OS.get_cmdline_user_args() else "Frontier"
+		return "Foundry" if "--economic" in OS.get_cmdline_user_args() else "Frontier" if "--territory" in OS.get_cmdline_user_args() else "Stake"
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--map="):
 			var selected := arg.trim_prefix("--map=")
-			return selected if selected in ["Frontier", "Foundry", "Exchange", "Lanes", "Houses"] and not ("--legacy" in OS.get_cmdline_user_args() and selected in ["Frontier", "Foundry", "Exchange"]) else "Lanes"
+			return selected if selected in ["Stake", "Frontier", "Foundry", "Exchange", "Lanes", "Houses"] and not ("--legacy" in OS.get_cmdline_user_args() and selected in ["Stake", "Frontier", "Foundry", "Exchange"]) else "Lanes"
 	if "--legacy" in OS.get_cmdline_user_args():
 		return "Lanes"
 	var file := ConfigFile.new()
 	if file.load("user://settings.cfg") == OK:
-		var selected: String = file.get_value("settings", "map_v24", "Frontier")
-		return selected if selected in ["Frontier", "Foundry", "Exchange", "Lanes", "Houses"] else "Frontier"
-	return "Frontier"
+		var selected: String = file.get_value("settings", "map_v26", "Stake")
+		return selected if selected in ["Stake", "Frontier", "Foundry", "Exchange", "Lanes", "Houses"] else "Stake"
+	return "Stake"
 
 func drift_spots() -> Array:
 	return Lanes.DRIFT if lanes else Match.DRIFT_SPOTS

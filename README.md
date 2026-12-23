@@ -1,3 +1,7 @@
+# Stake v26 experimental mode
+
+Default mode is now **Stake**. See [Stake v26 rules and playtest instructions](docs/STAKE_V26.md). The v25 territory experiment remains available with the Frontier map.
+
 # CONTRACT — Switchyard / competitive territory v25
 
 A 5v5 round-based tactical shooter where teams build the battlefield, capture buildings, and control the economy. **Players reset between rounds; infrastructure and land ownership persist.** This is a distinct experiment from v23's cash-collection mode. No real-money economy, no paid assets.

@@ -292,6 +292,9 @@ func is_economic() -> bool:
 func is_territory() -> bool:
 	return false
 
+func is_stake() -> bool:
+	return false
+
 func round_limit() -> float:
 	return LIMIT
 

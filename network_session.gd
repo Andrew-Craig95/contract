@@ -277,6 +277,17 @@ func _apply_event(id: int, kind: String, data: Dictionary) -> void:
 	if not who:
 		return
 	var live: bool = game.time >= 0.0 and game.over <= 0.0
+	if game.is_stake():
+		if kind=="stake":
+			var ok:bool=game.request_stake(who)
+			territory_notice.rpc_id(id,"STAKE ACCEPTED" if ok else "STAKE UNAVAILABLE")
+			return
+		if kind=="stake_kit":
+			var kit=data.get("kit",-1)
+			if kit is int:
+				territory_notice.rpc_id(id,"KIT SELECTED" if game.request_stake_kit(who,kit) else "KIT UNAVAILABLE")
+			return
+		if kind in ["buy","construct","cancel_build","forward","kit_grant","merc","vote","cash_drop"]:return
 	if game.is_territory():
 		if kind == "construct":
 			var plot = data.get("plot", -1)

@@ -154,7 +154,7 @@ static func parts(kind:String,access:=0) -> Array:
 		for x in [-5.0,-1.85,1.85,5.0]:
 			pieces.append([Vector3(x,height/2,side*5.7),Vector3(1.4,height,.45),masonry])
 		var owner_side:int=1 if access==0 else -1
-		if side!=owner_side:
+		if access>=0 and side!=owner_side:
 			pieces.append([Vector3(0,height/2,side*5.7),Vector3(2.35,height,.45),"metal"])
 			# The opposite approach needs two angles cleared before reaching the pad.
 			pieces.append([Vector3(0,1.5,side*3.2),Vector3(3.9,3,.45),masonry])
@@ -269,7 +269,9 @@ func apply_state(plots: Array) -> bool:
 		if p.pending != "": detail = "ORDERED %s" % Rules.BUILDINGS[p.pending].short
 		if p.contested: detail += " / CONTESTED"
 		elif p.challenger >= 0: detail += " / CAPTURING"
-		labels[i].text = "%s\n%s" % [NAMES[i],detail]
+		if p.has("stake_site"):
+			detail = ("%d TOKENS%s" % [p.pot," / CONTESTED" if p.contested or p.challenger>=0 else ""]) if p.stake_site else "TRANSIT"
+		labels[i].text = "%s\n%s" % [("A / DEPOT" if i==3 else "B / VAULT") if p.get("stake_site",false) else NAMES[i],detail]
 		labels[i].position.y = 1.8 if kind == "" else roof_height(kind)+(1.65 if kind=="barracks" else 1.1)
 	if changed:
 		a.boxes.resize(static_box_count)
@@ -301,8 +303,9 @@ func _dress_structure(root:Node3D,kind:String,access:int)->void:
 		label.modulate=Color("#ede3c9")
 		root.add_child(label)
 	var owner_side:=1 if access==0 else -1
-	for z in [4.85,5.25,5.65]:
-		_plane(root,Vector3(0,.041,z*owner_side),Vector2(1.75,.15),pad_mat)
+	for direction in ([-1,1] if access<0 else [owner_side]):
+		for z in [4.85,5.25,5.65]:
+			_plane(root,Vector3(0,.041,z*direction),Vector2(1.75,.15),pad_mat)
 	var light:=OmniLight3D.new()
 	light.position=Vector3(0,roof_height(kind)-.25,0)
 	light.light_color=Color("#fff0d3")
