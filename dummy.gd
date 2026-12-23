@@ -8,7 +8,7 @@ const OperatorKit := preload("res://operator_kit.gd")
 const Looks := preload("res://looks.gd")
 const CLOTH := 2.0             # weave and camo repeats per metre
 const SIZE := 0.82            # 0.765 matches the player exactly; a little bigger is easier to see and hit
-const LIFT := [0.12, 0.45]    # own light per team, so enemies never sink into the shade
+const LIFT := [0.13, 0.32]    # own light per team, so enemies never sink into the shade
 # A thin red edge on enemies: the true body in solid red, with the painted body drawn slightly smaller inside it.
 # So the edge is part of the target, never an extra outline. Depth tested: walls and smoke still hide it completely
 const EDGE_CODE := "shader_type spatial;
@@ -63,10 +63,16 @@ func _ready() -> void:
 					mat.albedo_color = mat.albedo_color * 1.35
 				else:
 					mat.albedo_texture = null
-					mat.albedo_color = Color("#43525c") if team == 0 else Color("#806153")
+					mat.albedo_color = Color("#526874") if team == 0 else Color("#92785e")
 				mat.roughness = 0.92
 			elif part == "Swat_Black":
-				mat.roughness = 0.6
+				mat.albedo_color=Color("#454f54") if m.name=="Swat_Head" else Color("#394248") if m.name=="Swat_Body" else Color("#313b40")
+				mat.roughness = 0.79
+				mat.metallic = 0.05
+				mat.normal_scale = 0.42
+			elif part == "Skin" and not "--legacy" in OS.get_cmdline_user_args():
+				mat.albedo_color=Color("#333c41")
+				mat.roughness=0.91
 			elif part == "Visor":
 				mat.normal_enabled = false
 				mat.roughness = 0.08
@@ -77,7 +83,7 @@ func _ready() -> void:
 			mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY if mat.albedo_texture else BaseMaterial3D.EMISSION_OP_ADD
 			mat.emission_energy_multiplier = LIFT[team]
 			if part == "Visor":
-				mat.albedo_color = Color(0.03, 0.03, 0.035)
+				mat.albedo_color = Color("#263b48")
 				mat.emission_enabled = false
 			if team == 1:
 				mat.next_pass = _outline()

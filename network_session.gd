@@ -200,6 +200,8 @@ func motion(at: Vector3, yaw: float, pitch: float, moving: bool, grab: bool, gun
 func _apply_motion(who: Node3D, data: Dictionary, delta: float) -> void:
 	who.grabbing = data.grab
 	who.remote_moving = data.moving
+	if not data.moving:
+		who.remote_velocity = Vector3.ZERO
 	who.rotation.y = data.yaw + PI
 	who._pitch = data.pitch
 	if not data.changed:
@@ -217,6 +219,7 @@ func _apply_motion(who: Node3D, data: Dictionary, delta: float) -> void:
 		var q := PhysicsRayQueryParameters3D.create(from + Vector3.UP * 0.85, to + Vector3.UP * 0.85, 1, [game.player.get_rid()])
 		if not who.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
 			return
+		who.remote_velocity = (to - from) / 0.04
 		who.position = to
 		var walked: float = who.get_meta("remote_walk", 0.0) + distance
 		if walked >= 1.5:
@@ -421,7 +424,7 @@ func _send_state(id: int) -> void:
 		var name: String = "Host" if human else a.record.name
 		var primary: String = local._weapon.slots[0] if human else a.record.gun
 		actors.append({"key":slot(a),"team":0 if friendly else 1,"name":name,"pos":a.global_position,
-			"yaw":local._yaw+PI if human else a.rotation.y,"health":a.health,"armour":local.armor>0 if human else a.record.armour,
+			"yaw":local._yaw+PI if human else a.rotation.y,"pitch":local._pitch if human else a._pitch,"health":a.health,"armour":local.armor>0 if human else a.record.armour,
 			"money":(local.money if human else a.record.money) if friendly else 0,"gun":primary if primary!="" else "Pistol",
 			"nades":(local._weapon.nades if human else a.record.nades) if friendly else [],"merc":game.is_merc(a),
 			"moving":local.velocity.length()>0.4 if human else a.remote_moving if a.remote_controlled else a._target==null,
@@ -466,6 +469,11 @@ func snapshot(packet: PackedByteArray) -> void:
 	game.time = state.time
 	game.over = state.over
 	game.score = state.score
+	if not changed and state.time >= 0.0 and state.over <= 0.0:
+		if state.banked[0] > game.banked[0]:
+			game._announce("CREW BANKED $%d" % (state.banked[0] - game.banked[0]), "bank")
+		if state.done[0] and not game.done[0]:
+			game._announce("CONTRACT COMPLETE", "contract")
 	game.banked = state.banked
 	game.opening = state.opening
 	game.reserve = state.reserve
@@ -520,8 +528,11 @@ func snapshot(packet: PackedByteArray) -> void:
 			b._gun.hide()
 		else:
 			b.health = info.health
+		var move: Vector3 = info.pos - b.position
+		b.remote_velocity = move / 0.075 if info.moving and move.length() < 2.2 else Vector3.ZERO
 		b.position = info.pos
 		b.rotation.y = info.yaw
+		b._pitch = info.get("pitch", 0.0)
 		b.remote_moving = info.moving
 		game.stats[info.name] = info.stats
 		game.deposited_by[info.name] = info.deposited

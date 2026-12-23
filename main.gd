@@ -68,6 +68,8 @@ func _ready() -> void:
 		exchange.a = self
 		_materials.floor.albedo_color = Color(0.83,0.87,0.89)
 		_materials.floor.normal_scale = 0.25
+		_materials.factory = _materials.grey.duplicate()
+		_materials.factory.albedo_color = Color("#aeb8b9")
 	elif map_name == "Lanes":
 		lanes = Lanes.new()
 		lanes.a = self
@@ -90,7 +92,13 @@ func _ready() -> void:
 		_clip(Vector3(0, 7, (HALF.y + 0.5) * s), Vector3(HALF.x * 2, 14, 1))
 	if exchange:
 		exchange.build()
-		environment.adjustment_saturation = 0.95
+		environment.adjustment_saturation = 0.93
+		environment.adjustment_contrast = 1.01
+		environment.ambient_light_energy = 0.82
+		environment.ambient_light_color = Color("#dce2e7")
+		environment.sdfgi_energy = 0.8
+		environment.ssao_intensity = 0.75
+		environment.ssao_radius = 0.6
 		environment.fog_enabled = false
 	else:
 		if lanes:
@@ -327,7 +335,7 @@ func _collider(pos: Vector3, size: Vector3) -> StaticBody3D:
 	add_child(body)
 	return body
 
-func _box(pos: Vector3, size: Vector3, kind: String, on_map := true) -> void:
+func _box(pos: Vector3, size: Vector3, kind: String, on_map := true) -> StaticBody3D:
 	var mesh := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = size
@@ -339,6 +347,7 @@ func _box(pos: Vector3, size: Vector3, kind: String, on_map := true) -> void:
 		Bullet.made_of(body, STUFF[kind])
 	if kind != "floor" and on_map:
 		boxes.append([pos, size])
+	return body
 
 ## A detailed model with a box to collide with
 func _prop(s: int, scene: PackedScene, x: float, z: float, size: float, turn: float) -> void:

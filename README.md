@@ -1,19 +1,19 @@
-# CONTRACT — Exchange / private playtest v18
+# CONTRACT — Exchange / visual playtest v21
 
 A 5v5 tactical shooter about **economic warfare**. Fight for contested assets, protect your carriers, deny enemy banking and decide how much of your future buying power to risk now.
 
-This is an experimental Godot 4.8 branch, based on v15, not a replacement for the original prototype.
+This experimental Godot 4.8 branch builds on **playtest-v18** without changing its competitive rules. It adds v19 environmental art, v20 operator/first-person equipment, and v21 presentation. No paid assets. See [art direction and previews](docs/ART_DIRECTION.md).
 
 ## Quick start (Windows)
 
 Everyone needs the same branch and Godot 4.8.
 
 ```powershell
-git clone -b playtest-v18 https://github.com/Andrew-Craig95/contract.git contract-v18
-cd contract-v18
+git clone -b visual-overhaul-v21 https://github.com/Andrew-Craig95/contract.git contract-v21
+cd contract-v21
 ```
 
-Open Godot's Project Manager, import `contract-v18/project.godot`, allow the assets to import, and press **F5**. Read the opening briefing and choose **Practice Offline**, **Host Game**, or **Join Host**. F12 returns to the briefing. Headphones recommended.
+Open Godot's Project Manager, import `contract-v21/project.godot`, allow the assets to import, and press **F5**. Read the opening briefing and choose **Practice Offline**, **Host Game**, or **Join Host**. F12 returns to the briefing. Headphones recommended.
 
 ### Private matches with friends
 
@@ -58,6 +58,8 @@ There is no sprint or stamina bar. Tactical movement and legitimate intelligence
 
 ## Playtest agenda
 
+For v21, compare with v18 on identical graphics settings: readability of each district, enemy silhouettes at range, footstep/gunfire directional clarity, muzzle visibility, frame rate and control feel. Art previews are geometry renders, not in-game screenshots.
+
 Play two short warm-up rounds to learn banking, then play a full match. Try one inexpensive split, one rifle-heavy round with a carrier escort, and one bank denial or fallback transfer. Record match size, ping/connection, first contact, live round duration, cash secured by each team, merc decisions, and **why** you chose to fight or disengage. Prioritise feedback about movement, aim, recoil, hit readability, positional audio, routes/angles and whether a light buy felt genuinely viable. Send bugs with exact round and reproduction steps, rather than assuming bot outcomes tell us competitive balance.
 
 ## Regression tests
@@ -68,6 +70,8 @@ After asset import:
 godot --headless --path . --script tests/test_economic_rules.gd
 godot --headless --path . --script tests/test_economic_integration.gd -- --map=Exchange
 godot --headless --path . --script tests/test_exchange.gd
+godot --headless --path . --script tests/test_visual_art.gd
+godot --headless --path . --quit-after 90 -- --briefing-test
 godot --headless --path . --fixed-fps 128 --script tests/test_economic_rounds.gd -- --map=Exchange
 godot --headless --path . --quit-after 250 -- --legacy
 ```
@@ -82,7 +86,8 @@ godot --headless --path . --script tests/test_network_peer.gd -- --join=127.0.0.
 ## Limits and next steps
 
 - Network transport is an initial private-playtest implementation, with host-authoritative purchases, cash, damage and match state, but client-predicted movement, no lag compensation/anti-cheat, no reconnect identity/persistence, no game relay or matchmaking. The server's snapshots contain hidden-world data for rendering; not secure against modified clients. Online shop uses a standard pistol, armour, rifles/SMG/LMG/sniper and utility (Deagle and helmet upgrades are offline-only for now). Projectile visuals, reloads, pings and animation parity are not production-ready.
-- Exchange is a new playable greybox with a coherent architectural material/signage pass. The existing CC0 character rig and animations are reused with original modular kit overlays and updated materials; not a replacement rig or finished-character art. Gunshots remastered from existing CC0 recordings; still needs actual audio/visual review on a player's PC.
+- Exchange retains the exact v18 collision geometry and objective positions. New architecture remains a prototype art pass; cosmetic mesh bevels, cladding, floor materials and scenery do not change cover. The existing CC0 character rig is reused with new modular tactical equipment, first-person material detail, directional remote movement and smoother reload finger poses. The underlying low-poly body and gun meshes are not replaced. Gunshots retain v18 remasters; objective confirmation tones are original. Actual frame rate, final graphic quality and sound mix must be reviewed on players' PCs.
+- v21 uses a separate Godot project name/settings directory; adjust sensitivity and audio on first launch. All players must use the same branch.
 - Automated checks cannot establish feel or human competitive balance. No external 10-person playtest has been performed here.
 
 See [DESIGN.md](DESIGN.md), [CREDITS.md](CREDITS.md) and historical [v15 design](docs/V15_DESIGN.md).

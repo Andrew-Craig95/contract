@@ -124,16 +124,21 @@ varying float along;
 void vertex() { rest = VERTEX; along = COLOR.r * 2.0; }
 float grain(vec3 p) { return fract(sin(dot(floor(p), vec3(12.99, 78.23, 37.72))) * 43758.5); }
 void fragment() {
-	float weave = 0.5 + 0.25 * sin(rest.x * 95.0 + rest.z * 60.0) + 0.25 * sin(rest.y * 95.0 - rest.z * 60.0);
-	vec3 sleeve = mix(vec3(0.044, 0.053, 0.062), vec3(0.073, 0.085, 0.101), weave);
+	vec2 micro = vec2(rest.x * 38.0 + rest.z * 21.0, rest.y * 45.0 - rest.z * 24.0);
+	float detail = 1.0 - smoothstep(0.25, 1.1, max(fwidth(micro.x), fwidth(micro.y)));
+	float weave = 0.5 + detail * 0.22 * sin(micro.x) * sin(micro.y);
+	vec3 sleeve = mix(vec3(0.055, 0.073, 0.087), vec3(0.103, 0.133, 0.151), weave);
 	sleeve *= 0.85 + 0.3 * smoothstep(0.35, 0.65, sin(rest.x * 3.1 + 1.0) * sin(rest.y * 2.7) * sin(rest.z * 3.7) + 0.5);
 	vec3 glove = vec3(0.03, 0.031, 0.034) * (0.85 + 0.3 * grain(rest * 26.0));
-	float strap = step(0.93, along) * step(along, 1.0);
+	float strap = smoothstep(0.92, 0.935, along) * (1.0 - smoothstep(0.99, 1.015, along));
+	float stitch = smoothstep(0.817, 0.821, along) * (1.0-smoothstep(0.825, 0.830, along));
+	float stitched = stitch * smoothstep(-0.3, 0.4, sin(rest.z * 27.0 + rest.x * 35.0));
 	float cuff = step(0.80, along) * step(along, 0.865);
 	float is_glove = step(0.865, along);
 	ALBEDO = mix(sleeve * (1.0 - 0.35 * cuff), glove, is_glove);
-	ALBEDO = mix(ALBEDO, vec3(0.06, 0.06, 0.055), strap);
-	ROUGHNESS = mix(0.95, 0.62, is_glove);
+	ALBEDO = mix(ALBEDO, vec3(0.095, 0.106, 0.106), strap);
+	ALBEDO = mix(ALBEDO, vec3(0.14,0.16,0.15), stitched * (1.0-is_glove));
+	ROUGHNESS = mix(0.91, 0.68, is_glove);
 	SPECULAR = 0.35;
 	if (!FRONT_FACING) { NORMAL = -NORMAL; }
 }

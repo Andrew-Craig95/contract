@@ -4,6 +4,7 @@ extends Node3D
 
 const Bullet := preload("res://bullet.gd")
 const FONT := preload("res://assets/fonts/BarlowCondensed-SemiBold.ttf")
+const Art := preload("res://art_geometry.gd")
 const Looks := preload("res://looks.gd")
 const OFF := Color(0.1, 0.12, 0.14)
 const LIVE := Color(0.25, 1.0, 0.45)
@@ -18,8 +19,8 @@ var _state := ""
 func build(arena: Node3D) -> void:
 	var wide := 1.15 if big else 0.72
 	var deep := 0.8 if big else 0.56
-	var body := _paint(Color(0.13, 0.15, 0.18) if not big else Color(0.36, 0.33, 0.27), 0.45, 0.5)
-	var trim := _paint(Color(0.62, 0.65, 0.68), 0.35, 0.7)
+	var body := _paint(Color(0.14, 0.17, 0.19) if not big else Color(0.32, 0.30, 0.26), 0.56, 0.45)
+	var trim := _paint(Color(0.48, 0.51, 0.53), 0.43, 0.7)
 	var dark := _paint(Color(0.04, 0.045, 0.05), 0.4, 0.0)
 	_glow.emission_enabled = true
 	_glow.emission_energy_multiplier = 1.6
@@ -29,13 +30,13 @@ func build(arena: Node3D) -> void:
 		_part(Vector3(x * (wide / 2.0 - 0.02), 0.78, 0), Vector3(0.06, 1.5, deep + 0.05), trim)
 	for face in ([1, -1] if big else [1]):
 		var z: float = face * deep / 2.0
-		_part(Vector3(0, 1.41, z + face * 0.04), Vector3(wide, 0.24, 0.12), _glow)                 # lit header
+		_part(Vector3(0, 1.41, z + face * 0.04), Vector3(wide * 0.94, 0.20, 0.12), _glow)                 # lit header
 		_part(Vector3(0, 1.07, z + face * 0.006), Vector3(wide * 0.72, 0.34, 0.03), dark)                         # screen
 		_part(Vector3(0, 0.8, z + face * 0.07), Vector3(wide * 0.76, 0.05, 0.2), trim, face * 0.3)  # keys
 		_part(Vector3(0, 1.07, z - face * 0.003), Vector3(wide * 0.8, 0.42, 0.03), trim)           # bezel
 		_part(Vector3(0, 1.27, z + face * 0.08), Vector3(wide * 0.92, 0.03, 0.18), body)           # hood over the screen
 		for k in 12:  # keypad
-			_part(Vector3(-0.1 + (k % 4) * 0.045, 0.822 + (k / 4) * 0.012, z + face * (0.12 - (k / 4) * 0.045)), Vector3(0.032, 0.02, 0.03), dark, face * 0.3)
+			_part(Vector3(-0.1 + (k % 4) * 0.045, 0.822 + (floori(k / 4.0)) * 0.012, z + face * (0.12 - (floori(k / 4.0)) * 0.045)), Vector3(0.032, 0.02, 0.03), dark, face * 0.3)
 		_part(Vector3(wide * 0.27, 0.83, z + face * 0.08), Vector3(0.1, 0.03, 0.03), _glow, face * 0.3)   # card slot
 		_part(Vector3(0, 0.32, z + face * 0.01), Vector3(wide * 0.78, 0.36, 0.03), body)           # the door to the money
 		_part(Vector3(wide * 0.3, 0.34, z + face * 0.035), Vector3(0.035, 0.09, 0.03), trim)
@@ -68,9 +69,7 @@ func _paint(c: Color, rough: float, metal: float) -> StandardMaterial3D:
 
 func _part(at: Vector3, size: Vector3, mat: Material, tilt := 0.0) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size
-	m.mesh = box
+	m.mesh = Art.bevel_box(size, minf(0.018, size.length() * 0.025))
 	m.material_override = mat
 	m.position = at
 	m.rotation.x = tilt

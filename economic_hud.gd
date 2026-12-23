@@ -14,12 +14,15 @@ func _clock() -> Array:
 func _top() -> void:
 	var mid := size.x / 2.0
 	var left := ceili(_clock()[0])
-	draw_rect(Rect2(mid - 54, 8, 108, 58), PANEL)
+	draw_rect(Rect2(mid - 54, 8, 108, 58), Color("#121b22e8"))
+	draw_rect(Rect2(mid - 54, 8, 108, 2), Color("#c0a072"))
+	draw_rect(Rect2(mid - 54, 8, 108, 58), Color("#d4b78555"), false)
 	_text(Vector2(mid, 45), "%d:%02d" % [left / 60, left % 60], 38, RED if left <= 5 else Color.WHITE, 0.5)
 	for team in 2:
 		var way := -1.0 if team == 0 else 1.0
 		var tint := BLUE if team == 0 else RED
-		draw_rect(Rect2(mid + way * 78 - 22, 8, 44, 44), Color(tint, 0.26))
+		draw_rect(Rect2(mid + way * 78 - 22, 8, 44, 44), Color("#121b22e8"))
+		draw_rect(Rect2(mid + way * 78 - 22, 8, 44, 2), tint)
 		_text(Vector2(mid + way * 78, 41), str(game.score[team]), 32, tint, 0.5)
 		_team(mid + way * 126, way, team, tint)
 	_race(mid)
@@ -31,12 +34,13 @@ func _race(mid: float) -> void:
 		carrying += game.carried_cash(who)
 	var total: int = game.Rules.MAP_CASH
 	var y := 76.0
-	draw_rect(Rect2(mid - 200, y, 400, 10), PANEL)
+	draw_rect(Rect2(mid - 202, y - 2, 404, 14), Color("#121b22e8"))
 	draw_rect(Rect2(mid - 200, y, 400 * minf(float(game.banked[0] + carrying) / total, 1.0), 10), Color(BLUE, 0.35))
 	draw_rect(Rect2(mid - 200, y, 400 * float(game.banked[0]) / total, 10), BLUE)
 	var red_width := 400.0 * float(game.banked[1]) / total
 	draw_rect(Rect2(mid + 200 - red_width, y, red_width, 10), RED)
-	draw_line(Vector2(mid, y - 4), Vector2(mid, y + 15), Color.WHITE, 1.5)
+	for fraction in [0.25, 0.5, 0.75]:
+		draw_line(Vector2(mid - 200 + 400 * fraction, y - 3), Vector2(mid - 200 + 400 * fraction, y + 13), Color("#d3c5ad99"), 1.0)
 	_text(Vector2(mid - 210, y + 12), "$%d" % game.banked[0], 22, BLUE, 1.0)
 	_text(Vector2(mid + 210, y + 12), "$%d" % game.banked[1], 22, RED)
 	_text(Vector2(mid, y + 29), "$%d TO CLINCH  •  WIPE WINS" % game.Rules.CLINCH, 16, DIM, 0.5)
@@ -70,8 +74,9 @@ func _buy_phase() -> void:
 		var c: Dictionary = game.deals[i]
 		var picked: bool = i == game.choice[0]
 		var r := Rect2(mid - 393 + i * 265, 118, 253, 113)
-		draw_rect(r, Color(0.26, 0.18, 0.07, 0.94) if picked else PANEL)
-		draw_rect(Rect2(r.position, Vector2(r.size.x, 3)), ORANGE if picked else Color(DIM, 0.35))
+		draw_rect(r, Color("#2b2924ef") if picked else Color("#121b22e8"))
+		draw_rect(Rect2(r.position, Vector2(r.size.x, 3)), Color("#d4ae70") if picked else Color(DIM, 0.35))
+		draw_rect(r, Color("#d4ae70") if picked else Color("#77859155"), false)
 		var p := r.position
 		_key(p + Vector2(21, 21), "F%d" % (i + 1))
 		_text(p + Vector2(40, 28), c.name.to_upper(), 20, Color.WHITE)

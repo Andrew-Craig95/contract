@@ -1,6 +1,6 @@
 # Contract — economic warfare
 
-Status: v18 private online playtest / original-vision branch.  This is the design source of truth for the next iteration, not a promise that every proposed rule is already balanced. The v14 baseline remains available through the legacy mode and in the Git history.
+Status: v21 visual-overhaul branch / v18 private online playtest rules. See [ART_DIRECTION.md](docs/ART_DIRECTION.md) for the art implementation.  This is the design source of truth for the next iteration, not a promise that every proposed rule is already balanced. The v14 baseline remains available through the legacy mode and in the Git history.
 
 ## 1. The game
 

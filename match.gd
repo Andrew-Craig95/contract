@@ -19,6 +19,10 @@ const SFX := {
 	"gun_drop": preload("res://assets/sounds/gun_drop.ogg"),
 	"gun_pickup": preload("res://assets/sounds/gun_pickup.ogg"),
 }
+const CLEARING_SFX := {
+	"bank": preload("res://assets/sounds/v21_bank.wav"),
+	"contract": preload("res://assets/sounds/v21_contract.wav"),
+}
 const MEMORY := 3.0       # seconds a spotted enemy stays on your team's minimap
 const TEAM_SIZE := 5
 const BUY := 15.0
@@ -334,7 +338,7 @@ func _announce(text: String, sound := "") -> void:
 	event = text
 	event_time = 2.6
 	if sound != "":
-		_audio.stream = SFX[sound]
+		_audio.stream = CLEARING_SFX[sound] if is_economic() and CLEARING_SFX.has(sound) else SFX[sound]
 		_audio.play()
 
 func _log(text: String, colour: Color) -> void:

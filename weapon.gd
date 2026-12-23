@@ -235,6 +235,7 @@ func equip(name: String) -> void:
 		for i in 2:
 			var part := MeshInstance3D.new()
 			part.mesh = PARTS[name][i]
+			preload("res://weapon_finish.gd").apply_to(part, name)
 			_gun.add_child(part)
 			_mag = part
 	else:
@@ -299,7 +300,13 @@ func _pose_hands() -> void:
 				b = _pose(HAND_KEYS[i + 1][1])
 				t = smoothstep(HAND_KEYS[i][0], HAND_KEYS[i + 1][0], phase)
 	var wrist: Vector3 = a[0].lerp(b[0], t)
-	var curl: Dictionary = b[3] if t > 0.5 else a[3]
+	var curl: Dictionary = a[3]
+	if a[3] != b[3]:
+		curl = {}
+		for f in Arms.FINGERS:
+			curl[f] = []
+			for j in 3:
+				curl[f].append(lerpf(a[3][f][j],b[3][f][j],t))
 	_arms.hand("L", wrist, a[1].lerp(b[1], t), a[2].lerp(b[2], t), curl, here * Vector3(-0.3, -0.5, 0.05))
 	if _mag:
 		var home: Vector3 = MAG_AT[current] if gun().slot == 1 else Vector3.ZERO
@@ -375,6 +382,7 @@ func make_model(name: String, size: float) -> Node3D:
 	var root := Node3D.new()
 	var m := MeshInstance3D.new()
 	m.mesh = MODELS[name]
+	preload("res://weapon_finish.gd").apply_to(m, name)
 	m.scale = Vector3.ONE * size
 	root.add_child(m)
 	return root

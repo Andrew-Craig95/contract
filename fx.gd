@@ -60,7 +60,7 @@ func clear() -> void:
 # --- the shot ------------------------------------------------------------------------------
 
 ## A bright streak from the muzzle to where the bullet landed, fading out
-func tracer(from: Vector3, to: Vector3, colour: Color, width := 0.018, life := 0.11) -> void:
+func tracer(from: Vector3, to: Vector3, colour: Color, width := 0.010, life := 0.075) -> void:
 	if from.distance_to(to) < 1.0:
 		return
 	var m := MeshInstance3D.new()
@@ -99,11 +99,11 @@ func muzzle(holder: Node3D, at: Vector3, size: float, lit := true) -> void:
 	if lit:
 		var light := OmniLight3D.new()
 		light.light_color = Color(1, 0.75, 0.4)
-		light.light_energy = 2.5
-		light.omni_range = 6.0
+		light.light_energy = 1.35
+		light.omni_range = 4.5
 		root.add_child(light)
 	holder.add_child(root)
-	get_tree().create_timer(0.05).timeout.connect(root.queue_free)
+	get_tree().create_timer(0.037).timeout.connect(root.queue_free)
 
 func shell(at: Vector3, right: Vector3) -> void:
 	_burst(at, right + Vector3.UP * 0.7, 1, Vector3(0.008, 0.008, 0.024), Color(0.85, 0.62, 0.2), 1.6, 2.4, 0.7, 12.0)
@@ -111,9 +111,9 @@ func shell(at: Vector3, right: Vector3) -> void:
 # --- where it lands ------------------------------------------------------------------------
 
 func impact(at: Vector3, normal: Vector3) -> void:
-	_burst(at + normal * 0.03, normal, 9, Vector3.ONE * 0.035, Color(0.72, 0.68, 0.6), 0.8, 2.6, 0.4, 40.0)
+	_burst(at + normal * 0.03, normal, 6, Vector3.ONE * 0.025, Color(0.72, 0.68, 0.6), 0.8, 2.6, 0.4, 40.0)
 	_burst(at + normal * 0.03, normal, 4, Vector3.ONE * 0.016, Color(1, 0.8, 0.35), 2.5, 5.0, 0.16, 50.0, true)
-	_puff(at + normal * 0.06, normal, 5, Color(0.8, 0.76, 0.68, 0.55), 0.32, 1.1, 0.5)
+	_puff(at + normal * 0.06, normal, 4, Color(0.8, 0.76, 0.68, 0.45), 0.25, 1.1, 0.42)
 	_mark(at, normal, 0.1, _hole)
 
 ## Spray out of the wound, then a stain on whatever is behind them

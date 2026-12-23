@@ -41,6 +41,7 @@ var _gun: Node3D
 var _slowed := 0.0       # share of speed lost to being hit
 var remote_controlled := false
 var remote_moving := false
+var remote_velocity := Vector3.ZERO
 var grabbing := false    # working on the cash at its feet
 const Grenade := preload("res://grenade.gd")
 
@@ -189,7 +190,17 @@ func _physics_process(delta: float) -> void:
 	if remote_controlled:
 		blind = maxf(0.0, blind - delta)
 		_slowed = maxf(0.0, _slowed - delta * 0.9)
-		_play("Run" if remote_moving else "Idle_Gun", true)
+		var anim := "Idle_Gun"
+		if remote_moving and game.time >= 0.0 and game.over <= 0.0:
+			var direction := global_basis.inverse() * remote_velocity
+			var speed := Vector2(remote_velocity.x, remote_velocity.z).length()
+			if absf(direction.x) > absf(direction.z):
+				anim = "Run_Left" if direction.x > 0 else "Run_Right"
+			elif direction.z < -0.1:
+				anim = "Run_Back"
+			else:
+				anim = "Walk" if speed > 0.1 and speed < 2.5 else "Run"
+		_play(anim, true)
 		return
 	if not game.is_economic() and game.time > game.LIMIT and team == 1:  # overtime reveal
 		_label.no_depth_test = true

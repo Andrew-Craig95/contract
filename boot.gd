@@ -1,94 +1,151 @@
 extends Control
 const Config := preload("res://net_config.gd")
 const FONT := preload("res://assets/fonts/BarlowCondensed-SemiBold.ttf")
+const GOLD := Color("#d1b17c")
+const WHITE := Color("#e8e6db")
+const DIM := Color("#a9b6bc")
 var ip: LineEdit
 var port: LineEdit
 var error: Label
 
 func _ready() -> void:
 	Config.from_args()
-	if DisplayServer.get_name() == "headless" or Config.mode != "practice" or "--legacy" in OS.get_cmdline_user_args() or Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--map=")):
+	if "--briefing-test" not in OS.get_cmdline_user_args() and (DisplayServer.get_name() == "headless" or Config.mode != "practice" or "--legacy" in OS.get_cmdline_user_args() or Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--map="))):
 		get_tree().change_scene_to_file.call_deferred("res://main.tscn")
 		return
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var backdrop := ColorRect.new()
-	backdrop.color = Color("#10171d")
+	backdrop.color = Color("#0b1218")
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(backdrop)
+	# The menu's briefing is built as a pair of readable panels, not a text wall.
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 80)
-	margin.add_theme_constant_override("margin_right", 80)
-	margin.add_theme_constant_override("margin_top", 48)
-	margin.add_theme_constant_override("margin_bottom", 40)
+	for edge in ["left","right"]:
+		margin.add_theme_constant_override("margin_"+edge,70)
+	for edge in ["top","bottom"]:
+		margin.add_theme_constant_override("margin_"+edge,35)
 	add_child(margin)
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation",16)
+	margin.add_child(page)
+	var header := HBoxContainer.new()
+	header.alignment = BoxContainer.ALIGNMENT_BEGIN
+	page.add_child(header)
+	var heading := VBoxContainer.new()
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_theme_constant_override("separation",0)
+	header.add_child(heading)
+	_label(heading,"CONTRACT",80,WHITE)
+	_label(heading,"ECONOMIC WARFARE  /  EXCHANGE",24,GOLD)
+	var version := _label(header,"PRIVATE PLAYTEST     V21",22,DIM)
+	version.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var bar := ColorRect.new()
+	bar.color = GOLD
+	bar.custom_minimum_size.y = 2
+	page.add_child(bar)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 64)
-	margin.add_child(row)
-	var brief := VBoxContainer.new()
-	brief.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	brief.add_theme_constant_override("separation", 15)
-	row.add_child(brief)
-	_label(brief, "CONTRACT", 72, Color("#e8e3d9"))
-	_label(brief, "EXCHANGE / PRIVATE PLAYTEST 18", 25, Color("#d4a45c"))
-	_label(brief, "Two crews. Five operators each. Fight for assets, not a bomb.", 30, Color.WHITE)
-	_section(brief, "01  PLAN", "Choose a private contract during the buy phase (F1–F3). B buys equipment. Spend more to control high-value assets or save money for later.")
-	_section(brief, "02  SECURE", "Explore the marked regions. Hold E to take cash or heavy bullion; fire to interrupt. Return to your team deposit court. X hands off cargo; G downsizes your kit.")
-	_section(brief, "03  WIN", "Eliminate the opposing crew, secure 75% of the available value or lead on banked value at the timer. A wipe recovers found cargo; uncollected assets are not free money.")
-	_section(brief, "04  RESPOND", "Control the enemy deposit to deny banking. Retake your court or use the paid backup transfer. In a close round, M hires one fallen operator for $5,000 in shared equipment funds.")
-	_section(brief, "05  MOVE", "WASD, mouse, Space / wheel to jump, Shift to walk, Ctrl to crouch. 1–3 weapons, 4–8 utility, R reload, Z ping, Tab scoreboard. No sprint or stamina.")
-	var right := VBoxContainer.new()
-	right.custom_minimum_size.x = 350
-	right.add_theme_constant_override("separation", 14)
-	row.add_child(right)
-	_label(right, "DEPLOYMENT", 35, Color.WHITE)
-	_button(right, "PRACTICE OFFLINE", func(): _launch("practice"))
-	_label(right, "PRIVATE MULTIPLAYER", 24, Color("#d4a45c"))
+	row.add_theme_constant_override("separation",24)
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_child(row)
+	var brief := _panel(row, true)
+	_label(brief,"FIELD BRIEFING",32,WHITE)
+	_label(brief,"Five operators per crew. Fight for cash, protect your carriers, reinvest and win the next fight.",25,DIM)
+	_section(brief, "PLAN  /  F1–F3 + B", "Vote on your crew's hidden contract. Buy kit or save funds for later rounds.")
+	_section(brief, "SECURE  /  HOLD E", "Find cash, then bank it at your deposit court. Gold is heavy. Carry more by dropping kit (G); hand off cargo with X.")
+	_section(brief, "WIN  /  BANK OR WIPE", "Eliminate their crew, bank $4,500 of the $6,000 available, or lead on banked cash when the 120s clock expires.")
+	_section(brief, "DENY & RECOVER", "Capture their deposit for 3s; retake yours or pay for backup transfer. In close rounds, M votes to hire a fallen operator for $5,000.")
+	_section(brief, "CONTROLS", "WASD + mouse · Space/wheel jump · Shift walk · Ctrl crouch · 1–3 guns · 4–8 utility · R reload · Z ping · Tab scoreboard · Esc settings")
+	var right := _panel(row, false)
+	_label(right,"DEPLOYMENT",32,WHITE)
+	_button(right,"PRACTICE OFFLINE",func(): _launch("practice"),true)
+	_label(right,"PRIVATE MULTIPLAYER",23,GOLD)
+	_label(right,"HOST ADDRESS",17,DIM)
 	ip = LineEdit.new()
 	ip.placeholder_text = "Host IP address"
 	ip.text = "127.0.0.1"
-	ip.custom_minimum_size.y = 49
 	right.add_child(ip)
+	_input_style(ip)
+	_label(right,"UDP PORT",17,DIM)
 	port = LineEdit.new()
 	port.placeholder_text = "UDP port"
 	port.text = "7000"
-	port.custom_minimum_size.y = 49
 	right.add_child(port)
-	_button(right, "HOST GAME", func(): _launch("host"))
-	_button(right, "JOIN HOST", func(): _launch("join"))
-	_label(right, "Up to 10 players. Empty slots use bots. Direct IP only; online hosts must arrange UDP reachability (or a private VPN). No ranked or anti-cheat.", 21, Color("#9eacb5"))
-	error = _label(right, "", 21, Color("#eab785"))
+	_input_style(port)
+	_button(right,"HOST GAME",func(): _launch("host"),true)
+	_button(right,"JOIN HOST",func(): _launch("join"))
+	_label(right,"Up to 10 players. Empty seats use bots. Online hosts need a reachable UDP port or private LAN/VPN. Use the same v21 branch.",20,DIM)
+	error = _label(right,"",20,Color("#ef9783"))
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right.add_child(gap)
-	_button(right, "EXIT", func(): get_tree().quit())
+	_button(right,"EXIT",func(): get_tree().quit())
+	_label(page,"PRIVATE BUILD  •  F12 RETURNS TO BRIEFING  •  NO PAID ASSETS",18,DIM)
+
+func _panel(parent: Control, expand: bool) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL if expand else Control.SIZE_FILL
+	if not expand:
+		panel.custom_minimum_size.x = 410
+	panel.add_theme_stylebox_override("panel",_style(Color("#142029"),Color("#31414a"),22))
+	parent.add_child(panel)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation",9)
+	panel.add_child(content)
+	return content
+
+func _style(bg: Color, border: Color, inset: int) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = bg
+	style.border_color = border
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(3)
+	for e in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
+		style.set_content_margin(e,inset)
+	return style
+
+func _input_style(field: LineEdit) -> void:
+	field.custom_minimum_size.y = 45
+	field.add_theme_font_override("font",FONT)
+	field.add_theme_font_size_override("font_size",23)
+	field.add_theme_stylebox_override("normal",_style(Color("#0c151c"),Color("#52616a"),9))
+	field.add_theme_stylebox_override("focus",_style(Color("#101c24"),GOLD,9))
 
 func _section(parent: Control, heading: String, body: String) -> void:
-	_label(parent, heading, 23, Color("#d4a45c"))
-	_label(parent, body, 23, Color("#cbd4d9"))
+	_label(parent,heading,22,GOLD)
+	_label(parent,body,22,WHITE)
 
-func _label(parent: Control, content: String, size: int, tint: Color) -> Label:
+func _label(parent: Control, content: String, font_size: int, tint: Color) -> Label:
 	var l := Label.new()
 	l.text = content
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_font_override("font", FONT)
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", tint)
+	l.add_theme_font_override("font",FONT)
+	l.add_theme_font_size_override("font_size",font_size)
+	l.add_theme_color_override("font_color",tint)
 	parent.add_child(l)
 	return l
 
-func _button(parent: Control, content: String, action: Callable) -> void:
+func _button(parent: Control, content: String, action: Callable, primary:=false) -> void:
 	var b := Button.new()
 	b.text = content
-	b.custom_minimum_size.y = 55
-	b.add_theme_font_override("font", FONT)
-	b.add_theme_font_size_override("font_size", 24)
+	b.custom_minimum_size.y = 47
+	b.add_theme_font_override("font",FONT)
+	b.add_theme_font_size_override("font_size",24)
+	b.add_theme_color_override("font_color",Color("#151d23") if primary else WHITE)
+	b.add_theme_color_override("font_hover_color",WHITE)
+	b.add_theme_stylebox_override("normal",_style(GOLD if primary else Color("#21313b"),GOLD if primary else Color("#53646c"),8))
+	b.add_theme_stylebox_override("hover",_style(Color("#394c55"),GOLD,8))
+	b.add_theme_stylebox_override("pressed",_style(Color("#293943"),GOLD,8))
+	b.add_theme_stylebox_override("focus",_style(Color("#263842"),GOLD,8))
 	b.pressed.connect(action)
 	parent.add_child(b)
 
 func _launch(mode: String) -> void:
 	if mode != "practice" and (not port.text.is_valid_int() or int(port.text) < 1024 or int(port.text) > 65535):
 		error.text = "Enter a valid UDP port (1024–65535)."
+		return
+	if mode == "join" and ip.text.strip_edges().is_empty():
+		error.text = "Enter the host's IP address."
 		return
 	Config.mode = mode
 	Config.address = ip.text.strip_edges()

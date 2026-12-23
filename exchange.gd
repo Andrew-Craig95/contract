@@ -5,9 +5,13 @@ const HOME := Vector3(0, 0, 29)
 const EXTRACTION := Vector3(-19, 0, 28)
 const SIDE_OPTIONS := [Vector3(24, 0, 4), Vector3(25, 0, -8), Vector3(18, 0, 13)]
 const SITE_NAMES := ["EXCHANGE", "RECORDS", "LOADING"]
+const Art := preload("res://exchange_art.gd")
 var a: Node3D
+var art: RefCounted
 
 func build() -> void:
+	art=Art.new()
+	art.setup(a)
 	# A restrained architectural palette, with warm navigation accents rather than noisy camouflage.
 	a._materials["ex_concrete"] = _surface("grey", Color(0.88, 0.90, 0.91), 0.36)
 	a._materials["ex_panel"] = _surface("sheet", Color(0.37, 0.45, 0.48), 0.20)
@@ -29,9 +33,8 @@ func build() -> void:
 		_lamp(s, 5.5, 2.8)
 		_lamp(s, 23.0, 0.0)
 		# Overhead steel and daylight canopies above existing walls, no added ground obstacles.
-		_visual(Vector3(0, 3.75, 29*s), Vector3(15, 0.28, 9), "ex_panel")
-		_visual(Vector3(0, 3.58, 29*s), Vector3(14, 0.08, 0.24), "ex_light")
-		_visual(Vector3(-24*s, 3.65, 17*s), Vector3(12, 0.22, 6), "ex_trim")
+		art.canopy(Vector3(0,3.75,29*s),Vector3(15,.28,9),true)
+		art.canopy(Vector3(-24*s,3.65,17*s),Vector3(12,.22,6),false)
 	# Central and alternate side opportunities. Their stands all remain navigable.
 	a._machine(Vector3.ZERO, Vector3.ZERO, 0.0, true)
 	for p in SIDE_OPTIONS:
@@ -40,12 +43,16 @@ func build() -> void:
 			var yaw := PI / 2.0 if s > 0 else -PI / 2.0
 			a._machine(stand, stand - Vector3(sin(yaw), 0, cos(yaw)) * 0.85, yaw, false)
 	# Clear sector callouts use the same names as the tactical HUD.
-	_sign(Vector3(0, 3.65, 9), "EXCHANGE", 0.0)
-	_sign(Vector3(0, 3.65, -9), "EXCHANGE", PI)
-	_sign(Vector3(-24, 3.5, 11), "RECORDS", 0.0)
-	_sign(Vector3(-24, 3.5, -11), "RECORDS", PI)
-	_sign(Vector3(24, 3.5, 11), "LOADING", 0.0)
-	_sign(Vector3(24, 3.5, -11), "LOADING", PI)
+	# Sector signs are attached to real cover, rather than floating labels.
+	art.signboard(Vector3(4.4,2.38,10.26),"EXCHANGE",0,3.1)
+	art.signboard(Vector3(-4.4,2.38,-10.26),"EXCHANGE",PI,3.1)
+	art.signboard(Vector3(-24,2.35,10.97),"RECORDS",0,3.0)
+	art.signboard(Vector3(24,2.35,-10.97),"LOADING",PI,3.0)
+	art.signboard(Vector3(28.42,2.2,17.5),"LOADING", -PI*.5,3.0)
+	art.signboard(Vector3(-28.42,2.2,-17.5),"RECORDS", PI*.5,3.0)
+	art.floors()
+	art.district()
+	art.optimize()
 
 func _surface(key: String, color: Color, scale: float) -> StandardMaterial3D:
 	var m: StandardMaterial3D = a._materials[key].duplicate()
@@ -66,8 +73,8 @@ func _half(s: int) -> void:
 	_counter(s, 3.5, 25.4, 3.3, 0.9)
 	_floor_mark(s, 0, 29, Vector2(9, 6), "ex_blue" if s > 0 else "ex_red")
 	_floor_mark(s, EXTRACTION.x, EXTRACTION.z, Vector2(5, 5), "ex_amber")
-	_sign(Vector3(EXTRACTION.x*s, 3.2, EXTRACTION.z*s), "BACKUP TRANSFER", 0.0 if s > 0 else PI)
-	_sign(Vector3(0, 3.6, 34 * s), "SECURE DEPOSIT", 0.0 if s > 0 else PI)
+	art.signboard(Vector3(-24.8*s,2.4,23.57*s),"BACKUP TRANSFER",0 if s>0 else PI,4.0)
+	art.signboard(Vector3(0,2.45,35.66*s),"SECURE DEPOSIT",PI if s>0 else 0,4.3,"blue" if s>0 else "rust")
 	# Midfield screens stagger entrances. Two lateral routes and multiple cross-links.
 	_wall(s, -24.8, 23.2, 12.2, 3.3, 0.7)
 	_wall(s, 12.5, 21.0, 12.1, 3.3, 0.7)
@@ -94,25 +101,16 @@ func _half(s: int) -> void:
 	_visual(Vector3(0, 0.015, 15 * s), Vector3(0.15, 0.025, 9), "ex_amber")
 
 func _wall(s: int, x: float, z: float, w: float, h: float, d: float) -> void:
-	var p := Vector3(x * s, h / 2, z * s)
-	a._box(p, Vector3(w,h,d), "ex_concrete")
-	_visual(Vector3(p.x, 0.12, p.z), Vector3(w + 0.06, 0.23, d + 0.06), "ex_trim")
-	_visual(Vector3(p.x, h - 0.13, p.z), Vector3(w + 0.09, 0.16, d + 0.09), "ex_panel")
-	# Modular steel joints are visual only, not extra collision.
-	var horizontal := w > d
-	var span := w if horizontal else d
-	for i in range(1, ceili(span / 2.3)):
-		var off := -span / 2 + i * 2.3
-		if off >= span / 2 - 0.1:
-			break
-		var joint := p + (Vector3(off,0,0) if horizontal else Vector3(0,0,off))
-		_visual(joint, Vector3(0.035,h-0.4,d+0.018) if horizontal else Vector3(w+0.018,h-0.4,0.035), "ex_trim")
+	var p := Vector3(x*s,h/2,z*s)
+	var dims:=Vector3(w,h,d)
+	var body: StaticBody3D=a._box(p,dims,"ex_concrete")
+	art.wall(body,p,dims)
 
 func _counter(s: int, x: float, z: float, w: float, d: float) -> void:
-	var p := Vector3(x * s, 0.62, z * s)
-	a._box(p, Vector3(w, 1.24, d), "ex_panel")
-	_visual(Vector3(p.x, 1.20, p.z), Vector3(w+0.10,0.12,d+0.10), "ex_light")
-	_visual(Vector3(p.x, 0.18, p.z), Vector3(w+0.02,0.08,d+0.02), "ex_amber")
+	var p:=Vector3(x*s,.62,z*s)
+	var dims:=Vector3(w,1.24,d)
+	var body: StaticBody3D=a._box(p,dims,"ex_panel")
+	art.counter(body,p,dims)
 
 func _floor_mark(s: int, x: float, z: float, size: Vector2, mat: String) -> void:
 	for k in [-1, 1]:
