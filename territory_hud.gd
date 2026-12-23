@@ -16,7 +16,7 @@ func _top()->void:
 	for team in 2:
 		var x:=mid-193 if team==0 else mid+193
 		var tint:=BLUE if team==0 else RED
-		_text(Vector2(x,37),"%d WINS   •   %d PLOTS"%[game.score[team],game.control[team]],27,tint,.5)
+		_text(Vector2(x,37),"%d WINS   •   %d PTS"%[game.score[team],game.control_points[team]],27,tint,.5)
 		_text(Vector2(x,58),"$%d  /  +$%d NEXT"%[game.treasury[team],game.income_rate[team]],18,tint,.5)
 		_text(Vector2(x,77),"%d/5 ALIVE"%game.alive(team).size(),15,DIM,.5)
 	for i in game.plots.size():
@@ -24,22 +24,22 @@ func _top()->void:
 		var tint:=BLUE if p.owner==0 else RED if p.owner==1 else DIM
 		var at:=Vector2(mid+(i-4)*63,99)
 		draw_rect(Rect2(at-Vector2(29,13),Vector2(58,27)),Color(tint,.22))
-		draw_rect(Rect2(at-Vector2(29,13),Vector2(58,27)),YELLOW if p.contested or p.challenger>=0 else tint,false,1)
+		draw_rect(Rect2(at-Vector2(29,13),Vector2(58,27)),YELLOW if p.contested or p.challenger>=0 or TR.is_priority(i,game.priority_plot) else tint,false,2 if TR.is_priority(i,game.priority_plot) else 1)
 		var detail:String=TR.BUILDINGS[p.kind].short if p.kind!="" else TR.BUILDINGS[p.pending].short if p.pending!="" and p.owner==0 else "—"
-		_text(at+Vector2(0,6),FR.NAMES[i].left(1)+" "+detail,16,tint,.5)
-	_text(Vector2(mid,134),"MOST SECURE PLOTS AT THE BUZZER  •  FIRST TO %d ROUNDS"%TR.WIN_ROUNDS,18,DIM,.5)
+		_text(at+Vector2(0,6),FR.NAMES[i].left(1)+("+" if TR.is_priority(i,game.priority_plot) else " ")+detail,16,tint,.5)
+	_text(Vector2(mid,134),"PRIORITY: %s = 2 PTS EACH  •  OTHERS = 1"%("EXCHANGE" if game.priority_plot==4 else "DELTA + FOXTROT"),18,DIM,.5)
 
 func _buy_phase()->void:
 	_top()
 	if game.player._weapon_menu_open():return
 	var mid:=size.x/2.0
-	var y:=size.y*.20
+	var y:=maxf(150.0,size.y*.17)
 	var width:=minf(770.0,size.x-40)
 	var x:=mid-width/2
-	draw_rect(Rect2(x,y,width,504),Color("#101923f4"))
+	draw_rect(Rect2(x,y,width,526),Color("#101923f4"))
 	_text(Vector2(x+20,y+34),"CONSTRUCTION PLAN",30,Color.WHITE)
 	_text(Vector2(x+width-20,y+34),"$%d TEAM FUNDS"%game.treasury[0],25,GOOD,1)
-	_text(Vector2(x+20,y+60),"ARROW KEYS: SELECT LAND  •  F1–F4: ORDER  •  BACKSPACE: CANCEL",18,DIM)
+	_text(Vector2(x+20,y+60),"ARROW KEYS: SELECT LAND  •  F1–F6: ORDER  •  BACKSPACE: CANCEL",18,DIM)
 	var cellw:float=(width-56)/3
 	for i in game.plots.size():
 		var p:Dictionary=game.plots[i]
@@ -50,7 +50,7 @@ func _buy_phase()->void:
 		var ink:=YELLOW if game.selected_plot==i else tint
 		draw_rect(r,Color(tint,.15))
 		draw_rect(r,ink,false,2 if game.selected_plot==i else 1)
-		_text(r.position+Vector2(9,23),FR.NAMES[i],21,tint)
+		_text(r.position+Vector2(9,23),FR.NAMES[i]+("  /  2 PTS" if TR.is_priority(i,game.priority_plot) else ""),21,YELLOW if TR.is_priority(i,game.priority_plot) else tint)
 		var detail:String=TR.BUILDINGS[p.kind].name if p.kind!="" else ("ORDERED: "+TR.BUILDINGS[p.pending].short if p.pending!="" and p.owner==0 else "EMPTY PLOT")
 		_text(r.position+Vector2(9,48),detail,17,GOOD if p.pending!="" and p.owner==0 else Color.WHITE)
 	var q:Dictionary=game.plots[game.selected_plot]
@@ -58,18 +58,17 @@ func _buy_phase()->void:
 	if q.kind=="barracks" and q.owner==0:note="N: FORWARD OPENING ($%d TEAM CASH)"%TR.FORWARD_COST
 	if (game.network and game.network.is_client and game.local_forward>=0) or game.forward_orders.has(game.actor_name(game.player)):note="FORWARD OPENING RESERVED"
 	_text(Vector2(mid,y+305),FR.NAMES[game.selected_plot]+"  •  "+note,19,YELLOW,.5)
-	for k in 4:
+	for k in TR.KINDS.size():
 		var kind:String=TR.KINDS[k]
 		var data:Dictionary=TR.BUILDINGS[kind]
-		var w:float=(width-48)/4
-		var r:=Rect2(x+20+k*w,y+322,w-5,92)
+		var w:float=(width-48)/3
+		var r:=Rect2(x+20+(k%3)*w,y+322+floori(k/3.0)*69,w-5,65)
 		draw_rect(r,Color("#26343b"))
 		_text(r.position+Vector2(9,23),"F%d  %s"%[k+1,data.short],21,Color.WHITE)
-		_text(r.position+Vector2(9,48),"$%d"%data.cost,24,GOOD if game.treasury[0]>=data.cost else RED)
-		_text(r.position+Vector2(9,72),data.note,16,DIM)
-	_text(Vector2(mid,y+440),"F5  CREW KIT FUND: $2,500 → $500 EACH" if not game.kit_granted[0] else "CREW KIT FUND APPROVED THIS ROUND",19,GOOD,.5)
-	_text(Vector2(mid,y+465),"B: EQUIPMENT  •  BUILDS APPEAR AT DEPLOYMENT",18,DIM,.5)
-	_text(Vector2(mid,y+490),("T: START PLANNING WHEN FRIENDS JOIN" if not game.network or not game.network.is_client else "WAITING FOR HOST TO START PLANNING") if game.waiting_for_host else game.event if game.event_time>0.0 else "CONTESTED PLOTS SCORE NOTHING • CAPTURE AND HOLD INTERIOR CONTROL ROOMS",17,ORANGE if game.event_time>0 else DIM,.5)
+		_text(r.position+Vector2(r.size.x-9,23),"$%d"%data.cost,21,GOOD if game.treasury[0]>=data.cost else RED,1)
+		_text(r.position+Vector2(9,49),data.note,18,DIM)
+	_text(Vector2(mid,y+481),"K  CREW KIT FUND: $2,500 → $500 EACH" if not game.kit_granted[0] else "CREW KIT FUND APPROVED THIS ROUND",19,GOOD,.5)
+	_text(Vector2(mid,y+505),("T: START PLANNING WHEN FRIENDS JOIN" if not game.network or not game.network.is_client else "WAITING FOR HOST TO START PLANNING") if game.waiting_for_host else game.event if game.event_time>0.0 else "B: EQUIPMENT  •  BUILDS APPEAR AT DEPLOYMENT",17,ORANGE if game.event_time>0 else DIM,.5)
 
 func _contract_strip() -> void:
 	if not game.player.alive:return
@@ -91,7 +90,7 @@ func _centre()->void:
 	var i:int=game.nearest_plot(p.global_position)
 	if i<0:return
 	var plot:Dictionary=game.plots[i]
-	var title:String=FR.NAMES[i]+" / "+(TR.BUILDINGS[plot.kind].name if plot.kind!="" else "PLOT")
+	var title:String=FR.NAMES[i]+(" / PRIORITY 2 PTS" if TR.is_priority(i,game.priority_plot) else "")+" / "+(TR.BUILDINGS[plot.kind].name if plot.kind!="" else "PLOT")
 	var tint:=BLUE if plot.owner==0 else RED if plot.owner==1 else YELLOW
 	var at:=Vector2(mid.x,size.y*.72)
 	var off:Vector3=p.global_position-FR.POSITIONS[i]
@@ -129,7 +128,7 @@ func _round_end()->void:
 	draw_rect(Rect2(mid-360,y-60,720,235),Color("#101923f3"))
 	_text(Vector2(mid,y),title,52,tint,.5)
 	_text(Vector2(mid,y+33),"%d — %d  •  %s"%[game.score[0],game.score[1],game.summary],24,Color.WHITE,.5)
-	_text(Vector2(mid,y+69),"SECURED %d / %d • CONTROL DETERMINES THE WINNER"%[game.settled_control[0],game.settled_control[1]],22,DIM,.5)
+	_text(Vector2(mid,y+69),"CONTROL POINTS %d / %d  •  PLOTS %d / %d"%[game.settled_points[0],game.settled_points[1],game.settled_control[0],game.settled_control[1]],22,DIM,.5)
 	_text(Vector2(mid,y+103),"OUR TREASURY +$%d  •  $%d TOTAL"%[game.settled_income[0],game.treasury[0]],25,GOOD,.5)
 	_text(Vector2(mid,y+129),"INVESTOR +$%d  •  BUILDINGS AND LAND PERSIST"%game.funding[0],18,DIM,.5)
 	_text(Vector2(mid,y+158),("T  NEW MATCH" if not game.network or not game.network.is_client else "WAITING FOR HOST REMATCH") if game.match_finished else "PLANNING IN %ds"%ceili(game.over),20,Color.WHITE,.5)
@@ -144,14 +143,14 @@ func _minimap() -> void:
 		var at:Vector2=_map_pos(origin,FR.POSITIONS[i],scale)
 		var tint:=BLUE if p.owner==0 else RED if p.owner==1 else DIM
 		draw_rect(Rect2(at-Vector2(13,13),Vector2(26,26)),Color(tint,.23))
-		draw_rect(Rect2(at-Vector2(13,13),Vector2(26,26)),YELLOW if p.contested or p.challenger>=0 or (game.time<0 and game.selected_plot==i) else tint,false)
+		draw_rect(Rect2(at-Vector2(13,13),Vector2(26,26)),YELLOW if p.contested or p.challenger>=0 or TR.is_priority(i,game.priority_plot) or (game.time<0 and game.selected_plot==i) else tint,false)
 	for b in game.arena.boxes:
 		var a:Vector2=_map_pos(origin,b[0]-b[1]*.5,scale)
 		draw_rect(Rect2(a,Vector2(b[1].x,b[1].z)*scale).intersection(Rect2(origin,extent)),Color(0.8,0.82,0.85,.55))
 	for i in game.plots.size():
 		var p:Dictionary=game.plots[i]
 		var at:=_map_pos(origin,FR.POSITIONS[i],scale)
-		_text(at+Vector2(0,5),FR.NAMES[i].left(1) if p.kind=="" else TR.BUILDINGS[p.kind].short,13,Color.WHITE,.5)
+		_text(at+Vector2(0,5),(FR.NAMES[i].left(1) if p.kind=="" else TR.BUILDINGS[p.kind].short)+("+" if TR.is_priority(i,game.priority_plot) else ""),13,Color.WHITE,.5)
 	_icon("bank",_map_pos(origin,game.home(0),scale),6,BLUE)
 	_icon("bank",_map_pos(origin,game.home(1),scale),6,RED)
 	for a in game.alive(0):

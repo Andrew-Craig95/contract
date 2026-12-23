@@ -223,7 +223,7 @@ func _build() -> void:
 	var keys:Array=KEYS.duplicate()
 	if player.game.is_territory():
 		keys=keys.filter(func(pair):return pair[0] not in ["E","1 2 3 4","5 6 7 8 9","T","F10"])
-		keys.append_array([["E","Pick up weapon"],["1–4","Weapons / utility"],["5–8","HE, flash, smoke, fire"],["ARROWS","Select construction plot"],["F1–F4","Order building"],["BACKSPACE","Cancel building order"],["F5","Crew equipment fund"],["N","Reserve barracks spawn"],["M","Hire merc while eliminated"],["T","Start lobby / rematch"],["F12","Return to briefing"]])
+		keys.append_array([["E","Pick up weapon"],["1–4","Weapons / utility"],["5–8","HE, flash, smoke, fire"],["ARROWS","Select construction plot"],["F1–F6","Order building"],["BACKSPACE","Cancel building order"],["K","Crew equipment fund"],["N","Reserve barracks spawn"],["M","Hire merc while eliminated"],["T","Start lobby / rematch"],["F12","Return to briefing"]])
 	for pair in keys:
 		var name := _label(pair[0], 19, FONT)
 		name.modulate = BLUE

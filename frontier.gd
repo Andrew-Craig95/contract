@@ -1,5 +1,5 @@
 extends RefCounted
-## Frontier: intentionally undeveloped 68 x 92 m industrial brownfield.
+## Switchyard: 68 x 92 m industrial district. Empty build parcels embedded in authored transit architecture.
 ## Plot claims affect ownership; completed construction adds the actual static geometry.
 const HOME := Vector3(0,0,41)
 const EXTRACTION := HOME
@@ -23,7 +23,7 @@ var structures: Array = []
 var geometry_kinds: Array = []
 var geometry_access: Array = []
 var static_box_count := 0
-const BUILD_TINTS := {"industry":Color("#d4c6a8"),"fort":Color("#9caa98"),"barracks":Color("#8ca7ae"),"intel":Color("#a4b3c4")}
+const BUILD_TINTS := {"industry":Color("#d4c6a8"),"fort":Color("#9caa98"),"barracks":Color("#8ca7ae"),"intel":Color("#a4b3c4"),"armoury":Color("#758983"),"depot":Color("#ab8e68")}
 
 func build() -> void:
 	# Permanent HQ screens keep both spawn points out of the central sightlines.
@@ -34,9 +34,55 @@ func build() -> void:
 		for x in [-7.6,7.6]:
 			a._box(Vector3(x*s,1.5,31.6*s),Vector3(5.2,3.0,.65),"factory")
 		_sign(Vector3(0,2.7,35.86*s),"SOUTH HQ" if s==1 else "NORTH HQ",0.0 if s==1 else PI)
-		# Sparse permanent ruins, not freestanding target-room screens everywhere.
-		for part in [[Vector3(-11,1.35,12),Vector3(.6,2.7,7)],[Vector3(11,1.1,13.4),Vector3(5,2.2,.6)],[Vector3(-27.8,.65,13),Vector3(2.8,1.3,3.2)],[Vector3(28.2,.65,13),Vector3(2.8,1.3,3.2)]]:
-			a._box(part[0]*Vector3(s,1,s),part[1],"concrete" if a._materials.has("concrete") else "grey")
+		# A paired service gallery and an open loading apron, rotated 180 degrees.
+		# Plot envelopes are untouched; routes exist in both the empty and built maps.
+		# Gallery: two independent entrances and an open side, with an overhead roof.
+		for part in [
+			[Vector3(-14,1.55,12),Vector3(.6,3.1,8.0),"brick"],
+			[Vector3(-8,1.55,14.4),Vector3(.6,3.1,3.2),"factory"],
+			[Vector3(-8,1.55,9.1),Vector3(.6,3.1,2.2),"factory"],
+			[Vector3(-11,3.25,12),Vector3(6.65,.3,8.0),"sheet"],
+			[Vector3(-11.7,.52,12.3),Vector3(1.65,1.04,2.6),"metal"],
+			# Offset ends give a player real staging cover before the next swing.
+			[Vector3(-18.8,1.45,12),Vector3(3.8,2.9,.6),"factory"],
+			[Vector3(-25.5,.53,12),Vector3(3.1,1.06,1.5),"grey"],
+			[Vector3(-30,1.6,7),Vector3(2.1,3.2,6.5),"container"],
+			# Loading apron: staggered cover, a longer peek and a short escape rotation.
+			[Vector3(11,1.65,13.1),Vector3(6.0,3.3,.65),"factory"],
+			[Vector3(13.6,1.65,10.4),Vector3(.65,3.3,4.8),"factory"],
+			[Vector3(8.1,.53,8.8),Vector3(1.25,1.06,2.5),"grey"],
+			[Vector3(24.8,1.5,12.2),Vector3(4.4,3.0,.65),"brick"],
+			[Vector3(30.7,.9,13),Vector3(2.3,1.8,3.1),"crate"],
+			# Mid: a short concrete island breaks the cross-map ray but leaves two routes.
+			[Vector3(11,1.5,1.9),Vector3(5.7,3.0,.7),"factory"],
+			[Vector3(13.1,.52,-2.1),Vector3(1.4,1.04,2.2),"grey"],
+			# Central approach walls are offset from the owner shortcut.
+			[Vector3(-3.7,1.5,12),Vector3(4.3,3.0,.65),"brick"],
+			[Vector3(4.2,.52,14.2),Vector3(2.25,1.04,1.4),"grey"],
+			[Vector3(-29.7,1.5,32),Vector3(3.4,3,4.0),"container"],
+			[Vector3(29.7,1.5,32),Vector3(3.4,3,4.0),"container"]
+		]:
+			a._box(part[0]*Vector3(s,1,s),part[1],part[2],part[0].y-part[1].y*.5<1.9)
+		_sign(Vector3(-14.34*s,2.52,12*s),"SERVICE",PI/2.0 if s<0 else -PI/2.0)
+		_sign(Vector3(11*s,2.5,13.46*s),"LOADING",0.0 if s==1 else PI)
+		_sign(Vector3(11*s,2.35,2.28*s),"JUNCTION",0.0 if s==1 else PI)
+	# Distinct ground finishes give the three lanes recognizable identities.
+	# Paint is flush/non-solid; everything raised is built through _box.
+	var asphalt:=a._materials.asphalt.duplicate() as StandardMaterial3D
+	asphalt.albedo_color=Color("#919c9d")
+	var apron:=a._materials.paving.duplicate() as StandardMaterial3D
+	apron.albedo_color=Color("#a9aaa0")
+	var rail:=StandardMaterial3D.new()
+	rail.albedo_color=Color("#c5ad72")
+	rail.roughness=.88
+	for x in [-22,22]:
+		_plane(a,Vector3(x,.004,0),Vector2(13,91),apron)
+	_plane(a,Vector3(0,.004,0),Vector2(14,91),asphalt)
+	for x in [-7.3,7.3,-31.9,31.9]:
+		_plane(a,Vector3(x,.007,0),Vector2(.09,90),rail)
+	for z in [-12,12]:
+		for xx in [-28,-25,-22,-19,-16,16,19,22,25,28]:
+			_plane(a,Vector3(xx,.006,z),Vector2(.10,2.5),rail)
 	# Flat paint marks each permanent plot. There are no solid building assets initially.
 	for i in POSITIONS.size():
 		var root := Node3D.new()
@@ -97,47 +143,84 @@ func _sign(at: Vector3, message: String, yaw: float) -> void:
 ## Wide, permanent clear centre and north/south openings; no door can close a whole lane.
 static func parts(kind:String,access:=0) -> Array:
 	if kind=="":return []
-	var masonry: String="factory" if kind=="industry" else "grey" if kind=="fort" else "container" if kind=="barracks" else "sheet"
-	var height:=3.0
+	var masonry: String={"industry":"stone","fort":"grey","barracks":"container","intel":"sheet","armoury":"brick","depot":"factory"}[kind]
+	var height:=roof_height(kind)
 	var pieces:Array=[]
 	# Each facade has two side entrances. A central owner-side shortcut opens
 	# into the control room; its opposing panel closes only between rounds.
 	for x in [-5.7,5.7]:
-		pieces.append([Vector3(x,1.5,0),Vector3(.45,3,11.4),masonry])
+		pieces.append([Vector3(x,height/2,0),Vector3(.45,height,11.4),masonry])
 	for side in [-1,1]:
 		for x in [-5.0,-1.85,1.85,5.0]:
-			pieces.append([Vector3(x,1.5,side*5.7),Vector3(1.4,3,.45),masonry])
+			pieces.append([Vector3(x,height/2,side*5.7),Vector3(1.4,height,.45),masonry])
 		var owner_side:int=1 if access==0 else -1
 		if side!=owner_side:
-			pieces.append([Vector3(0,1.5,side*5.7),Vector3(2.35,3,.45),"metal"])
+			pieces.append([Vector3(0,height/2,side*5.7),Vector3(2.35,height,.45),"metal"])
 			# The opposite approach needs two angles cleared before reaching the pad.
 			pieces.append([Vector3(0,1.5,side*3.2),Vector3(3.9,3,.45),masonry])
+		# The same entrances, but different clear sequences after crossing the threshold.
 		for x in [-3.65,3.65]:
-			pieces.append([Vector3(x,1.5,side*2.25),Vector3(.45,3,2.1),masonry])
+			var length:float=1.35 if kind=="barracks" or kind=="depot" else 2.65 if kind=="fort" else 2.1
+			pieces.append([Vector3(x,height/2,side*2.25),Vector3(.45,height,length),masonry])
+		# Visible lintels over each door, exact collision; standing capsule fits below.
+		pieces.append([Vector3(0,height-.22,side*5.7),Vector3(11.4,.44,.48),"metal"])
 	# Cover profiles are different inside each building, while centre remains clear.
 	match kind:
 		"industry":
 			for pos in [Vector3(-4.6,.85,-.55),Vector3(4.6,.85,.55)]:
 				pieces.append([pos,Vector3(1.3,1.7,2.6),"metal"])
-			pieces.append([Vector3(0,3.22,0),Vector3(11.9,.44,11.9),"sheet"])
+			pieces.append([Vector3(0,height+.22,0),Vector3(11.9,.44,11.9),"sheet"])
 		"fort":
 			for pos in [Vector3(-2.8,.65,.15),Vector3(2.8,.65,-.15)]:
 				pieces.append([pos,Vector3(.9,1.3,2.2),"grey"])
 			for pos in [Vector3(-4.6,.7,3.8),Vector3(4.6,.7,-3.8)]:
 				pieces.append([pos,Vector3(1.15,1.4,1.6),"crate"])
-			pieces.append([Vector3(0,3.22,0),Vector3(11.9,.44,11.9),"sheet"])
+			pieces.append([Vector3(0,height+.22,0),Vector3(11.9,.44,11.9),"sheet"])
 		"barracks":
 			for pos in [Vector3(-4.65,.55,0),Vector3(4.65,.55,0)]:
 				pieces.append([pos,Vector3(1.2,1.1,3.5),"crate"])
-			pieces.append([Vector3(0,3.22,0),Vector3(11.9,.44,11.9),"sheet"])
+			pieces.append([Vector3(0,height+.22,0),Vector3(11.9,.44,11.9),"sheet"])
+		"armoury":
+			# Tight staggered rack lane, opens to the shared control room.
+			for pos in [Vector3(-4.65,1.05,.65),Vector3(4.65,1.05,-.65)]:
+				pieces.append([pos,Vector3(1.2,2.1,2.8),"metal"])
+			for pos in [Vector3(-2.95,.53,-.4),Vector3(2.95,.53,.4)]:
+				pieces.append([pos,Vector3(.85,1.06,1.35),"crate"])
+			pieces.append([Vector3(0,height+.22,0),Vector3(11.9,.44,11.9),"sheet"])
+		"depot":
+			# Wide utility store, low crates on alternating corners.
+			for pos in [Vector3(-4.6,.52,-.35),Vector3(4.6,.52,.35)]:
+				pieces.append([pos,Vector3(1.3,1.04,3.3),"crate"])
+			pieces.append([Vector3(-4.55,1.05,4.1),Vector3(1.5,2.1,1.3),"container"])
+			pieces.append([Vector3(4.55,1.05,-4.1),Vector3(1.5,2.1,1.3),"container"])
+			pieces.append([Vector3(0,height+.22,0),Vector3(11.9,.44,11.9),"sheet"])
 		"intel":
 			for pos in [Vector3(-4.55,.8,0),Vector3(4.55,.8,0)]:
 				pieces.append([pos,Vector3(1.35,1.6,2.7),"metal"])
-			pieces.append([Vector3(0,3.22,0),Vector3(11.9,.44,11.9),"sheet"])
-			pieces.append([Vector3(0,4.9,0),Vector3(.48,3.0,.48),"metal"])
-			pieces.append([Vector3(0,6.35,0),Vector3(2.2,.3,.45),"metal"])
-			pieces.append([Vector3(0,6.35,0),Vector3(.45,.3,2.2),"metal"])
+			pieces.append([Vector3(0,height+.22,0),Vector3(11.9,.44,11.9),"sheet"])
+			pieces.append([Vector3(0,height+1.9,0),Vector3(.48,3.0,.48),"metal"])
+			pieces.append([Vector3(0,height+3.35,0),Vector3(2.2,.3,.45),"metal"])
+			pieces.append([Vector3(0,height+3.35,0),Vector3(.45,.3,2.2),"metal"])
+	# Roof silhouettes are architectural solids, not detached cosmetic props.
+	# They sit above all reachable interiors and never affect the control pad.
+	match kind:
+		"industry":
+			for z in [-5.65,5.65]:pieces.append([Vector3(0,height+.64,z),Vector3(11.9,.44,.34),"stone"])
+			for x in [-5.65,5.65]:pieces.append([Vector3(x,height+.64,0),Vector3(.34,.44,11.2),"stone"])
+		"fort":
+			for x in [-4.1,-1.4,1.4,4.1]:
+				for z in [-5.4,5.4]:pieces.append([Vector3(x,height+.7,z),Vector3(1.65,.52,.65),"grey"])
+		"barracks":
+			pieces.append([Vector3(0,height+.76,0),Vector3(6.0,.64,10.6),"sheet"])
+			pieces.append([Vector3(0,height+1.19,0),Vector3(2.9,.22,10.6),"metal"])
+		"armoury":
+			for x in [-3.9,3.9]:pieces.append([Vector3(x,height+.78,0),Vector3(1.2,.68,4.2),"metal"])
+		"depot":
+			for x in [-2.8,2.8]:pieces.append([Vector3(x,height+.65,0),Vector3(4.9,.42,10.5),"container"])
 	return pieces
+
+static func roof_height(kind:String)->float:
+	return float({"industry":3.4,"fort":2.8,"barracks":4.1,"intel":3.2,"armoury":3.0,"depot":3.7}.get(kind,3.0))
 
 func obstructs(i: int, kind: String, people: Array) -> bool:
 	for part in parts(kind):
@@ -173,7 +256,7 @@ func apply_state(plots: Array) -> bool:
 				for part in parts(kind,access):
 					var body: StaticBody3D = a._box(POSITIONS[i]+part[0],part[1],part[2],false)
 					body.reparent(structure,true)
-					if part[1].y>=2.8 and part[1].y<=3.1 and part[2]!="metal":
+					if part[1].y>=2.7 and part[2]!="metal":
 						var mesh:MeshInstance3D=body.get_children().filter(func(n):return n is MeshInstance3D)[0]
 						var mat:StandardMaterial3D=mesh.material_override.duplicate()
 						mat.albedo_color=BUILD_TINTS[kind]
@@ -187,7 +270,7 @@ func apply_state(plots: Array) -> bool:
 		if p.contested: detail += " / CONTESTED"
 		elif p.challenger >= 0: detail += " / CAPTURING"
 		labels[i].text = "%s\n%s" % [NAMES[i],detail]
-		labels[i].position.y = 1.8 if kind == "" else 3.85
+		labels[i].position.y = 1.8 if kind == "" else roof_height(kind)+(1.65 if kind=="barracks" else 1.1)
 	if changed:
 		a.boxes.resize(static_box_count)
 		for i in plots.size():
@@ -213,7 +296,7 @@ func _dress_structure(root:Node3D,kind:String,access:int)->void:
 		label.pixel_size=.006
 		label.outline_size=7
 		label.text=Rules.BUILDINGS[kind].name
-		label.position=Vector3(0,2.85,side*5.96)
+		label.position=Vector3(0,roof_height(kind)-.22,side*5.96)
 		label.rotation.y=0 if side>0 else PI
 		label.modulate=Color("#ede3c9")
 		root.add_child(label)
@@ -221,7 +304,7 @@ func _dress_structure(root:Node3D,kind:String,access:int)->void:
 	for z in [4.85,5.25,5.65]:
 		_plane(root,Vector3(0,.041,z*owner_side),Vector2(1.75,.15),pad_mat)
 	var light:=OmniLight3D.new()
-	light.position=Vector3(0,2.65,0)
+	light.position=Vector3(0,roof_height(kind)-.25,0)
 	light.light_color=Color("#fff0d3")
 	light.light_energy=.75
 	light.omni_range=7.0
@@ -232,7 +315,7 @@ func _dress_structure(root:Node3D,kind:String,access:int)->void:
 	zone.font_size=55
 	zone.pixel_size=.0055
 	zone.outline_size=7
-	zone.position=Vector3(0,2.53,0)
+	zone.position=Vector3(0,roof_height(kind)-.65,0)
 	zone.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 	zone.text="CONTROL ROOM"
 	zone.modulate=Color("#ead49c")
@@ -242,4 +325,6 @@ func place(pos: Vector3) -> String:
 	if absf(pos.z)>35: return "HQ"
 	for i in POSITIONS.size():
 		if pos.distance_to(POSITIONS[i])<7.0:return NAMES[i]
-	return "TRANSIT"
+	if absf(pos.x)<7.0:return "CENTRAL ROAD"
+	if absf(pos.z)<6.0:return "JUNCTION"
+	return "SERVICE" if pos.x*pos.z<0 else "LOADING"

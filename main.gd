@@ -128,6 +128,9 @@ func _ready() -> void:
 	add_child(game)
 	if net:
 		add_child(net)
+	# First round may contain no construction orders. Bake after the scene is
+	# mounted so the static collider source is present even on an empty field.
+	if map_name=="Frontier":_bake_navigation.call_deferred()
 	_smooth_textures()
 
 ## Set in the menu. Tests can ask for one with -- --map=Houses

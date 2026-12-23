@@ -30,12 +30,17 @@ const FORWARD_COST := 400
 const INTEL_RADIUS := 17.0
 const INTEL_INTERVAL := 10.0
 const INTEL_DURATION := 2.0
-const KINDS := ["industry","fort","barracks","intel"]
+const ARMOURY_STIPEND := 250
+const ARMOURY_CAP := 500
+const KINDS := ["industry","fort","barracks","intel","armoury","depot"]
+const PRIORITIES := [4,3] # centre / symmetric outer pair
 const BUILDINGS := {
 	"industry": {"name":"BANK","short":"BANK","cost":2500,"income":1200,"note":"+$1,200 / round"},
 	"fort": {"name":"FORTIFICATION","short":"FORT","cost":1600,"income":0,"note":"Harder to capture"},
 	"barracks": {"name":"BARRACKS","short":"BRK","cost":2800,"income":0,"note":"Forward opening spawn"},
 	"intel": {"name":"INTEL TOWER","short":"INT","cost":2000,"income":0,"note":"Local radar pulse"},
+	"armoury": {"name":"ARMOURY","short":"ARM","cost":2200,"income":0,"note":"+$250 kit / op"},
+	"depot": {"name":"SUPPLY DEPOT","short":"DEP","cost":1800,"income":0,"note":"Free flash / op"},
 }
 
 static func capture_time(kind: String) -> float:
@@ -61,17 +66,35 @@ static func income(plots:Array,team:int) -> int:
 static func backer(plots:Array,team:int,treasury:Array,wins:Array) -> int:
 	return mini(BACKER_INCOME,maxi(0,BACKER_CAP-treasury[team])) if wins[team]<wins[1-team] and owned_count(plots,team)+1<=owned_count(plots,1-team) else 0
 
+static func priority(round_index:int)->int:
+	return PRIORITIES[posmod(round_index,PRIORITIES.size())]
+
+static func is_priority(i:int,priority_plot:int)->bool:
+	return i==priority_plot or (priority_plot==3 and i==5)
+
+static func points(plots:Array,team:int,priority_plot:int)->int:
+	var n:=owned_count(plots,team)
+	for i in plots.size():
+		if is_priority(i,priority_plot) and plots[i].owner==team and secured(plots[i]):n+=1
+	return n
+
+static func owned_type(plots:Array,team:int,kind:String)->int:
+	return plots.filter(func(p):return p.owner==team and p.kind==kind and secured(p)).size()
+
+static func armoury_stipend(plots:Array,team:int)->int:
+	return mini(ARMOURY_CAP,ARMOURY_STIPEND*owned_type(plots,team,"armoury"))
+
 ## Only a live unresolved objective that can affect the result extends the clock.
-static func overtime_needed(plots:Array) -> bool:
-	var counts:=[owned_count(plots,0),owned_count(plots,1)]
+static func overtime_needed(plots:Array,priority_plot:=-1) -> bool:
+	var counts:=[points(plots,0,priority_plot),points(plots,1,priority_plot)]
 	var unresolved:=0
-	for p in plots:
-		if p.contested or p.challenger>=0:unresolved+=1
+	for i in plots.size():
+		if plots[i].contested or plots[i].challenger>=0:unresolved+=2 if is_priority(i,priority_plot) else 1
 	return unresolved>0 and absi(counts[0]-counts[1])<=unresolved
 
-static func winner(plots:Array) -> int:
-	var a:=owned_count(plots,0)
-	var b:=owned_count(plots,1)
+static func winner(plots:Array,priority_plot:=-1) -> int:
+	var a:=points(plots,0,priority_plot)
+	var b:=points(plots,1,priority_plot)
 	return 0 if a>b else 1 if b>a else -1
 
 static func capture(p:Dictionary,occupants:Array,delta:float) -> int:

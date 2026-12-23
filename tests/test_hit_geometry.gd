@@ -146,31 +146,55 @@ func run() -> void:
 		b.set_physics_process(false)
 	var p: CharacterBody3D=game.player
 	p.set_physics_process(false)
-	# Audit every new playable static solid triangle after v21 batching.
-	var rendered:={}
-	var colliders:={}
-	var render_count:=0
-	var shape_count:=0
-	for m: MeshInstance3D in a.find_children("*","MeshInstance3D",true,false):
-		if m.is_visible_in_tree() and m.get_meta("solid_visual",false):
-			render_count+=add_faces(rendered,m.mesh.get_faces(),m.global_transform)
-	for c: CollisionShape3D in a.find_children("*","CollisionShape3D",true,false):
-		if c.get_meta("exact_visual_collision",false):
-			shape_count+=add_faces(colliders,c.shape.get_faces(),c.global_transform)
-	print("STATIC TRIANGLES: render ",render_count," collision ",shape_count)
-	check(render_count>20000 and render_count==shape_count,"solid render and collider triangle counts agree")
-	var mismatch:=0
-	for tris in rendered.values():
-		for tri in tris:
-			if not remove_match(colliders,tri):
-				mismatch+=1
-	print("STATIC TRIANGLE DIFF ",mismatch)
-	check(mismatch==0 and colliders.is_empty(),"all solid triangle positions match within 0.3mm")
-	# Physically cast at a representative screen and machine, not just metadata.
-	var space:=a.get_world_3d().direct_space_state
-	for pair in [[Vector3(0,1.5,39),Vector3(0,1.5,34)],[Vector3(0,1.07,3),Vector3(0,1.07,-3)]]:
-		var hit:=space.intersect_ray(PhysicsRayQueryParameters3D.create(pair[0],pair[1],1,[p.get_rid()]))
-		check(not hit.is_empty() and hit.collider.get_child(0).get_meta("exact_visual_collision",false),"physics ray hits rendered solid")
+	# Switchyard uses exact BoxMesh/BoxShape pairs rather than Exchange's
+	# tagged concave triangle batches. Audit the appropriate representation.
+	if game.is_territory():
+		var count:=0
+		var mismatches:=0
+		for body in a.find_children("*","StaticBody3D",true,false):
+			# Invisible movement-only perimeter clips are not bullet geometry.
+			if (body.collision_layer & 1)==0:continue
+			var meshes:Array=body.get_children().filter(func(n):return n is MeshInstance3D and n.mesh is BoxMesh)
+			var shapes:Array=body.get_children().filter(func(n):return n is CollisionShape3D and n.shape is BoxShape3D)
+			if meshes.is_empty() and shapes.is_empty():continue
+			count+=1
+			if meshes.size()!=1 or shapes.size()!=1 or not meshes[0].mesh.size.is_equal_approx(shapes[0].shape.size) or not meshes[0].global_transform.is_equal_approx(shapes[0].global_transform):
+				mismatches+=1
+				print("STATIC MISMATCH ",body.name," pos ",body.position," meshes ",meshes.size()," shapes ",shapes.size()," layer ",body.collision_layer)
+		print("SWITCHYARD STATIC BOXES: ",count," mismatches ",mismatches)
+		check(count>30,"enough permanent collision solids audited")
+		check(mismatches==0,"static mesh dimensions and transforms agree")
+		await physics_frame
+		var space:=a.get_world_3d().direct_space_state
+		for pair in [[Vector3(0,1.2,39),Vector3(0,1.2,34)],[Vector3(11,1.2,15),Vector3(11,1.2,9)]]:
+			var hit:=space.intersect_ray(PhysicsRayQueryParameters3D.create(pair[0],pair[1],1,[p.get_rid()]))
+			check(not hit.is_empty() and hit.collider.get_child(0).shape is BoxShape3D,"physics ray hits actual Switchyard wall")
+	else:
+		# Audit every new playable static solid triangle after v21 batching.
+		var rendered:={}
+		var colliders:={}
+		var render_count:=0
+		var shape_count:=0
+		for m: MeshInstance3D in a.find_children("*","MeshInstance3D",true,false):
+			if m.is_visible_in_tree() and m.get_meta("solid_visual",false):
+				render_count+=add_faces(rendered,m.mesh.get_faces(),m.global_transform)
+		for c: CollisionShape3D in a.find_children("*","CollisionShape3D",true,false):
+			if c.get_meta("exact_visual_collision",false):
+				shape_count+=add_faces(colliders,c.shape.get_faces(),c.global_transform)
+		print("STATIC TRIANGLES: render ",render_count," collision ",shape_count)
+		check(render_count>20000 and render_count==shape_count,"solid render and collider triangle counts agree")
+		var mismatch:=0
+		for tris in rendered.values():
+			for tri in tris:
+				if not remove_match(colliders,tri):
+					mismatch+=1
+		print("STATIC TRIANGLE DIFF ",mismatch)
+		check(mismatch==0 and colliders.is_empty(),"all solid triangle positions match within 0.3mm")
+		# Physically cast at a representative screen and machine, not just metadata.
+		var space:=a.get_world_3d().direct_space_state
+		for pair in [[Vector3(0,1.5,39),Vector3(0,1.5,34)],[Vector3(0,1.07,3),Vector3(0,1.07,-3)]]:
+			var hit:=space.intersect_ray(PhysicsRayQueryParameters3D.create(pair[0],pair[1],1,[p.get_rid()]))
+			check(not hit.is_empty() and hit.collider.get_child(0).get_meta("exact_visual_collision",false),"physics ray hits rendered solid")
 	# Compare actor BVH with independent brute force at different poses.
 	var bot: Node3D=game.bots[0]
 	bot.remote_controlled=true

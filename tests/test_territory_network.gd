@@ -37,8 +37,10 @@ func run()->void:
 		check(g.plots[6].pending=="industry" and g.treasury[1]==3500,"remote order debited")
 		check(g.plots[0].pending=="" and g.plots[6].kind=="","enemy order denied and no mid-prep build")
 		check(g.request_build(g.player,0,"fort"),"host order")
+		check(g.request_build(g.player,2,"depot"),"host depot order")
 		g.time=0
 		g._start()
+		check(g.player._weapon.nades.has("Flash"),"host depot issued flash")
 		g.time=5
 		g._refresh_income()
 		await pause(1.25)
@@ -84,7 +86,8 @@ func run()->void:
 			if g.time>=0:break
 			await pause(.1)
 		check(g.plots[6].kind=="industry" and g.plots[6].access==1 and is_instance_valid(g.arena.exchange.structures[6]),"geometry synchronized")
-		check(g.plots[0].kind=="fort","opponent construction synchronized")
+		check(g.plots[0].kind=="fort" and g.plots[2].kind=="depot","opponent construction synchronized")
+		check(g.priority_plot==4 and g.control_points==[2,2],"priority and control points replicate")
 		for i in 50:
 			if g.plots[6].owner==1:break
 			await pause(.1)
@@ -108,6 +111,7 @@ func run()->void:
 			if g.time<0:break
 			await pause(.1)
 		check(g.time<0 and g.plots[6].owner==1 and g.plots[6].access==0,"reconfigured enemy entrance persists")
+		check(g.priority_plot==3 and TR.is_priority(5,g.priority_plot),"next round paired priority replicated")
 		check(g.player._weapon.slots[0]=="" and g.alive(0).size()==5 and g.alive(1).size()==5,"round resets actors, leased loadout")
 		var cash:int=g.treasury[0]
 		var credit:int=g.player.money

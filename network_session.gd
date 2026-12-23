@@ -26,6 +26,10 @@ var client_round := -1
 var hire_available := false
 var hire_text := "CONNECTING"
 var ticker := 0.0
+# Territory needs tighter pose cadence for shoulder peeks. The older cash mode
+# retains its original cadence. This is not lag compensation.
+func pose_interval()->float:return 1.0/32.0 if game.is_territory() else 0.04
+func snapshot_interval()->float:return 1.0/32.0 if game.is_territory() else 0.075
 var state_received := false
 var _status: Label
 var _peer: ENetMultiplayerPeer
@@ -141,7 +145,7 @@ func _physics_process(delta: float) -> void:
 		game.player.looting = game.player.using() and game.in_reach() > 0.0
 		game.player.has_duffle = game.carried_cash(game.player) > 0
 		if ticker <= 0.0:
-			ticker = 0.04
+			ticker = pose_interval()
 			game._scout_sources_local()
 			var p: Node = game.player
 			if p.alive:
@@ -168,7 +172,7 @@ func _physics_process(delta: float) -> void:
 			_apply_event(event.id, event.kind, event.data)
 	events.clear()
 	if ticker <= 0.0:
-		ticker = 0.075
+		ticker = snapshot_interval()
 		for id in peers:
 			_send_state(id)
 
@@ -220,7 +224,7 @@ func _apply_motion(who: Node3D, data: Dictionary, _delta: float) -> void:
 	# Prediction remains client-side, but movement is bounded by legal gear
 	# speed and swept against the same capsule/geometry as the local controller.
 	var now := Time.get_ticks_msec()
-	var elapsed := clampf(float(now-int(who.get_meta("last_motion_ms",now-40)))/1000.0,0.04,0.25)
+	var elapsed := clampf(float(now-int(who.get_meta("last_motion_ms",now-int(pose_interval()*1000.0))))/1000.0,pose_interval(),0.25)
 	var delta_pos := to-from
 	var distance := delta_pos.length()
 	var move_speed: float = game.player._weapon.GUNS.get(who.held_visual,game.player._weapon.GUNS[who.record.gun]).speed
@@ -603,7 +607,7 @@ func snapshot(packet: PackedByteArray) -> void:
 		else:
 			b.health = info.health
 		var move: Vector3 = info.pos - b.position
-		b.remote_velocity = move / 0.075 if info.moving and move.length() < 2.2 else Vector3.ZERO
+		b.remote_velocity = move / snapshot_interval() if info.moving and move.length() < 2.2 else Vector3.ZERO
 		b.position = info.pos
 		b.rotation.y = info.yaw
 		b._pitch = info.get("pitch", 0.0)

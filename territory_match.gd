@@ -8,6 +8,9 @@ var plots:Array=[]
 var treasury:=[Territory.START_TREASURY,Territory.START_TREASURY]
 var income_rate:=[0,0]
 var control:=[0,0]
+var control_points:=[0,0]
+var priority_plot:=4
+var settled_points:=[0,0]
 var intel_left:=Territory.INTEL_INTERVAL
 var contacts:=[[],[]]
 var respawns:={}
@@ -92,6 +95,8 @@ func _new_round()->void:
 	funding=[0,0]
 	settled_income=[0,0]
 	settled_control=[0,0]
+	settled_points=[0,0]
+	priority_plot=Territory.priority(match_round_count)
 	round_result=-1
 	match_finished=false
 	match_winner=-1
@@ -100,7 +105,7 @@ func _new_round()->void:
 	_refresh_income()
 	_select_owned()
 	if arena.exchange.apply_state(plots):arena._bake_navigation()
-	_announce("PLANNING • SELECT PLOT WITH ARROWS, F1–F4 TO BUILD")
+	_announce("PLANNING • SELECT PLOT WITH ARROWS, F1–F6 TO BUILD")
 
 func _select_owned()->void:
 	for i in plots.size():
@@ -123,6 +128,7 @@ func _start()->void:
 		p.access=p.owner
 	_apply_construction()
 	_bots_buy()
+	_issue_depot_flashes()
 	for key in forward_orders:
 		var order:Dictionary=forward_orders[key]
 		var who:Node3D=order.who
@@ -141,7 +147,16 @@ func _start()->void:
 	for team in 2:
 		for who in alive(team):
 			if _near(who.position,home(team),7.5):spawn_shields[actor_name(who)]=time+2.0
-	_announce("ROUND LIVE • MOST CONTROL AT THE BUZZER WINS","contract")
+	_announce("ROUND LIVE • MOST CONTROL POINTS AT THE BUZZER WINS","contract")
+
+# Depots supply one flash to each living operator at deployment; no stacking,
+# no refund and no extra merc kit. Existing flashes and full inventories are kept.
+func _issue_depot_flashes()->void:
+	for team in 2:
+		if Territory.owned_type(plots,team,"depot")==0:continue
+		for actor in alive(team):
+			var nades:Array=player._weapon.nades if actor==player else actor.record.nades
+			if nades.size()<4 and not nades.has("Flash"):nades.append("Flash")
 
 func can_buy_actor(who:Node3D)->bool:
 	return is_instance_valid(who) and who.health>0 and time<0.0 and over<=0.0 and not match_finished
@@ -171,6 +186,7 @@ func _refresh_income()->void:
 	for team in 2:
 		income_rate[team]=Territory.income(plots,team)
 		control[team]=Territory.owned_count(plots,team)
+		control_points[team]=Territory.points(plots,team,priority_plot)
 
 func nearest_plot(at:Vector3,radius:=Territory.BUILD_RADIUS)->int:
 	var best:=-1
@@ -273,13 +289,14 @@ func _apply_construction()->void:
 func _pay_income(winner:int)->void:
 	_refresh_income()
 	settled_control=control.duplicate()
+	settled_points=control_points.duplicate()
 	for team in 2:
 		var payout:int=income_rate[team]
 		var backer:int=Territory.backer(plots,team,treasury,score)
 		funding[team]=backer
 		settled_income[team]=mini(Territory.TREASURY_CAP-treasury[team],payout+backer)
 		treasury[team]+=settled_income[team]
-		_pay(team,Territory.KIT_INCOME+(Territory.WIN_KIT if team==winner else 0))
+		_pay(team,Territory.KIT_INCOME+(Territory.WIN_KIT if team==winner else 0)+Territory.armoury_stipend(plots,team))
 		banked[team]=treasury[team]
 
 func _update_intel() -> void:
@@ -296,21 +313,21 @@ func _check_victory()->void:
 	var n0:int=alive(0).size()
 	var n1:int=alive(1).size()
 	if n0==0 and n1==0:
-		_end(Territory.winner(plots),"Both crews eliminated")
+		_end(Territory.winner(plots,priority_plot),"Both crews eliminated")
 		return
 	if consolidation_at<0.0 and (n0==0 or n1==0):
 		consolidation_at=time+Territory.CONSOLIDATION
 		_announce("CREW ELIMINATED • 12s TO CONSOLIDATE TERRITORY")
 	if consolidation_at>=0.0 and time>=consolidation_at:
-		_end(Territory.winner(plots),"Consolidation complete")
+		_end(Territory.winner(plots,priority_plot),"Consolidation complete")
 		return
 	if time<Territory.ROUND_TIME:return
 	if consolidation_at>=0.0 and time<consolidation_at:return
-	if Territory.overtime_needed(plots) and time<Territory.ROUND_TIME+Territory.OVERTIME_MAX:
+	if Territory.overtime_needed(plots,priority_plot) and time<Territory.ROUND_TIME+Territory.OVERTIME_MAX:
 		if not overtime:_announce("OVERTIME • RESOLVE DECISIVE CAPTURES","contract")
 		overtime=true
 		return
-	_end(Territory.winner(plots),"Overtime resolved" if overtime else "Time expired")
+	_end(Territory.winner(plots,priority_plot),"Overtime resolved" if overtime else "Time expired")
 
 func _end(winner:int,why:String)->void:
 	if over>0 or match_finished:return
@@ -323,7 +340,7 @@ func _end(winner:int,why:String)->void:
 	respawns.clear()
 	_pay_income(winner)
 	summary=why
-	settlement="Control %d–%d • income +$%d / +$%d"%[settled_control[0],settled_control[1],settled_income[0],settled_income[1]]
+	settlement="Control %d–%d • income +$%d / +$%d"%[settled_points[0],settled_points[1],settled_income[0],settled_income[1]]
 	# Round count is distinct from monotonic network epoch.
 	match_round_count+=1
 	match_finished=score.max()>=Territory.WIN_ROUNDS or match_round_count>=Territory.ROUND_CAP
@@ -477,6 +494,7 @@ func _bot_strategy(team:int) -> void:
 			if p.owner==team and (p.contested or p.challenger>=0):utility+=32.0
 			if p.owner==team and p.kind!="" and actor.index%3==0:utility+=22.0
 			if p.owner<0:utility+=8.0
+			if Territory.is_priority(i,priority_plot):utility+=12.0
 			utility-=distance*.45
 			utility-=claimed.get(i,0)*22.0
 			if utility>value:best=i;value=utility
@@ -498,7 +516,8 @@ func _bot_build()->void:
 		for i in plots.size():
 			var p:Dictionary=plots[i]
 			if p.owner!=team or p.kind!="" or p.pending!="":continue
-			var kind:String="industry" if industries<2 else "intel" if not plots.any(func(q):return q.owner==team and (q.kind=="intel" or q.pending=="intel")) else "fort"
+			var kind:String="industry" if industries<1 else Territory.KINDS[1+posmod(match_round_count+i,5)]
+			if treasury[team]<int(Territory.BUILDINGS[kind].cost):kind="fort"
 			if request_build(actors[0],i,kind) and kind=="industry":industries+=1
 			if treasury[team]<Territory.BUILDINGS.fort.cost:break
 
@@ -556,13 +575,16 @@ func territory_snapshot(team:int,who:Node3D)->Dictionary:
 		for key in ["owner","challenger","builder"]:
 			if q[key]>=0:q[key]=0 if q[key]==team else 1
 		out.append(q)
-	return {"plots":out,"treasury":[treasury[team],treasury[1-team]],"rate":[income_rate[team],income_rate[1-team]],"control":[control[team],control[1-team]],"contacts":contacts[team],"respawn":respawn_info(who),"shield":maxf(0.0,spawn_shields.get(actor_name(who),-99.0)-time),"forward":forward_orders.get(actor_name(who),{}).get("plot",-1),"overtime":overtime,"consolidation":consolidation_at,"income":[settled_income[team],settled_income[1-team]],"funding":[funding[team],funding[1-team]],"settled_control":[settled_control[team],settled_control[1-team]],"count":match_round_count,"kit_granted":[kit_granted[team],kit_granted[1-team]],"waiting":waiting_for_host}
+	return {"plots":out,"treasury":[treasury[team],treasury[1-team]],"rate":[income_rate[team],income_rate[1-team]],"control":[control[team],control[1-team]],"points":[control_points[team],control_points[1-team]],"priority":priority_plot,"settled_points":[settled_points[team],settled_points[1-team]],"contacts":contacts[team],"respawn":respawn_info(who),"shield":maxf(0.0,spawn_shields.get(actor_name(who),-99.0)-time),"forward":forward_orders.get(actor_name(who),{}).get("plot",-1),"overtime":overtime,"consolidation":consolidation_at,"income":[settled_income[team],settled_income[1-team]],"funding":[funding[team],funding[1-team]],"settled_control":[settled_control[team],settled_control[1-team]],"count":match_round_count,"kit_granted":[kit_granted[team],kit_granted[1-team]],"waiting":waiting_for_host}
 
 func sync_territory(state:Dictionary)->bool:
 	plots=state.plots
 	treasury=state.treasury
 	income_rate=state.rate
 	control=state.control
+	control_points=state.points
+	priority_plot=state.priority
+	settled_points=state.settled_points
 	contacts=[state.contacts,[]]
 	local_respawn=state.respawn
 	local_shield=state.shield
@@ -592,13 +614,13 @@ func _unhandled_input(ev:InputEvent)->void:
 		if key in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN] and time<0.0:
 			selected_plot=posmod(selected_plot+(-1 if key==KEY_LEFT else 1 if key==KEY_RIGHT else 3 if key==KEY_UP else -3),plots.size())
 			return
-		if key in [KEY_F1,KEY_F2,KEY_F3,KEY_F4]:
+		if key in [KEY_F1,KEY_F2,KEY_F3,KEY_F4,KEY_F5,KEY_F6]:
 			if not player.alive or time>=0:return
 			var kind:String=Territory.KINDS[key-KEY_F1]
 			if network and network.is_client:network.request("construct",{"plot":selected_plot,"kind":kind})
 			else:request_build(player,selected_plot,kind)
 			return
-		if key==KEY_F5 and time<0.0:
+		if key==KEY_K and time<0.0:
 			if network and network.is_client:network.request("kit_grant",{})
 			elif not request_kit_grant(player):_announce("EQUIPMENT FUND UNAVAILABLE")
 			return

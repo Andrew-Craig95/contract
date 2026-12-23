@@ -128,14 +128,14 @@ func run()->void:
 	before=g.treasury[0]
 	g.time=TR.ROUND_TIME
 	g._check_victory()
-	check(g.over>0 and g.score==[0,1],"score from ownership at buzzer")
+	check(g.over>0 and g.score==[0,0] and g.draw_round and g.settled_points==[3,3],"priority can equalize fewer plots at buzzer")
 	check(g.treasury[0]==before+income+g.funding[0] and p.money==kit+TR.KIT_INCOME,"settlement pays crew and operator")
 	g._new_round()
 	await process_frame
 	await physics_frame
 	freeze(g)
 	check(g.plots[0].owner==1 and g.plots[0].kind=="industry" and g.plots[0].access==1,"captured layout reconfigured at next plan")
-	check(g.score==[0,1] and g.alive(0).size()==5 and g.alive(1).size()==5 and p._weapon.slots[0]=="","next round restores roster and strips leased merc")
+	check(g.score==[0,0] and g.alive(0).size()==5 and g.alive(1).size()==5 and p._weapon.slots[0]=="","next round restores roster and strips leased merc")
 	await physics_frame
 	var new_open:Dictionary=space.intersect_ray(PhysicsRayQueryParameters3D.create(offset+Vector3(0,1.2,-7),offset+Vector3(0,1.2,0),1))
 	var new_closed:Dictionary=space.intersect_ray(PhysicsRayQueryParameters3D.create(offset+Vector3(0,1.2,7),offset+Vector3(0,1.2,0),1))
@@ -161,7 +161,7 @@ func run()->void:
 	g.plots[4].owner=0
 	g._refresh_income()
 	g._check_victory()
-	check(g.over>0 and g.score==[1,1],"overtime resolves on control")
+	check(g.over>0 and g.score==[1,0],"overtime resolves on control")
 	g._new_round()
 	await process_frame
 	await physics_frame

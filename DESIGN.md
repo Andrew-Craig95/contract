@@ -1,4 +1,4 @@
-> **v24 Frontier experiment:** The current design is round-based territory and persistent construction, described in [README.md](README.md). The material below documents earlier cash-objective iterations; it is retained as historical design context.
+> **v25 Switchyard experiment:** The current design is round-based territory and persistent construction, described in [README.md](README.md) and [competitive design notes](docs/SWITCHYARD_V25.md). The material below documents earlier cash-objective iterations; it is retained as historical design context.
 
 # Contract — economic warfare
 
