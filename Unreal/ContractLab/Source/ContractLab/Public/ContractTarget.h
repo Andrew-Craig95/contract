@@ -15,8 +15,8 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadWrite) float Travel=150.f;
     virtual void BeginPlay() override;
     virtual void Tick(float Dt) override;
-    virtual float TakeDamage(float Amount,const FDamageEvent& Event,AController* Instigator,AActor* Causer) override;
-    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
+    virtual float TakeDamage(float Amount,const FDamageEvent& Event,AController* DamageInstigator,AActor* Causer) override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 private:
     FVector Origin;
     float Angle=0.f;

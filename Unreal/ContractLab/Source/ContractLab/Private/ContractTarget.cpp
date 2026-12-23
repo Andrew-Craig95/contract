@@ -48,6 +48,6 @@ void AContractTarget::OnRep_Health(){
     Head->SetCollisionEnabled(bUp?ECollisionEnabled::QueryOnly:ECollisionEnabled::NoCollision);
 }
 void AContractTarget::Restore(){Health=100.f;OnRep_Health();ForceNetUpdate();}
-void AContractTarget::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& O) const{
-    Super::GetLifetimeReplicatedProps(O);DOREPLIFETIME(AContractTarget,Health);
+void AContractTarget::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);DOREPLIFETIME(AContractTarget,Health);
 }

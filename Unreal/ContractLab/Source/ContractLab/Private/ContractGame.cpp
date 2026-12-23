@@ -10,15 +10,15 @@
 #include "Net/UnrealNetwork.h"
 #include "TimerManager.h"
 
-void AContractState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& O) const{
-    Super::GetLifetimeReplicatedProps(O);
+void AContractState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(AContractState,Phase);DOREPLIFETIME(AContractState,Seconds);
     DOREPLIFETIME(AContractState,BlueScore);DOREPLIFETIME(AContractState,OrangeScore);
     DOREPLIFETIME(AContractState,BlueAlive);DOREPLIFETIME(AContractState,OrangeAlive);
     DOREPLIFETIME(AContractState,Result);
 }
-void AContractPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& O) const{
-    Super::GetLifetimeReplicatedProps(O);
+void AContractPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(AContractPlayerState,Team);DOREPLIFETIME(AContractPlayerState,PreferredWeapon);
     DOREPLIFETIME(AContractPlayerState,Kills);DOREPLIFETIME(AContractPlayerState,Deaths);
 }
@@ -112,7 +112,7 @@ void AContractGameMode::StartRound(){
     // Destroy previous pawns before allocating any new start position.
     TArray<APlayerController*> Players;
     for(FConstPlayerControllerIterator It=GetWorld()->GetPlayerControllerIterator();It;++It)
-        if(auto* PC=It->Get()){Players.Add(PC);if(auto* P=PC->GetPawn()){PC->UnPossess();P->Destroy();}}
+        if(auto* PC=It->Get()){Players.Add(PC);if(APawn* P=PC->GetPawn()){PC->UnPossess();P->Destroy();}}
     for(auto* PC:Players){
         PC->ChangeState(NAME_Playing);
         if(PC->GetPlayerState<APlayerState>())PC->GetPlayerState<APlayerState>()->SetIsSpectator(false);

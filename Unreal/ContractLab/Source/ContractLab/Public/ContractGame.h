@@ -21,7 +21,7 @@ public:
     UPROPERTY(Replicated,BlueprintReadOnly) int32 BlueAlive=0;
     UPROPERTY(Replicated,BlueprintReadOnly) int32 OrangeAlive=0;
     UPROPERTY(Replicated,BlueprintReadOnly) int32 Result=-1;
-    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 };
 UCLASS()
 class CONTRACTLAB_API AContractPlayerState : public APlayerState {
@@ -31,7 +31,7 @@ public:
     UPROPERTY(Replicated,BlueprintReadOnly) uint8 PreferredWeapon=2;
     UPROPERTY(Replicated,BlueprintReadOnly) int32 Kills=0;
     UPROPERTY(Replicated,BlueprintReadOnly) int32 Deaths=0;
-    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 };
 UCLASS()
 class CONTRACTLAB_API AContractController : public APlayerController {

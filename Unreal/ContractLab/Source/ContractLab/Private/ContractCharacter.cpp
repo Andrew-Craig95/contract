@@ -30,8 +30,8 @@ AContractCharacter::AContractCharacter(const FObjectInitializer& O)
     PrimaryActorTick.bCanEverTick=true;
     bReplicates=true;
     SetReplicatingMovement(true);
-    NetUpdateFrequency=64.f;
-    MinNetUpdateFrequency=30.f;
+    SetNetUpdateFrequency(64.f);
+    SetMinNetUpdateFrequency(30.f);
     GetCapsuleComponent()->InitCapsuleSize(34.f,88.f);
     GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Visibility,ECR_Ignore);
     GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -107,12 +107,12 @@ void AContractCharacter::BeginPlay() {
 }
 void AContractCharacter::RefreshModels() {
     const int I=FMath::Clamp<int32>(WeaponIndex,0,2);
-    UStaticMesh* Mesh=Art<UStaticMesh>(FString::Printf(TEXT("/Game/ContractArt/Weapons/SM_%s.SM_%s"),Names[I],Names[I]));
-    const bool bMesh=Mesh!=nullptr;
-    if(!Mesh)Mesh=Art<UStaticMesh>(TEXT("/Engine/BasicShapes/Cube.Cube"));
+    UStaticMesh* GunMesh=Art<UStaticMesh>(FString::Printf(TEXT("/Game/ContractArt/Weapons/SM_%s.SM_%s"),Names[I],Names[I]));
+    const bool bMesh=GunMesh!=nullptr;
+    if(!GunMesh)GunMesh=Art<UStaticMesh>(TEXT("/Engine/BasicShapes/Cube.Cube"));
     UStaticMesh* FP=bMesh?Art<UStaticMesh>(FString::Printf(TEXT("/Game/ContractArt/Weapons/SM_%sFP.SM_%sFP"),Names[I],Names[I])):nullptr;
-    ViewWeapon->SetStaticMesh(FP?FP:Mesh);
-    WorldWeapon->SetStaticMesh(Mesh);
+    ViewWeapon->SetStaticMesh(FP?FP:GunMesh);
+    WorldWeapon->SetStaticMesh(GunMesh);
     ViewWeapon->SetRelativeScale3D(bMesh?FVector(1):FVector(I==0?.26f:I==1?.46f:.68f,.055f,.082f));
     WorldWeapon->SetRelativeScale3D(ViewWeapon->GetRelativeScale3D());
     // Authored origin is the grip, +X is downrange, +Z up, in centimetres.
@@ -374,18 +374,18 @@ void AContractCharacter::ApplyRoundWeapon(uint8 I){
     NextServerShot=GetWorld()->GetTimeSeconds()+.2f;
     OnRep_Weapon();ForceNetUpdate();
 }
-float AContractCharacter::TakeDamage(float Amount,const FDamageEvent& Event,AController* Instigator,AActor* Causer){
+float AContractCharacter::TakeDamage(float Amount,const FDamageEvent& Event,AController* DamageInstigator,AActor* Causer){
     if(!HasAuthority()||!CanAct()||Amount<=0)return 0;
     const float Actual=FMath::Min(Health,Amount);
     Health-=Actual;
     if(!IsAlive()){
         OnRep_Health();
-        if(auto* GM=GetWorld()->GetAuthGameMode<AContractGameMode>())GM->OnEliminated(this,Instigator);
+        if(auto* GM=GetWorld()->GetAuthGameMode<AContractGameMode>())GM->OnEliminated(this,DamageInstigator);
     }
     ForceNetUpdate();return Actual;
 }
-void AContractCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& O) const{
-    Super::GetLifetimeReplicatedProps(O);
+void AContractCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(AContractCharacter,Health);DOREPLIFETIME(AContractCharacter,WeaponIndex);
     DOREPLIFETIME(AContractCharacter,Ammo); DOREPLIFETIME(AContractCharacter,Reserve);
     DOREPLIFETIME(AContractCharacter,bReloading);DOREPLIFETIME(AContractCharacter,bFrozen);
