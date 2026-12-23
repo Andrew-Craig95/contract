@@ -1,3 +1,5 @@
+> **v24 Frontier experiment:** The current design is round-based territory and persistent construction, described in [README.md](README.md). The material below documents earlier cash-objective iterations; it is retained as historical design context.
+
 # Contract — economic warfare
 
 Status: v22 movement/hit-geometry branch / v18 private online playtest rules. See [MOVEMENT_AND_HITBOXES.md](docs/MOVEMENT_AND_HITBOXES.md) for current movement and collision decisions and [ART_DIRECTION.md](docs/ART_DIRECTION.md) for historical v21 art.  This is the design source of truth for the next iteration, not a promise that every proposed rule is already balanced. The v14 baseline remains available through the legacy mode and in the Git history.

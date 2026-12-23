@@ -516,6 +516,7 @@ func _launch() -> Array:
 	return [at, -aim.z * [0.0, 17.0, 7.0, 12.0][primed] + player.velocity]
 
 func _throw() -> void:
+	if player.game.is_territory():player.game.cancel_spawn_protection(player)
 	var g := Grenade.new()
 	g.kind = nade
 	g.thrower = player
@@ -703,6 +704,7 @@ func _over() -> float:
 	return maxf(_index - HOLD[current][0], 0.0)
 
 func _shoot() -> void:
+	if player.game.is_territory():player.game.cancel_spawn_protection(player)
 	var knife := current == "Knife"
 	if not knife:
 		ammo -= 1

@@ -36,6 +36,10 @@ func run() -> void:
 		quit(1)
 		return
 	game.set_physics_process(false)
+	var nav:RID=game.arena.get_world_3d().navigation_map
+	for i in 100:
+		if NavigationServer3D.map_get_iteration_id(nav)>0:break
+		await physics_frame
 	for bot in game.bots:
 		bot.set_physics_process(false)
 	game.player.set_physics_process(false)

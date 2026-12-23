@@ -42,8 +42,8 @@ func _ready() -> void:
 	heading.add_theme_constant_override("separation",0)
 	header.add_child(heading)
 	_label(heading,"CONTRACT",64,WHITE)
-	_label(heading,"ECONOMIC WARFARE  /  FOUNDRY",24,GOLD)
-	var version := _label(header,"PRIVATE PLAYTEST / V23",22,DIM)
+	_label(heading,"ECONOMIC WARFARE  /  FRONTIER",24,GOLD)
+	var version := _label(header,"PRIVATE PLAYTEST / V24",22,DIM)
 	version.autowrap_mode = TextServer.AUTOWRAP_OFF
 	version.custom_minimum_size.x = 240
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -58,12 +58,12 @@ func _ready() -> void:
 	page.add_child(row)
 	var brief := _panel(row, true)
 	_label(brief,"FIELD BRIEFING",32,WHITE)
-	_label(brief,"Five operators per crew. Fight for cash, protect your carriers, reinvest and win the next fight.",22,DIM)
-	_section(brief, "PLAN  /  F1–F3 + B", "Choose an optional team bonus (F1–F3), then buy kit. Winning pays even without loot.")
-	_section(brief, "SECURE  /  HOLD E", "Grab cases, empty terminals, or take bullion, then bank at your deposit. Gold is heavy. Carry more by dropping kit (G); hand off cargo with X.")
-	_section(brief, "WIN  /  BANK OR WIPE", "Eliminate their crew, bank $4,500 of the $6,000 available, or lead on banked cash when the 120s clock expires.")
-	_section(brief, "DENY & RECOVER", "Capture their deposit for 3s; retake yours or pay for backup transfer. In close rounds, M votes to hire a fallen operator for $5,000.")
-	_section(brief, "CONTROLS", "WASD + mouse · Space/wheel jump · Shift walk · Ctrl crouch · 1–3 guns · 4 cycle utility · 5 HE · 6 flash · 7 smoke · 8 fire · hold/release LMB or RMB to throw · R reload · Z ping · Tab scoreboard · V speed · Esc settings")
+	_label(brief,"A 5v5 tactical shooter. Build the battlefield, attack control rooms, and defend your investments.",22,DIM)
+	_section(brief,"PLAN / 25 SECONDS","Select a plot with arrow keys. On owned empty plots: F1 bank ($2,500), F2 fort ($1,600), F3 barracks ($2,800), F4 intel ($2,000). Backspace refunds an order. F5 spends $2,500 for +$500 kit credit per operator. B buys equipment.")
+	_section(brief,"FIGHT / 120 SECONDS","Stand on an empty plot or enter a building's marked control room to capture. Contested areas don't score. Most secure plots at time wins; decisive contests have up to 30s overtime. A wipe gives 12s to consolidate.")
+	_section(brief,"REINVEST","Land and buildings persist. Income arrives after the round. Capturing enemy buildings transfers their value; owner shortcuts reconfigure at the next planning phase. First to seven round wins (15 rounds maximum).")
+	_section(brief,"LIMITED LIVES","No ordinary respawn. In a close live round, a fallen operator can buy one fixed-kit merc for $2,400 team cash (M). During planning N reserves a forward opening at an owned safe barracks ($400).")
+	_section(brief,"CONTROLS","WASD + mouse · Space/wheel jump · Shift walk · Ctrl crouch · 1–3 guns · 4 utility · 5 HE · 6 flash · 7 smoke · 8 fire · hold/release LMB/RMB to throw · R reload · E pickup · Z ping · Tab scoreboard · Esc settings")
 	var right := _panel(row, false)
 	_label(right,"DEPLOYMENT",32,WHITE)
 	_button(right,"PRACTICE OFFLINE",func(): _launch("practice"),true)
@@ -82,7 +82,7 @@ func _ready() -> void:
 	_input_style(port)
 	_button(right,"HOST GAME",func(): _launch("host"),true)
 	_button(right,"JOIN HOST",func(): _launch("join"))
-	_label(right,"Up to 10 players. Empty seats use bots. Online hosts need a reachable UDP port or private LAN/VPN. Use the same v23 branch.",20,DIM)
+	_label(right,"Up to 10 players. Empty seats use bots. Online hosts need a reachable UDP port or private LAN/VPN. Host presses T when everyone is connected. Use the same v24 branch.",20,DIM)
 	error = _label(right,"",20,Color("#ef9783"))
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL

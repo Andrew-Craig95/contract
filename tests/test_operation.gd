@@ -31,7 +31,7 @@ func run() -> void:
 	check(arena.map_name=="Foundry","Foundry is default")
 	var nav: RID = arena.get_world_3d().navigation_map
 	for i in 100:
-		if NavigationServer3D.map_get_iteration_id(nav)>0: break
+		if NavigationServer3D.map_get_iteration_id(nav)>0 and NavigationServer3D.map_get_path(nav,Vector3(0,0,41),Vector3.ZERO,true).size()>1: break
 		await physics_frame
 	var points: Array = arena.exchange.SIDE_OPTIONS + arena.exchange.CASE_OPTIONS + [Vector3.ZERO,game.home(0),game.extraction(0)]
 	for at in points:

@@ -172,6 +172,12 @@ func _physics_process(delta: float) -> void:
 		for id in peers:
 			_send_state(id)
 
+func reset_operator(who: Node3D) -> void:
+	for id in peers:
+		if peers[id] == slot(who):
+			inputs.erase(id)
+			weapons.erase(id)
+
 func dropped_ammo(who: Node3D) -> Array:
 	for id in peers:
 		if peers[id] == slot(who) and weapons.has(id):
@@ -267,6 +273,32 @@ func _apply_event(id: int, kind: String, data: Dictionary) -> void:
 	if not who:
 		return
 	var live: bool = game.time >= 0.0 and game.over <= 0.0
+	if game.is_territory():
+		if kind == "construct":
+			var plot = data.get("plot", -1)
+			var building = data.get("kind", "")
+			if plot is int and building is String:
+				var reason: String = game.build_reason(who,plot,building)
+				if game.request_build(who,plot,building):
+					territory_notice.rpc_id(id,"CONSTRUCTION ORDERED")
+				else:
+					territory_notice.rpc_id(id,reason if reason!="" else "BUILD DENIED • ENEMY PRESENT")
+			return
+		if kind=="kit_grant":
+			territory_notice.rpc_id(id,"EQUIPMENT FUND APPROVED" if game.request_kit_grant(who) else "EQUIPMENT FUND UNAVAILABLE")
+			return
+		if kind in ["cancel_build","forward"]:
+			var plot=data.get("plot",-1)
+			if plot is int:
+				var ok:bool=game.cancel_build(who,plot) if kind=="cancel_build" else game.request_forward(who,plot)
+				territory_notice.rpc_id(id,("ORDER CANCELLED" if kind=="cancel_build" else "FORWARD OPENING RESERVED") if ok else "ORDER UNAVAILABLE")
+			return
+		if kind == "reinforce":
+			var deploy = data.get("kind","")
+			if deploy is String:
+				territory_notice.rpc_id(id,"REINFORCEMENT ORDERED" if game.request_respawn(who,deploy) else "DEPLOYMENT UNAVAILABLE")
+			return
+		if kind in ["merc","vote","cash_drop"]:return
 	if kind == "merc":
 		_vote_merc(id, who.team)
 		return
@@ -276,7 +308,7 @@ func _apply_event(id: int, kind: String, data: Dictionary) -> void:
 		return
 	if who.health <= 0 or game.over > 0.0:
 		return
-	if kind == "buy" and game.time < 0.0:
+	if kind == "buy" and (game.can_buy_actor(who) if game.is_territory() else game.time < 0.0):
 		var item: String = data.get("item","")
 		var w: Node = game.player._weapon
 		if not game.shop_item_allowed(item) or not (item in w.GUNS or item in w.NADES or item in ["Armour", "Armour + Helmet"]):
@@ -319,6 +351,7 @@ func _apply_event(id: int, kind: String, data: Dictionary) -> void:
 		var v: Vector3 = data.get("velocity", Vector3.ZERO)
 		if nade in who.record.nades and v.is_finite() and v.length() <= 30.0:
 			who.record.nades.erase(nade)
+			if game.is_territory():game.cancel_spawn_protection(who)
 			var g := Grenade.new()
 			g.kind = nade
 			g.game = game
@@ -367,6 +400,7 @@ func _server_shot(id: int, who: Node3D, data: Dictionary) -> void:
 	if game.time - st.last < 60.0 / w.GUNS[gun].rpm - 0.02:
 		return
 	st.last = game.time
+	if game.is_territory():game.cancel_spawn_protection(who)
 	if gun != "Knife":
 		st.ammo[gun] -= 1
 	var eye := who.global_position + Vector3.UP * (0.876 if who.crouched_pose else 1.2192)
@@ -482,6 +516,9 @@ func _send_state(id: int) -> void:
 		"merc_used":_pair(game.merc_used,team),"hire":hire,"can_hire":game.can_hire(team),
 		"won":game.won if team==0 else not game.won,"draw":game.draw_round,"summary":game.summary,"settlement":game.payout_by_actor.get(own.record.name,"") if game.over>0 else "",
 		"finished":game.match_finished,"winner":-1 if game.match_winner<0 else 0 if game.match_winner==team else 1,"ammo":st.ammo,"spare":st.spare}
+	if game.is_territory():
+		state.territory = game.territory_snapshot(team,own)
+		state.settlement = game.settlement
 	var packet := var_to_bytes(state).compress(FileAccess.COMPRESSION_DEFLATE)
 	snapshot.rpc_id(id,packet)
 
@@ -498,10 +535,11 @@ func snapshot(packet: PackedByteArray) -> void:
 		client_round = state.round
 		_clear_view()
 	game.rounds = state.round
+	if changed and game.is_territory():game.merc_hired.clear()
 	game.time = state.time
 	game.over = state.over
 	game.score = state.score
-	if not changed and state.time >= 0.0 and state.over <= 0.0:
+	if not game.is_territory() and not changed and state.time >= 0.0 and state.over <= 0.0:
 		if state.banked[0] > game.banked[0]:
 			game._announce("CREW BANKED $%d" % (state.banked[0] - game.banked[0]), "bank")
 		if state.done[0] and not game.done[0]:
@@ -525,6 +563,10 @@ func snapshot(packet: PackedByteArray) -> void:
 	game.settlement = state.settlement
 	game.match_finished = state.finished
 	game.match_winner = state.winner
+	var geometry_changed := false
+	if game.is_territory() and state.has("territory"):
+		geometry_changed = game.sync_territory(state.territory)
+		if changed:game._select_owned()
 	var local_info: Dictionary = {}
 	for info in state.actors:
 		if info.key == own_key:
@@ -572,7 +614,7 @@ func snapshot(packet: PackedByteArray) -> void:
 		game.stats[info.name] = info.stats
 		game.deposited_by[info.name] = info.deposited
 	if not local_info.is_empty():
-		_sync_local(local_info, state, changed)
+		_sync_local(local_info, state, changed, geometry_changed)
 	_sync_bags(state.bags)
 	_sync_drops(state.drops)
 	game._scout()
@@ -583,7 +625,7 @@ func snapshot(packet: PackedByteArray) -> void:
 		print("NETWORK SNAPSHOT round ",state.round," actors ",state.actors.size()," own ",own_key)
 	_status.text = "CONNECTED • %d/10 SLOTS • F12: MENU" % state.actors.size()
 
-func _sync_local(info: Dictionary, state: Dictionary, changed: bool) -> void:
+func _sync_local(info: Dictionary, state: Dictionary, changed: bool, geometry_changed := false) -> void:
 	var p: Node = game.player
 	var w: Node = p._weapon
 	var respawn: bool = info.health > 0 and (not p.alive or changed or not state_received)
@@ -594,6 +636,7 @@ func _sync_local(info: Dictionary, state: Dictionary, changed: bool) -> void:
 	game.deposited_by["You"] = info.deposited
 	if info.merc:
 		game.merc_hired["You"] = true
+	elif game.is_territory():game.merc_hired.erase("You")
 	if respawn:
 		p.revive()
 		w.restock(true)
@@ -604,7 +647,7 @@ func _sync_local(info: Dictionary, state: Dictionary, changed: bool) -> void:
 		p.collision_layer = 0
 		w.put_away()
 		game.watch_next()
-	elif p.alive and (p.global_position.distance_to(info.pos)>2.2 or state.time<0.0):
+	elif p.alive and (p.global_position.distance_to(info.pos)>2.2 or state.time<0.0 or geometry_changed):
 		p.spawn_at(info.pos,p._yaw)
 	p.health = info.health
 	if hp_before > p.health and p.alive:
@@ -775,3 +818,7 @@ func visual_grenade(key: String, kind: String, at: Vector3, velocity: Vector3) -
 	g.position = at
 	g.velocity = velocity
 	game.arena.add_child(g)
+
+@rpc("authority","call_remote","reliable")
+func territory_notice(message: String) -> void:
+	if is_client and game.is_territory():game._announce(message)

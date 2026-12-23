@@ -31,6 +31,9 @@ func run() -> void:
 		b.set_physics_process(false)
 	check(game.arena.map_name == "Exchange", "default Exchange map")
 	var nav: RID = game.arena.get_world_3d().navigation_map
+	for i in 100:
+		if NavigationServer3D.map_get_iteration_id(nav)>0 and NavigationServer3D.map_get_path(nav,game.side(game.HOME,0),game.home(0),true).size()>1:break
+		await physics_frame
 	for team in 2:
 		for at in game.arena.machines.keys()+[game.home(team),game.extraction(team)]:
 			var path := NavigationServer3D.map_get_path(nav,game.side(game.HOME,team),at,true)

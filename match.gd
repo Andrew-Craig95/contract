@@ -289,6 +289,9 @@ func _make_hud() -> Control:
 func is_economic() -> bool:
 	return false
 
+func is_territory() -> bool:
+	return false
+
 func round_limit() -> float:
 	return LIMIT
 

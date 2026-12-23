@@ -1,98 +1,97 @@
-# CONTRACT — Foundry / operation experiment v23
+# CONTRACT — Frontier / territory experiment v24
 
-A 5v5 tactical shooter about **economic warfare**. Fight for contested assets, protect your carriers, deny enemy banking and decide how much of your future buying power to risk now.
-
-This experimental Godot 4.8 branch builds on **movement-hitbox-v22**. v23 tries an original enclosed industrial map, guaranteed round payouts, different cash source types, rotating optional contracts, and utility fixes. The previous core design and maps remain available for comparison. See [v23 experiment and playtest questions](docs/OPERATION_V23.md). See [movement and hit geometry](docs/MOVEMENT_AND_HITBOXES.md) and [historical v21 art direction](docs/ART_DIRECTION.md). No paid assets.
+A 5v5 round-based tactical shooter where teams build the battlefield, capture buildings, and control the economy. **Players reset between rounds; infrastructure and land ownership persist.** This is a distinct experiment from v23's cash-collection mode. No real-money economy, no paid assets.
 
 ## Quick start (Windows)
 
 Everyone needs the same branch and Godot 4.8.
 
 ```powershell
-git clone -b operation-v23 https://github.com/Andrew-Craig95/contract.git contract-v23
-cd contract-v23
+git clone -b territory-v24 https://github.com/Andrew-Craig95/contract.git contract-v24
+cd contract-v24
 ```
 
-Open Godot's Project Manager, import `contract-v23/project.godot`, allow the assets to import, and press **F5**. Read the opening briefing and choose **Practice Offline**, **Host Game**, or **Join Host**. F12 returns to the briefing. Headphones recommended.
+Import `contract-v24/project.godot` into Godot, allow the assets to import, and press **F5 in the editor**. Choose Practice Offline, Host Game, or Join Host. F12 in the game returns to the briefing.
 
 ### Private matches with friends
 
-1. One person clicks **Host Game**, using UDP port 7000 by default. The host also occupies a player slot.
-2. Everyone else enters the host's reachable IP address and the same port, then clicks **Join Host**. On a LAN use the host's LAN IP, not 127.0.0.1. For internet friends use a private virtual LAN/VPN or an appropriately configured UDP forward on the host's router/firewall. Public IP access is not automatic; carrier-grade NAT may prevent forwarding. There is no account service or relay.
-3. Seats are assigned alternating sides to balance team counts; one host plus nine clients gives a 5v5. Empty seats are bots. Join during preparation where possible; joining a live round inherits that seat's current state. Disconnecting returns a seat to AI.
-4. Ten players is the intended session. Starting with 2–4 to check connection and shop/loot is recommended. Use voice chat separately; team text/voice and a lobby/team selection screen are not implemented.
-5. Hosts should share only with trusted friends. Do not use this experimental network mode for ranked or public servers.
+- One person hosts with UDP port 7000 by default. Others enter that computer's reachable IP address and port. Use a private LAN/VPN, or appropriate UDP forwarding/firewall configuration; public connections aren't automatically relayed.
+- Slots alternate teams; host plus nine clients is 5v5. Empty slots use bots. Host presses **T** once friends are connected, starting the 25-second planning clock. Join before the host starts when possible. The host can press T after the match to reset the landscape for a rematch.
+- Use voice chat separately. The prototype has no accounts, ranked matchmaking, public relay, party/team selector, or true dedicated server. Use trusted players only.
 
-CLI alternatives (after importing the project):
+CLI alternatives:
 
 ```bash
 godot --path . -- --host=7000
 godot --path . -- --join=192.168.1.10:7000
-godot --path . -- --map=Exchange
+godot --path . -- --map=Foundry
 godot --path . -- --legacy
 ```
 
-The last launch is v14's legacy mode. Lanes and Houses remain offline comparisons. Foundry is mandatory online. A headless host is useful for protocol testing but still occupies the tenth player slot; standalone dedicated hosting is not implemented.
+Frontier is the default. Foundry and Exchange remain available offline. For the old v23 network mode both peers must also specify `--economic`.
 
-## Round briefing
+## Play the round
 
-- **Plan:** $800 starting purse. Select an optional hidden team bonus (F1–F3) and buy kit during the 15-second preparation. Human crew votes determine the contract in online matches; every crew receives the same choices.
-- **Secure:** $3,000 opening cash across three regions: three quick cases and two slower terminals on Foundry; at 40 seconds two $1,500 bullion caches activate. Hold E to collect in chunks, then carry to the marked deposit court. Gold is twice as heavy per dollar. More equipment means less carrying capacity.
-- **Win:** eliminate the entire opposing crew, bank at least $4,500, or lead in banked cash after 120 seconds. On a wipe the winner recovers found carried/dropped assets, not untouched cash. A timed tie is a draw. First to seven round wins.
-- **Deny:** hold an enemy deposit court uncontested for three seconds to lock it. Retake it in the same way, or bank at the backup transfer while locked for a $300 equipment fee per carrier transaction.
-- **Recover:** when a round is still close and your team has 1–2 surviving players, hire one fallen teammate for $5,000 split across crew equipment purses. M proposes/consents; all connected humans on that crew must agree. After six seconds the merc returns with an SMG, armour and smoke. One hire per team/round, one return per player/match, no keeping or selling the kit. A wipe is final.
-- **Reinvest:** secured cash pays 35% to each crew member alongside $2,100 for a win, $1,100 for a loss, or $1,400 for a draw, earned contract bonus and (only for low-funded trailing crews) capped investor support. These credits never count as map cash.
+1. **Plan (25s):** blue/red each start with two owned empty plots, five neutral plots in between, $6,000 shared treasury and $1,600 personal equipment credit per player. Select any owned empty plot with arrow keys; order a building using F1–F4. Orders cost shared money immediately and can be cancelled using Backspace. Builds materialize at deployment; new enemy orders aren't shown until then. F5 spends $2,500 of treasury on $500 per operator instead of infrastructure. B buys equipment from personal credit.
+2. **Fight (120s):** stand inside an empty plot or the marked 4.4 m square **inside a building** to capture it. Empty plots take 4s, buildings 7s, forts 10s. Two or more operators speed progress by 25%. Both crews in the zone contest it; abandoned progress decays. Ownership transfers as soon as capture completes, but the entrance layout remains unchanged until next planning.
+3. **Win:** most *secure* plots when time expires wins the round. Contested or actively challenged plots do not count. If their resolution could change or tie the result, up to 30s overtime. A complete wipe permits 12s to consolidate by capturing ground; no automatic transfer. Ties award neither crew a win. First to seven, or most wins after 15 rounds.
+4. **Settle (5s):** each team gets $1,600 base treasury income, $350 per secure plot and $1,200 per secure bank. A trailing crew with fewer plots and low treasury may receive up to $1,200 from its investor. Every player receives $1,400 equipment credit ($300 extra for the winner). Survivors retain normal kit; eliminated players reset. Shared treasury caps at $24,000.
+5. **Reinvest:** every plot's ownership persists, even if contested at the buzzer (no payout or point for the unresolved plot); unfinished captures reset. Captured facilities reconfigure their owner-facing shortcuts before the next fight. No rebuilding, ordinary respawn, or cash collection mid-round.
 
-| Controls | Action |
+## Infrastructure
+
+| Order | Building | Cost | Advantage |
+| --- | --- | ---: | --- |
+| F1 | Bank | $2,500 | $1,200 additional settlement income. |
+| F2 | Fortification | $1,600 | Interior cover and slower capture. |
+| F3 | Barracks | $2,800 | N reserves a $400 forward opening at an eligible secure barracks during a later planning phase (max two operators per building). |
+| F4 | Intel tower | $2,000 | Local radar pulse (17m, 2s every 10s). |
+
+Each includes a roof, real interior walls and cover, two offset access paths on each facing side, and a centrally aligned owner-facing shortcut. Attackers must enter and clear the control room. The building footprint and general layout stay in place on capture; the owner shortcut and opposite defensive panel change sides between rounds.
+
+### Mercenaries
+
+No ordinary respawns. When both teams have survivors, your crew has no more living players than the opponent and is at most two players behind, a fallen operator can press **M** to commit $2,400 treasury for one fixed-kit merc. Deploys at HQ after five seconds with SMG, armour and smoke. One per crew per round; each operator can return once per match. Leased kit cannot be kept or traded. Cancelled deployments are refunded. Coordinate with teammates before spending shared money.
+
+## Controls
+
+| Keys | Action |
 | --- | --- |
-| WASD, mouse | Move and aim |
-| Space / jump wheel; Shift; Ctrl | Jump/bhop, walk, crouch |
-| V; H (offline only) | Movement telemetry; practice auto-hop |
-| B; F1–F3; T | Buy; choose contract; host/practice shorten prep |
-| Hold E; X; G | Take cash / tap near weapon; drop cargo; drop current gun |
-| 1–3; 4–8; R | Weapons; utility (4 cycles; 5 HE, 6 flash, 7 smoke, 8 fire); reload |
-| Hold and release LMB / RMB / both | Long / short / medium grenade throw |
-| M | Propose/consent to sixth man |
-| Z / middle mouse | Ping (local practice/host only in this build) |
-| Tab; Esc; F12 | Scoreboard; settings; briefing/menu |
+| WASD, mouse | Move, aim |
+| Space / wheel, Shift, Ctrl | Jump/bhop, walk, crouch |
+| V / H | Speed telemetry / offline practice auto-hop |
+| Arrows, F1–F4, Backspace | Select plot, order, cancel |
+| F5, B | Team equipment grant, equipment shop |
+| N / M | Barracks opening / eliminated merc |
+| 1–3, 4–8, R | Guns, utility, reload |
+| Hold/release LMB / RMB / both | Long / short / medium grenade toss |
+| E, G | Pick up weapon, drop weapon |
+| Z, Tab, Esc, F12 | Ping, scoreboard, settings, briefing |
 
-There is no sprint or stamina bar. Tactical movement and legitimate intelligence matter. No drill, jammer, abilities or player-funded real-money gambling.
+## What to test
 
-## Playtest agenda
+Play multiple rounds, not just the first. Try choosing one bank and a fort versus a bank and an equipment grant. Defend an income building with two or three players, rotate when the other crew attacks a different plot, and retake a building you lost. Verify whether the ownership shortcut makes a meaningful difference, whether late-round contests feel exciting, and whether losing a round with a profitable position lets you recover.
 
-For v23, compare with v22 on identical sensitivity and video settings: readability of each district, enemy silhouettes at range, footstep/gunfire directional clarity, muzzle visibility, frame rate and control feel. Art previews are historical v21 geometry renders, not in-game screenshots. Try consecutive forward jumps, then release W and use timed A/D + mouse turns; use V to inspect speed.
+Send feedback on which choices felt worthwhile, how often players fought inside rather than from range, ease of understanding planning, control-room angles and utility, time to first contact, economy snowball, gunplay/movement, and how often mercs were useful.
 
-Play two short warm-up rounds to learn banking, then play a full match. Try one inexpensive split, one rifle-heavy round with a carrier escort, and one bank denial or fallback transfer. Record match size, ping/connection, first contact, live round duration, cash secured by each team, merc decisions, and **why** you chose to fight or disengage. Prioritise feedback about movement, aim, recoil, hit readability, positional audio, routes/angles and whether a light buy felt genuinely viable. Send bugs with exact round and reproduction steps, rather than assuming bot outcomes tell us competitive balance.
-
-## Regression tests
-
-After asset import:
+## Automated checks
 
 ```bash
-godot --headless --path . --script tests/test_economic_rules.gd
-godot --headless --path . --script tests/test_economic_integration.gd -- --map=Exchange
-godot --headless --path . --script tests/test_exchange.gd -- --map=Exchange
-godot --headless --path . --script tests/test_visual_art.gd -- --map=Exchange
-godot --headless --path . --script tests/test_hit_geometry.gd -- --map=Exchange
-godot --headless --path . --fixed-fps 128 --script tests/test_movement.gd
+godot --headless --path . --script tests/test_territory.gd -- --map=Frontier
+godot --headless --path . --fixed-fps 32 --script tests/test_territory_sim.gd -- --map=Frontier
 godot --headless --path . --script tests/test_briefing.gd -- --briefing-test
-godot --headless --path . --script tests/test_operation.gd
-godot --headless --path . --fixed-fps 128 --script tests/test_economic_rounds.gd
-godot --headless --path . --quit-after 250 -- --legacy
+# two terminals, host first:
+godot --headless --path . --script tests/test_territory_network.gd -- --host=7124
+godot --headless --path . --script tests/test_territory_network.gd -- --join=127.0.0.1:7124
 ```
 
-Two separate terminals (start host first) exercise the actual ENet transport in a controlled test:
+Previous economic regressions use explicit `--map=Exchange` (or `--map=Foundry` for `test_operation.gd`); previous network regressions require `--economic` on both processes.
 
-```bash
-godot --headless --path . --script tests/test_network_peer.gd -- --host=7106
-godot --headless --path . --script tests/test_network_peer.gd -- --join=127.0.0.1:7106
-```
+## Limits
 
-## Limits and next steps
+- Modular indoor blockout with textured, exact rendered/solid geometry. No freeform construction, demolition, paid assets, new character models or fully authored final architecture. Building types have common outer modules with different interior cover and functions. Terrain and lighting need human review; the engine tests here are headless.
+- Team orders/grants and mercs debit the treasury immediately; no voting or spending permissions yet. Enemy treasury total is public, so opponents may infer expenditures.
+- Private ENet prototype: host owns state, money and damage; clients predict movement and send poses. Not ranked-grade netcode: no lag compensation/anti-cheat, no reliable match persistence or reconnect identity; snapshots contain positions needed for rendering. Player-created pings are not shared across peers. Ten concurrent humans and Internet latency have not been tested.
+- The v22 movement, hit rigs and v23 gun/sound/utility systems are reused. Current movement feel, audiovisual polish and competitive balance need real playtesting.
 
-- Network transport is an initial private-playtest implementation, with host-authoritative purchases, cash, damage and match state, but client-predicted movement, no lag compensation/anti-cheat, no reconnect identity/persistence, no game relay or matchmaking. The server's snapshots contain hidden-world data for rendering; not secure against modified clients. Online shop uses a standard pistol, armour, rifles/SMG/LMG/sniper and utility (Deagle and helmet upgrades are offline-only for now). Projectile visuals, reloads, pings and animation parity are not production-ready. Movement now has a speed envelope and capsule sweep on the host, but still lacks server-replayed inputs and lag compensation; exact local geometry does not eliminate latency/animation timing differences across peers.
-- Exchange retains v18 obstacle placement, route structure and objective positions. Solid cover collision now derives from rendered triangles (including bevels, cladding, signs, canopy and terminal parts), rather than the old boxes. Paint and inaccessible skyline are non-solid; map navigation remains tested. The existing CC0 character rig is reused with new modular tactical equipment, first-person material detail, directional remote movement and smoother reload finger poses. The underlying low-poly body and gun meshes are not replaced. Gunshots retain v18 remasters; objective confirmation tones are original. Actual frame rate, final graphic quality and sound mix must be reviewed on players' PCs.
-- v23 uses a separate project settings directory. On first launch it attempts to read your v22, v21 or v18 sensitivity, FOV, audio and other settings without changing the old files; verify settings before comparing movement. All players must use the same branch.
-- Automated checks cannot establish feel or human competitive balance. No external 10-person playtest has been performed here.
-
-See [DESIGN.md](DESIGN.md), [CREDITS.md](CREDITS.md) and historical [v15 design](docs/V15_DESIGN.md).
+See [DESIGN.md](DESIGN.md), [CREDITS.md](CREDITS.md), and the earlier [v23 design](docs/OPERATION_V23.md).

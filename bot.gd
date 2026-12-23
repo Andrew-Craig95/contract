@@ -103,6 +103,7 @@ func toss(kind: String, at: Vector3) -> bool:
 				break
 			last = p
 		if clear:
+			if game.is_territory():game.cancel_spawn_protection(self)
 			var g := Grenade.new()
 			g.kind = kind
 			g.thrower = self
@@ -158,7 +159,7 @@ func slow(share: float) -> void:
 	_slowed = maxf(_slowed, share)
 
 func damage(amount: int, zone: String, by: Node3D = null) -> void:
-	if health <= 0:
+	if health <= 0 or (game.is_territory() and game.spawn_protected(self)):
 		return
 	_alert = 2.0
 	if _target:  # being hit throws their aim off, so landing the first shot pays
@@ -341,6 +342,7 @@ func to_target() -> float:
 	return global_position.distance_to(_target.global_position)
 
 func _fire(moving: bool) -> void:
+	if game.is_territory():game.cancel_spawn_protection(self)
 	var weapon: Node = game.player._weapon
 	var start := global_transform * (_gun.position + Basis(Vector3.RIGHT, -_pitch) * Vector3(0, 0.05, 0.6))
 	# A real bullet: it goes where the gun points, and cover stops it

@@ -466,7 +466,7 @@ func hit(base: float, zone: String, pen: float, by: Node3D = null) -> void:
 	damage(int(dmg * (pen if covered else 1.0)), zone, by)
 
 func damage(amount: int, _zone: String, by: Node3D = null) -> void:
-	if not alive:
+	if not alive or (game.is_territory() and game.spawn_protected(self)):
 		return
 	health -= amount
 	if immortal:

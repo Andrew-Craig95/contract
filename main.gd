@@ -27,12 +27,15 @@ const NetConfig := preload("res://net_config.gd")
 const NetSession := preload("res://network_session.gd")
 
 const Lanes := preload("res://lanes.gd")
+const Frontier := preload("res://frontier.gd")
+const TerritoryMatch := preload("res://territory_match.gd")
 const Foundry := preload("res://foundry.gd")
 const Exchange := preload("res://exchange.gd")
 var exchange: RefCounted = null
 
-var map_name := "Foundry"  # or "Houses", the first map
+var map_name := "Frontier"  # or "Houses", the first map
 var lanes: RefCounted = null
+var nav_region: NavigationRegion3D
 var boxes: Array = []  # [centre, size] of every obstacle, for the minimap
 var machines := {}     # where you stand to use it -> the cash machine
 var _materials := {}
@@ -64,8 +67,8 @@ func _ready() -> void:
 	_dress.arena = self
 	add_child(_dress)
 	_add_light()
-	if map_name in ["Exchange", "Foundry"]:
-		exchange = Foundry.new() if map_name == "Foundry" else Exchange.new()
+	if map_name in ["Exchange", "Foundry", "Frontier"]:
+		exchange = Frontier.new() if map_name == "Frontier" else Foundry.new() if map_name == "Foundry" else Exchange.new()
 		exchange.a = self
 		_materials.floor.albedo_color = Color(0.83,0.87,0.89)
 		_materials.floor.normal_scale = 0.25
@@ -110,7 +113,7 @@ func _ready() -> void:
 	_bake_navigation()
 
 	var player := Player.new()
-	var game: Node = Match.new() if "--legacy" in OS.get_cmdline_user_args() else EconomicMatch.new()
+	var game: Node = Match.new() if "--legacy" in OS.get_cmdline_user_args() else TerritoryMatch.new() if map_name == "Frontier" else EconomicMatch.new()
 	game.player = player
 	game.arena = self
 	player.game = game
@@ -130,18 +133,18 @@ func _ready() -> void:
 ## Set in the menu. Tests can ask for one with -- --map=Houses
 func _chosen_map() -> String:
 	if NetConfig.mode != "practice" and not "--legacy" in OS.get_cmdline_user_args():
-		return "Foundry"
+		return "Foundry" if "--economic" in OS.get_cmdline_user_args() else "Frontier"
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--map="):
 			var selected := arg.trim_prefix("--map=")
-			return selected if selected in ["Foundry", "Exchange", "Lanes", "Houses"] and not ("--legacy" in OS.get_cmdline_user_args() and selected in ["Foundry", "Exchange"]) else "Lanes"
+			return selected if selected in ["Frontier", "Foundry", "Exchange", "Lanes", "Houses"] and not ("--legacy" in OS.get_cmdline_user_args() and selected in ["Frontier", "Foundry", "Exchange"]) else "Lanes"
 	if "--legacy" in OS.get_cmdline_user_args():
 		return "Lanes"
 	var file := ConfigFile.new()
 	if file.load("user://settings.cfg") == OK:
-		var selected: String = file.get_value("settings", "map_v23", "Foundry")
-		return selected if selected in ["Foundry", "Exchange", "Lanes", "Houses"] else "Foundry"
-	return "Foundry"
+		var selected: String = file.get_value("settings", "map_v24", "Frontier")
+		return selected if selected in ["Frontier", "Foundry", "Exchange", "Lanes", "Houses"] else "Frontier"
+	return "Frontier"
 
 func drift_spots() -> Array:
 	return Lanes.DRIFT if lanes else Match.DRIFT_SPOTS
@@ -402,9 +405,12 @@ func _bake_navigation() -> void:
 	var source := NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(nav, source, self)
 	NavigationServer3D.bake_from_source_geometry_data(nav, source)
-	var region := NavigationRegion3D.new()
-	region.navigation_mesh = nav
-	add_child(region)
+	if not is_instance_valid(nav_region):
+		nav_region = NavigationRegion3D.new()
+		nav_region.navigation_mesh = nav
+		add_child(nav_region)
+	else:
+		nav_region.navigation_mesh = nav
 
 func _add_light() -> void:
 	var sun := DirectionalLight3D.new()

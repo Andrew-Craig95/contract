@@ -15,7 +15,7 @@ const OPTIONS := {
 	"scale": ["VIDEO", "3D resolution", 100.0, [50.0, 100.0, 5.0], "%"],
 	"msaa": ["VIDEO", "Edge smoothing", "4x", ["Off", "2x", "4x", "8x"], ""],
 	"shadows": ["VIDEO", "Shadows", "High", ["Low", "Medium", "High"], ""],
-	"map": ["GAME", "Map (starts over)", "Foundry", ["Foundry", "Exchange", "Lanes", "Houses"], ""],
+	"map": ["GAME", "Map (starts over)", "Frontier", ["Frontier", "Foundry", "Exchange", "Lanes", "Houses"], ""],
 	"bounce": ["VIDEO", "Bounced light", "On", ["Off", "On"], ""],
 	"bright": ["VIDEO", "Brightness", 100.0, [70.0, 150.0, 5.0], "%"],
 	"vsync": ["VIDEO", "V-sync", "Off", ["Off", "On"], ""],
@@ -54,13 +54,13 @@ func _ready() -> void:
 	# Preserve your own v21/v18 sensitivity/FOV/audio without modifying either branch.
 	if loaded != OK:
 		var previous_root := ProjectSettings.globalize_path("user://").trim_suffix("/").trim_suffix("\\").get_base_dir()
-		for name in ["Contract - Exchange v22","Contract - Exchange v21","Contract - Exchange v18"]:
+		for name in ["Contract - Foundry v23","Contract - Exchange v22","Contract - Exchange v21","Contract - Exchange v18"]:
 			loaded=file.load(previous_root.path_join(name).path_join("settings.cfg"))
 			if loaded==OK:
 				break
 	if loaded == OK:
 		for k in OPTIONS:
-			var got = file.get_value("settings", "map_v23" if k == "map" else k, values[k])
+			var got = file.get_value("settings", "map_v24" if k == "map" else k, values[k])
 			var allowed: Array = OPTIONS[k][3]
 			if allowed[0] is String:
 				values[k] = got if got in allowed else values[k]
@@ -92,7 +92,7 @@ func put(k: String, v: Variant) -> void:
 	_apply(k)
 	var file := ConfigFile.new()
 	for name in values:
-		file.set_value("settings", "map_v23" if name == "map" else name, values[name])
+		file.set_value("settings", "map_v24" if name == "map" else name, values[name])
 	file.save(FILE)
 	if k == "map" and v != player.game.arena.map_name:   # built at the start, so start again
 		get_tree().reload_current_scene.call_deferred()
@@ -220,7 +220,11 @@ func _build() -> void:
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 18)
 	grid.add_theme_constant_override("v_separation", 12)
-	for pair in KEYS:
+	var keys:Array=KEYS.duplicate()
+	if player.game.is_territory():
+		keys=keys.filter(func(pair):return pair[0] not in ["E","1 2 3 4","5 6 7 8 9","T","F10"])
+		keys.append_array([["E","Pick up weapon"],["1–4","Weapons / utility"],["5–8","HE, flash, smoke, fire"],["ARROWS","Select construction plot"],["F1–F4","Order building"],["BACKSPACE","Cancel building order"],["F5","Crew equipment fund"],["N","Reserve barracks spawn"],["M","Hire merc while eliminated"],["T","Start lobby / rematch"],["F12","Return to briefing"]])
+	for pair in keys:
 		var name := _label(pair[0], 19, FONT)
 		name.modulate = BLUE
 		name.custom_minimum_size.x = 130
