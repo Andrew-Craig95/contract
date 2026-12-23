@@ -125,7 +125,7 @@ void vertex() { rest = VERTEX; along = COLOR.r * 2.0; }
 float grain(vec3 p) { return fract(sin(dot(floor(p), vec3(12.99, 78.23, 37.72))) * 43758.5); }
 void fragment() {
 	float weave = 0.5 + 0.25 * sin(rest.x * 95.0 + rest.z * 60.0) + 0.25 * sin(rest.y * 95.0 - rest.z * 60.0);
-	vec3 sleeve = mix(vec3(0.045, 0.055, 0.034), vec3(0.075, 0.086, 0.055), weave);
+	vec3 sleeve = mix(vec3(0.044, 0.053, 0.062), vec3(0.073, 0.085, 0.101), weave);
 	sleeve *= 0.85 + 0.3 * smoothstep(0.35, 0.65, sin(rest.x * 3.1 + 1.0) * sin(rest.y * 2.7) * sin(rest.z * 3.7) + 0.5);
 	vec3 glove = vec3(0.03, 0.031, 0.034) * (0.85 + 0.3 * grain(rest * 26.0));
 	float strap = step(0.93, along) * step(along, 1.0);

@@ -2,12 +2,22 @@ extends RefCounted
 ## Pure experimental rules. Dollars in the map are integers and never become sponsor funding.
 
 const MAP_CASH := 6000
-const RESERVE := 600
-const RESERVE_AT := 45.0
-const ROUND_TIME := 105.0
+const RESERVE := 3000
+const RESERVE_AT := 40.0
+const ROUND_TIME := 120.0
+const CLINCH := 4500
+const MERC_COST := 5000
+const MERC_SHARE_CAP := 1600
+const MERC_DELAY := 6.0
+const MERC_MIN_TIME := 18.0
+const MERC_TIME_LEFT := 25.0
+const MERC_CASH_GAP := 1500
+const CAPTURE_TIME := 3.0
+const EXTRACTION_FEE := 300
+const GOLD_WEIGHT := 2
 const WIPE_GRACE := 20.0
 const PICKUP_CHUNK := 200
-const PICKUP_SECONDS := 0.55
+const PICKUP_SECONDS := 0.30
 const OPERATING_PAY := 800
 const EQUIPMENT_SHARE := 0.30
 const BACKER_CAP := 1200
@@ -52,11 +62,42 @@ static func contract_progress(contract: Dictionary, site_cash: Array, banked: in
 	return 0.0
 
 static func decisive_winner(scores: Array) -> int:
-	if scores[0] * 2 > MAP_CASH:
+	if scores[0] >= CLINCH:
 		return 0
-	if scores[1] * 2 > MAP_CASH:
+	if scores[1] >= CLINCH:
 		return 1
 	return -1
 
 static func leader(scores: Array) -> int:
 	return -1 if scores[0] == scores[1] else 0 if scores[0] > scores[1] else 1
+
+## The merc is a costly option in a live, genuinely close round. It never postpones a wipe.
+static func merc_close(own: int, enemy: int, scores: Array, elapsed: float) -> bool:
+	return own >= 1 and own <= 2 and enemy >= 1 and enemy <= 3 and absi(own - enemy) <= 1 and absi(scores[0] - scores[1]) <= MERC_CASH_GAP and elapsed >= MERC_MIN_TIME and elapsed <= ROUND_TIME - MERC_TIME_LEFT and decisive_winner(scores) < 0
+
+## Fair, bounded contributions from consenting members; fail atomically if the fee is unreachable.
+## The order is stable, and no purse can be overdrawn.
+static func merc_contributions(purses: Array) -> Array:
+	var paid: Array = []
+	var caps: Array = []
+	for purse in purses:
+		caps.append(clampi(purse, 0, MERC_SHARE_CAP))
+		paid.append(0)
+	if caps.reduce(func(a, b): return a + b, 0) < MERC_COST:
+		return []
+	var left := MERC_COST
+	while left > 0:
+		var open := 0
+		for i in paid.size():
+			if paid[i] < caps[i]:
+				open += 1
+		if open == 0:
+			return []
+		var portion := maxi(1, ceili(float(left) / open))
+		for i in paid.size():
+			var amount := mini(left, mini(portion, caps[i] - paid[i]))
+			paid[i] += amount
+			left -= amount
+			if left == 0:
+				break
+	return paid

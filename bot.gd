@@ -39,6 +39,8 @@ var _heard := Vector3.ZERO
 var _heard_time := 0.0   # seconds left of caring about the last noise
 var _gun: Node3D
 var _slowed := 0.0       # share of speed lost to being hit
+var remote_controlled := false
+var remote_moving := false
 var grabbing := false    # working on the cash at its feet
 const Grenade := preload("res://grenade.gd")
 
@@ -62,6 +64,8 @@ func equip() -> void:
 
 ## An enemy made a noise in range. Turn towards it, and check it out if there is nothing better to do.
 func hear(at: Vector3, distance: float, kind := "") -> void:
+	if remote_controlled:
+		return
 	if kind == "jam":   # somebody is at our drill, or wants us to think so. Peek now, or make them wait?
 		if _peek <= 0.0:
 			_peek = randf_range(0.25, 2.4)
@@ -182,6 +186,11 @@ func _physics_process(delta: float) -> void:
 	super(delta)
 	if health <= 0:
 		return
+	if remote_controlled:
+		blind = maxf(0.0, blind - delta)
+		_slowed = maxf(0.0, _slowed - delta * 0.9)
+		_play("Run" if remote_moving else "Idle_Gun", true)
+		return
 	if not game.is_economic() and game.time > game.LIMIT and team == 1:  # overtime reveal
 		_label.no_depth_test = true
 		_label.text = "ENEMY"
@@ -256,7 +265,7 @@ func _pose_arms() -> void:
 	# Both hands on the gun, held at the shoulder. Model space is before SIZE.
 	var aim := Basis(Vector3.RIGHT, -_pitch)
 	var grip := Vector3(-0.1, 1.33, 0.0) + aim * Vector3(0, 0, 0.36 if record.gun != "Pistol" else 0.46)
-	var fore := grip + aim * Vector3(0.03, 0.02, FORE[record.gun] / scale.x)
+	var fore := grip + aim * Vector3(0.03, 0.02, FORE.get(record.gun, 0.31) / scale.x)
 	_gun.transform = Transform3D(aim * Basis(Vector3.UP, PI), grip)
 	_reach("R", grip - aim * Vector3(0, 0.02, 0.09), Vector3(-0.6, -1, -0.2))
 	_reach("L", fore - aim * Vector3(-0.03, 0.05, 0.17), Vector3(0.6, -1, 0))
@@ -310,6 +319,8 @@ func _fire(moving: bool) -> void:
 	game.fx.tracer(start, end, Color(0.45, 0.7, 1) if team == 0 else Color(1, 0.45, 0.25), 0.02, 0.09)
 	game.fx.muzzle(self, _gun.position + Basis(Vector3.RIGHT, -_pitch) * Vector3(0, 0.05, 0.62), 0.35, false)
 	game.noise.make("shot", weapon.shot_stream(record.gun), self, start, 0.0, weapon.SHOTS[record.gun][1] * randf_range(0.97, 1.03))
+	if game.network and not game.network.is_client:
+		game.network.broadcast_shot(self, start, end, record.gun)
 	for hole in shot.passed:
 		game.fx.impact(hole[0], hole[1])
 	var gun: Dictionary = weapon.GUNS[record.gun]
@@ -341,12 +352,12 @@ func _strafe(delta: float) -> void:
 
 func _goal() -> Vector3:
 	if game.burdened(self) and (game.emptying(self) == null or (game.is_economic() and game.remaining_capacity(self) <= 0)):
-		return game.home(team)
+		return game.bank_destination(self) if game.is_economic() else game.home(team)
 	var job = game.jobs[team].get(self)
 	if job == null:
 		return position
 	# While setting up they hold their angle. Once the team has gone in, they chase noise
-	if job.bag == null and not game.holding(team) and _heard_time > 0.0 and position.distance_to(_heard) < 14.0:
+	if job.bag == null and not job.get("escort", false) and not game.holding(team) and _heard_time > 0.0 and position.distance_to(_heard) < 14.0:
 		return _heard
 	return job.pos
 

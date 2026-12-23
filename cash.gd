@@ -91,13 +91,13 @@ func _text(text: String, at: Vector3, face: int, size: int, tint: Color) -> Labe
 	return l
 
 ## The bag everything goes in: on a back, or on the floor where its carrier fell
-static func duffle() -> Node3D:
+static func duffle(gold := false) -> Node3D:
 	var root := Node3D.new()
 	root.add_to_group("cash")
 	var cloth := Looks.cloth(Color(0.12, 0.13, 0.16))
-	var strap := Looks.cloth(Color(0.6, 0.38, 0.08))
+	var strap := Looks.cloth(Color(0.88, 0.62, 0.17) if gold else Color(0.6, 0.38, 0.08))
 	var cash := StandardMaterial3D.new()
-	cash.albedo_color = Color(0.42, 0.68, 0.38)
+	cash.albedo_color = Color(0.95, 0.74, 0.16) if gold else Color(0.42, 0.68, 0.38)
 	cash.emission_enabled = true
 	cash.emission = Color(0.1, 0.25, 0.1)
 	var body := CapsuleMesh.new()

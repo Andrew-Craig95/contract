@@ -141,6 +141,7 @@ class Bag:
 	var kind := SAFE       # contract index, or SAFE
 	var team := 0          # whose safe cash it is
 	var amount := 0        # exact dollars in the economic ruleset
+	var cargo_type := "cash" # reserve bullion is heavier in the economic mode
 	var share := 1.0       # how much of a full machine this is
 	var rate := -1.0       # what melting had left of its price when it was taken. -1 = still melting
 	var holder: Node3D
@@ -226,6 +227,7 @@ var event_time := 0.0
 var level := 0
 var rounds := 0            # since the game started
 var noise: Node
+var network: Node
 var targets: Node3D
 var _waves_left: Array = []   # when drones come over
 var _fuse_in := 0.0
@@ -267,11 +269,11 @@ func _ready() -> void:
 	for s in [1, -1]:  # painted outline round each drop-off
 		var paint := Color(0.2, 0.42, 0.8) if s > 0 else Color(0.8, 0.22, 0.15)
 		for k in [-1, 1]:
-			_marker(HOME * s + Vector3(0, 0, 2.5 * k), paint, Vector3(7.14, 0.022, 0.14))
-			_marker(HOME * s + Vector3(3.5 * k, 0, 0), paint, Vector3(0.14, 0.022, 5))
+			_marker(home(0 if s > 0 else 1) + Vector3(0, 0, 2.5 * k), paint, Vector3(7.14, 0.022, 0.14))
+			_marker(home(0 if s > 0 else 1) + Vector3(3.5 * k, 0, 0), paint, Vector3(0.14, 0.022, 5))
 	_build_cams()
 	player.died.connect(func(by): actor_died(player, by))
-	if DisplayServer.get_name() != "headless":
+	if DisplayServer.get_name() != "headless" and not network:
 		_warm_up()
 	_new_round()
 
@@ -1810,6 +1812,8 @@ func headline() -> Array:
 
 ## Where a point is, in one word, for the map callout
 func place(pos: Vector3) -> String:
+	if arena.exchange:
+		return arena.exchange.place(pos)
 	if arena.lanes:
 		return arena.lanes.place(pos)
 	var z := absf(pos.z)

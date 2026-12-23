@@ -1,60 +1,88 @@
-# Contract v15 — Economic Warfare experiment
+# CONTRACT — Exchange / private playtest v18
 
-Godot 4.8. This branch is a separate experiment based on the original vision, not a replacement for the saved v14 baseline.
+A 5v5 tactical shooter about **economic warfare**. Fight for contested assets, protect your carriers, deny enemy banking and decide how much of your future buying power to risk now.
 
-## Play
+This is an experimental Godot 4.8 branch, based on v15, not a replacement for the original prototype.
 
-Import `project.godot` in Godot 4.8 and press F5. The experimental mode is the default. One human and nine bots fill the two teams. Headphones recommended.
+## Quick start (Windows)
 
-To compare the legacy v14 rules:
+Everyone needs the same branch and Godot 4.8.
+
+```powershell
+git clone -b playtest-v18 https://github.com/Andrew-Craig95/contract.git contract-v18
+cd contract-v18
+```
+
+Open Godot's Project Manager, import `contract-v18/project.godot`, allow the assets to import, and press **F5**. Read the opening briefing and choose **Practice Offline**, **Host Game**, or **Join Host**. F12 returns to the briefing. Headphones recommended.
+
+### Private matches with friends
+
+1. One person clicks **Host Game**, using UDP port 7000 by default. The host also occupies a player slot.
+2. Everyone else enters the host's reachable IP address and the same port, then clicks **Join Host**. On a LAN use the host's LAN IP, not 127.0.0.1. For internet friends use a private virtual LAN/VPN or an appropriately configured UDP forward on the host's router/firewall. Public IP access is not automatic; carrier-grade NAT may prevent forwarding. There is no account service or relay.
+3. Seats are assigned alternating sides to balance team counts; one host plus nine clients gives a 5v5. Empty seats are bots. Join during preparation where possible; joining a live round inherits that seat's current state. Disconnecting returns a seat to AI.
+4. Ten players is the intended session. Starting with 2–4 to check connection and shop/loot is recommended. Use voice chat separately; team text/voice and a lobby/team selection screen are not implemented.
+5. Hosts should share only with trusted friends. Do not use this experimental network mode for ranked or public servers.
+
+CLI alternatives (after importing the project):
 
 ```bash
+godot --path . -- --host=7000
+godot --path . -- --join=192.168.1.10:7000
+godot --path . -- --map=Exchange
 godot --path . -- --legacy
 ```
 
-Use `--map=Houses` after the separator to switch map, or choose it in settings.
+The last launch is v14's legacy mode. Lanes and Houses remain offline comparisons. Exchange is mandatory online. A headless host is useful for protocol testing but still occupies the tenth player slot; standalone dedicated hosting is not implemented.
 
-### Objective
+## Round briefing
 
-Bank more of the finite $6,000 shared cash pool than the opposition. Bank a strict majority to win immediately, or lead at the 105-second time limit. Eliminating players creates opportunities; a wiped team's banked cash does not vanish. Both crews choose a private contract at the start; completing it offers an equipment-only reward and advance reserve intel. The backer tops up genuinely low purses only for a trailing team.
+- **Plan:** $800 starting purse. Select a hidden contract (F1–F3) and buy kit during the 15-second preparation. Human crew votes determine the contract in online matches; every crew receives the same choices.
+- **Secure:** $3,000 cash across three regions; at 40 seconds two $1,500 bullion caches activate. Hold E to collect in chunks, then carry to the marked deposit court. Gold is twice as heavy per dollar. More equipment means less carrying capacity.
+- **Win:** eliminate the entire opposing crew, bank at least $4,500, or lead in banked cash after 120 seconds. On a wipe the winner recovers found carried/dropped assets, not untouched cash. A timed tie is a draw. First to seven round wins.
+- **Deny:** hold an enemy deposit court uncontested for three seconds to lock it. Retake it in the same way, or bank at the backup transfer while locked for a $300 equipment fee per carrier transaction.
+- **Recover:** when a round is still close and your team has 1–2 surviving players, hire one fallen teammate for $5,000 split across crew equipment purses. M proposes/consents; all connected humans on that crew must agree. After six seconds the merc returns with an SMG, armour and smoke. One hire per team/round, one return per player/match, no keeping or selling the kit. A wipe is final.
+- **Reinvest:** secured cash pays 30% to each crew member alongside an $800 operating payment, earned contract bonus and (only for low-funded trailing crews) capped investor support. These credits never count as map cash.
 
-### Controls
-
-| Key | Action |
+| Controls | Action |
 | --- | --- |
-| F1–F3 | Select your team's secret contract (human selects for bots; no real team vote yet) |
-| B | Buy equipment during preparation |
-| T | Ready |
-| WASD, Space / wheel, Shift, Ctrl | Move, jump/bhop, walk, crouch |
-| E | Hold to collect cash; tap near dropped gun |
-| G | Drop held gun |
-| X | Drop all carried cash for a handoff |
-| 1–3, 4–8, R | Weapons, grenades, reload |
-| Middle mouse or Z | Ping |
-| Tab | Scoreboard, contracts and cash contribution |
-| Esc | Settings |
-| F3 during play | Speed/frame-rate debug |
-| F9 / F10 / F4 | Bot difficulty / invulnerability / test buying money |
+| WASD, mouse | Move and aim |
+| Space / jump wheel; Shift; Ctrl | Jump/bhop, walk, crouch |
+| B; F1–F3; T | Buy; choose contract; host/practice shorten prep |
+| Hold E; X; G | Take cash / tap near weapon; drop cargo; drop current gun |
+| 1–3; 4–8; R | Weapons; utility; reload |
+| M | Propose/consent to sixth man |
+| Z / middle mouse | Ping (local practice/host only in this build) |
+| Tab; Esc; F12 | Scoreboard; settings; briefing/menu |
 
-No drill, jammer or aim minigames in this experiment. Equipment and carried cash reduce mobility and cargo capacity. Light builds can run more cash. At settlement, banked cash, contract payouts and backer support appear separately.
+There is no sprint or stamina bar. Tactical movement and legitimate intelligence matter. No drill, jammer, abilities or player-funded real-money gambling.
+
+## Playtest agenda
+
+Play two short warm-up rounds to learn banking, then play a full match. Try one inexpensive split, one rifle-heavy round with a carrier escort, and one bank denial or fallback transfer. Record match size, ping/connection, first contact, live round duration, cash secured by each team, merc decisions, and **why** you chose to fight or disengage. Prioritise feedback about movement, aim, recoil, hit readability, positional audio, routes/angles and whether a light buy felt genuinely viable. Send bugs with exact round and reproduction steps, rather than assuming bot outcomes tell us competitive balance.
 
 ## Regression tests
 
-After import, from the project directory:
+After asset import:
 
 ```bash
 godot --headless --path . --script tests/test_economic_rules.gd
-godot --headless --path . --script tests/test_economic_integration.gd
-godot --headless --path . --fixed-fps 128 --script tests/test_economic_rounds.gd
+godot --headless --path . --script tests/test_economic_integration.gd -- --map=Exchange
+godot --headless --path . --script tests/test_exchange.gd
+godot --headless --path . --fixed-fps 128 --script tests/test_economic_rounds.gd -- --map=Exchange
 godot --headless --path . --quit-after 250 -- --legacy
 ```
 
-The first two tests check pure math and scene integration without human input. The third plays three bot-driven rounds with a passive human slot and checks cash conservation on every active frame. It is not a competitive balance test.
+Two separate terminals (start host first) exercise the actual ENet transport in a controlled test:
 
-## Design and development
+```bash
+godot --headless --path . --script tests/test_network_peer.gd -- --host=7106
+godot --headless --path . --script tests/test_network_peer.gd -- --join=127.0.0.1:7106
+```
 
-Read [DESIGN.md](DESIGN.md) before adding mechanics. The v14 [design](docs/V14_DESIGN.md) and [README](docs/V14_README.md) are archival comparisons. Asset licences remain in [CREDITS.md](CREDITS.md).
+## Limits and next steps
 
-Provisional values live in `economic_rules.gd`. `economic_match.gd` manages v15, and `match.gd` remains the legacy controller plus common helpers. Do not silently carry v14 balancing assumptions into v15.
+- Network transport is an initial private-playtest implementation, with host-authoritative purchases, cash, damage and match state, but client-predicted movement, no lag compensation/anti-cheat, no reconnect identity/persistence, no game relay or matchmaking. The server's snapshots contain hidden-world data for rendering; not secure against modified clients. Online shop uses a standard pistol, armour, rifles/SMG/LMG/sniper and utility (Deagle and helmet upgrades are offline-only for now). Projectile visuals, reloads, pings and animation parity are not production-ready.
+- Exchange is a new playable greybox with a coherent architectural material/signage pass. The existing CC0 character rig and animations are reused with original modular kit overlays and updated materials; not a replacement rig or finished-character art. Gunshots remastered from existing CC0 recordings; still needs actual audio/visual review on a player's PC.
+- Automated checks cannot establish feel or human competitive balance. No external 10-person playtest has been performed here.
 
-Limitations: offline bots only; no network multiplayer, true team voting, real match economy testing, paid redeploy or base capture yet. The experiment deliberately preserves v14 movement and combat tuning rather than claiming they are final.
+See [DESIGN.md](DESIGN.md), [CREDITS.md](CREDITS.md) and historical [v15 design](docs/V15_DESIGN.md).

@@ -39,7 +39,7 @@ func _race(mid: float) -> void:
 	draw_line(Vector2(mid, y - 4), Vector2(mid, y + 15), Color.WHITE, 1.5)
 	_text(Vector2(mid - 210, y + 12), "$%d" % game.banked[0], 22, BLUE, 1.0)
 	_text(Vector2(mid + 210, y + 12), "$%d" % game.banked[1], 22, RED)
-	_text(Vector2(mid, y + 29), "$%d TO CLINCH" % (total / 2 + 1), 16, DIM, 0.5)
+	_text(Vector2(mid, y + 29), "$%d TO CLINCH  •  WIPE WINS" % game.Rules.CLINCH, 16, DIM, 0.5)
 
 func _sites(mid: float) -> void:
 	if game.time < 0.0:
@@ -48,10 +48,17 @@ func _sites(mid: float) -> void:
 		var i: int = SITES[n]
 		var at := Vector2(mid + (n - 1) * 82, 128)
 		var entry: Dictionary = game.opening.filter(func(e): return e.site == i)[0]
-		_text(at, LETTERS[i], 22, Color.WHITE, 0.5)
+		_text(at, game.site_letter(i), 22, Color.WHITE, 0.5)
 		_text(at + Vector2(0, 19), "$%d" % entry.amount, 17, ORANGE, 0.5)
-	if game.known_reserve[0] and not game.reserve_open:
-		_text(Vector2(mid, 172), "RESERVE INTEL • %ds" % maxi(0, ceili(game.Rules.RESERVE_AT - game.time)), 18, GOOD, 0.5)
+	if not game.reserve_open:
+		_text(Vector2(mid, 172), "%s • %ds" % ["RESERVE LOCATIONS KNOWN" if game.known_reserve[0] else "SECOND RELEASE", maxi(0, ceili(game.Rules.RESERVE_AT - game.time))], 18, GOOD if game.known_reserve[0] else DIM, 0.5)
+	if game.bank_owner[0] != 0:
+		_text(Vector2(mid, 214), "DEPOSIT LOCKED • BACKUP $%d FEE" % game.Rules.EXTRACTION_FEE, 18, RED, 0.5)
+	var status: String = game.merc_status(0)
+	if game.can_hire(0) or not game.merc_pending[0].is_empty():
+		_text(Vector2(mid, 193), status, 19, GOOD, 0.5)
+	elif game.merc_used[0]:
+		_text(Vector2(mid, 193), "MERC USED THIS ROUND", 16, DIM, 0.5)
 
 func _job_icon(_team: int) -> String:
 	return "atm"
@@ -71,11 +78,11 @@ func _buy_phase() -> void:
 		_text(p + Vector2(12, 59), c.goal, 17, DIM)
 		_text(p + Vector2(12, 89), "+$%d" % c.reward, 26, GOOD)
 		_text(p + Vector2(80, 89), "NEXT BUY", 16, DIM)
-	_text(Vector2(mid, 258), "MARKET $%d   •   VAULT $%d   •   DEPOT $%d" % [game.opening[1].amount, game.opening[0].amount, game.opening[2].amount], 20, ORANGE, 0.5)
+	_text(Vector2(mid, 258), "%s $%d   •   %s $%d   •   %s $%d" % [game.site_name(1), game.opening[1].amount, game.site_name(0), game.opening[0].amount, game.site_name(2), game.opening[2].amount], 20, ORANGE, 0.5)
 	if not game.player._weapon_menu_open():
 		_text(Vector2(mid, 291), "B  EQUIPMENT       T  READY       TAB  SCOREBOARD", 20, Color.WHITE, 0.5)
 		_text(Vector2(mid, 319), "CARGO $%d MAX • G DROP GUN • X DROP CASH" % game.capacity(game.player), 18, GOOD, 0.5)
-		_text(Vector2(mid, 344), "Reserve: $600 later • contract completion provides advance location intel", 17, DIM, 0.5)
+		_text(Vector2(mid, 344), "Reserve: $%d at %ds • contract completion reveals exact locations" % [game.Rules.RESERVE, game.Rules.RESERVE_AT], 17, DIM, 0.5)
 		if game.previous_settlement != "":
 			_text(Vector2(mid, 370), game.previous_settlement, 17, GOOD, 0.5)
 	if game.event_time > 0.0:
@@ -93,7 +100,7 @@ func _contract_strip() -> void:
 	if game.player.alive:
 		var carried: int = game.carried_cash(game.player)
 		var capacity: int = game.capacity(game.player)
-		_text(Vector2(mid, y - 37), "CARGO  $%d / $%d" % [carried, capacity], 18, ORANGE if carried > 0 else DIM, 0.5)
+		_text(Vector2(mid, y - 37), "CARGO $%d • LOAD %d/%d" % [carried, game.cargo_load(game.player), capacity], 18, ORANGE if carried > 0 else DIM, 0.5)
 
 func _centre() -> void:
 	var mid := size / 2.0
@@ -113,12 +120,12 @@ func _centre() -> void:
 	elif not game.near_drop().is_empty():
 		_key(at + Vector2(-34, 0), "E")
 		_gun_icon(game.near_drop().gun, at + Vector2(-14, 0), 26, Color.WHITE)
-	elif game.carried_cash(p) >= game.capacity(p):
+	elif game.remaining_capacity(p) <= 0:
 		_text(at, "CARGO FULL • BANK IT", 19, ORANGE, 0.5)
 
 func _down() -> void:
 	var at := Vector2(size.x / 2.0, size.y * 0.66)
-	_text(at, "SPECTATING • CASH STILL DECIDES", 26, DIM, 0.5)
+	_text(at, "SPECTATING • " + game.merc_status(0), 25, GOOD if game.can_hire(0) else DIM, 0.5)
 	if game.watching:
 		_text(at + Vector2(0, 26), game.watching.record.name.to_upper() + " • CLICK TO SWITCH", 20, BLUE, 0.5)
 

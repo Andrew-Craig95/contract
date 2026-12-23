@@ -9,9 +9,9 @@ const REACH := {
 const THROUGH_WALLS := 0.65  # share of the reach left when a wall is in the way
 
 # How loud each thing is to you when you make it yourself, in dB. Shots lead, footsteps sit well under.
-const OWN := {"shot": -3.0, "step": -16.0, "jump": -16.0, "land": -13.0, "reload": -11.0, "scope": -14.0, "pin": -14.0, "loot": -5.0, "beep": -20.0, "cash": -10.0, "jam": -4.0}
+const OWN := {"shot": -5.0, "step": -16.0, "jump": -16.0, "land": -13.0, "reload": -11.0, "scope": -14.0, "pin": -14.0, "loot": -5.0, "beep": -20.0, "cash": -10.0, "jam": -4.0}
 # And when somebody else does. Steps stay clear, because hearing them is the game.
-const OTHERS := {"shot": -10.0, "loot": 5.0, "jam": 9.0, "step": 6.0, "land": 3.0, "jump": 5.0}
+const OTHERS := {"shot": -8.0, "loot": 5.0, "jam": 9.0, "step": 3.0, "land": 3.0, "jump": 5.0}
 
 var game: Node
 static var _bass := _shelf()
@@ -30,11 +30,11 @@ func _ready() -> void:
 	var guns := AudioServer.get_bus_index("Guns")
 	if AudioServer.get_bus_effect_count(guns) == 1:
 		var room := AudioEffectReverb.new()
-		room.room_size = 0.65
+		room.room_size = 0.40
 		room.damping = 0.6
-		room.predelay_msec = 25.0
+		room.predelay_msec = 14.0
 		room.hipass = 0.5
-		room.wet = 0.16
+		room.wet = 0.08
 		AudioServer.add_bus_effect(guns, room)
 	if AudioServer.get_bus_effect_count(0) == 0:
 		var rumble := AudioEffectHighPassFilter.new()
@@ -63,6 +63,8 @@ func _bus(title: String, cutoff: float, bottom := 0.0) -> void:
 
 func make(kind: String, stream: AudioStream, by: Node3D, at: Vector3, volume := 0.0, pitch := 1.0) -> void:
 	var reach: float = REACH[kind]
+	if game.network and not game.network.is_client and kind in ["step","loot","reload","jump","land","cash","pin"]:
+		game.network.broadcast_sound(by,kind,stream,at,volume,pitch)
 	if by == game.player and game.player.alive:
 		_own(stream, volume + OWN[kind], pitch, "Guns" if kind == "shot" else "Master" if kind in ["step", "land", "jump"] else "Soft")
 	else:

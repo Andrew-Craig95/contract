@@ -4,6 +4,7 @@ extends Node3D
 const MODEL := preload("res://assets/models/swat.glb")
 const MULT := {"head": 4.0, "neck": 3.0, "chest": 1.0, "stomach": 1.25, "arm": 0.75, "leg": 0.75}
 const Shape := preload("res://shape.gd")
+const OperatorKit := preload("res://operator_kit.gd")
 const Looks := preload("res://looks.gd")
 const CLOTH := 2.0             # weave and camo repeats per metre
 const SIZE := 0.82            # 0.765 matches the player exactly; a little bigger is easier to see and hit
@@ -57,9 +58,13 @@ func _ready() -> void:
 				mat.normal_texture = preload("res://assets/textures/cloth_nor.jpg")
 				mat.normal_scale = 0.9
 			if part == "Swat":
-				mat.albedo_texture = Looks.camo()
-				mat.albedo_color = mat.albedo_color * 1.35
-				mat.roughness = 0.95
+				if "--legacy" in OS.get_cmdline_user_args():
+					mat.albedo_texture = Looks.camo()
+					mat.albedo_color = mat.albedo_color * 1.35
+				else:
+					mat.albedo_texture = null
+					mat.albedo_color = Color("#43525c") if team == 0 else Color("#806153")
+				mat.roughness = 0.92
 			elif part == "Swat_Black":
 				mat.roughness = 0.6
 			elif part == "Visor":
@@ -85,6 +90,8 @@ func _ready() -> void:
 	_to_local = global_transform.affine_inverse() * _skel.global_transform
 	_drawn = _skel.global_transform
 	Shape.prepare(model, _skel)
+	if not "--legacy" in OS.get_cmdline_user_args():
+		OperatorKit.equip(self,_skel,team)
 	_label = Label3D.new()
 	_label.position.y = 2.05
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -164,7 +171,7 @@ func _play(anim: String, loop := false, restart := false, speed := 1.0) -> void:
 ## pen = fraction of damage that gets through armour
 func hit(base: float, zone: String, pen: float, by: Node3D = null) -> void:
 	var dmg: float = base * MULT[zone]
-	if armoured and zone in ["head", "chest", "stomach", "arm"]:
+	if armoured and zone in ["head", "chest", "stomach", "arm"] and not (has_meta("network_player") and zone == "head"):
 		dmg *= pen
 	damage(int(dmg), zone, by)
 

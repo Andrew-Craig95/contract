@@ -1,6 +1,6 @@
 # Contract — economic warfare
 
-Status: v15 experimental / original-vision branch. This is the design source of truth for the next iteration, not a promise that every proposed rule is already balanced. The v14 baseline remains available through the legacy mode and in the Git history.
+Status: v18 private online playtest / original-vision branch.  This is the design source of truth for the next iteration, not a promise that every proposed rule is already balanced. The v14 baseline remains available through the legacy mode and in the Git history.
 
 ## 1. The game
 
@@ -33,28 +33,30 @@ Can a team earn a round win without ending every round in a firefight at the sam
 
 If these answers are no, change the core rather than adding more activities.
 
-## 4. Playable v15 rules (provisional)
+## 4. Playable v18 rules (provisional)
 
 | Parameter | Initial value |
 | --- | --- |
 | Match | First to seven round wins; equal banked cash is a draw/no point |
 | Preparation | 15 seconds; free equal spawns, F1–F3 selects your crew's secret contract |
-| Live round | 105 seconds, no mid-round shopping |
+| Live round | 120 seconds, no mid-round shopping |
 | Total finite shared map cash | $6,000 |
-| Opening cash | $5,400 split across Vault plus a mirrored pair of side locations |
-| Location variation | Vault $1,200 / $1,800 / $2,400, rest split equally to sides; one of three paired locations selected each round |
-| Small reserve | $600 at 45s, two mirrored $300 caches; sites not used by opening pair |
-| Instant victory | Strict majority (> $3,000) of the fixed map pool banked |
+| Opening cash | $3,000 split across Exchange plus a mirrored pair of side locations |
+| Location variation | Exchange $600 / $1,000 / $1,400, rest split equally to sides; one of three paired locations selected each round |
+| Bullion reserve | $3,000 at 40s, two mirrored $1,500 caches; sites not used by opening pair |
+| Instant victory | 75% ($4,500) of the fixed map pool banked |
 | Time expiry | Higher banked total wins |
-| Team wiped | If survivors lead on cash, end; otherwise give survivors up to 20s, bounded by the original timer, to overtake |
-| Cash handling | Hold E to collect in $200 chunks, one every 0.55s; last chunk can be smaller |
-| Banking | Reach own bank. Exact cash credited, no score for cash still carried |
+| Team wiped | Immediate victory for survivors; recover found carried/dropped cash only; untouched sources and unopened reserve remain unclaimed |
+| Cash handling | Hold E to collect in $200 chunks, one every 0.30s; last chunk can be smaller |
+| Banking | Reach own unlocked deposit court. Control an enemy court uncontested for 3s to lock it; retake to unlock. While locked, pay $300 from equipment funds to use backup deposit. Cash credited exactly |
 | Voluntary handoff | X drops all carried cash, accessible to either team; G drops held gun |
 | Death | Cash stays where it was dropped, recoverable by either crew |
 
-The opening location/value information is public in this first experiment, in line with the agreed public-opportunities/hidden-intentions model; live enemy activity is not. Opening markers show starting amounts, not remote live balances. The reserve opens for both crews simultaneously. A team with its contract completed receives exact reserve locations in advance. It never owns the reserve simply by finishing.
+Public information shows regional opportunities and starting amounts, not precise locations or live enemy activity. Scout the sites. Completing a contract provides advance exact reserve intel. The reserve releases simultaneously for both crews and is heavy (twice cash load per dollar). It distributes the later fight across two locations rather than forcing everyone to one final objective.
 
-No late reserve is required to win; the entire reserve constitutes 10% of the total. It is only a test of the contested-advantage mechanic and can be removed if it creates a convergence meta.
+### Sixth man
+
+A one-time paid redeployment, intended to be a choice rather than a comeback mechanic that fires automatically. Eligibility: 1–2 surviving crew members, 1–3 surviving opponents, at most one player difference, at most $1,500 banked difference, from 18 seconds into the live round until 25 seconds before expiry. No hire after a wipe. $5,000 paid now using fair contributions capped at $1,600 per player; connected human teammates must consent. One hire per crew per round; the same individual may return only once per match. Arrives after six seconds with leased SMG, armour and smoke. Kit cannot transfer or persist. Initially choose a fallen human first (otherwise first eligible fallen slot); future selection and team UI need testing.
 
 ### Cash conservation
 
@@ -72,9 +74,9 @@ Both teams receive the same menu in this test. The target site for High Stakes c
 | --- | --- | ---: |
 | Capital Preservation | $1,200 total from anywhere | $200 |
 | Diversify | At least $500 from each of any two regions | $350 |
-| High Stakes | $1,500 from the designated highest-value region | $500 |
+| High Stakes | Up to $1,200 from the designated highest-value region | $500 |
 
-Players can abandon their chosen objective when it is no longer practical. No penalty beyond losing its reward. Completion is credited once; the reward settles after the round. Early completion also grants advance reserve location intel. No heal, ammo refill, revive, damage buff or enemy reveal.
+Players can abandon their chosen objective when it is no longer practical. No penalty beyond losing its reward. Completion is credited once; the reward settles after the round. Early completion also grants advance reserve location intel. No heal, ammo refill, contract revive, damage buff or enemy reveal. Paid redeployment is an independent decision.
 
 These are hypotheses. Capital Preservation is currently a flexible low-risk quota, not an enforced equipment-spending limit. The bot crew uses cheaper equipment for some roles on that strategy. Test whether the low-risk contract needs an actual expenditure condition later.
 
@@ -102,7 +104,7 @@ The existing active weapon speed and recoil are preserved. In addition, load acc
 
 Movement multiplier:
 
-    clamp(1 - 0.009 * equipment_load - 0.00009 * carried_cash, 0.68, 1.0)
+    clamp(1 - 0.009 * equipment_load - 0.00009 * weighted_cargo, 0.68, 1.0)
 
 The goal is for light players to have real carrying and mobility advantages, while still needing protection from teammates. G frees space by dropping a weapon; X allows voluntary cargo transfer without a death. Capacity is not a hard cap on guns: picking up more equipment while already carrying excess cash prevents further collection until banking or dropping, rather than destroying cargo.
 
@@ -117,40 +119,29 @@ The goal is for light players to have real carrying and mobility advantages, whi
 
 Legacy implementation is preserved. Do not delete it merely because a feature is inactive.
 
-## 6. Open design decisions / next experiments
+## 6. What v18 is intended to test
 
-1. First to seven round wins vs cumulative match wealth: v15 uses round wins provisionally. Compare match-level wealth, scoring surplus and investment trade-offs before locking ranked rules.
-2. Is banking back at one base too much running? Try two bank entrances or forward banking only if actual play shows a problem. Evaluate base capture/lock-out and alternate extraction after the central loop works. Avoid permanent spawn camping.
-3. Can we produce an effective low-investment plan that loses one round profitably without encouraging intentional throwing? Measure purse distribution and loss streak recovery.
-4. Should the contract set a maximum spend or specify profit, rather than only paying on a quota? Keep the current simple quota as the comparison.
-5. Do public opening markers reduce the value of intel? Test scout-only exact locations with public regional stakes, but avoid bot omniscience.
-6. Should gold, diamonds or other cargo differ by physical weight and concealment? Cash-only first; the load model is designed to be extensible.
-7. Does the investor intervention feel too small, too forgiving or too exploitable? Tune after observing player spending and purchases. Consider alternate negotiated recovery contracts only if needed.
-8. One expensive paid redeployment (sixth man) is a future experiment, not automatic and not yet enabled.
-9. Movement feel: measure bhop speed, hit slowdown, gun weight and counter-strafe behaviour against the player's preferences. No gratuitous physics rewrite in this pass.
-10. Real teams, voting, server authority, prediction, reconciliation and latency tests. A headless local bot match is NOT multiplayer.
-11. Later and separately: casual eras, ranked and cosmetic-only progression, profile safehouse, community and monetisation. Never make competitive play depend on an outside-match purchase or real-money gambling.
+1. Is there meaningful pressure on both sides of Exchange, or is there an overwhelmingly strong lane?
+2. Do encounter ranges and cover support organised trades and disengagement? Are deposits accessible without encouraging spawn camping?
+3. Does the 120s round allow a genuine fight, economy decision, cargo delivery and recovery? Are wipes still mostly decided in the opening moments?
+4. Can a light crew profit and survive despite conceding a round? Is expensive equipment still worth buying?
+5. Does regional information create scouting and communication rather than confusion? Do contracts change plans?
+6. Is the 40s bullion release too dominant or does it open an alternative? Is heavy cargo interesting rather than tedious?
+7. Is a merc worth the opportunity cost? Is the eligibility window too restrictive? Can trailing teams choose a meaningful high-risk play without punishing leading crews?
+8. How do footsteps, weapon reports, movement acceleration, recoil and hit feedback actually feel to humans? No final movement tuning until real feedback.
+9. Is the investor cap sufficient without erasing earned advantage? Check loss streak and purchase patterns.
+10. Later: diamond concealment, broader equipment and utility, lobby/party tools, dedicated servers, matchmaking, ranked, casual eras, cosmetic-only progression and a profile safehouse. Do not implement until the core 5v5 is sound.
 
-## 7. Playtest questions
+## 7. Technical structure
 
-Play five matches on Lanes. Alternate low equipment investment, rifle-heavy buys and coordinated cargo runs. Record:
-- First fight location; how many areas are contested?
-- How long is spent fighting, running cargo and waiting?
-- Are the early contracts useful enough to influence a plan? Does the reserve intel ever matter?
-- Is light equipment a viable deliberate choice? Is carrying cash too punishing?
-- Does the team with more kills always win anyway? Does any round end without a cash lead?
-- Does the bailout give a real fighting chance without erasing earned advantage?
-- Is bank camping stronger than contesting the cash? Can teams comfortably rotate or intercept?
-- What would make you queue the next match?
+- `exchange.gd`: original rotationally symmetric Exchange level, banking courts, alternate routes, six rotating side sites and a fixed centre.
+- `economic_rules.gd`: pure rules and tunable values.
+- `economic_match.gd`: host match, settlements, cargo, scouting, base control and merc controller.
+- `economic_hud.gd`: round, asset, load and contract presentation.
+- `network_session.gd`: experimental ENet host/join, human slots, movement updates, host validation of purchases/shots/rounds and compressed snapshots. Not ranked netcode.
+- `boot.gd`: first-run briefing and private host/join screen.
+- `operator_kit.gd`: original cosmetic kit attached to the retained CC0 rig.
+- `tools/remaster_audio.py`: reproducible CC0 recording remaster.
+- `tests/`: rule, scene, navigation, lifecycle, bot smoke and real loopback host/client checks.
 
-Capture real player feedback before changing five things at once. Use an experimental branch and put provisional values in economic_rules.gd, with explicit regression checks.
-
-## 8. Technical structure
-
-- economic_rules.gd: pure rule functions and constants, testable independently.
-- economic_match.gd: experimental match controller inheriting bounded shared infrastructure from match.gd.
-- economic_hud.gd: cash, contracts, load and settlement presentation.
-- player.gd / bot.gd: load effects and tightly scoped mode hooks.
-- tests/: pure rule tests, instantiated-scene integration tests and ordinary bot-driven round smoke tests.
-
-This remains an offline single-client prototype and uses an existing centralised bot director. Bot decisions use simplified knowledge of available public machines; human tactical behaviour and network integrity remain unvalidated. Keep the legacy rules available for comparison.
+This branch preserves legacy mode and older maps. Values and topology remain provisional until human playtesting.

@@ -38,6 +38,8 @@ func _ready() -> void:
 	if _fuse < 0.0:
 		_fuse = FUSE[kind]
 	_ball = {"at": position, "v": velocity, "bounces": 0, "rest": false}
+	if game.network and not game.network.is_client:
+		game.network.broadcast_grenade(self)
 
 ## One tick of flight, shared with the arc you see before throwing, so it lands where the arc said.
 ## Stone and steel take most of the speed out, so it hops once or twice and stays where you put it.
@@ -152,6 +154,8 @@ func _whiteout(power: float) -> void:
 
 ## Enemies of the thrower, plus the player if they threw it
 func _victims() -> Array:
+	if game.network and game.network.is_client:
+		return []
 	var out: Array = game.alive(1 - thrower.team) if is_instance_valid(thrower) else []
 	if thrower == player and player.alive:
 		out.append(player)

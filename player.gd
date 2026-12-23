@@ -158,12 +158,15 @@ func _physics_process(delta: float) -> void:
 	var z := float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))
 	var wish_dir := Vector3(x, 0, z).normalized().rotated(Vector3.UP, _yaw)
 	if looting:
-		wish_dir = Vector3.ZERO
+		if not game.is_economic():
+			wish_dir = Vector3.ZERO
 		_jump_timer = 0.0
 
 	_slowed = maxf(_slowed - _weapon.SHAKE_OFF * delta, 0.0)
 	_tire(x, delta)
 	var mult := _load() * (1.0 - _slowed) * (1.0 - TIRED_MOST * _tired)
+	if looting and game.is_economic():
+		mult *= 0.55
 	var speed := run_speed
 	if _crouched:
 		speed = crouch_speed
@@ -174,7 +177,7 @@ func _physics_process(delta: float) -> void:
 	var jumping := is_on_floor() and _jump_timer > 0.0
 	if is_on_floor() and not jumping:
 		_apply_friction(delta)
-		_accelerate(wish_dir, wish_speed, wish_speed, ground_accel, delta)
+		_accelerate(wish_dir, wish_speed, wish_speed, 7.0 if game.is_economic() else ground_accel, delta)
 	else:
 		# Jumping on the landing tick skips friction, which preserves bhop speed
 		if jumping:
@@ -200,7 +203,7 @@ func _physics_process(delta: float) -> void:
 
 ## Holding E to take cash: you stand still and cannot shoot
 func using() -> bool:
-	return alive and not frozen and Input.is_physical_key_pressed(KEY_E) and is_on_floor()
+	return alive and not frozen and Input.is_physical_key_pressed(KEY_E) and is_on_floor() and (not game.is_economic() or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
 
 ## What you carry, as a share of your speed
 func _load() -> float:
@@ -210,6 +213,9 @@ func _tire(x: float, delta: float) -> void:
 	_side_time += delta
 	_duck_time += delta
 	_tired = maxf(_tired - REST * delta, 0.0)
+	if game.is_economic():
+		_tired = 0.0
+		return
 	if x == 0.0 or x == _side:
 		return
 	if _side != 0.0:
@@ -323,7 +329,7 @@ func _update_crouch() -> void:
 	if want and is_on_floor():  # each quick crouch takes longer than the last
 		if _duck_time < 0.12 + 0.6 * _tired:
 			return
-		if _duck_time < 0.8:
+		if _duck_time < 0.8 and not game.is_economic():
 			_tired = minf(_tired + TIRE, 1.0)
 	elif not want and _duck_time < 0.1 + 0.5 * _tired and is_on_floor():
 		return

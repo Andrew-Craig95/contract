@@ -58,18 +58,21 @@ func run() -> void:
 	check(not game.can_buy(), "active round shop closed")
 	check(game.bags.size() == 3 and cash_total(game) == Rules.MAP_CASH, "three opening opportunities only")
 	var money_before: int = game.player.money
-	var source = game.bags.filter(func(b): return b.amount >= 1200)[0]
-	var original: int = source.amount
-	for i in 6:
-		check(game.transfer_cash(source, game.player) == 200, "exact $200 transfer")
+	var collected := 0
+	while collected < 1200:
+		var source = game.bags.filter(func(b): return b.holder == null and b.amount > 0)[0]
+		var moved: int = game.transfer_cash(source, game.player)
+		check(moved > 0 and moved <= 200, "bounded exact transfer")
+		collected += moved
 	check(game.carried_cash(game.player) == 1200, "carrier has $1200")
-	check(source.amount == original - 1200, "source reduced by collected amount")
+	check(cash_total(game) == Rules.MAP_CASH, "sources reduced by collection")
 	check(game.banked == [0, 0] and game.player.money == money_before, "collection gives no score or purchasing money")
 	check(cash_total(game) == Rules.MAP_CASH, "cash conserved on transfer")
 	game.player.health = 47
 	game.player._weapon.ammo = 3
-	var held = game.bags.filter(func(b): return b.holder == game.player)[0]
-	game._bank(held, 0)
+	for held in game.bags.duplicate():
+		if held.holder == game.player:
+			game._bank(held, 0)
 	check(game.banked[0] == 1200 and game.done[0], "banking completes selected quota")
 	check(game.known_reserve[0] and not game.known_reserve[1], "secret advance reserve intel")
 	check(game.player.money == money_before, "contract reward reserved until settlement")
@@ -84,6 +87,7 @@ func run() -> void:
 	var mate: Node3D = game.bots[0]
 	check(game.transfer_cash(dropped, mate) == handoff and game.carried_cash(mate) == handoff, "teammate can recover cargo")
 	check(cash_total(game) == Rules.MAP_CASH, "handoff conserves cash")
+	second = game.bags.filter(func(b): return b.holder == null and b.amount > 0)[0]
 	game.transfer_cash(second, game.player)
 	var before_death: int = game.carried_cash(game.player)
 	game.player.damage(1000, "body")

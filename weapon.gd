@@ -58,6 +58,14 @@ const SHOTS := {
 	"SMG": [preload("res://assets/sounds/shot_light.wav"), 0.85], "AK": [preload("res://assets/sounds/shot_heavy.wav"), 1.0],
 	"M4": [preload("res://assets/sounds/shot_heavy.wav"), 1.15], "LMG": [preload("res://assets/sounds/shot_heavy.wav"), 0.85],
 	"Sniper": [preload("res://assets/sounds/shot_sniper.wav"), 0.9]}
+const V18_SHOTS := {
+	"Pistol": preload("res://assets/sounds/v18_shot_light.wav"),
+	"SMG": preload("res://assets/sounds/v18_shot_light.wav"),
+	"Deagle": preload("res://assets/sounds/v18_shot_medium.wav"),
+	"AK": preload("res://assets/sounds/v18_shot_heavy.wav"),
+	"M4": preload("res://assets/sounds/v18_shot_heavy.wav"),
+	"LMG": preload("res://assets/sounds/v18_shot_heavy.wav"),
+	"Sniper": preload("res://assets/sounds/v18_shot_sniper.wav")}
 const RELOAD_SOUND := preload("res://assets/sounds/reload.wav")
 const SCOPE_SOUND := preload("res://assets/sounds/scope.ogg")
 const PIN_SOUND := preload("res://assets/sounds/pin.ogg")
@@ -360,7 +368,7 @@ func muzzle_at(name: String) -> Vector3:
 	return _muzzles[name]
 
 func shot_stream(name: String) -> AudioStream:
-	return SHOTS[name][0]
+	return V18_SHOTS[name] if player.game.is_economic() else SHOTS[name][0]
 
 
 func make_model(name: String, size: float) -> Node3D:
@@ -391,6 +399,9 @@ func owned(item: String) -> bool:
 	return player.armor >= 100 and (item == "Armour" or player.helmet)
 
 func buy(item: String) -> void:
+	if player.game.network and player.game.network.is_client:
+		player.game.network.request("buy", {"item": item})
+		return
 	var price := price_of(item)
 	if not player.game.shop_item_allowed(item) or player.money < price or owned(item) or not player.game.can_buy():
 		return
@@ -497,7 +508,11 @@ func _throw() -> void:
 	var from := _launch()
 	g.position = from[0]
 	g.velocity = from[1]
-	get_tree().current_scene.add_child(g)
+	if player.game.network and player.game.network.is_client:
+		player.game.network.request("throw", {"kind": nade, "velocity": from[1]})
+		g.free()
+	else:
+		get_tree().current_scene.add_child(g)
 	player.noise("pin", WHOOSH, 4.0, 1.5)
 	nades.erase(nade)
 	_empty_hands()
@@ -543,12 +558,16 @@ func _plot() -> void:
 func tick(delta: float, wish_dir: Vector3) -> void:
 	var flat := Vector3(player.velocity.x, 0, player.velocity.z)
 	var ups: float = flat.length() / player.U
-	_update_snap(delta, wish_dir, flat, ups)
+	if not player.game.is_economic():
+		_update_snap(delta, wish_dir, flat, ups)
+	else:
+		_snap = 0.0
 
 	# Accurate below ~34% of run speed, as in CS
 	var top := top_speed()
 	scoped = zoom > 0 and _glass >= 1.0 and _reload <= 0.0
-	var moving := clampf((ups - top * 0.34) / (top * 0.66), 0.0, 1.0)
+	var accuracy_top: float = top * player._load() if player.game.is_economic() else top
+	var moving := clampf((ups - accuracy_top * 0.34) / (accuracy_top * 0.66), 0.0, 1.0)
 	player.run_speed = top
 	_bloom *= exp(-BLOOM_FADE * delta)
 	if _cooldown <= 0.0:   # between two shots of a spray it stays where it is
@@ -558,12 +577,12 @@ func tick(delta: float, wish_dir: Vector3) -> void:
 	if not player.is_on_floor():
 		_spread = 7.0
 
-	if _snap > 0.0:
+	if _snap > 0.0 and not player.game.is_economic():
 		_spread = base if gun().slot == 1 else 0.0
 	if current == "Sniper" and not scoped:
 		_spread += 6.0
 
-	var down: bool = not player.looting and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	var down: bool = (not player.looting or player.game.is_economic()) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	var clicked := down and not _fire_was_down
 	_fire_was_down = down
 	_cooldown = maxf(_cooldown - delta, -delta)
@@ -591,6 +610,8 @@ func tick(delta: float, wish_dir: Vector3) -> void:
 					var fresh := mini(mag - ammo, spares[current])
 					ammo += fresh
 					spares[current] -= fresh
+					if player.game.network and player.game.network.is_client:
+						player.game.network.request("reload", {"gun":current})
 	elif mag > 0 and spares[current] > 0 and ((Input.is_physical_key_pressed(KEY_R) and ammo < mag) or ammo == 0):
 		_reload = gun().reload
 		zoom = 0
@@ -666,8 +687,7 @@ static func _throw_at(gun_name: String, n: int) -> Vector2:
 func _over() -> float:
 	return maxf(_index - HOLD[current][0], 0.0)
 
-func _shoot
-() -> void:
+func _shoot() -> void:
 	var knife := current == "Knife"
 	if not knife:
 		ammo -= 1
@@ -678,20 +698,23 @@ func _shoot
 		player._yaw - deg_to_rad(rec.x + off.x), 0))
 	var from: Vector3 = camera.global_position  # exactly what the last frame showed
 	var to := from - aim.z * (1.6 if knife else 200.0)
+	var remote: bool = player.game.network != null and player.game.network.is_client
+	if remote:
+		player.game.network.request("shot", {"gun":current,"direction":-aim.z})
 	var shot := Bullet.trace(player.get_world_3d().direct_space_state, from, to, Bullet.POWER[current], 1, [player.get_rid()], player.game.bots, true)
 	to = shot.end
-	if not knife and player.game.targets.shot(from, to):
+	if not remote and not knife and player.game.targets.shot(from, to):
 		_hit_head = false
 		_hit_kill = false
 		_hit_time = 0.2
-	var gold := _snap > 0.0
+	var gold: bool = _snap > 0.0 and not player.game.is_economic()
 	var fx: Node3D = player.game.fx
 	var line := -aim.z
 	for hole in shot.passed:
 		fx.impact(hole[0], hole[1])
 	if shot.body:
 		var target: Node3D = shot.body
-		if target.team != player.team:  # no friendly fire
+		if target.team != player.team and not remote:  # authority handles real damage
 			_hit_head = shot.zone == "head"
 			_hit_time = 0.2
 			target.slow(STOPPING[current] * shot.left)
@@ -700,9 +723,9 @@ func _shoot
 			_hit_time = 0.35 if _hit_kill else 0.2
 			fx.blood(to, line, _hit_head)
 			var sound: Node = player.game.noise
-			sound._own(HEAD_SOUND if _hit_head else HIT_SOUND, 0.0, randf_range(0.95, 1.05))
+			sound._own(HEAD_SOUND if _hit_head else HIT_SOUND, -8.0 if player.game.is_economic() else 0.0, randf_range(0.95, 1.05))
 			if _hit_kill:
-				sound._own(KILL_SOUND, 0.0, 1.0)
+				sound._own(KILL_SOUND, -10.0 if player.game.is_economic() else 0.0, 1.0)
 				player.game.aimed_kill(_hit_head)
 	elif shot.wall:
 		fx.impact(to, shot.wall.normal)
@@ -733,6 +756,8 @@ func _shoot
 		# The low end you feel more than hear. Only for your own gun, so it gives nothing away
 		player.game.noise._own(THUMP, -20.0 + 4.0 * WEIGHT[current], 1.25 - 0.3 * WEIGHT[current])
 		player.noise("shot", shot_stream(current), 0.0, (1.3 if gold else randf_range(0.97, 1.03)) * SHOTS[current][1])
+		if player.game.network and not remote:
+			player.game.network.broadcast_shot(player,from,to,current)
 	if current == "Sniper" and zoom > 0:   # off the glass to work the bolt, then straight back on
 		_glass = -BOLT_TIME / GLASS_TIME
 

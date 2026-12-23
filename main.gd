@@ -23,10 +23,14 @@ const EDGE := 3.2
 const Cash := preload("res://cash.gd")
 const Match := preload("res://match.gd")
 const EconomicMatch := preload("res://economic_match.gd")
+const NetConfig := preload("res://net_config.gd")
+const NetSession := preload("res://network_session.gd")
 
 const Lanes := preload("res://lanes.gd")
+const Exchange := preload("res://exchange.gd")
+var exchange: RefCounted = null
 
-var map_name := "Lanes"  # or "Houses", the first map
+var map_name := "Exchange"  # or "Houses", the first map
 var lanes: RefCounted = null
 var boxes: Array = []  # [centre, size] of every obstacle, for the minimap
 var machines := {}     # where you stand to use it -> the cash machine
@@ -36,6 +40,7 @@ var environment: Environment
 const Dress := preload("res://dress.gd")
 
 func _ready() -> void:
+	NetConfig.from_args()
 	map_name = _chosen_map()
 	_materials = {
 		"floor": _material("floor", 0.35), "wall": _material("wall", 0.35),
@@ -58,7 +63,12 @@ func _ready() -> void:
 	_dress.arena = self
 	add_child(_dress)
 	_add_light()
-	if map_name == "Lanes":
+	if map_name == "Exchange":
+		exchange = Exchange.new()
+		exchange.a = self
+		_materials.floor.albedo_color = Color(0.83,0.87,0.89)
+		_materials.floor.normal_scale = 0.25
+	elif map_name == "Lanes":
 		lanes = Lanes.new()
 		lanes.a = self
 		_dress.lanes = true
@@ -66,20 +76,27 @@ func _ready() -> void:
 	for s in [1, -1]:
 		_box(Vector3(HALF.x + 0.5, EDGE / 2.0, 0) * Vector3(s, 1, s), Vector3(1, EDGE, HALF.y * 2 + 2), "factory")
 		_box(Vector3(0, EDGE / 2.0, HALF.y + 0.5) * Vector3(s, 1, s), Vector3(HALF.x * 2, EDGE, 1), "factory")
-		if lanes:
-			lanes.half(s)
-		else:
-			_half(s)
-		_machines(s)
+		if not exchange:
+			if lanes:
+				lanes.half(s)
+			else:
+				_half(s)
+			_machines(s)
 		# Rooftops and the world beyond the walls are scenery: people stop, bullets and grenades do not
-		_clip(Vector3(0, 6.5, 14.5 * s), Vector3(68, 7.4, 11.6))
-		_clip(Vector3(12 * s, 6.5, 0), Vector3(4.8, 7.4, 18))
+		if not exchange:
+			_clip(Vector3(0, 6.5, 14.5 * s), Vector3(68, 7.4, 11.6))
+			_clip(Vector3(12 * s, 6.5, 0), Vector3(4.8, 7.4, 18))
 		_clip(Vector3((HALF.x + 0.5) * s, 7, 0), Vector3(1, 14, HALF.y * 2 + 2))
 		_clip(Vector3(0, 7, (HALF.y + 0.5) * s), Vector3(HALF.x * 2, 14, 1))
-	if lanes:
-		lanes.middle()
-	_machine(Vector3.ZERO, Vector3.ZERO, 0.0, true)
-	_dress.build()
+	if exchange:
+		exchange.build()
+		environment.adjustment_saturation = 0.95
+		environment.fog_enabled = false
+	else:
+		if lanes:
+			lanes.middle()
+		_machine(Vector3.ZERO, Vector3.ZERO, 0.0, true)
+		_dress.build()
 	_bake_navigation()
 
 	var player := Player.new()
@@ -87,19 +104,34 @@ func _ready() -> void:
 	game.player = player
 	game.arena = self
 	player.game = game
+	var net: Node
+	if NetConfig.mode != "practice" and game.is_economic():
+		net = NetSession.new()
+		net.name = "Network"
+		net.game = game
+		net.is_client = NetConfig.mode == "join"
+		game.network = net
 	add_child(player)
 	add_child(game)
+	if net:
+		add_child(net)
 	_smooth_textures()
 
 ## Set in the menu. Tests can ask for one with -- --map=Houses
 func _chosen_map() -> String:
+	if NetConfig.mode != "practice" and not "--legacy" in OS.get_cmdline_user_args():
+		return "Exchange"
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--map="):
-			return arg.trim_prefix("--map=")
+			var selected := arg.trim_prefix("--map=")
+			return selected if selected in ["Exchange", "Lanes", "Houses"] and not ("--legacy" in OS.get_cmdline_user_args() and selected == "Exchange") else "Lanes"
+	if "--legacy" in OS.get_cmdline_user_args():
+		return "Lanes"
 	var file := ConfigFile.new()
 	if file.load("user://settings.cfg") == OK:
-		return file.get_value("settings", "map", "Lanes")
-	return "Lanes"
+		var selected: String = file.get_value("settings", "map_v16", "Exchange")
+		return selected if selected in ["Exchange", "Lanes", "Houses"] else "Exchange"
+	return "Exchange"
 
 func drift_spots() -> Array:
 	return Lanes.DRIFT if lanes else Match.DRIFT_SPOTS
@@ -209,6 +241,8 @@ func _clip(pos: Vector3, size: Vector3) -> void:
 
 ## What is underfoot, for footsteps
 func ground(pos: Vector3) -> String:
+	if exchange:
+		return "stone" if pos.y < 0.4 else "metal"
 	if lanes and pos.y < 0.4 and absf(pos.z) > 9.0 and absf(pos.z) < 20.0 and pos.x > -7.25:
 		return "stone"   # garage and depot have hard floors
 	if pos.y > 0.4:  # on top of something
@@ -409,3 +443,7 @@ func _add_light() -> void:
 	environment = env
 	world.environment = env
 	add_child(world)
+
+func _unhandled_input(ev: InputEvent) -> void:
+	if NetConfig.mode == "practice" and ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_F12:
+		get_tree().change_scene_to_file.call_deferred("res://boot.tscn")

@@ -696,9 +696,9 @@ func _minimap() -> void:
 		var r := Rect2(origin + a * MAP_SCALE, Vector2(b[1].x, b[1].z) * MAP_SCALE).intersection(Rect2(origin, extent))
 		draw_rect(r, Color(0.78, 0.82, 0.9, 0.7 if b[1].y > 1.4 else 0.25))
 	for i in 3:
-		_text(_on_map(origin, game.GOLD_SPOTS[i].pos) + Vector2(0, 8), LETTERS[i], 24, Color(1, 1, 1, 0.4), 0.5)
-	_icon("bank", _on_map(origin, game.HOME), 6, BLUE)
-	_icon("bank", _on_map(origin, -game.HOME), 6, RED)
+		_text(_on_map(origin, game.GOLD_SPOTS[i].pos) + Vector2(0, 8), (game.site_letter(i) if game.is_economic() else LETTERS[i]), 24, Color(1, 1, 1, 0.4), 0.5)
+	_icon("bank", _on_map(origin, game.home(0)), 6, BLUE)
+	_icon("bank", _on_map(origin, game.home(1)), 6, RED)
 	if game.time < 0.0:
 		# Show where the contract you are looking at takes you
 		for pos in game.goals(0):

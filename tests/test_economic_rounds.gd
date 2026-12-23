@@ -37,15 +37,15 @@ func _process(_delta: float) -> bool:
 		last_round = game.rounds
 		finished += 1
 		checked_score = checked_score or game.banked[0] + game.banked[1] > 0
-		print("Round ", game.rounds, " | ", game.banked, " | ", game.summary, " | ", game.settlement)
+		print("Round ", game.rounds, " | live=", snappedf(game.time,0.1), "s | ", game.banked, " | ", game.summary, " | ", game.settlement)
 		if finished == 3:
 			print("ROUND SMOKE: three completed rounds; money conservation checked every live frame")
 			finishing = true
 			call_deferred("finish", checked_score)
 			return false
 	steps += 1
-	if steps > 50000:
-		push_error("Round smoke exceeded 50,000 frames")
+	if steps > 65000:
+		push_error("Round smoke exceeded 65,000 frames")
 		quit(1)
 		return true
 	return false

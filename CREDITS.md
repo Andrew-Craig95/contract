@@ -13,11 +13,13 @@ Original gun files are in `assets/models/src/`; the game uses the converted copi
 | LMG stand-in, knife | Quaternius: https://opengameart.org/content/low-poly-guns-pack |
 | Arms | "fps arms (rigged only)" by para, CC0: https://opengameart.org/content/fps-arms-rigged-only |
 | Barrier, crate | Poly Haven: concrete_road_barrier, wooden_military_crate |
+| `operator_kit.gd` | Original procedural armour, webbing and identification overlays built for Contract |
 | `swat.glb` | Quaternius: https://poly.pizza/m/Btfn3G5Xv4 |
 | `bag.glb` | Quaternius: https://poly.pizza/m/vF7TuXCPDH |
 | `gold.glb` | Quaternius: https://poly.pizza/m/3jRhAgbc6t |
 | `grenade.glb` | Quaternius: https://poly.pizza/m/xnuUzBTsUg |
 | `shot_*.wav` (trimmed) | https://opengameart.org/content/gunshots |
+| `v18_shot_*.wav` | Original project remaster of the CC0 shot recordings above; script: `tools/remaster_audio.py` |
 | `reload.wav` (trimmed) | https://opengameart.org/content/gun-reload-sounds |
 | `steps/` | Mixed from Fantozzi's footsteps (https://opengameart.org/content/fantozzis-footsteps-grasssand-stone), Different steps on wood, stone, leaves, gravel and mud (https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) and 100 CC0 SFX #2 |
 | `hiss`, `smoke_pop`, `gun_pickup`, `gun_drop` | 100 CC0 SFX #2: https://opengameart.org/content/100-cc0-sfx-2 |
