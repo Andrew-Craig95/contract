@@ -68,6 +68,7 @@ func _ready() -> void:
 				else:
 					mat.albedo_texture = null
 					mat.albedo_color = Color("#526874") if team == 0 else Color("#92785e")
+					if has_meta("volt_uniform"):mat.albedo_color=Color("#587e88") if team==0 else Color("#b18167")
 				mat.roughness = 0.92
 			elif part == "Swat_Black":
 				mat.albedo_color=Color("#454f54") if m.name=="Swat_Head" else Color("#394248") if m.name=="Swat_Body" else Color("#313b40")
@@ -87,7 +88,7 @@ func _ready() -> void:
 			mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY if mat.albedo_texture else BaseMaterial3D.EMISSION_OP_ADD
 			mat.emission_energy_multiplier = LIFT[team]
 			if part == "Visor":
-				mat.albedo_color = Color("#263b48")
+				mat.albedo_color = Color("#263b48") if not has_meta("volt_uniform") else Color("#314d57") if team==0 else Color("#554037")
 				mat.emission_enabled = false
 			if team == 1 and "--legacy" in OS.get_cmdline_user_args():
 				mat.next_pass = _outline()
@@ -204,7 +205,7 @@ func _play(anim: String, loop := false, restart := false, speed := 1.0) -> void:
 ## pen = fraction of damage that gets through armour
 func hit(base: float, zone: String, pen: float, by: Node3D = null) -> void:
 	var dmg: float = base * MULT[zone]
-	if armoured and zone in ["head", "chest", "stomach", "arm"] and not (has_meta("network_player") and zone == "head"):
+	if armoured and (zone in ["head", "chest", "stomach", "arm"] or (has_meta("takeover_armour") and zone=="neck")) and not (has_meta("network_player") and zone == "head" and not has_meta("takeover_armour")):
 		dmg *= pen
 	damage(int(dmg), zone, by)
 

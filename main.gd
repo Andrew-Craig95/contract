@@ -30,11 +30,13 @@ const Lanes := preload("res://lanes.gd")
 const Frontier := preload("res://frontier.gd")
 const TerritoryMatch := preload("res://territory_match.gd")
 const StakeMatch := preload("res://stake_match.gd")
+const TakeoverMatch := preload("res://takeover_match.gd")
+const TakeoverMap := preload("res://takeover_map.gd")
 const Foundry := preload("res://foundry.gd")
 const Exchange := preload("res://exchange.gd")
 var exchange: RefCounted = null
 
-var map_name := "Stake"  # or "Houses", the first map
+var map_name := "Takeover"  # or "Houses", the first map
 var lanes: RefCounted = null
 var nav_region: NavigationRegion3D
 var boxes: Array = []  # [centre, size] of every obstacle, for the minimap
@@ -68,8 +70,8 @@ func _ready() -> void:
 	_dress.arena = self
 	add_child(_dress)
 	_add_light()
-	if map_name in ["Exchange", "Foundry", "Frontier", "Stake"]:
-		exchange = Frontier.new() if map_name in ["Frontier","Stake"] else Foundry.new() if map_name == "Foundry" else Exchange.new()
+	if map_name in ["Exchange", "Foundry", "Frontier", "Stake", "Takeover"]:
+		exchange = TakeoverMap.new() if map_name=="Takeover" else Frontier.new() if map_name in ["Frontier","Stake"] else Foundry.new() if map_name == "Foundry" else Exchange.new()
 		exchange.a = self
 		_materials.floor.albedo_color = Color(0.83,0.87,0.89)
 		_materials.floor.normal_scale = 0.25
@@ -106,6 +108,17 @@ func _ready() -> void:
 		environment.ssao_intensity = 0.75
 		environment.ssao_radius = 0.6
 		environment.fog_enabled = false
+		if map_name=="Takeover":
+			environment.ambient_light_energy=.69
+			environment.ambient_light_color=Color("#d4dfe6")
+			environment.tonemap_exposure=1.04
+			environment.adjustment_saturation=.88
+			environment.adjustment_contrast=1.06
+			environment.ssao_intensity=1.1
+			environment.ssao_radius=.8
+			environment.sdfgi_energy=.95
+			environment.fog_enabled=true
+			environment.fog_density=.0006
 	else:
 		if lanes:
 			lanes.middle()
@@ -114,7 +127,7 @@ func _ready() -> void:
 	_bake_navigation()
 
 	var player := Player.new()
-	var game: Node = Match.new() if "--legacy" in OS.get_cmdline_user_args() else StakeMatch.new() if map_name == "Stake" else TerritoryMatch.new() if map_name == "Frontier" else EconomicMatch.new()
+	var game: Node = Match.new() if "--legacy" in OS.get_cmdline_user_args() else TakeoverMatch.new() if map_name=="Takeover" else StakeMatch.new() if map_name == "Stake" else TerritoryMatch.new() if map_name == "Frontier" else EconomicMatch.new()
 	game.player = player
 	game.arena = self
 	player.game = game
@@ -131,24 +144,24 @@ func _ready() -> void:
 		add_child(net)
 	# First round may contain no construction orders. Bake after the scene is
 	# mounted so the static collider source is present even on an empty field.
-	if map_name in ["Frontier","Stake"]:_bake_navigation.call_deferred()
+	if map_name in ["Frontier","Stake","Takeover"]:_bake_navigation.call_deferred()
 	_smooth_textures()
 
 ## Set in the menu. Tests can ask for one with -- --map=Houses
 func _chosen_map() -> String:
 	if NetConfig.mode != "practice" and not "--legacy" in OS.get_cmdline_user_args():
-		return "Foundry" if "--economic" in OS.get_cmdline_user_args() else "Frontier" if "--territory" in OS.get_cmdline_user_args() else "Stake"
+		return "Foundry" if "--economic" in OS.get_cmdline_user_args() else "Frontier" if "--territory" in OS.get_cmdline_user_args() else "Stake" if "--stake" in OS.get_cmdline_user_args() else "Takeover"
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--map="):
 			var selected := arg.trim_prefix("--map=")
-			return selected if selected in ["Stake", "Frontier", "Foundry", "Exchange", "Lanes", "Houses"] and not ("--legacy" in OS.get_cmdline_user_args() and selected in ["Stake", "Frontier", "Foundry", "Exchange"]) else "Lanes"
+			return selected if selected in ["Takeover", "Stake", "Frontier", "Foundry", "Exchange", "Lanes", "Houses"] and not ("--legacy" in OS.get_cmdline_user_args() and selected in ["Takeover", "Stake", "Frontier", "Foundry", "Exchange"]) else "Lanes"
 	if "--legacy" in OS.get_cmdline_user_args():
 		return "Lanes"
 	var file := ConfigFile.new()
 	if file.load("user://settings.cfg") == OK:
-		var selected: String = file.get_value("settings", "map_v26", "Stake")
-		return selected if selected in ["Stake", "Frontier", "Foundry", "Exchange", "Lanes", "Houses"] else "Stake"
-	return "Stake"
+		var selected: String = file.get_value("settings", "map_v27", "Takeover")
+		return selected if selected in ["Takeover", "Stake", "Frontier", "Foundry", "Exchange", "Lanes", "Houses"] else "Takeover"
+	return "Takeover"
 
 func drift_spots() -> Array:
 	return Lanes.DRIFT if lanes else Match.DRIFT_SPOTS
@@ -258,6 +271,8 @@ func _clip(pos: Vector3, size: Vector3) -> void:
 
 ## What is underfoot, for footsteps
 func ground(pos: Vector3) -> String:
+	if map_name=="Takeover":
+		return "metal" if pos.y>.4 else "cobble" if pos.z>0.0 else "stone"
 	if exchange:
 		return "stone" if pos.y < 0.4 else "metal"
 	if lanes and pos.y < 0.4 and absf(pos.z) > 9.0 and absf(pos.z) < 20.0 and pos.x > -7.25:
@@ -354,6 +369,8 @@ func _box(pos: Vector3, size: Vector3, kind: String, on_map := true) -> StaticBo
 	body.add_child(mesh)
 	if STUFF.has(kind):
 		Bullet.made_of(body, STUFF[kind])
+	elif map_name=="Takeover" and kind in ["trim_steel","turbine_blue","gear_green","roof_dark"]:
+		Bullet.made_of(body,"steel")
 	if kind != "floor" and on_map:
 		boxes.append([pos, size])
 	return body

@@ -14,7 +14,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 
 [application]
 
-config/name="Contract | Stake v26"
+config/name="Contract | Volt Works v27"
 run/main_scene="res://boot.tscn"
 config/features=PackedStringArray("4.8")
 

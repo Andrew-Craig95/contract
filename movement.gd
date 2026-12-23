@@ -21,12 +21,12 @@ static func accelerate(v: Vector3, dir: Vector3, wish_speed: float, limit: float
 		return v
 	return v + dir * minf(remaining,accel * wish_speed * dt)
 
-static func friction(v: Vector3, dt: float) -> Vector3:
+static func friction(v: Vector3, dt: float, multiplier:=1.0) -> Vector3:
 	var flat := horizontal(v)
 	var speed := flat.length()
 	if speed < 0.001:
 		return Vector3(0,v.y,0)
-	flat *= maxf(speed - maxf(speed,STOP_SPEED) * GROUND_FRICTION * dt,0.0) / speed
+	flat *= maxf(speed - maxf(speed,STOP_SPEED) * GROUND_FRICTION * multiplier * dt,0.0) / speed
 	return Vector3(flat.x,v.y,flat.z)
 
 static func limit_horizontal(v: Vector3, limit: float) -> Vector3:
@@ -38,16 +38,16 @@ static func limit_horizontal(v: Vector3, limit: float) -> Vector3:
 ## both normal and maximum hop speed, preventing light-weapon cargo exploits.
 static func step(v: Vector3, dir: Vector3, grounded: bool, jump: bool,
 		wish_speed: float, max_speed: float, run_limit: float,
-		slow_mode: bool, jump_scale: float, dt: float) -> Vector3:
+		slow_mode: bool, jump_scale: float, dt: float, responsive:=false) -> Vector3:
 	if grounded and not jump:
-		v = friction(v,dt)
-		v = accelerate(v,dir,wish_speed,wish_speed,GROUND_ACCEL,dt)
+		v = friction(v,dt,1.08 if responsive else 1.0)
+		v = accelerate(v,dir,wish_speed,wish_speed,8.0 if responsive else GROUND_ACCEL,dt)
 		if slow_mode:
 			v = limit_horizontal(v,max_speed)
 		return limit_horizontal(v,run_limit * HOP_LIMIT)
 	if jump:
 		v.y = JUMP * jump_scale
 	var cap := minf(wish_speed,AIR_CAP * clampf(max_speed/(250.0*U),0.0,1.0))
-	v = accelerate(v,dir,wish_speed,cap,AIR_ACCEL,dt)
+	v = accelerate(v,dir,wish_speed,cap,14.0 if responsive else AIR_ACCEL,dt)
 	v.y -= GRAVITY * dt
 	return limit_horizontal(v,run_limit * HOP_LIMIT)

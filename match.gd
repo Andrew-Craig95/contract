@@ -271,7 +271,7 @@ func _ready() -> void:
 	_audio.volume_db = -6.0
 	_audio.max_polyphony = 4
 	add_child(_audio)
-	for s in [1, -1]:  # painted outline round each drop-off
+	for s in ([] if is_takeover() else [1, -1]):  # painted outline round each drop-off
 		var paint := Color(0.2, 0.42, 0.8) if s > 0 else Color(0.8, 0.22, 0.15)
 		for k in [-1, 1]:
 			_marker(home(0 if s > 0 else 1) + Vector3(0, 0, 2.5 * k), paint, Vector3(7.14, 0.022, 0.14))
@@ -293,6 +293,9 @@ func is_territory() -> bool:
 	return false
 
 func is_stake() -> bool:
+	return false
+
+func is_takeover() -> bool:
 	return false
 
 func round_limit() -> float:

@@ -277,6 +277,15 @@ func _apply_event(id: int, kind: String, data: Dictionary) -> void:
 	if not who:
 		return
 	var live: bool = game.time >= 0.0 and game.over <= 0.0
+	if game.is_takeover() and kind=="takeover_target":
+		var site=data.get("site",-1)
+		if site is int:game.request_attack_target(who,site)
+		return
+	if game.is_takeover() and kind=="takeover_extra":
+		var extra=data.get("extra",-1)
+		if extra is int:
+			territory_notice.rpc_id(id,"KIT UPDATED" if game.request_extra(who,extra) else "NOT ENOUGH TOKENS")
+		return
 	if game.is_stake():
 		if kind=="stake":
 			var ok:bool=game.request_stake(who)
@@ -359,6 +368,7 @@ func _apply_event(id: int, kind: String, data: Dictionary) -> void:
 			var count: int = mini(game.player._weapon.GUNS[gun].mag - st.ammo[gun], st.spare[gun])
 			st.ammo[gun] += count
 			st.spare[gun] -= count
+			if game.is_takeover() and count>0:game.noise.make("reload",game.player._weapon.MAG_IN_SOUND,who,who.global_position+Vector3.UP*.8,-4.0,1.0)
 	elif kind == "shot":
 		_server_shot(id, who, data)
 	elif kind == "throw":
@@ -595,6 +605,9 @@ func snapshot(packet: PackedByteArray) -> void:
 			b.index = proxies.size()
 			b.record = {"name":info.name,"money":info.money,"gun":info.gun,"armour":info.armour,"nades":info.nades}
 			b.remote_controlled = true
+			if game.is_takeover():
+				b.set_meta("volt_uniform",true)
+				b.set_meta("takeover_armour",true)
 			b.position = info.pos
 			game.bots.append(b)
 			proxies[info.key] = b
@@ -647,6 +660,7 @@ func _sync_local(info: Dictionary, state: Dictionary, changed: bool, geometry_ch
 	var hp_before: int = p.health
 	p.money = info.money
 	p.armor = 100 if info.armour else 0
+	if game.is_takeover():p.helmet=info.armour
 	game.stats["You"] = info.stats
 	game.deposited_by["You"] = info.deposited
 	if info.merc:

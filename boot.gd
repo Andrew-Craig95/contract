@@ -42,8 +42,8 @@ func _ready() -> void:
 	heading.add_theme_constant_override("separation",0)
 	header.add_child(heading)
 	_label(heading,"CONTRACT",64,WHITE)
-	_label(heading,"ECONOMIC WARFARE  /  STAKE",24,GOLD)
-	var version := _label(header,"PRIVATE PLAYTEST / V26",22,DIM)
+	_label(heading,"ECONOMIC WARFARE  /  VOLT WORKS",24,GOLD)
+	var version := _label(header,"PRIVATE PLAYTEST / V27",22,DIM)
 	version.autowrap_mode = TextServer.AUTOWRAP_OFF
 	version.custom_minimum_size.x = 240
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -58,11 +58,11 @@ func _ready() -> void:
 	page.add_child(row)
 	var brief := _panel(row, true)
 	_label(brief,"FIELD BRIEFING",32,WHITE)
-	_label(brief,"A 5v5 shooter where the objective value is your own team’s investment.",22,DIM)
-	_section(brief,"PLAN / 25 SECONDS","Each crew receives 100 tokens and commits 20 automatically: 10 to A and 10 to B. F1–F4 select a loadout; the rest is shared for stakes and one replacement.")
-	_section(brief,"FIGHT / 100 SECONDS","Capture A or B by holding its room for 5 seconds. P stakes another 5 tokens while securely holding the room. The pot stays with the site if stolen. Stakes lock after 75 seconds. Most secured tokens at time wins. Contested sites do not score.")
-	_section(brief,"NEXT ROUND","Up to 15s decisive overtime. A wipe gives 18s to secure sites, not an automatic win. Holding tokens earns 25% as next-round credit. Surviving paid kits get a retention discount; combined bonus max 20. First to seven wins, max 15 rounds.")
-	_section(brief,"LIMITED LIVES","M hires one replacement for 20 shared tokens in a close round. SMG, armour, smoke; deploys at HQ after 5 seconds. Cannot revive a wiped team or retain leased equipment.")
+	_label(brief,"A 5v5 tactical shooter. Attack one facility, defend the takeover, and manage your shared crew economy.",22,DIM)
+	_section(brief,"PLAN / 25 SECONDS","80 team tokens before carryover. Free pistol; F2 SMG (8), F3 rifle (14), F4 sniper (20). F5 armour (4), F6 smoke, F7 flash, F8 HE (3 each). J cycles friendly bot buy plans; U calls A/B. Switch or toggle to refund before deployment.")
+	_section(brief,"ATTACK / 90 SECONDS","Attackers hold A or B clear for 5 seconds to initiate a takeover. The other facility locks. Maintain control for 30 seconds to win. Defenders can pause it by contesting or retake the clear zone for 5 seconds to win. After 45 seconds of takeover, defenders win if unfinished.")
+	_section(brief,"NEXT ROUND","Team wipe wins the round. Switch sides after six rounds. First to seven wins. Save tokens and retain surviving purchased guns: win/loss and savings award up to 20 combined bonus (including gun discounts).")
+	_section(brief,"LIMITED LIVES","M hires one replacement for 20 crew tokens in a close round. SMG, armour and smoke after a 5s deployment. Cannot revive a wiped team; no leased gear survives.")
 	_section(brief,"CONTROLS","WASD + mouse · Space/wheel jump · Shift walk · Ctrl crouch · 1–3 guns · 4 utility · 5 HE · 6 flash · 7 smoke · 8 fire · hold/release LMB/RMB to throw · R reload · E pickup · Z ping · Tab scoreboard · Esc settings")
 	var right := _panel(row, false)
 	_label(right,"DEPLOYMENT",32,WHITE)
@@ -82,7 +82,7 @@ func _ready() -> void:
 	_input_style(port)
 	_button(right,"HOST GAME",func(): _launch("host"),true)
 	_button(right,"JOIN HOST",func(): _launch("join"))
-	_label(right,"Up to 10 players. Empty seats use bots. Online hosts need a reachable UDP port or private LAN/VPN. Host presses T when everyone is connected. Use the same stake-v26 branch.",20,DIM)
+	_label(right,"Up to 10 players. Empty seats use bots. Online hosts need a reachable UDP port or private LAN/VPN. Host presses T when everyone is connected. Use the same takeover-v27 branch.",20,DIM)
 	error = _label(right,"",20,Color("#ef9783"))
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL

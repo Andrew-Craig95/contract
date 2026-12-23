@@ -203,7 +203,7 @@ func _move_tick(delta: float, wish_dir: Vector3, x: float, walking: bool) -> voi
 	var jumping := is_on_floor() and _jump_timer > 0.0
 	if game.is_economic():
 		var run_limit: float = _weapon.top_speed() * U * mult
-		velocity = Movement.step(velocity,wish_dir,is_on_floor(),jumping,wish_speed,speed*U*mult,run_limit,_crouched or walking or looting,(0.95 if has_duffle else 1.0)*(1.0-0.7*_slowed),delta)
+		velocity = Movement.step(velocity,wish_dir,is_on_floor(),jumping,wish_speed,speed*U*mult,run_limit,_crouched or walking or looting,(0.95 if has_duffle else 1.0)*(1.0-0.7*_slowed),delta,game.is_takeover())
 		if jumping:
 			_jump_timer = 0.0
 			noise("jump",step_sound(global_position),0.0,1.2)
@@ -232,7 +232,7 @@ func _move_tick(delta: float, wish_dir: Vector3, x: float, walking: bool) -> voi
 	_sync_hit_rig(delta)
 
 	if global_position.y < -10.0:
-		spawn_at(Vector3(0, 0, 41), 0.0)
+		spawn_at(game.home(0),PI if game.is_takeover() and game.attack_team!=0 else 0.0)
 
 ## Holding E to take cash: you stand still and cannot shoot
 func using() -> bool:

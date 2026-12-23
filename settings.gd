@@ -15,7 +15,7 @@ const OPTIONS := {
 	"scale": ["VIDEO", "3D resolution", 100.0, [50.0, 100.0, 5.0], "%"],
 	"msaa": ["VIDEO", "Edge smoothing", "4x", ["Off", "2x", "4x", "8x"], ""],
 	"shadows": ["VIDEO", "Shadows", "High", ["Low", "Medium", "High"], ""],
-	"map": ["GAME", "Map (starts over)", "Stake", ["Stake", "Frontier", "Foundry", "Exchange", "Lanes", "Houses"], ""],
+	"map": ["GAME", "Map (starts over)", "Takeover", ["Takeover", "Stake", "Frontier", "Foundry", "Exchange", "Lanes", "Houses"], ""],
 	"bounce": ["VIDEO", "Bounced light", "On", ["Off", "On"], ""],
 	"bright": ["VIDEO", "Brightness", 100.0, [70.0, 150.0, 5.0], "%"],
 	"vsync": ["VIDEO", "V-sync", "Off", ["Off", "On"], ""],
@@ -60,7 +60,7 @@ func _ready() -> void:
 				break
 	if loaded == OK:
 		for k in OPTIONS:
-			var got = file.get_value("settings", "map_v26" if k == "map" else k, values[k])
+			var got = file.get_value("settings", "map_v27" if k == "map" else k, values[k])
 			var allowed: Array = OPTIONS[k][3]
 			if allowed[0] is String:
 				values[k] = got if got in allowed else values[k]
@@ -92,7 +92,7 @@ func put(k: String, v: Variant) -> void:
 	_apply(k)
 	var file := ConfigFile.new()
 	for name in values:
-		file.set_value("settings", "map_v26" if name == "map" else name, values[name])
+		file.set_value("settings", "map_v27" if name == "map" else name, values[name])
 	file.save(FILE)
 	if k == "map" and v != player.game.arena.map_name:   # built at the start, so start again
 		get_tree().reload_current_scene.call_deferred()
@@ -221,7 +221,9 @@ func _build() -> void:
 	grid.add_theme_constant_override("h_separation", 18)
 	grid.add_theme_constant_override("v_separation", 12)
 	var keys:Array=KEYS.duplicate()
-	if player.game.is_stake():
+	if player.game.is_takeover():
+		keys.append_array([["F1–F4","Select primary in planning"],["F5–F8","Toggle armour / utility in planning"],["J","Cycle friendly bot buy plan (host)"],["U","Call A / B for attacking bots"],["M","Hire replacement for 20 tokens"],["F9","Bot difficulty"],["T","Start lobby / skip offline prep / rematch"],["F12","Back to briefing"]])
+	elif player.game.is_stake():
 		keys.append_array([["F1–F4","Select kit in planning"],["P","Stake 5 tokens inside secured site"],["M","Hire replacement for 20 tokens"],["T","Start lobby / skip offline prep / rematch"],["F12","Back to briefing"]])
 	elif player.game.is_territory():
 		keys=keys.filter(func(pair):return pair[0] not in ["E","1 2 3 4","5 6 7 8 9","T","F10"])

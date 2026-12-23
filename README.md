@@ -1,6 +1,8 @@
-# Stake v26 experimental mode
+# Contract v27 — Volt Works / Takeover
 
-Default mode is now **Stake**. See [Stake v26 rules and playtest instructions](docs/STAKE_V26.md). The v25 territory experiment remains available with the Frontier map.
+**Start here:** [v27 rules, controls and private multiplayer setup](docs/TAKEOVER_V27.md). Takeover is the default 5v5 mode, with two round-winning facilities, shared equipment tokens, one paid merc per crew, and sides swapping at halftime.
+
+Prior experiments: [Stake v26](docs/STAKE_V26.md) and Switchyard v25 below. The following older instructions are retained for historical reference.
 
 # CONTRACT — Switchyard / competitive territory v25
 
