@@ -343,7 +343,10 @@ func nade_model(kind: String) -> Node3D:
 	model.scale = Vector3.ONE * 0.14
 	for m: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		for i in m.mesh.get_surface_count():
-			var mat := m.mesh.surface_get_material(i).duplicate() as StandardMaterial3D
+			var original := m.mesh.surface_get_material(i)
+			if not original is StandardMaterial3D:
+				continue
+			var mat := original.duplicate() as StandardMaterial3D
 			if mat.albedo_color.s > 0.3:  # the green body
 				mat.albedo_color = NADE_COLOURS[kind]
 			m.set_surface_override_material(i, mat)
@@ -505,8 +508,12 @@ func top_speed() -> float:
 func _launch() -> Array:
 	var up: float = 0.16 * (1.0 - absf(player._pitch) / 1.6)   # level throws go up a little, as an arm does
 	var aim := Basis.from_euler(Vector3(player._pitch + up, player._yaw, 0))
-	return [player.global_position + Vector3.UP * (player._eye - (0.0 if primed != 2 else 0.25)) - aim.z * 0.2,
-		-aim.z * [0.0, 17.0, 7.0, 12.0][primed] + player.velocity]
+	var eye: Vector3 = player.global_position + Vector3.UP * (player._eye - (0.0 if primed != 2 else 0.25))
+	var at := eye - aim.z * 0.2
+	var hit := player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(eye,at,1,[player.get_rid()]))
+	if hit:
+		at = hit.position + hit.normal * .05
+	return [at, -aim.z * [0.0, 17.0, 7.0, 12.0][primed] + player.velocity]
 
 func _throw() -> void:
 	var g := Grenade.new()
@@ -517,7 +524,7 @@ func _throw() -> void:
 	g.position = from[0]
 	g.velocity = from[1]
 	if player.game.network and player.game.network.is_client:
-		player.game.network.request("throw", {"kind": nade, "velocity": from[1]})
+		player.game.network.request("throw", {"kind": nade, "velocity": from[1], "origin": from[0]})
 		g.free()
 	else:
 		get_tree().current_scene.add_child(g)
@@ -537,11 +544,11 @@ func _plot() -> void:
 	var ball := {"at": from[0], "v": from[1], "bounces": 0, "rest": false}
 	var space := player.get_world_3d().direct_space_state
 	_arc.append(ball.at)
-	for i in 256:
+	for i in ceili(Grenade.FUSE[nade] * 128.0) + 1:
 		Grenade.fly(space, ball, 1.0 / 128.0, [player.get_rid()])
 		if i % 4 == 3:
 			_arc.append(ball.at)
-		if ball.rest or ball.bounces >= (1 if nade == "Fire" else 2) or i / 128.0 > Grenade.FUSE[nade]:
+		if ball.rest or (nade == "Fire" and ball.bounces >= 1) or i / 128.0 > Grenade.FUSE[nade]:
 			break
 	_arc.append(ball.at)
 	if _ring == null:
@@ -602,7 +609,7 @@ func tick(delta: float, wish_dir: Vector3) -> void:
 		return
 	if nade != "":
 		_spread = 0.0  # steady crosshair to line up with
-		_hold_nade(down, Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
+		_hold_nade(down, Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT), delta)
 		return
 	var mag: int = gun().mag
 	if _reload > 0.0:
@@ -634,9 +641,9 @@ func tick(delta: float, wish_dir: Vector3) -> void:
 		_index = maxf(_index - (RECOVERY + _index * RECOVERY_PULL) * (1.0 if gun().auto else 0.6) * delta, 0.0)
 
 ## Press and hold to get ready, release to throw. Switching weapon cancels.
-func _hold_nade(left: bool, right: bool) -> void:
+func _hold_nade(left: bool, right: bool, delta := 1.0 / 128.0) -> void:
 	if _throwing > 0.0:   # the arm is already on its way
-		_throwing -= 1.0 / 128.0
+		_throwing -= delta
 		if _throwing <= 0.0:
 			_throw()
 	elif not left and not right and primed == 0:

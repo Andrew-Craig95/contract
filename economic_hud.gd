@@ -51,9 +51,9 @@ func _sites(mid: float) -> void:
 	for n in 3:
 		var i: int = SITES[n]
 		var at := Vector2(mid + (n - 1) * 82, 128)
-		var entry: Dictionary = game.opening.filter(func(e): return e.site == i)[0]
+		var total: int = game.region_total(i)
 		_text(at, game.site_letter(i), 22, Color.WHITE, 0.5)
-		_text(at + Vector2(0, 19), "$%d" % entry.amount, 17, ORANGE, 0.5)
+		_text(at + Vector2(0, 19), "$%d" % total, 17, ORANGE, 0.5)
 	if not game.reserve_open:
 		_text(Vector2(mid, 172), "%s • %ds" % ["RESERVE LOCATIONS KNOWN" if game.known_reserve[0] else "SECOND RELEASE", maxi(0, ceili(game.Rules.RESERVE_AT - game.time))], 18, GOOD if game.known_reserve[0] else DIM, 0.5)
 	if game.bank_owner[0] != 0:
@@ -69,11 +69,11 @@ func _job_icon(_team: int) -> String:
 
 func _buy_phase() -> void:
 	var mid := size.x / 2.0
-	_text(Vector2(mid, 101), "SELECT A CONTRACT • SECRET FROM OPPOSITION", 18, DIM, 0.5)
+	_text(Vector2(mid, 101), "OPTIONAL TEAM BONUS • F1–F3 • DOES NOT DETERMINE ROUND WIN", 18, DIM, 0.5)
 	for i in game.deals.size():
 		var c: Dictionary = game.deals[i]
 		var picked: bool = i == game.choice[0]
-		var r := Rect2(mid - 393 + i * 265, 118, 253, 113)
+		var r := Rect2(mid - 465 + i * 315, 118, 303, 113)
 		draw_rect(r, Color("#2b2924ef") if picked else Color("#121b22e8"))
 		draw_rect(Rect2(r.position, Vector2(r.size.x, 3)), Color("#d4ae70") if picked else Color(DIM, 0.35))
 		draw_rect(r, Color("#d4ae70") if picked else Color("#77859155"), false)
@@ -82,16 +82,17 @@ func _buy_phase() -> void:
 		_text(p + Vector2(40, 28), c.name.to_upper(), 20, Color.WHITE)
 		_text(p + Vector2(12, 59), c.goal, 17, DIM)
 		_text(p + Vector2(12, 89), "+$%d" % c.reward, 26, GOOD)
-		_text(p + Vector2(80, 89), "NEXT BUY", 16, DIM)
-	_text(Vector2(mid, 258), "%s $%d   •   %s $%d   •   %s $%d" % [game.site_name(1), game.opening[1].amount, game.site_name(0), game.opening[0].amount, game.site_name(2), game.opening[2].amount], 20, ORANGE, 0.5)
+		_text(p + Vector2(80, 89), "EACH NEXT BUY", 16, DIM)
+	_text(Vector2(mid, 258), "%s $%d   •   %s $%d   •   %s $%d" % [game.site_name(1), game.region_total(1), game.site_name(0), game.region_total(0), game.site_name(2), game.region_total(2)], 20, ORANGE, 0.5)
 	if not game.player._weapon_menu_open():
-		_text(Vector2(mid, 291), "B  EQUIPMENT       T  READY       TAB  SCOREBOARD", 20, Color.WHITE, 0.5)
-		_text(Vector2(mid, 319), "CARGO $%d MAX • G DROP GUN • X DROP CASH" % game.capacity(game.player), 18, GOOD, 0.5)
-		_text(Vector2(mid, 344), "Reserve: $%d at %ds • contract completion reveals exact locations" % [game.Rules.RESERVE, game.Rules.RESERVE_AT], 17, DIM, 0.5)
+		_text(Vector2(mid, 281),"WIN +$2,100 • LOSS +$1,100 • +35% BANKED CASH EACH",17,GOOD,0.5)
+		_text(Vector2(mid, 304), "B  EQUIPMENT       T  READY       TAB  SCOREBOARD", 20, Color.WHITE, 0.5)
+		_text(Vector2(mid, 331), "CARGO $%d MAX • G DROP GUN • X DROP CASH" % game.capacity(game.player), 18, GOOD, 0.5)
+		_text(Vector2(mid, 355), "Bullion: $%d at %ds • completed bonus reveals locations" % [game.Rules.RESERVE, game.Rules.RESERVE_AT], 17, DIM, 0.5)
 		if game.previous_settlement != "":
-			_text(Vector2(mid, 370), game.previous_settlement, 17, GOOD, 0.5)
+			_text(Vector2(mid, 380), game.previous_settlement, 17, GOOD, 0.5)
 	if game.event_time > 0.0:
-		_text(Vector2(mid, 400), game.event, 20, GOOD, 0.5)
+		_text(Vector2(mid, 410), game.event, 20, GOOD, 0.5)
 
 func _contract_strip() -> void:
 	var c: Dictionary = game.deals[game.choice[0]]
@@ -103,6 +104,8 @@ func _contract_strip() -> void:
 	draw_rect(Rect2(mid - 175, y + 25, 350, 4), Color(1, 1, 1, 0.13))
 	draw_rect(Rect2(mid - 175, y + 25, 350 * game.progress[0], 4), GOOD)
 	if game.player.alive:
+		if game.player._weapon.nade != "" and game.player._weapon._after <= 0.0:
+			_text(Vector2(mid,y-65),"HOLD / RELEASE LMB: LONG • RMB: SHORT • BOTH: MEDIUM",17,ORANGE,0.5)
 		var carried: int = game.carried_cash(game.player)
 		var capacity: int = game.capacity(game.player)
 		_text(Vector2(mid, y - 37), "CARGO $%d • LOAD %d/%d" % [carried, game.cargo_load(game.player), capacity], 18, ORANGE if carried > 0 else DIM, 0.5)
@@ -122,6 +125,7 @@ func _centre() -> void:
 		_text(at + Vector2(0, 8), "%.1f" % state[0], 21, Color.WHITE, 0.5)
 	elif game.in_reach() > 0.0:
 		_key(at, "E")
+		_text(at + Vector2(0,30),game.pickup_prompt(),17,ORANGE,0.5)
 	elif not game.near_drop().is_empty():
 		_key(at + Vector2(-34, 0), "E")
 		_gun_icon(game.near_drop().gun, at + Vector2(-14, 0), 26, Color.WHITE)

@@ -19,6 +19,8 @@ var draw_round := false
 var match_finished := false
 var match_winner := -1
 var settlement := ""
+var payout_by_actor := {}
+var evidence := [{}, {}]
 var loose_intel: Array = []
 var known_reserve := [false, false]
 var deposited_by := {}
@@ -63,31 +65,61 @@ func shop_item_allowed(item: String) -> bool:
 
 func _deal() -> void:
 	var options: Array = (arena.exchange.SIDE_OPTIONS if arena.exchange else SIDE_OPTIONS).duplicate()
-	options.shuffle()
-	var middle: int = [600, 1000, 1400].pick_random()
-	var side_amount: int = (Rules.MAP_CASH - Rules.RESERVE - middle) / 2
-	opening = [
-		{"pos": Vector3.ZERO, "amount": middle, "site": 0},
-		{"pos": -options[0], "amount": side_amount, "site": 1},
-		{"pos": options[0], "amount": side_amount, "site": 2},
-	]
-	reserve = [
-		{"pos": -options[1], "amount": Rules.RESERVE / 2, "site": 1, "cargo_type": "gold"},
-		{"pos": options[1], "amount": Rules.RESERVE / 2, "site": 2, "cargo_type": "gold"},
-	]
-	var focus_site: int = 0 if middle >= side_amount else [1, 2].pick_random()
-	var focus_target: int = mini(1200, opening[focus_site].amount)
+	if arena.map_name == "Foundry":
+		var middle: int = [600, 800, 1000].pick_random()
+		var pocket: int = [200, 300, 400].pick_random()
+		var terminal: int = (Rules.MAP_CASH - Rules.RESERVE - middle) / 2 - pocket
+		var case_pos: Vector3 = arena.exchange.CASE_OPTIONS.pick_random()
+		opening = [
+			{"pos": Vector3.ZERO, "amount": middle, "site": 0, "source": "case"},
+			{"pos": -options[0], "amount": terminal, "site": 1, "source": "terminal"},
+			{"pos": options[0], "amount": terminal, "site": 2, "source": "terminal"},
+			{"pos": -case_pos, "amount": pocket, "site": 1, "source": "case"},
+			{"pos": case_pos, "amount": pocket, "site": 2, "source": "case"},
+		]
+		var bullion: Vector3 = options.slice(1).pick_random()
+		reserve = [
+			{"pos": -bullion, "amount": Rules.RESERVE / 2, "site": 1, "source": "bullion", "cargo_type": "gold"},
+			{"pos": bullion, "amount": Rules.RESERVE / 2, "site": 2, "source": "bullion", "cargo_type": "gold"},
+		]
+	else:
+		options.shuffle()
+		var middle: int = [600, 1000, 1400].pick_random()
+		var side_amount: int = (Rules.MAP_CASH - Rules.RESERVE - middle) / 2
+		opening = [
+			{"pos": Vector3.ZERO, "amount": middle, "site": 0, "source": "terminal"},
+			{"pos": -options[0], "amount": side_amount, "site": 1, "source": "terminal"},
+			{"pos": options[0], "amount": side_amount, "site": 2, "source": "terminal"},
+		]
+		reserve = [
+			{"pos": -options[1], "amount": Rules.RESERVE / 2, "site": 1, "cargo_type": "gold", "source": "terminal"},
+			{"pos": options[1], "amount": Rules.RESERVE / 2, "site": 2, "cargo_type": "gold", "source": "terminal"},
+		]
+	# Three different playstyles per round, six objectives across two rounds.
 	deals = [
-		{"name": "Capital preservation", "kind": "quota", "target": 1200, "reward": 200, "goal": "BANK $1,200 FROM ANYWHERE"},
-		{"name": "Diversify", "kind": "spread", "target": 500, "reward": 350, "goal": "BANK $500 FROM TWO AREAS"},
-		{"name": "High stakes", "kind": "focus", "target": focus_target, "site": focus_site, "reward": 500, "goal": "BANK $%d FROM %s" % [focus_target, site_name(focus_site)]},
+		{"name": "Liquidity", "kind": "quota", "target": 1200, "reward": 300, "goal": "BANK $1,200"},
+		{"name": "Divide & secure", "kind": "spread", "target": 400, "reward": 450, "goal": "$400 FROM TWO ZONES"},
+		{"name": "Heavy lift", "kind": "bullion", "target": 600, "reward": 600, "goal": "BANK $600 BULLION"},
+	] if rounds % 2 == 1 else [
+		{"name": "Fast money", "kind": "rush", "target": 800, "reward": 350, "goal": "BANK $800 BY 45s"},
+		{"name": "Cut the line", "kind": "deny", "target": 400, "reward": 600, "goal": "LOCK BANK + DEPOSIT $400"},
+		{"name": "Split crew", "kind": "teamwork", "target": 300, "reward": 450, "goal": "2 PLAYERS BANK $300 EACH"},
 	]
-	# Fields inherited by the baseline minimap/bot helpers.
 	for c in deals:
 		c.need = 1
 		c.value = c.reward
 		c.bags = []
 		c.hot = false
+
+func region_total(site: int) -> int:
+	var total := 0
+	for entry in opening:
+		if entry.site == site:
+			total += entry.amount
+	return total
+
+func _source_label(bag: Bag) -> String:
+	return {"terminal": "TERMINAL", "case": "CASH CASE", "bullion": "BULLION", "": "DROPPED CARGO"}.get(bag.source_kind, "CARGO")
 
 func _new_round() -> void:
 	previous_settlement = settlement
@@ -134,6 +166,8 @@ func _new_round() -> void:
 		match_winner = -1
 	super()
 	site_cash = [[0, 0, 0], [0, 0, 0]]
+	evidence = [{}, {}]
+	payout_by_actor.clear()
 	reserve_open = false
 	known_reserve = [false, false]
 	draw_round = false
@@ -199,8 +233,14 @@ func _make_source(entry: Dictionary) -> void:
 	bag.at = entry.pos
 	bag.amount = entry.amount
 	bag.cargo_type = entry.get("cargo_type", "cash")
-	bag.machine = arena.machines[bag.at]
-	bag.machine.show_state("live", bag.amount)
+	bag.source_kind = entry.get("source", "terminal")
+	bag.machine = arena.machines.get(bag.at) if bag.source_kind == "terminal" else null
+	if bag.machine:
+		bag.machine.show_state("live", bag.amount)
+	else:
+		bag.node = Cash.source_prop(bag.source_kind, bag.amount)
+		get_parent().add_child(bag.node)
+		bag.node.position = bag.at
 	bags.append(bag)
 
 func value(bag: Bag) -> int:
@@ -247,23 +287,43 @@ func load_speed(who: Node3D) -> float:
 	return Rules.load_speed(equipment_load(who), cargo_load(who))
 
 func _reaching(a: Node3D, pos: Vector3) -> bool:
-	return remaining_capacity(a) > 0 and super(a, pos)
+	return remaining_capacity(a) > 0 and absf(a.global_position.y - pos.y) < 1.3 and super(a, pos) and _source_clear(a, pos)
 
-func grab_time(_bag: Bag) -> float:
-	return Rules.PICKUP_SECONDS
+func _source_clear(actor: Node3D, pos: Vector3) -> bool:
+	var ray := PhysicsRayQueryParameters3D.create(actor.global_position + Vector3.UP * 0.85, pos + Vector3.UP * 0.35, 1)
+	return arena.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+func pickup_prompt() -> String:
+	for bag in bags:
+		if bag.holder == null and _near(player.global_position, bag.at, _reach(bag.at)) and absf(player.global_position.y-bag.at.y)<1.3:
+			return "%s  $%d" % [_source_label(bag), bag.amount]
+	return ""
+
+func emptying(who: Node3D) -> Bag:
+	for bag in bags:
+		if bag.source_kind != "" and bag.taker == who:
+			return bag
+	return null
+
+func grab_time(bag: Bag) -> float:
+	match bag.source_kind:
+		"terminal": return 0.65
+		"case": return 0.22
+		"bullion": return 0.85
+	return 0.18
 
 func grab_state() -> Array:
 	for bag in bags:
 		if bag.holder == null and bag.taker == player and player.looting:
-			return [maxf(0.0, Rules.PICKUP_SECONDS - bag.taken), bag.taken / Rules.PICKUP_SECONDS]
+			return [maxf(0.0, grab_time(bag) - bag.taken), bag.taken / grab_time(bag)]
 	return []
 
 func in_reach() -> float:
 	if remaining_capacity(player) == 0:
 		return 0.0
 	for bag in bags:
-		if bag.holder == null and remaining_capacity(player) >= (Rules.GOLD_WEIGHT if bag.cargo_type == "gold" else 1) and _near(player.global_position, bag.at, _reach(bag.at)):
-			return Rules.PICKUP_SECONDS
+		if bag.holder == null and remaining_capacity(player) >= (Rules.GOLD_WEIGHT if bag.cargo_type == "gold" else 1) and _near(player.global_position, bag.at, _reach(bag.at)) and absf(player.global_position.y-bag.at.y)<1.3 and _source_clear(player, bag.at):
+			return grab_time(bag)
 	return 0.0
 
 ## Transfers one integer amount. Never rounds or manufactures cash when splitting a bag.
@@ -289,6 +349,8 @@ func transfer_cash(source: Bag, who: Node3D) -> int:
 		bags.append(existing)
 	existing.amount += amount
 	_wear(existing)
+	if source.source_kind != "" and is_instance_valid(source.node):
+		Cash.update_source_prop(source.node, source.source_kind, source.amount)
 	if source.amount == 0:
 		if source.machine:
 			source.machine.show_state("empty")
@@ -339,8 +401,8 @@ func _update_bags(delta: float) -> void:
 		occupied[who] = true
 		_working(who, bag.at)
 		bag.taken += delta
-		if bag.taken >= Rules.PICKUP_SECONDS:
-			bag.taken -= Rules.PICKUP_SECONDS
+		if bag.taken >= grab_time(bag):
+			bag.taken -= grab_time(bag)
 			transfer_cash(bag, who)
 
 func _bank(bag: Bag, team: int) -> void:
@@ -353,8 +415,19 @@ func _bank(bag: Bag, team: int) -> void:
 	bag.node.queue_free()
 	if team == 0:
 		_announce("BANKED $%d" % amount, "bank")
+	var e: Dictionary = evidence[team]
+	if time <= 45.0:
+		e.early = e.get("early", 0) + amount
+	if bag.cargo_type == "gold":
+		e.gold = e.get("gold", 0) + amount
+	var depositors: Dictionary = e.get("depositors", {})
+	depositors[carrier_name] = depositors.get(carrier_name, 0) + amount
+	e.depositors = depositors
+	_update_contract(team)
+
+func _update_contract(team: int) -> void:
 	if not done[team]:
-		progress[team] = Rules.contract_progress(deals[choice[team]], site_cash[team], banked[team])
+		progress[team] = Rules.contract_progress(deals[choice[team]], site_cash[team], banked[team], evidence[team])
 		if progress[team] >= 1.0:
 			_finish_contract(team)
 
@@ -424,6 +497,14 @@ func _physics_process(delta: float) -> void:
 		_loot_noise = 0.8
 	player.has_duffle = carried_cash(player) > 0
 
+func _scout_sources_local() -> void:
+	for bag in bags:
+		if bag.source_kind != "" and bag.holder == null and _spots(bag.at):
+			known_sources[bag.at] = bag.amount
+	for entry in opening + (reserve if reserve_open else []):
+		if known_sources.has(entry.pos) and _spots(entry.pos) and not bags.any(func(b): return b.source_kind != "" and b.at == entry.pos):
+			known_sources[entry.pos] = 0
+
 func _scout() -> void:
 	# Only genuine sightings for enemy positions: never infer a secret contract from shared cash.
 	for enemy in alive(1):
@@ -436,15 +517,16 @@ func _scout() -> void:
 	for enemy in seen.keys():
 		if not is_instance_valid(enemy) or enemy.health <= 0 or time - seen[enemy][1] > MEMORY:
 			seen.erase(enemy)
+	_scout_sources_local()
 	loose_intel.clear()
 	for bag in bags:
-		if bag.machine != null:
+		if bag.source_kind != "":
 			if _spots(bag.at):
-				known_sources[bag.at] = true
+				known_sources[bag.at] = bag.amount
 			else:
 				for mate in alive(0):
 					if mate != player and mate.position.distance_to(bag.at) < 15.0 and mate._can_see(mate.position + Vector3.UP * 1.2, bag.at + Vector3.UP * 0.3):
-						known_sources[bag.at] = true
+						known_sources[bag.at] = bag.amount
 						break
 			continue
 		if bag.holder != null:
@@ -470,7 +552,9 @@ func _cash_priority(bag: Bag, team: int, contract: Dictionary) -> float:
 	if done[team]:
 		return priority
 	match contract.kind:
-		"quota":
+		"bullion":
+			priority += 2500.0 if bag.cargo_type == "gold" else 0.0
+		"rush", "quota":
 			priority = 2000.0 - absf(bag.amount - 1200)
 		"spread":
 			priority += 1000.0 if site_cash[team][bag.kind] < contract.target else 0.0
@@ -482,7 +566,7 @@ func _assign(team: int) -> void:
 	var now := {}
 	var free: Array = alive(team).filter(func(a): return not burdened(a) or (emptying(a) != null and remaining_capacity(a) > 0))
 	# Prefer the chosen economic strategy, but always leave other cash as an option.
-	var candidates: Array = bags.filter(func(b): return b.holder == null and b.amount > 0 and (b.machine != null or _crew_sees_loose(team, b)))
+	var candidates: Array = bags.filter(func(b): return b.holder == null and b.amount > 0 and (b.source_kind != "" or _crew_sees_loose(team, b)))
 	var contract: Dictionary = deals[choice[team]]
 	candidates.sort_custom(func(a, b):
 		return _cash_priority(a, team, contract) > _cash_priority(b, team, contract)
@@ -614,20 +698,30 @@ func _end(winner: int, why: String) -> void:
 		score[winner] += 1
 	for team in 2:
 		var earned_cash := int(banked[team] * Rules.EQUIPMENT_SHARE)
+		var base_pay := Rules.round_pay(team, winner)
 		var bonus: int = deals[choice[team]].reward if done[team] else 0
-		if team == 0:
-			var room: int = MAX_MONEY - player.money
-			cash_paid = mini(earned_cash, room)
-			operating_paid = mini(Rules.OPERATING_PAY, room - cash_paid)
-			contract_paid = mini(bonus, room - cash_paid - operating_paid)
-		_pay(team, earned_cash + Rules.OPERATING_PAY + bonus)
 		var deficit: int = maxi(0, score[1 - team] - score[team])
+		# Compute per-operator breakdown before mutating accounts, including caps and backers.
+		for account in _merc_accounts(team):
+			var room: int = MAX_MONEY - account.money
+			var base_credit := mini(base_pay, room)
+			var bank_credit := mini(earned_cash, room - base_credit)
+			var bonus_credit := mini(bonus, room - base_credit - bank_credit)
+			var support := Rules.backer_support(account.money + base_credit + bank_credit + bonus_credit, deficit)
+			var recap := "%s +$%d   Cash +$%d   Contract +$%d   Backer +$%d" % ["Draw" if winner < 0 else "Win" if team == winner else "Loss",base_credit,bank_credit,bonus_credit,support]
+			var key: String = "You" if account is Node else account.name
+			payout_by_actor[key] = recap
+			if account is Node:
+				operating_paid = base_credit
+				cash_paid = bank_credit
+				contract_paid = bonus_credit
+				sponsor_paid = support
+				settlement = recap
+		_pay(team, earned_cash + base_pay + bonus)
 		if team == 0:
-			sponsor_paid = Rules.backer_support(player.money, deficit)
 			player.money = mini(MAX_MONEY, player.money + sponsor_paid)
 		for r in roster[team]:
 			r.money = mini(MAX_MONEY, r.money + Rules.backer_support(r.money, deficit))
-	settlement = "Cash +$%d   Operating +$%d   Contract +$%d   Backer +$%d   Merc -$%d (team)" % [cash_paid, operating_paid, contract_paid, sponsor_paid, merc_spent[0]]
 	merc_pending = [{}, {}]
 	summary = why
 	over = SUMMARY
@@ -644,7 +738,7 @@ func headline() -> Array:
 	if carried > 0:
 		return ["BANK $%d" % carried, "Load %d/%d • G drop gun • X drop cargo" % [cargo_load(player), capacity(player)]]
 	var c: Dictionary = deals[choice[0]]
-	return [c.name.to_upper(), "%s • %d%% complete • +$%d next buy" % [c.goal, roundi(progress[0] * 100), c.reward]]
+	return [c.name.to_upper(), "%s • %d%% complete • +$%d each next buy" % [c.goal, roundi(progress[0] * 100), c.reward]]
 
 func markers() -> Array:
 	var out: Array = []
@@ -657,14 +751,20 @@ func markers() -> Array:
 	var job = jobs[0].get(player)
 	# Announce fixed public opening opportunities without revealing an enemy's actions.
 	for entry in opening:
+		if known_sources.get(entry.pos,-1) == 0:
+			continue
+		if entry.get("source","terminal") == "case" and not known_sources.has(entry.pos):
+			continue # loose cases must be found; regional totals are public
 		var found: bool = known_sources.has(entry.pos) or not arena.exchange
 		var display: Vector3 = entry.pos if found else GOLD_SPOTS[entry.site].pos
-		out.append([display, "$%d %s" % [entry.amount, "REPORTED" if found else "SEARCH " + site_name(entry.site)], Color(0.85, 0.7, 0.4), job != null and job.pos == entry.pos])
+		out.append([display, "$%d %s" % [known_sources.get(entry.pos,entry.amount), entry.get("source","terminal").to_upper() if found else "SEARCH " + site_name(entry.site)], Color(0.85, 0.7, 0.4), job != null and job.pos == entry.pos])
 	if reserve_open or known_reserve[0]:
 		for entry in reserve:
+			if known_sources.get(entry.pos,-1)==0:
+				continue
 			var found: bool = known_reserve[0] or known_sources.has(entry.pos) or not arena.exchange
 			var display: Vector3 = entry.pos if found else GOLD_SPOTS[entry.site].pos
-			out.append([display, "$%d RESERVE%s" % [entry.amount, "" if reserve_open else " IN %ds" % maxi(0, ceili(Rules.RESERVE_AT - time))], Color(0.35, 0.85, 0.75), false])
+			out.append([display, "$%d RESERVE%s" % [known_sources.get(entry.pos,entry.amount), "" if reserve_open else " IN %ds" % maxi(0, ceili(Rules.RESERVE_AT - time))], Color(0.35, 0.85, 0.75), false])
 	for bag in loose_intel:
 		if bag in bags and bag.holder == null:
 			out.append([bag.at, "$%d DROPPED" % bag.amount, Color(0.35, 1, 0.45), false])
@@ -674,7 +774,7 @@ func markers() -> Array:
 ## Banked money remains in both crews' ledgers. Recovery earns cash, not a contract completion.
 func _sweep_found(team: int) -> void:
 	for bag in bags.duplicate():
-		if bag.machine != null:
+		if bag.source_kind != "":
 			continue
 		banked[team] += bag.amount
 		bags.erase(bag)
@@ -835,6 +935,9 @@ func _update_bank_control(delta: float) -> void:
 			bank_owner[bank] = contest
 			bank_capture[bank] = 0.0
 			bank_challenger[bank] = -1
+			if contest != bank:
+				evidence[contest].denied = true
+				_update_contract(contest)
 			if bank == 0:
 				_announce("YOUR DEPOSIT RETAKEN" if contest == 0 else "YOUR DEPOSIT LOCKED • BACKUP TRANSFER AVAILABLE", "contract")
 			elif contest == 0:

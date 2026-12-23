@@ -69,6 +69,9 @@ static func smoked(tree: SceneTree, a: Vector3, b: Vector3) -> bool:
 	return false
 
 func _physics_process(delta: float) -> void:
+	if game.over > 0.0 or game.time < 0.0:
+		queue_free()
+		return
 	if _burn > 0.0:
 		_burning(delta)
 		return
@@ -127,12 +130,12 @@ func _explode() -> void:
 		_blast(up)
 	elif kind == "Flash":
 		for bot in get_tree().get_nodes_in_group("bots"):
-			if bot.team != thrower.team and not _ray(up, bot.chest()):
+			if up.distance_to(bot.chest()) < 22.0 and not _ray(up, bot.chest()) and not smoked(get_tree(), up, bot.chest()):
 				bot.blind = 2.5
 		game.fx.burst(position, 0.9, Color(1, 1, 1), 0.12)
 		var facing := Basis.from_euler(Vector3(player._pitch, player._yaw, 0)) * Vector3.FORWARD
 		var turn := facing.dot((up - eye).normalized())
-		if (thrower == player or thrower.team != 0) and player.alive and not _ray(up, eye) and turn > -0.2 and not smoked(get_tree(), up, eye):
+		if player.alive and up.distance_to(eye) < 24.0 and not _ray(up, eye) and turn > -0.2 and not smoked(get_tree(), up, eye):
 			_whiteout(clampf(turn + 0.35, 0.25, 1.0) * clampf(1.4 - up.distance_to(eye) / 30.0, 0.4, 1.0))
 	else:
 		_cloud()
@@ -167,7 +170,7 @@ func _burning(delta: float) -> void:
 	if _tick <= 0.0 and is_instance_valid(thrower):
 		_tick = 0.25
 		for d in _victims():
-			if d.global_position.distance_to(position) < FIRE_RADIUS:
+			if d.global_position.distance_to(position) < FIRE_RADIUS and not _ray(position + Vector3.UP * 0.15, d.chest()):
 				d.slow(0.3)
 				d.damage(9, "fire", thrower)
 	if _burn <= 0.0 or not is_instance_valid(thrower):
@@ -228,12 +231,13 @@ func _cloud() -> void:
 	get_tree().current_scene.add_child(root)
 	var heart := MeshInstance3D.new()
 	var ball := SphereMesh.new()
-	ball.radius = SMOKE_RADIUS * 0.8
+	ball.radius = SMOKE_RADIUS - 0.15
 	ball.height = ball.radius * 2.0
 	heart.mesh = ball
 	var grey := StandardMaterial3D.new()
 	grey.albedo_color = Color(0.6, 0.61, 0.62)
 	grey.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	grey.cull_mode = BaseMaterial3D.CULL_DISABLED
 	heart.material_override = grey
 	heart.scale = Vector3.ONE * 0.05
 	root.add_child(heart)

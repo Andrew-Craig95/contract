@@ -18,8 +18,11 @@ const GOLD_WEIGHT := 2
 const WIPE_GRACE := 20.0
 const PICKUP_CHUNK := 200
 const PICKUP_SECONDS := 0.30
-const OPERATING_PAY := 800
-const EQUIPMENT_SHARE := 0.30
+const WIN_PAY := 2100
+const LOSS_PAY := 1100
+const DRAW_PAY := 1400
+const OPERATING_PAY := LOSS_PAY # backward compatibility for older tests
+const EQUIPMENT_SHARE := 0.35
 const BACKER_CAP := 1200
 const BACKER_FLOOR := 2500
 const MAX_PURSE := 10000
@@ -49,8 +52,20 @@ static func backer_support(purse: int, rounds_behind: int) -> int:
 		return 0
 	return clampi(BACKER_FLOOR - purse, 0, mini(BACKER_CAP, 400 + rounds_behind * 300))
 
-static func contract_progress(contract: Dictionary, site_cash: Array, banked: int) -> float:
+static func round_pay(team: int, winner: int) -> int:
+	return DRAW_PAY if winner < 0 else WIN_PAY if team == winner else LOSS_PAY
+
+static func contract_progress(contract: Dictionary, site_cash: Array, banked: int, evidence: Dictionary = {}) -> float:
 	match contract.kind:
+		"rush":
+			return clampf(float(evidence.get("early", 0)) / contract.target, 0.0, 1.0)
+		"deny":
+			return (0.5 if evidence.get("denied", false) else 0.0) + 0.5 * clampf(float(banked) / contract.target, 0.0, 1.0)
+		"bullion":
+			return clampf(float(evidence.get("gold", 0)) / contract.target, 0.0, 1.0)
+		"teamwork":
+			var qualifying: Array = evidence.get("depositors", {}).values().filter(func(v): return v >= contract.target)
+			return minf(1.0, qualifying.size() / 2.0)
 		"quota":
 			return clampf(float(banked) / contract.target, 0.0, 1.0)
 		"spread":

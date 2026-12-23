@@ -27,10 +27,11 @@ const NetConfig := preload("res://net_config.gd")
 const NetSession := preload("res://network_session.gd")
 
 const Lanes := preload("res://lanes.gd")
+const Foundry := preload("res://foundry.gd")
 const Exchange := preload("res://exchange.gd")
 var exchange: RefCounted = null
 
-var map_name := "Exchange"  # or "Houses", the first map
+var map_name := "Foundry"  # or "Houses", the first map
 var lanes: RefCounted = null
 var boxes: Array = []  # [centre, size] of every obstacle, for the minimap
 var machines := {}     # where you stand to use it -> the cash machine
@@ -63,13 +64,14 @@ func _ready() -> void:
 	_dress.arena = self
 	add_child(_dress)
 	_add_light()
-	if map_name == "Exchange":
-		exchange = Exchange.new()
+	if map_name in ["Exchange", "Foundry"]:
+		exchange = Foundry.new() if map_name == "Foundry" else Exchange.new()
 		exchange.a = self
 		_materials.floor.albedo_color = Color(0.83,0.87,0.89)
 		_materials.floor.normal_scale = 0.25
-		_materials.factory = _materials.grey.duplicate()
-		_materials.factory.albedo_color = Color("#aeb8b9")
+		if map_name == "Exchange":
+			_materials.factory = _materials.grey.duplicate()
+			_materials.factory.albedo_color = Color("#aeb8b9")
 	elif map_name == "Lanes":
 		lanes = Lanes.new()
 		lanes.a = self
@@ -128,18 +130,18 @@ func _ready() -> void:
 ## Set in the menu. Tests can ask for one with -- --map=Houses
 func _chosen_map() -> String:
 	if NetConfig.mode != "practice" and not "--legacy" in OS.get_cmdline_user_args():
-		return "Exchange"
+		return "Foundry"
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--map="):
 			var selected := arg.trim_prefix("--map=")
-			return selected if selected in ["Exchange", "Lanes", "Houses"] and not ("--legacy" in OS.get_cmdline_user_args() and selected == "Exchange") else "Lanes"
+			return selected if selected in ["Foundry", "Exchange", "Lanes", "Houses"] and not ("--legacy" in OS.get_cmdline_user_args() and selected in ["Foundry", "Exchange"]) else "Lanes"
 	if "--legacy" in OS.get_cmdline_user_args():
 		return "Lanes"
 	var file := ConfigFile.new()
 	if file.load("user://settings.cfg") == OK:
-		var selected: String = file.get_value("settings", "map_v16", "Exchange")
-		return selected if selected in ["Exchange", "Lanes", "Houses"] else "Exchange"
-	return "Exchange"
+		var selected: String = file.get_value("settings", "map_v23", "Foundry")
+		return selected if selected in ["Foundry", "Exchange", "Lanes", "Houses"] else "Foundry"
+	return "Foundry"
 
 func drift_spots() -> Array:
 	return Lanes.DRIFT if lanes else Match.DRIFT_SPOTS

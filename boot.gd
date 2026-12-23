@@ -22,13 +22,18 @@ func _ready() -> void:
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for edge in ["left","right"]:
-		margin.add_theme_constant_override("margin_"+edge,70)
+		margin.add_theme_constant_override("margin_"+edge,38)
 	for edge in ["top","bottom"]:
-		margin.add_theme_constant_override("margin_"+edge,35)
+		margin.add_theme_constant_override("margin_"+edge,24)
 	add_child(margin)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.add_child(scroll)
 	var page := VBoxContainer.new()
+	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page.add_theme_constant_override("separation",16)
-	margin.add_child(page)
+	scroll.add_child(page)
 	var header := HBoxContainer.new()
 	header.alignment = BoxContainer.ALIGNMENT_BEGIN
 	page.add_child(header)
@@ -36,9 +41,12 @@ func _ready() -> void:
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.add_theme_constant_override("separation",0)
 	header.add_child(heading)
-	_label(heading,"CONTRACT",80,WHITE)
-	_label(heading,"ECONOMIC WARFARE  /  EXCHANGE",24,GOLD)
-	var version := _label(header,"PRIVATE PLAYTEST     V22",22,DIM)
+	_label(heading,"CONTRACT",64,WHITE)
+	_label(heading,"ECONOMIC WARFARE  /  FOUNDRY",24,GOLD)
+	var version := _label(header,"PRIVATE PLAYTEST / V23",22,DIM)
+	version.autowrap_mode = TextServer.AUTOWRAP_OFF
+	version.custom_minimum_size.x = 240
+	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	version.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var bar := ColorRect.new()
 	bar.color = GOLD
@@ -46,16 +54,16 @@ func _ready() -> void:
 	page.add_child(bar)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",24)
-	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	row.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	page.add_child(row)
 	var brief := _panel(row, true)
 	_label(brief,"FIELD BRIEFING",32,WHITE)
-	_label(brief,"Five operators per crew. Fight for cash, protect your carriers, reinvest and win the next fight.",25,DIM)
-	_section(brief, "PLAN  /  F1–F3 + B", "Vote on your crew's hidden contract. Buy kit or save funds for later rounds.")
-	_section(brief, "SECURE  /  HOLD E", "Find cash, then bank it at your deposit court. Gold is heavy. Carry more by dropping kit (G); hand off cargo with X.")
+	_label(brief,"Five operators per crew. Fight for cash, protect your carriers, reinvest and win the next fight.",22,DIM)
+	_section(brief, "PLAN  /  F1–F3 + B", "Choose an optional team bonus (F1–F3), then buy kit. Winning pays even without loot.")
+	_section(brief, "SECURE  /  HOLD E", "Grab cases, empty terminals, or take bullion, then bank at your deposit. Gold is heavy. Carry more by dropping kit (G); hand off cargo with X.")
 	_section(brief, "WIN  /  BANK OR WIPE", "Eliminate their crew, bank $4,500 of the $6,000 available, or lead on banked cash when the 120s clock expires.")
 	_section(brief, "DENY & RECOVER", "Capture their deposit for 3s; retake yours or pay for backup transfer. In close rounds, M votes to hire a fallen operator for $5,000.")
-	_section(brief, "CONTROLS", "WASD + mouse · Space/wheel jump · Shift walk · Ctrl crouch · 1–3 guns · 4–8 utility · R reload · Z ping · Tab scoreboard · V speed · Esc settings")
+	_section(brief, "CONTROLS", "WASD + mouse · Space/wheel jump · Shift walk · Ctrl crouch · 1–3 guns · 4 cycle utility · 5 HE · 6 flash · 7 smoke · 8 fire · hold/release LMB or RMB to throw · R reload · Z ping · Tab scoreboard · V speed · Esc settings")
 	var right := _panel(row, false)
 	_label(right,"DEPLOYMENT",32,WHITE)
 	_button(right,"PRACTICE OFFLINE",func(): _launch("practice"),true)
@@ -74,7 +82,7 @@ func _ready() -> void:
 	_input_style(port)
 	_button(right,"HOST GAME",func(): _launch("host"),true)
 	_button(right,"JOIN HOST",func(): _launch("join"))
-	_label(right,"Up to 10 players. Empty seats use bots. Online hosts need a reachable UDP port or private LAN/VPN. Use the same v22 branch.",20,DIM)
+	_label(right,"Up to 10 players. Empty seats use bots. Online hosts need a reachable UDP port or private LAN/VPN. Use the same v23 branch.",20,DIM)
 	error = _label(right,"",20,Color("#ef9783"))
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -113,7 +121,7 @@ func _input_style(field: LineEdit) -> void:
 
 func _section(parent: Control, heading: String, body: String) -> void:
 	_label(parent,heading,22,GOLD)
-	_label(parent,body,22,WHITE)
+	_label(parent,body,20,WHITE)
 
 func _label(parent: Control, content: String, font_size: int, tint: Color) -> Label:
 	var l := Label.new()
@@ -128,7 +136,7 @@ func _label(parent: Control, content: String, font_size: int, tint: Color) -> La
 func _button(parent: Control, content: String, action: Callable, primary:=false) -> void:
 	var b := Button.new()
 	b.text = content
-	b.custom_minimum_size.y = 47
+	b.custom_minimum_size.y = 42
 	b.add_theme_font_override("font",FONT)
 	b.add_theme_font_size_override("font_size",24)
 	b.add_theme_color_override("font_color",Color("#151d23") if primary else WHITE)
@@ -141,8 +149,8 @@ func _button(parent: Control, content: String, action: Callable, primary:=false)
 	parent.add_child(b)
 
 func _launch(mode: String) -> void:
-	if mode != "practice" and (not port.text.is_valid_int() or int(port.text) < 1024 or int(port.text) > 65535):
-		error.text = "Enter a valid UDP port (1024–65535)."
+	if mode != "practice" and (not port.text.is_valid_int() or int(port.text) < 1024 or int(port.text) > 65524):
+		error.text = "Enter a valid UDP port (1024–65524)."
 		return
 	if mode == "join" and ip.text.strip_edges().is_empty():
 		error.text = "Enter the host's IP address."

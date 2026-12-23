@@ -142,6 +142,7 @@ func _physics_process(delta: float) -> void:
 		game.player.has_duffle = game.carried_cash(game.player) > 0
 		if ticker <= 0.0:
 			ticker = 0.04
+			game._scout_sources_local()
 			var p: Node = game.player
 			if p.alive:
 				motion.rpc_id(1, p.global_position, p._yaw, p._pitch, Vector2(p.velocity.x,p.velocity.z).length() > 0.15, p.using(), p._weapon.current, p._crouched, not p.is_on_floor())
@@ -322,7 +323,13 @@ func _apply_event(id: int, kind: String, data: Dictionary) -> void:
 			g.kind = nade
 			g.game = game
 			g.thrower = who
-			g.position = who.position + Vector3.UP * 1.1
+			var origin: Vector3 = who.position + Vector3.UP * 1.1
+			var proposed: Vector3 = data.get("origin",origin)
+			if proposed.is_finite() and origin.distance_to(proposed) <= 0.7:
+				var query := PhysicsRayQueryParameters3D.create(origin,proposed,1)
+				if game.arena.get_world_3d().direct_space_state.intersect_ray(query).is_empty():
+					origin = proposed
+			g.position = origin
 			g.velocity = v
 			game.arena.add_child(g)
 	elif kind == "gun_drop" and not game.is_merc(who):
@@ -456,7 +463,7 @@ func _send_state(id: int) -> void:
 			"stats":game.stats.get(game.actor_name(a),[0,0]),"deposited":game.deposited_by.get(game.actor_name(a),0)})
 	var cargo: Array = []
 	for b in game.bags:
-		cargo.append({"id":b.get_instance_id(),"pos":b.at,"amount":b.amount,"site":b.kind,"type":b.cargo_type,"machine":b.machine!=null,"holder":slot(b.holder) if b.holder else ""})
+		cargo.append({"id":b.get_instance_id(),"pos":b.at,"amount":b.amount,"site":b.kind,"type":b.cargo_type,"source":b.source_kind,"machine":b.machine!=null,"holder":slot(b.holder) if b.holder else "","taking":b.taker==own,"taken":b.taken if b.taker==own else 0.0})
 	var ground: Array = []
 	for d in game.drops:
 		ground.append({"id":d.node.get_instance_id(),"at":d.at,"gun":d.gun,"clip":d.clip,"spare":d.spare})
@@ -473,7 +480,7 @@ func _send_state(id: int) -> void:
 		"done":_pair(game.done,team),"progress":_pair(game.progress,team),"bank_owner":[0 if game.bank_owner[team]==team else 1,1 if game.bank_owner[1-team]==1-team else 0],
 		"actors":actors,"bags":cargo,"drops":ground,"intel":game.known_reserve[team],
 		"merc_used":_pair(game.merc_used,team),"hire":hire,"can_hire":game.can_hire(team),
-		"won":game.won if team==0 else not game.won,"draw":game.draw_round,"summary":game.summary,"settlement":("CREW BANKED $%d • MERC SPENT $%d" % [game.banked[team],game.merc_spent[team]]) if game.over>0 else "",
+		"won":game.won if team==0 else not game.won,"draw":game.draw_round,"summary":game.summary,"settlement":game.payout_by_actor.get(own.record.name,"") if game.over>0 else "",
 		"finished":game.match_finished,"winner":-1 if game.match_winner<0 else 0 if game.match_winner==team else 1,"ammo":st.ammo,"spare":st.spare}
 	var packet := var_to_bytes(state).compress(FileAccess.COMPRESSION_DEFLATE)
 	snapshot.rpc_id(id,packet)
@@ -641,6 +648,8 @@ func _clear_view() -> void:
 	game.known_sources.clear()
 	game.merc_hired.clear()
 	game.seen.clear()
+	game.known_sources.clear()
+	game.loose_intel.clear()
 	for n in get_tree().get_nodes_in_group("grenades")+get_tree().get_nodes_in_group("smoke")+get_tree().get_nodes_in_group("fire"):
 		n.queue_free()
 
@@ -653,10 +662,11 @@ func _sync_bags(items: Array) -> void:
 			b = Match.Bag.new()
 			b.at = i.pos
 			b.cargo_type = i.type
+			b.source_kind = i.get("source","")
 			if i.machine:
 				b.machine = game.arena.machines.get(i.pos)
 			else:
-				b.node = Cash.duffle(i.type == "gold")
+				b.node = Cash.source_prop(b.source_kind,i.amount) if b.source_kind != "" else Cash.duffle(i.type == "gold")
 				game.arena.add_child(b.node)
 			mirrored_bags[i.id] = b
 			game.bags.append(b)
@@ -664,6 +674,8 @@ func _sync_bags(items: Array) -> void:
 		b.amount = i.amount
 		b.at = i.pos
 		b.holder = game.player if i.holder == own_key else proxies.get(i.holder)
+		b.taker = game.player if i.get("taking",false) else null
+		b.taken = i.get("taken",0.0)
 		if b.machine:
 			b.machine.show_state("live",b.amount)
 		elif b.holder:
@@ -671,6 +683,8 @@ func _sync_bags(items: Array) -> void:
 		elif is_instance_valid(b.node):
 			b.node.position = b.at
 			b.node.visible = true
+			if b.source_kind != "":
+				Cash.update_source_prop(b.node,b.source_kind,b.amount)
 	for id in mirrored_bags.keys():
 		if not present.has(id):
 			var bag = mirrored_bags[id]

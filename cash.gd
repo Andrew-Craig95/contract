@@ -132,3 +132,34 @@ static func duffle(gold := false) -> Node3D:
 		m.material_override = p[4]
 		root.add_child(m)
 	return root
+
+## Non-solid collectible props: purpose-built hard case or bullion stack.
+## They are interactable through E, not cover, like dropped duffles.
+static func source_prop(kind: String, amount: int) -> Node3D:
+	var root := Node3D.new()
+	root.add_to_group("cash")
+	var body := Looks.metal(Color("#464b4d"),0.65,0.4)
+	var metal := Looks.metal(Color("#b88f3b") if kind=="bullion" else Color("#b9a56f"),0.45,0.65)
+	for part in ([[Vector3(0,.08,0),Vector3(.78,.16,.56),body],[Vector3(0,.22,0),Vector3(.62,.12,.43),metal],[Vector3(0,.34,0),Vector3(.51,.12,.34),metal]] if kind=="bullion" else [[Vector3(0,.16,0),Vector3(.68,.30,.46),body],[Vector3(0,.32,0),Vector3(.70,.045,.48),metal],[Vector3(0,.36,.08),Vector3(.24,.06,.07),body]]):
+		var mesh := MeshInstance3D.new()
+		mesh.mesh = Art.bevel_box(part[1],.025)
+		mesh.material_override = part[2]
+		mesh.position = part[0]
+		root.add_child(mesh)
+	var label := Label3D.new()
+	label.name = "Value"
+	label.font = FONT
+	label.font_size = 55
+	label.pixel_size = .0055
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.position.y = .65
+	label.modulate = Color("#e9cb87")
+	label.outline_size = 12
+	root.add_child(label)
+	update_source_prop(root,kind,amount)
+	return root
+
+static func update_source_prop(root: Node3D, kind: String, amount: int) -> void:
+	var label := root.get_node_or_null("Value") as Label3D
+	if label:
+		label.text = "%s  $%d" % ["BULLION" if kind=="bullion" else "CASE",amount]

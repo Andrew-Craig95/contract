@@ -52,6 +52,8 @@ func run() -> void:
 		check(total == Rules.MAP_CASH and unique.size() == 5, "cash layout conserved and unique")
 		check(game.opening[1].pos == -game.opening[2].pos and game.opening[1].amount == game.opening[2].amount, "opening sides mirrored")
 		check(game.arena.machines.has(game.reserve[0].pos) and game.arena.machines.has(game.reserve[1].pos), "reserve machines valid")
+	game.rounds = 1
+	game._deal()
 	game.choice[0] = 0
 	game.time = 0
 	game._start()
@@ -99,11 +101,11 @@ func run() -> void:
 	check(game.reserve_open and game.bags.any(func(b): return b.machine != null and b.at == game.reserve[0].pos), "reserve opens to both crews")
 	check(cash_total(game) == Rules.MAP_CASH, "reserve release conserves cash")
 	game.score = [0, 2]
-	game.player.money = 800
+	game.player.money = 0
 	var old_score: Array = game.banked.duplicate()
 	game._end(1, "test settlement")
 	var expected_cash := int(old_score[0] * Rules.EQUIPMENT_SHARE)
-	var pre_support: int = 800 + expected_cash + Rules.OPERATING_PAY + game.deals[0].reward
+	var pre_support: int = expected_cash + Rules.LOSS_PAY + game.deals[0].reward
 	var expected_support := Rules.backer_support(pre_support, 3)
 	check(game.sponsor_paid == expected_support and expected_support > 0, "losing low purse gets backer support")
 	check(game.player.money == pre_support + expected_support, "separate equipment settlement")

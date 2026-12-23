@@ -145,6 +145,7 @@ class Bag:
 	var kind := SAFE       # contract index, or SAFE
 	var team := 0          # whose safe cash it is
 	var amount := 0        # exact dollars in the economic ruleset
+	var source_kind := "" # terminal, case, bullion; empty means transferred/dropped cargo
 	var cargo_type := "cash" # reserve bullion is heavier in the economic mode
 	var share := 1.0       # how much of a full machine this is
 	var rate := -1.0       # what melting had left of its price when it was taken. -1 = still melting
@@ -624,6 +625,7 @@ func _new_round() -> void:
 		old.append(d.node)
 	old.append_array(get_tree().get_nodes_in_group("grenades"))
 	old.append_array(get_tree().get_nodes_in_group("smoke"))
+	old.append_array(get_tree().get_nodes_in_group("fire"))
 	old.append_array(get_tree().get_nodes_in_group("cash"))
 	for n in old:
 		if is_instance_valid(n):
