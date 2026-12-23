@@ -6,7 +6,7 @@ const VIEWS := {   # position, look at, [owner, hud]
 	"01_base_exit": [Vector3(-0.5, 0, 40.5), Vector3(-3.0, 1.2, 30), -1],
 	"02_yard_west": [Vector3(-18, 0, 34), Vector3(-16, 1.0, 20), -1],
 	"03_plot": [Vector3(-22.8, 0, 25), Vector3(-10, 0.8, 15), 0],
-	"04_alley": [Vector3(-6, 0, 28), Vector3(-5.2, 1.2, 6), 0],
+	"04_alley": [Vector3(-7.4, 0, 27.6), Vector3(-6.2, 1.0, 14), 0],
 	"05_cafe": [Vector3(-2.5, 0, 21), Vector3(2.2, 1.2, 14), 1],
 	"06_long_street": [Vector3(8.6, 0, 30.5), Vector3(9.2, 1.0, 0), 1],
 	"07_garage": [Vector3(12.4, 0, 25.6), Vector3(18, 1.0, 17), -1],
