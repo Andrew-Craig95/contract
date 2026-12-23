@@ -27,6 +27,10 @@ const INSIDE := [[Vector3(-1.2, 0, 1.2), Vector3(-1.6, 0, -4)], [Vector3(6.3, 0,
 	[Vector3(3.6, 0, -3.4), Vector3(8, 0, 0.8)], [Vector3(-3.7, 0, -4.6), Vector3(-8, 0, -0.8)]]
 const OUTSIDE := [[Vector3(-12.6, 0, -6.6), Vector3(-10, 0, -24)], [Vector3(12.9, 0, 3.6), Vector3(11, 0, -20)], [Vector3(16.0, 0, 1.8), Vector3(8, 0, -4)],
 	[Vector3(-16.0, 0, -2.6), Vector3(-10, 0, -14)], [Vector3(1.6, 0, 16.6), Vector3(0, 0, 6)]]
+# Where grenades help somebody coming in from blue's side: smoke outside on the far streets, the rest through the
+# windows and doors into the lobby
+const AIMS := {"Smoke": [Vector3(-10.4, 0.1, -3.6), Vector3(10.6, 0.1, -2.6)], "Flash": [Vector3(-5.4, 1.2, 3.2), Vector3(3.6, 1.2, 4.4)],
+	"HE": [Vector3(4.0, 0.5, 4.2), Vector3(-6.0, 0.5, 3.4), Vector3(5.6, 0.3, 0.6)], "Fire": [Vector3(-6.4, 0.1, 3.4), Vector3(4.2, 0.1, 4.2), Vector3(6.0, 0.1, 0.8)]}
 
 var a: Node3D
 var bank: RefCounted

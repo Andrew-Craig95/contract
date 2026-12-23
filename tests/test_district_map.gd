@@ -191,6 +191,12 @@ func run() -> void:
 		for team in 2:
 			check(not route(game.side(consts.HOME, team), Vector3(5.2, 0, 1.0)).is_empty(), "bank still reachable for %d" % team)
 
+	# The bake alone, without nine people spawning in the same frame
+	var bakes: int = arena.nav_bakes
+	arena.rebake_navigation()
+	var hitch: float = await bake_done(bakes)
+	check(hitch < 8.0, "a background bake holds up a frame for %.1f ms" % hitch)
+
 	# --- run times: real controller, pistol out, straight along the route
 	p.frozen = false
 	game.time = 10.0

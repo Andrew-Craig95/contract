@@ -113,7 +113,10 @@ func reaches(ear: Vector3, at: Vector3, reach: float) -> Dictionary:
 				if far - direct < step[0]:
 					treble = step[1]
 					break
-			return {"from": ear + (way.mouth - ear).normalized() * far, "far": far, "treble": treble, "how": "round"}
+			# As steep as the whole way there, not as steep as a corner right next to you
+			var level := Vector3(way.mouth.x - ear.x, 0, way.mouth.z - ear.z)
+			var aim := (level.normalized() * far + Vector3.UP * (at.y - ear.y)).normalized()
+			return {"from": ear + aim * far, "far": far, "treble": treble, "how": "round"}
 	if through > reach:
 		return {}
 	return {"from": ear + (at - ear).normalized() * through, "far": through, "treble": SOLID, "how": "solid"}

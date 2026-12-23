@@ -355,14 +355,13 @@ func _utility(team: int) -> void:
 		return
 	if not going_in[team] and time < ready_in[team] - 2.0 or time < _threw[team]:
 		return
-	var aims := {"Smoke": [Vector3(-10.0, 0, -3.5), Vector3(10.5, 0, -1.5)], "Flash": [Vector3(-5.2, 1.2, 1.2), Vector3(3.4, 1.2, 4.0)],
-		"HE": [Vector3(5.4, 0.3, 0.8), Vector3(-5.0, 0.3, 3.6)], "Fire": [Vector3(-6.6, 0.1, -4.6), Vector3(6.6, 0.1, 4.8)]}
+	var aims: Dictionary = arena.exchange.AIMS
 	for b in alive(team):
 		if b == player or b._target != null:
 			continue
 		for kind in b.record.nades.duplicate():
 			for spot in aims.get(kind, []):
-				var at := side(spot, team)
+				var at := side(spot * Vector3(1, 1 if team == 0 else -1, 1), team)   # half a turn, not upside down
 				var far: float = b.global_position.distance_to(at)
 				if far > 4.5 and far < 22.0 and not (kind in ["HE", "Fire", "Flash"] and inside[team] > 0) and b.toss(kind, at):
 					_threw[team] = time + 1.6
