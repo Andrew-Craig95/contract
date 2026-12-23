@@ -1,3 +1,7 @@
+# Unreal Engine 5.9 — Contract Lab
+
+**New standalone experimental foundation:** [Unreal/ContractLab/README.md](Unreal/ContractLab/README.md). The Godot project remains unchanged below. The Unreal build is source-only until compiled and generated on a UE 5.9 installation.
+
 # Contract v27 — Volt Works / Takeover
 
 **Start here:** [v27 rules, controls and private multiplayer setup](docs/TAKEOVER_V27.md). Takeover is the default 5v5 mode, with two round-winning facilities, shared equipment tokens, one paid merc per crew, and sides swapping at halftime.

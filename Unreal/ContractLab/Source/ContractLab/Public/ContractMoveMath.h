@@ -1,0 +1,38 @@
+#pragma once
+// Centimetres, seconds. Engine-independent to exercise the same motor in CI.
+#include <cmath>
+#include <algorithm>
+namespace ContractMotor {
+struct V2 { float x=0, y=0; };
+inline float Length(V2 v) { return std::sqrt(v.x*v.x+v.y*v.y); }
+inline V2 Scale(V2 v, float a) { return {v.x*a,v.y*a}; }
+inline float Dot(V2 a,V2 b) {return a.x*b.x+a.y*b.y;}
+inline V2 Add(V2 a,V2 b){return {a.x+b.x,a.y+b.y};}
+inline V2 Normalize(V2 v){float l=Length(v);return l>0.0001f?Scale(v,1.f/l):V2{};}
+inline V2 Limit(V2 v,float limit){float l=Length(v);return l>limit && l>0.f?Scale(v,limit/l):v;}
+struct Tuning {
+    float groundAccel=10.f;
+    float friction=6.5f;
+    float stopSpeed=100.f;
+    float airAccel=13.f;
+    float airProjection=65.f;
+    float maxHop=1.40f;
+};
+inline V2 Step(V2 v,V2 wish,float wishMagnitude,float maxSpeed,bool grounded,float dt,const Tuning& t={}) {
+    dt=std::clamp(dt,0.f,0.05f);
+    maxSpeed=std::max(0.f,maxSpeed);
+    wish=Normalize(wish);
+    const float speed=Length(v);
+    const float wishSpeed=std::clamp(wishMagnitude,0.f,1.f)*maxSpeed;
+    if(grounded && speed>0.f) {
+        const float drop=std::max(speed,t.stopSpeed)*t.friction*dt;
+        v=Scale(v,std::max(0.f,speed-drop)/speed);
+    }
+    const float projected=Dot(v,wish);
+    const float allowed=grounded?wishSpeed:std::min(wishSpeed,t.airProjection*maxSpeed/550.f);
+    const float add=std::min(allowed-projected,(grounded?t.groundAccel:t.airAccel)*wishSpeed*dt);
+    if(add>0.f && wishSpeed>0.f) v=Add(v,Scale(wish,add));
+    // Never inject speed; an existing overspeed is retained only up to the same cap.
+    return Limit(v,grounded?std::max(maxSpeed,speed):maxSpeed*t.maxHop);
+}
+}

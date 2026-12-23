@@ -1,0 +1,12 @@
+/Binaries/
+/DerivedDataCache/
+/Intermediate/
+/Saved/
+/.vs/
+/Content/
+/*.sln
+/*.VC.db
+/*.xcodeproj
+/ArtSource/.generated/
+__pycache__/
+*.pyc
