@@ -14,25 +14,35 @@ const U := 0.01905  # metres per Source unit, used for tuning and the HUD
 @export var stop_speed := 80.0
 @export var air_accel := 40.0        # CS:GO default is 12; higher is easier to strafe
 @export var air_wish_cap := 30.0     # the value that makes air strafing work
-@export var gravity := 800.0
-@export var jump_velocity := 302.0
-@export var jump_buffer := 0.02      # seconds a jump press is remembered before landing
+@export var gravity := 1200.0        # CS is 800. Low, quick hops
+@export var jump_velocity := 310.0   # 40 u high
+@export var hop_push := 40.0         # speed each jump adds the way you are going, so a chain of hops covers ground
+@export var hop_most := 350.0        # and where that stops. Air strafing can still go past it
+@export var jump_buffer := 0.04      # seconds a jump press is remembered before landing
 @export var auto_hop := false        # true = holding space keeps hopping
 
 @export_group("Mouse")
 @export var sensitivity := 1.0       # same scale as CS:GO (m_yaw 0.022)
+var scope_sensitivity := 1.0
+var step_volume := 0.0               # dB, your own footsteps
+var view := 74.0                     # vertical view angle, from the settings
 
-@export_group("Cash bag")
-@export var bag_speed_mult := 0.8
-@export var bag_jump_mult := 0.9
+const LEDGE := 0.4          # metres your feet may be short of an edge and still make it, so a low jump clears a low wall
+const LEDGE_CROUCHED := 0.24 # less with the feet already pulled up
+const DUFFLE := 0.9         # share of your speed left with cash on your back
+
+# Wiggling: changing direction or crouching again and again wears your legs out. The first change is always free,
+# so a counter-strafe costs nothing
+const TIRE := 0.34          # added per extra change
+const TIRED_MOST := 0.45    # speed lost when fully worn out
+const TIRE_WINDOW := 0.55   # seconds between changes that count as wiggling
+const REST := 0.7           # won back per second
 
 const STAND_H := 72.0 * U
 const CROUCH_H := 54.0 * U
 const STAND_EYE := 64.0 * U
 const CROUCH_EYE := 46.0 * U
-const STEPS := [preload("res://assets/sounds/step1.ogg"), preload("res://assets/sounds/step2.ogg"),
-	preload("res://assets/sounds/step3.ogg"), preload("res://assets/sounds/step4.ogg")]
-const STEP_LENGTH := 1.7    # metres between footsteps
+const STEP_LENGTH := 1.5    # metres between footsteps
 const QUIET_SPEED := 140.0  # u/s; slower than this is silent, so walking and crouching are
 
 var _camera: Camera3D
@@ -45,7 +55,13 @@ var _jump_timer := 0.0
 var _jump_was_down := false
 var _crouched := false
 var _eye := STAND_EYE
-var _has_bag := false
+var has_duffle := false
+var kit := false            # jams a drill in half the time
+var _tired := 0.0           # legs, 0 to 1
+var _side := 0.0            # last way you strafed
+var _side_time := 9.0       # seconds since you changed it
+var _duck_time := 9.0       # seconds since you last crouched or stood up
+var _sink := 0.0            # the view dips when you land
 var _peak := 0.0
 var health := 100
 var armor := 0
@@ -81,7 +97,7 @@ func _ready() -> void:
 	_camera = Camera3D.new()
 	_camera.top_level = true  # mouse look updates every frame, not every tick
 	_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_camera.fov = 74.0        # vertical; roughly CS 106 horizontal at 16:9
+	_camera.fov = view
 	add_child(_camera)
 	_camera.make_current()
 
@@ -93,7 +109,7 @@ func _ready() -> void:
 	_hud.add_theme_font_size_override("font_size", 15)
 	_hud.modulate.a = 0.7
 	layer.add_child(_hud)
-	collision_mask = 1
+	collision_mask = 3   # 2 = rooftops and the world's edge, which only stop people
 	_weapon = preload("res://weapon.gd").new()
 	_weapon.setup(self, _camera, layer)
 	add_child(_weapon)
@@ -105,10 +121,15 @@ func _ready() -> void:
 	floor_max_angle = deg_to_rad(45.6)
 	Input.use_accumulated_input = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_settings = preload("res://settings.gd").new()
+	_settings.player = self
+	add_child(_settings)
+
+var _settings: CanvasLayer
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var scale_rad := deg_to_rad(0.022 * sensitivity) * _camera.fov / 74.0
+		var scale_rad := deg_to_rad(0.022 * sensitivity) * _camera.fov / view * (scope_sensitivity if _weapon.scoped else 1.0)
 		_yaw -= event.screen_relative.x * scale_rad
 		_pitch = clampf(_pitch - event.screen_relative.y * scale_rad, -1.55, 1.55)
 	elif event is InputEventMouseButton and event.pressed:
@@ -118,7 +139,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
-			KEY_ESCAPE: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
 			KEY_H: auto_hop = not auto_hop
 			KEY_F3: _hud.visible = not _hud.visible   # speed and frame rate
 
@@ -141,7 +162,8 @@ func _physics_process(delta: float) -> void:
 		_jump_timer = 0.0
 
 	_slowed = maxf(_slowed - _weapon.SHAKE_OFF * delta, 0.0)
-	var mult := (bag_speed_mult if _has_bag else 1.0) * (1.0 - _slowed)
+	_tire(x, delta)
+	var mult := _load() * (1.0 - _slowed) * (1.0 - TIRED_MOST * _tired)
 	var speed := run_speed
 	if _crouched:
 		speed = crouch_speed
@@ -156,12 +178,15 @@ func _physics_process(delta: float) -> void:
 	else:
 		# Jumping on the landing tick skips friction, which preserves bhop speed
 		if jumping:
-			velocity.y = jump_velocity * U * (bag_jump_mult if _has_bag else 1.0) * (1.0 - 0.7 * _slowed)
+			velocity.y = jump_velocity * U * (0.95 if has_duffle else 1.0) * (1.0 - 0.7 * _slowed)
 			_jump_timer = 0.0
-			noise("jump", STEPS.pick_random(), 2.0, 1.35)
+			_push_off(wish_dir, mult)
+			noise("jump", step_sound(global_position), 0.0, 1.2)
 		var capped := minf(wish_speed, air_wish_cap * U * mult)
 		_accelerate(wish_dir, capped, wish_speed, air_accel, delta)
 		velocity.y -= gravity * U * delta
+		if wish_dir != Vector3.ZERO and not is_on_floor():
+			_catch_ledge(wish_dir * 0.3)
 
 	_jump_timer = maxf(_jump_timer - delta, 0.0)
 	if _slowed > 0.0:
@@ -177,6 +202,37 @@ func _physics_process(delta: float) -> void:
 func using() -> bool:
 	return alive and not frozen and Input.is_physical_key_pressed(KEY_E) and is_on_floor()
 
+## What you carry, as a share of your speed
+func _load() -> float:
+	return DUFFLE if has_duffle else 1.0
+
+func _tire(x: float, delta: float) -> void:
+	_side_time += delta
+	_duck_time += delta
+	_tired = maxf(_tired - REST * delta, 0.0)
+	if x == 0.0 or x == _side:
+		return
+	if _side != 0.0:
+		if _side_time < TIRE_WINDOW:
+			_tired = minf(_tired + TIRE, 1.0)
+		_side_time = 0.0
+	_side = x
+
+## Everything slowing you down right now, for the HUD: [what, share of speed lost]
+func penalties() -> Array:
+	var out: Array = []
+	var gun: float = 1.0 - _weapon.top_speed() / 250.0
+	if gun > 0.01:
+		out.append(["scope" if _weapon.zoom > 0 else "gun", gun])
+	if has_duffle:
+		out.append(["duffle", 1.0 - DUFFLE])
+
+	if _tired > 0.02:
+		out.append(["legs", TIRED_MOST * _tired])
+	if _slowed > 0.01:
+		out.append(["hit", _slowed])
+	return out
+
 func _weapon_menu_open() -> bool:
 	return _ui._menu.visible
 
@@ -189,10 +245,24 @@ func _footsteps(delta: float) -> void:
 	if _airborne:
 		_airborne = false
 		_walked = 0.0
-		noise("land", STEPS.pick_random(), 5.0, 0.7)
+		_sink = maxf(_sink, 0.07)
+		noise("land", step_sound(global_position), 5.0, 0.8)
 	elif _walked > STEP_LENGTH:
 		_walked = 0.0
-		noise("step", STEPS.pick_random(), 0.0, randf_range(0.92, 1.08))
+		noise("step", step_sound(global_position), step_volume, randf_range(0.96, 1.04))
+
+static var _steps := {}
+static var _foot := 0
+
+## Left, right, left, right, by what is underfoot. Six recordings per floor, never the same one twice running
+func step_sound(at: Vector3) -> AudioStream:
+	var floor_kind: String = game.arena.ground(at)
+	if not _steps.has(floor_kind):
+		_steps[floor_kind] = []
+		for i in 6:
+			_steps[floor_kind].append(load("res://assets/sounds/steps/%s%d.wav" % [floor_kind, i + 1]))
+	_foot = (_foot + [1, 1, 3].pick_random()) % 6
+	return _steps[floor_kind][_foot]
 
 ## Anything you do that others can hear
 func noise(kind: String, stream: AudioStream, volume := 0.0, pitch := 1.0) -> void:
@@ -216,12 +286,46 @@ func _accelerate(dir: Vector3, cap: float, wish_speed: float, accel: float, delt
 		return
 	velocity += dir * minf(accel * wish_speed * delta, add)
 
+## A jump carries you forward, not up. Nothing for standing hops, nor for slow walking or crouching
+func _push_off(dir: Vector3, mult: float) -> void:
+	var flat := Vector2(velocity.x, velocity.z)
+	var speed := flat.length()
+	if speed < 0.7 * run_speed * U * mult or flat.dot(Vector2(dir.x, dir.z)) < 0.5 * speed:
+		return
+	var faster := maxf(speed, minf(speed + hop_push * U * mult, hop_most * U * mult)) / speed
+	velocity.x *= faster
+	velocity.z *= faster
+
+## Pushing against an edge just above your feet puts you on it
+func _catch_ledge(ahead: Vector3) -> void:
+	var here := global_transform
+	var reach := LEDGE_CROUCHED if _crouched else LEDGE
+	var lift := Vector3.UP * reach
+	if not test_move(here, ahead * 0.2) or test_move(here, lift) or test_move(here.translated(lift), ahead):
+		return
+	var hit := KinematicCollision3D.new()
+	if not test_move(here.translated(lift + ahead), -lift, hit) or hit.get_normal().y < 0.7:
+		return
+	var rise := reach - hit.get_travel().length()
+	position += Vector3.UP * (rise + 0.005) + ahead
+	velocity.y = minf(velocity.y, 0.0)
+	reset_physics_interpolation()
+	_sink += rise   # the view follows smoothly
+
 func _update_crouch() -> void:
 	var want := Input.is_physical_key_pressed(KEY_CTRL)
 	if want == _crouched:
 		return
+	if want and is_on_floor():  # each quick crouch takes longer than the last
+		if _duck_time < 0.12 + 0.6 * _tired:
+			return
+		if _duck_time < 0.8:
+			_tired = minf(_tired + TIRE, 1.0)
+	elif not want and _duck_time < 0.1 + 0.5 * _tired and is_on_floor():
+		return
 	var diff := STAND_H - CROUCH_H
 	if want:
+		_duck_time = 0.0
 		if not is_on_floor():
 			position.y += diff  # crouch jump: pull the feet up
 			_eye = CROUCH_EYE
@@ -236,6 +340,7 @@ func _update_crouch() -> void:
 		return  # blocked, stay crouched
 	_set_height(STAND_H)
 	_crouched = false
+	_duck_time = 0.0
 
 func chest() -> Vector3:
 	return global_position + Vector3.UP * (_eye - 0.25)
@@ -263,6 +368,7 @@ func damage(amount: int, _zone: String, by: Node3D = null) -> void:
 		alive = false
 		armor = 0
 		helmet = false
+		kit = false
 		collision_layer = 0
 		_weapon.put_away()
 		died.emit(by)
@@ -280,6 +386,7 @@ func _hold_back() -> void:
 func revive() -> void:
 	alive = true
 	_slowed = 0.0
+	_tired = 0.0
 	health = 100
 	collision_layer = 1
 	hurt_time = 0.0
@@ -319,8 +426,9 @@ func _process(delta: float) -> void:
 		_spectate(delta)
 		return
 	var target := CROUCH_EYE if _crouched else STAND_EYE
-	_eye = move_toward(_eye, target, 4.0 * delta)
-	_camera.global_position = get_global_transform_interpolated().origin + Vector3.UP * _eye
+	_eye = move_toward(_eye, target, (4.0 - 2.8 * _tired) * delta)
+	_sink *= exp(-11.0 * delta)
+	_camera.global_position = get_global_transform_interpolated().origin + Vector3.UP * (_eye - _sink)
 	_camera.rotation = Vector3(_pitch + _punch.y, _yaw + _punch.x, _roll)
 
 	var ups := Vector2(velocity.x, velocity.z).length() / U

@@ -3,7 +3,7 @@ extends Control
 
 const ICONS := {"Pistol": "pistol", "Deagle": "deagle", "SMG": "smg", "AK": "ak", "M4": "m4", "LMG": "lmg", "Sniper": "sniper"}
 const COLUMNS := [["PISTOLS", ["Pistol", "Deagle"]], ["RIFLES", ["SMG", "AK", "M4", "Sniper", "LMG"]],
-	["GRENADES", ["HE", "Flash", "Smoke", "Fire"]], ["ARMOUR", ["Armour", "Armour + helmet"]]]
+	["GRENADES", ["HE", "Flash", "Smoke", "Fire", "Clays"]], ["GEAR", ["Armour", "Armour + helmet", "Jammer"]]]
 const FONT := preload("res://assets/fonts/BarlowCondensed-SemiBold.ttf")
 
 var player: CharacterBody3D
@@ -18,7 +18,7 @@ func setup(p: CharacterBody3D, w: Node) -> void:
 func _price(item: String) -> int:
 	if weapon.GUNS.has(item):
 		return weapon.GUNS[item].price
-	return weapon.NADES[item] if weapon.NADES.has(item) else 650 if item == "Armour" else 1000
+	return weapon.price_of(item)
 
 func _box(colour: Color) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -69,7 +69,7 @@ func _ready() -> void:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if (event.physical_keycode == KEY_B and (player.frozen or _menu.visible)) or (_menu.visible and event.physical_keycode == KEY_ESCAPE):
+		if (event.physical_keycode == KEY_B and (player.game.can_buy() or _menu.visible)) or (_menu.visible and event.physical_keycode == KEY_ESCAPE):
 			_menu.visible = not _menu.visible
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if _menu.visible else Input.MOUSE_MODE_CAPTURED
 			get_viewport().set_input_as_handled()
@@ -77,9 +77,11 @@ func _input(event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	if not _menu.visible:
 		return
-	if not player.frozen:
+	if not player.game.can_buy():
 		_menu.visible = false
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_menu.position = Vector2((size.x - _menu.size.x) / 2.0, 290)
 	for item in _buttons:
-		_buttons[item].disabled = player.money < _price(item)
+		var have: bool = weapon.owned(item)
+		_buttons[item].disabled = have or player.money < _price(item)
+		_buttons[item].text = "%s   %s" % [item.to_upper(), "OWNED" if have else "$%d" % _price(item)]

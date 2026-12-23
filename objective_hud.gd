@@ -21,7 +21,7 @@ const GUN_ICONS := {
 	"Deagle": preload("res://assets/icons/deagle.png"), "SMG": preload("res://assets/icons/smg.png"),
 	"AK": preload("res://assets/icons/ak.png"), "M4": preload("res://assets/icons/m4.png"),
 	"LMG": preload("res://assets/icons/lmg.png"), "Sniper": preload("res://assets/icons/sniper.png")}
-const NADE_TINT := {"HE": Color(0.55, 0.85, 0.4), "Flash": Color(0.95, 0.97, 1), "Smoke": Color(0.65, 0.68, 0.74), "Fire": Color(1, 0.5, 0.15)}
+const NADE_TINT := {"HE": Color(0.55, 0.85, 0.4), "Flash": Color(0.95, 0.97, 1), "Smoke": Color(0.65, 0.68, 0.74), "Fire": Color(1, 0.5, 0.15), "Clays": Color(1, 0.8, 0.3)}
 
 var game: Node
 var _health_shown := 100.0
@@ -97,6 +97,36 @@ func _icon(kind: String, at: Vector2, r: float, c: Color) -> void:
 			draw_rect(Rect2(at + Vector2(-0.9, -0.28) * r, Vector2(1.8, 0.56) * r), c)
 		"shield":
 			_poly(at, r, [[0.0, -1.0], [0.85, -0.65], [0.75, 0.2], [0.0, 1.0], [-0.75, 0.2], [-0.85, -0.65]], c)
+		"duffle":
+			_poly(at, r, [[-1.0, -0.1], [-0.8, -0.35], [0.8, -0.35], [1.0, -0.1], [1.0, 0.45], [0.8, 0.7], [-0.8, 0.7], [-1.0, 0.45]], c)
+			draw_arc(at + Vector2(0, -0.35) * r, r * 0.42, PI, TAU, 14, c, maxf(r * 0.16, 1.2), true)
+			for x in [-0.45, 0.45]:
+				draw_line(at + Vector2(x, -0.35) * r, at + Vector2(x, 0.7) * r, Color(0, 0, 0, 0.6 * c.a), maxf(r * 0.14, 1.0))
+		"atm":
+			draw_rect(Rect2(at + Vector2(-0.7, -0.95) * r, Vector2(1.4, 1.9) * r), c)
+			draw_rect(Rect2(at + Vector2(-0.45, -0.65) * r, Vector2(0.9, 0.55) * r), Color(0, 0, 0, 0.7 * c.a))
+			draw_rect(Rect2(at + Vector2(-0.4, 0.3) * r, Vector2(0.8, 0.18) * r), Color(0, 0, 0, 0.7 * c.a))
+		"drill":
+			draw_rect(Rect2(at + Vector2(-0.95, -0.55) * r, Vector2(1.05, 0.6) * r), c)
+			_poly(at, r, [[-0.75, 0.0], [-0.25, 0.0], [-0.4, 0.8], [-0.9, 0.8]], c)
+			_poly(at, r, [[0.1, -0.4], [1.0, -0.25], [0.1, -0.1]], c)
+		"runner":  # movement
+			draw_circle(at + Vector2(0.3, -0.78) * r, r * 0.22, c)
+			for l in [[0.15, -0.5, -0.1, 0.1], [-0.1, 0.1, 0.4, 0.35], [0.4, 0.35, 0.25, 0.9], [-0.1, 0.1, -0.35, 0.5], [-0.35, 0.5, -0.9, 0.55], [0.1, -0.4, 0.65, -0.1], [0.1, -0.4, -0.5, -0.3]]:
+				draw_line(at + Vector2(l[0], l[1]) * r, at + Vector2(l[2], l[3]) * r, c, maxf(r * 0.2, 1.6), true)
+		"legs":  # left and right, over and over
+			for s in [-1.0, 1.0]:
+				_poly(at, r, [[s * 1.0, 0.0], [s * 0.35, -0.55], [s * 0.35, 0.55]], c)
+			draw_line(at + Vector2(-0.4, 0) * r, at + Vector2(0.4, 0) * r, c, maxf(r * 0.22, 1.6))
+		"scope":
+			draw_arc(at, r * 0.75, 0, TAU, 24, c, maxf(r * 0.16, 1.2), true)
+			draw_line(at + Vector2(-0.95, 0) * r, at + Vector2(0.95, 0) * r, c, 1.2)
+			draw_line(at + Vector2(0, -0.95) * r, at + Vector2(0, 0.95) * r, c, 1.2)
+		"hit":
+			_poly(at, r, [[0.0, -1.0], [0.55, 0.15], [0.4, 0.7], [0.0, 0.95], [-0.4, 0.7], [-0.55, 0.15]], c)
+		"person":  # reinforcement
+			draw_circle(at + Vector2(0, -0.5) * r, r * 0.4, c)
+			_poly(at, r, [[-0.75, 0.9], [-0.6, 0.15], [-0.25, -0.02], [0.25, -0.02], [0.6, 0.15], [0.75, 0.9]], c)
 		"nade":
 			draw_circle(at + Vector2(0, 0.2) * r, r * 0.68, c)
 			draw_rect(Rect2(at + Vector2(-0.22, -0.85) * r, Vector2(0.44, 0.5) * r), c)
@@ -115,6 +145,7 @@ func _key(at: Vector2, key: String) -> void:
 	draw_string(BOLD, at + Vector2(-_width(key, 16) / 2.0, 6), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.05, 0.06, 0.08))
 
 func _draw() -> void:
+	_smoke()
 	_damage()
 	var live: bool = game.time >= 0.0
 	if live:
@@ -125,11 +156,14 @@ func _draw() -> void:
 	if game.player.alive:
 		_vitals()
 		_weapons()
+		_burden()
+	elif live and game.over <= 0.0:
+		_down()
 	if not live and game.over <= 0.0:
 		_buy_phase()
 	elif game.over > 0.0:
 		_round_end()
-	else:
+	elif not game.player._weapon.scoped:  # nothing over the glass
 		_contract_strip()
 		_centre()
 	if Input.is_physical_key_pressed(KEY_TAB):
@@ -159,7 +193,11 @@ func _top() -> void:
 	var left := ceili(clock[0])
 	draw_rect(Rect2(mid - 54, 8, 108, 58), PANEL)
 	var tint: Color = RED if left <= 5 and game.over <= 0.0 else Color.WHITE
-	_text(Vector2(mid, 44), "%d:%02d" % [left / 60, left % 60], 38, tint, 0.5)
+	if game.drill_team >= 0 and game.over <= 0.0:  # no number: the beeps are the clock
+		var beat: float = clampf(game._drill_light.emission_energy_multiplier / 4.0, 0.25, 1.0)
+		_icon("drill", Vector2(mid, 32), 17, Color(BLUE if game.drill_team == 0 else RED, beat))
+	else:
+		_text(Vector2(mid, 44), "%d:%02d" % [left / 60, left % 60], 38, tint, 0.5)
 	# What comes next in the round: cameras, contract, gold
 	for i in 3:
 		var kind: String = ["cam", "contract", "gold"][i]
@@ -194,8 +232,10 @@ func _team(x: float, way: float, team: int, colour: Color) -> void:
 				draw_rect(Rect2(x - 19, 46, 38 * clampf(who.health / 100.0, 0, 1), 5), GOOD if who.health > 35 else RED)
 		else:
 			_icon("skull", Vector2(x, 26), 9, Color(1, 1, 1, 0.3))
+		if up and team == 1 and who == game.mark[0] and game.job_kind(0) == "hit" and not game.done[0]:
+			draw_rect(r, RED, false, 2.5)   # the one you are after
 		if up and (team == 0 or game.seen.has(who)) and game.burdened(who):
-			_icon("gold" if game.gold_holder == who else "contract", Vector2(x, 62), 7, YELLOW if game.gold_holder == who else ORANGE)
+			_icon("duffle", Vector2(x, 62), 8, ORANGE)
 		x += way * 42
 
 ## Both sides fill towards the middle. Reaching it wins. Pale = on its way home
@@ -204,8 +244,8 @@ func _race(mid: float) -> void:
 	for bag in game.bags:
 		if bag.holder != null and bag.holder.team == 0:
 			carried += game.value(bag)
-	if game.gold_out() and game.gold_holder != null and game.gold_holder.team == 0:
-		carried += game.GOLD_VALUE
+	if game.drill_team == 0:
+		carried += game.gold_value
 	var y := 74.0
 	draw_rect(Rect2(mid - 200, y, 400, 9), PANEL)
 	for team in 2:
@@ -243,12 +283,10 @@ func _sites(mid: float) -> void:
 		var at := Vector2(mid + (SITES.find(game.focus[0]) - 1) * 62, 170)
 		_text(at, "GO %d" % maxi(ceili(game.go_at[0] - game.time), 0), 20, Color.WHITE, 0.5)
 		if game.time >= game.OPEN:
-			_key(at + Vector2(0, 16), "G")
+			_key(at + Vector2(0, 16), "T")
 
 func _contract_here(site: int) -> bool:
-	if game.time < game.OPEN:
-		return game.CONTRACTS[game.choice[0]].bags.any(func(p): return game.site_of(p) == site)
-	return game.bags.any(func(b): return b.kind == game.choice[0] and b.holder == null and game.site_of(b.node.position) == site)
+	return game.goals(0).any(func(p): return game.site_of(p) == site)
 
 # --- bottom --------------------------------------------------------------------------------
 
@@ -268,9 +306,76 @@ func _vitals() -> void:
 	if p.helmet and has:
 		draw_arc(Vector2(230, y - 12), 15, PI, TAU, 20, BLUE, 3.0, true)
 	_text(Vector2(250, y + 2), str(p.armor), 30, Color.WHITE if has else DIM)
+	if p.kit:
+		_icon("drill", Vector2(302, y - 36), 10, YELLOW)
 	_text(Vector2(22, y - 44), "$%d" % p.money, 26, GOOD)
 	if p.immortal:
 		_text(Vector2(120, y - 44), "PRACTICE", 18, YELLOW)
+	if game.time >= 0.0 and game.can_buy():
+		_key(Vector2(120, y - 53), "B")
+		_text(Vector2(138, y - 46), "%d" % ceili(game.buy_until - game.time), 20)
+
+## How fast you can move, and what is holding you back. Nothing here = full speed
+func _burden() -> void:
+	var list: Array = game.player.penalties()
+	if list.is_empty():
+		return
+	var y := size.y - 42.0
+	var x := 336.0
+	var left := 1.0
+	for p in list:
+		left *= 1.0 - p[1]
+	var bad: bool = left < 0.6
+	draw_rect(Rect2(x, y - 26, 62 + list.size() * 50, 48), PANEL)
+	_icon("runner", Vector2(x + 24, y - 8), 12, RED if bad else Color.WHITE)
+	draw_rect(Rect2(x + 8, y + 11, 34, 5), Color(1, 1, 1, 0.18))
+	draw_rect(Rect2(x + 8, y + 11, 34 * left, 5), RED if bad else GOOD if left > 0.85 else YELLOW)
+	x += 74
+	for p in list:
+		var tint: Color = {"hit": RED, "legs": ORANGE}.get(p[0], Color(0.85, 0.88, 0.93))
+		if p[0] == "gun":
+			_gun_icon(game.player._weapon.current, Vector2(x, y - 10), 17, tint, 0.5)
+		else:
+			_icon(p[0], Vector2(x, y - 10), 10, tint)
+		_text(Vector2(x, y + 15), "-%d%%" % roundi(p[1] * 100.0), 16, tint, 0.5)
+		x += 50
+
+## Out of the round: what brings you back, and how far along it is
+func _down() -> void:
+	var at := Vector2(size.x / 2.0, size.y * 0.66)
+	for r in game.returning:
+		if r.who != game.player:
+			continue
+		draw_circle(at, 46, PANEL)
+		_ring(at, 42, 1.0 - r.left / game.REDEPLOY, BLUE, 6.0)
+		_icon("person", at + Vector2(0, -14), 13, BLUE)
+		_text(at + Vector2(0, 26), str(ceili(r.left)), 32, Color.WHITE, 0.5)
+		_text(at + Vector2(0, 76), "CONTRACT DONE. YOU ARE BACK IN", 24, BLUE, 0.5)
+		if not game.player._weapon_menu_open():
+			_key(at + Vector2(-24, 98), "B")
+			_text(at + Vector2(-6, 105), "BUY", 20)
+		return
+	# Contract = one of the fallen comes back. Crossed out once that is no longer possible
+	var hope: bool = game.possible(0) and not game.done[0]
+	var tint: Color = ORANGE if hope else Color(1, 1, 1, 0.3)
+	draw_rect(Rect2(at.x - 78, at.y - 26, 156, 52), PANEL)
+	_icon(_job_icon(0), at + Vector2(-46, 0), 14, tint)
+	_ring(at + Vector2(-46, 0), 21, game.progress[0] / game.deals[game.choice[0]].need, GOOD, 3.5)
+	_text(at + Vector2(0, 10), "=", 28, DIM, 0.5)
+	_icon("person", at + Vector2(46, 0), 14, BLUE if hope else tint)
+	if not hope:
+		draw_line(at + Vector2(-70, 16), at + Vector2(70, -16), RED, 3.0)
+
+func _job_icon(team: int) -> String:
+	return {"cash": "atm", "raid": "atm", "drift": "duffle", "hit": "skull", "wire": "cam"}[game.job_kind(team)]
+
+## Inside a cloud there is nothing to see
+func _smoke() -> void:
+	var cam: Vector3 = game.player._camera.global_position
+	for s in get_tree().get_nodes_in_group("smoke"):
+		var deep: float = 1.0 - cam.distance_to(s.position) / (game.Grenade.SMOKE_RADIUS * s.get_meta("share", 1.0) + 0.01)
+		if deep > 0.0:
+			draw_rect(Rect2(Vector2.ZERO, size), Color(0.62, 0.63, 0.64, clampf(deep * 7.0, 0.0, 0.97)))
 
 func _weapons() -> void:
 	var w: Node = game.player._weapon
@@ -283,8 +388,9 @@ func _weapons() -> void:
 		if w.current != "Knife":
 			var mag: int = w.gun().mag
 			var few: bool = w.ammo <= mag / 4
-			_text(Vector2(right - 34, y + 5), str(w.ammo), 44, RED if few else Color.WHITE, 1.0)
-			_text(Vector2(right, y + 3), str(mag), 21, DIM, 1.0)
+			var spare: int = w.spares[w.current]
+			_text(Vector2(right - 42, y + 5), str(w.ammo), 44, RED if few else Color.WHITE, 1.0)
+			_text(Vector2(right, y + 3), str(spare), 23, RED if spare < mag else DIM, 1.0)
 			if w._reload > 0.0:
 				draw_rect(Rect2(right - 250, y + 10, 254 * w.reload_phase(), 4), Color.WHITE)
 	else:
@@ -300,7 +406,7 @@ func _weapons() -> void:
 		_text(Vector2(right, row + 6), str(i + 1), 15, DIM, 1.0)
 		row -= 26
 	var x := right - 8.0
-	for kind in ["Fire", "Smoke", "Flash", "HE"]:
+	for kind in ["Clays", "Fire", "Smoke", "Flash", "HE"]:
 		var n: int = w.nades.count(kind)
 		if n == 0:
 			continue
@@ -310,30 +416,37 @@ func _weapons() -> void:
 			_text(Vector2(x + 8, row + 12), str(n), 14, Color.WHITE)
 		x -= 30
 
+var last_pot := 0   # what it was worth when you finished it
+
 ## Your contract as a row of cases to fill, and what you know of theirs
 func _contract_strip() -> void:
-	var c: Dictionary = game.CONTRACTS[game.choice[0]]
+	var c: Dictionary = game.deals[game.choice[0]]
 	var mid := size.x / 2.0
 	var y := size.y - 44.0
 	var wide: float = 58.0 + c.need * 30.0 + 110.0
 	draw_rect(Rect2(mid - wide / 2.0, y - 24, wide, 48), PANEL)
 	var x := mid - wide / 2.0 + 28.0
 	var lost: bool = not game.possible(0)
-	for i in c.need:
-		var got: bool = i < game.progress[0]
-		_icon("contract", Vector2(x, y), 11, GOOD if got or game.done[0] else Color(RED, 0.5) if lost else Color(ORANGE, 0.95 if game.time >= game.OPEN else 0.4))
+	for i in c.need:  # one picture per machine, camera pair or target, filling up as it is done
+		var part: float = 1.0 if game.done[0] else clampf(game.progress[0] - i, 0.0, 1.0)
+		_icon(_job_icon(0), Vector2(x, y), 11, GOOD if part > 0.98 else Color(RED, 0.5) if lost else Color(ORANGE, 0.95 if game.time >= game.OPEN else 0.4))
+		if part > 0.02 and part < 0.98:
+			draw_rect(Rect2(x - 11, y + 14, 22, 4), Color(1, 1, 1, 0.2))
+			draw_rect(Rect2(x - 11, y + 14, 22 * part, 4), GOOD)
 		x += 30
-	_text(Vector2(x - 6, y + 9), "$%d" % int(c.value * (1.0 + game.BONUS)), 26, GOOD if game.done[0] else DIM if lost else Color.WHITE)
+	_text(Vector2(x - 6, y + 9), "$%d" % (last_pot if game.done[0] else game.pot(c)), 26, GOOD if game.done[0] else DIM if lost else ORANGE if game.melted(c) < 1.0 else Color.WHITE)
+	if not game.done[0]:
+		last_pot = game.pot(c)
 	# Theirs: a question mark until somebody finds out
 	var tx := mid + wide / 2.0 - 46.0
 	draw_line(Vector2(tx - 12, y - 16), Vector2(tx - 12, y + 16), Color(1, 1, 1, 0.2), 1.0)
 	if game.enemy_known:
-		for i in game.CONTRACTS[game.choice[1]].need:
-			_icon("contract", Vector2(tx + 8 + i * 20, y), 8, RED if not game.done[1] else Color(1, 0.7, 0.65))
+		for i in game.deals[game.choice[1]].need:
+			_icon(_job_icon(1), Vector2(tx + 8 + i * 20, y), 8, RED if not game.done[1] else Color(1, 0.7, 0.65))
 	else:
 		_text(Vector2(tx + 14, y + 9), "?", 26, RED, 0.5)
 	if game.lives[0] > 0:
-		_icon("health", Vector2(mid + wide / 2.0 + 18, y), 9, GOOD)
+		_icon("person", Vector2(mid + wide / 2.0 + 18, y), 11, BLUE)
 
 # --- centre: only what you are doing right now ---------------------------------------------
 
@@ -352,8 +465,12 @@ func _centre() -> void:
 		draw_circle(at, 22, PANEL)
 		_ring(at, 22, state[1], YELLOW, 5.0)
 		_text(at + Vector2(0, 8), "%.1f" % state[0], 21, Color.WHITE, 0.5)
-	elif not game.burdened(p) and game.in_reach() > 0.0:
+	elif game.in_reach() > 0.0:
 		_key(at, "E")
+	elif not game.near_drop().is_empty():
+		var gun: String = game.near_drop().gun
+		_key(at + Vector2(-34, 0), "E")
+		_gun_icon(gun, at + Vector2(-14, 0), 26, Color.WHITE)
 	else:
 		for i in 3:   # taking a camera
 			if game._near(p.global_position, game.CAMS[i], game.CAM_RADIUS) and game.cam_owner[i] != 0:
@@ -368,8 +485,8 @@ func _centre() -> void:
 			_job = key
 			_job_time = Time.get_ticks_msec()
 		var age := (Time.get_ticks_msec() - _job_time) / 1000.0
-		if age < 4.0:
-			_text(Vector2(mid.x, 222), now, 22, Color(YELLOW, minf(4.0 - age, 1.0)), 0.5)
+		if age < 5.0:
+			_text(Vector2(mid.x, 222), now, 22, Color(YELLOW, minf(5.0 - age, 1.0)), 0.5)
 
 func _round_end() -> void:
 	var mid := size.x / 2.0
@@ -388,8 +505,8 @@ func _round_end() -> void:
 func _buy_phase() -> void:
 	var mid := size.x / 2.0
 	var m: float = game.mult(0)
-	for i in game.CONTRACTS.size():
-		var c: Dictionary = game.CONTRACTS[i]
+	for i in game.deals.size():
+		var c: Dictionary = game.deals[i]
 		var r := Rect2(mid - 375 + i * 254, 104, 242, 118)
 		var picked: bool = i == game.choice[0]
 		draw_rect(r, Color(0.32, 0.18, 0.03, 0.85) if picked else PANEL)
@@ -398,18 +515,17 @@ func _buy_phase() -> void:
 		var p := r.position
 		_key(p + Vector2(24, 26), "F%d" % (i + 1))
 		_text(p + Vector2(46, 34), c.name.to_upper(), 25, Color.WHITE)
-		_text(p + Vector2(14, 74), "$%d" % int(c.value * (1.0 + game.BONUS) * m), 36, GOOD if picked else Color.WHITE)
+		# White = what it adds to the race, green = what lands in your pocket
+		_text(p + Vector2(14, 72), "$%d" % int(c.value * (1.0 + game.BONUS)), 34, YELLOW if c.hot else Color.WHITE)
+		_text(p + Vector2(22 + _width("$%d" % int(c.value * (1.0 + game.BONUS)), 34), 70), "+$%d" % int(c.value * (1.0 + game.BONUS) * m * game.PAY), 19, GOOD)
+		if c.hot:
+			draw_rect(Rect2(p + Vector2(196, 12), Vector2(38, 20)), YELLOW)
+			draw_string(BOLD, p + Vector2(202, 28), "HOT", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.1, 0.07, 0.0))
 		for k in c.need:
-			_icon("contract", p + Vector2(224 - k * 30, 62), 11, ORANGE)
-		# Where it is, and how dangerous
-		var x := 26.0
-		for site in SITES:
-			if c.bags.any(func(b): return game.site_of(b) == site):
-				draw_arc(p + Vector2(x, 98), 11, 0, TAU, 28, DIM, 1.5, true)
-				_text(p + Vector2(x, 104), LETTERS[site], 16, Color.WHITE, 0.5)
-				x += 30
+			_icon({"cash": "atm", "raid": "atm", "drift": "duffle", "hit": "skull", "wire": "cam"}[c.kind], p + Vector2(226 - k * 25, 60), 10, ORANGE)
+		_text(p + Vector2(14, 104), c.goal, 18, Color(1, 1, 1, 0.8))
 		for k in 3:
-			_icon("skull", p + Vector2(226 - k * 22, 98), 8, RED if 2 - k <= i else Color(1, 1, 1, 0.15))
+			_icon("skull", p + Vector2(228 - k * 20, 98), 7, RED if 2 - k <= i else Color(1, 1, 1, 0.15))
 	for i in game.SPAWNS.size():
 		var s: Dictionary = game.SPAWNS[i]
 		var r := Rect2(mid - 375 + i * 190, 232, 180, 34)
@@ -423,10 +539,17 @@ func _buy_phase() -> void:
 	if not game.player._weapon_menu_open():
 		_key(Vector2(mid - 60, 292), "B")
 		_text(Vector2(mid - 42, 299), "BUY", 20)
-		_key(Vector2(mid + 24, 292), "G")
+		_key(Vector2(mid + 24, 292), "T")
 		_text(Vector2(mid + 42, 299), "READY", 20)
+		# What is different about this round
+		_icon("atm", Vector2(mid - 130, 326), 9, GOOD)
+		_text(Vector2(mid - 114, 333), "$%d" % game.safe_value, 20)
+		_icon("gold", Vector2(mid - 30, 326), 9, YELLOW)
+		_text(Vector2(mid - 14, 333), "$%d" % game.gold_value, 20)
+		if game.twist != "":
+			_text(Vector2(mid + 70, 333), game.twist, 20, YELLOW)
 	if game.event_time > 0.0:
-		_text(Vector2(mid, 336), game.event, 20, RED, 0.5)
+		_text(Vector2(mid, 362), game.event, 20, RED, 0.5)
 
 # --- Tab: everything in words ---------------------------------------------------------------
 
@@ -478,6 +601,39 @@ func _markers() -> void:
 					_text(at + Vector2(0, -14), b.record.name, 15, tint, 0.5)
 	for m in game.markers():
 		_marker(cam, m[0] + Vector3.UP * 1.1, m[1], m[2], m[3])
+	for p in game.pings:
+		_ping(cam, p)
+
+const PING_TINT := {"enemy": RED, "danger": RED, "cash": GOOD, "gun": Color.WHITE, "go": Color(0.3, 0.9, 1)}
+
+func _ping_shape(at: Vector2, r: float, kind: String, tint: Color) -> void:
+	_poly(at, r + 2.5, [[0, -1], [1, 0], [0, 1], [-1, 0]], Color(0, 0, 0, 0.6 * tint.a))
+	_poly(at, r, [[0, -1], [1, 0], [0, 1], [-1, 0]], tint)
+	var ink := Color(0, 0, 0, 0.85 * tint.a)
+	if kind in ["enemy", "cash"]:
+		_icon("skull" if kind == "enemy" else "atm", at, r * 0.45, ink)
+	elif kind == "danger":
+		draw_rect(Rect2(at + Vector2(-0.1, -0.55) * r, Vector2(0.2, 0.65) * r), ink)
+		draw_rect(Rect2(at + Vector2(-0.1, 0.25) * r, Vector2(0.2, 0.2) * r), ink)
+
+## Shows through walls and sticks to the edge of the screen, with a ring as it lands
+func _ping(cam: Camera3D, p: Dictionary) -> void:
+	var box := Rect2(Vector2(60, 200), size - Vector2(120, 330))
+	var behind := cam.is_position_behind(p.at)
+	var at := cam.unproject_position(p.at)
+	if behind:
+		at = size - at
+		at.y = box.end.y
+	at = at.clamp(box.position, box.end)
+	var age: float = game.PING_LIFE - p.left
+	var clear: float = clampf(at.distance_to(size / 2.0) / 70.0, 0.15, 1.0) if age > 0.5 else 1.0   # never in the way of your aim
+	var tint := Color(PING_TINT[p.kind], minf(p.left, 1.0) * clear)
+	if age < 0.5:
+		draw_arc(at, 12.0 + age * 70.0, 0, TAU, 32, Color(tint, 1.0 - age * 2.0), 3.0, true)
+	_ping_shape(at, 13.0, p.kind, tint)
+	_text(at + Vector2(0, 31), "%d" % roundi(cam.global_position.distance_to(p.at)), 16, Color(1, 1, 1, tint.a), 0.5)
+	if is_instance_valid(p.who) and p.who != game.player:
+		_text(at + Vector2(0, -20), p.who.record.name, 15, Color(BLUE, tint.a), 0.5)
 
 func _marker(cam: Camera3D, world: Vector3, label: String, colour: Color, main: bool) -> void:
 	var centre := size / 2.0
@@ -500,8 +656,8 @@ func _marker(cam: Camera3D, world: Vector3, label: String, colour: Color, main: 
 		draw_colored_polygon([at + dir * 30, at + dir * 20 + side * 9, at + dir * 20 - side * 9], colour)
 	# Fades as you look at it, so it never sits on top of somebody you want to shoot
 	var ink := Color(colour, clampf(at.distance_to(centre) / 130.0, 0.25, 1.0) * (1.0 if main else 0.6))
-	var kind: String = {"BANK": "bank", "CAM": "cam", "GOLD": "gold", "SET UP HERE": "hold"}.get(label,
-		"gold" if label.begins_with("GOLD") else "safe" if label.begins_with("SAFE") else "contract")
+	var kind: String = {"BANK": "bank", "CAM": "cam", "GOLD": "gold", "SET UP HERE": "hold", "MARK": "skull"}.get(label,
+		"gold" if label.begins_with("GOLD") else "atm" if label.begins_with("SAFE") or _job_icon(0) != "duffle" else "duffle")
 	var r := 11.0 if main else 7.0
 	if main:
 		draw_circle(at, r + 6, Color(0, 0, 0, 0.45 * ink.a))
@@ -536,8 +692,8 @@ func _minimap() -> void:
 	_icon("bank", _on_map(origin, -game.HOME), 6, RED)
 	if game.time < 0.0:
 		# Show where the contract you are looking at takes you
-		for pos in game.CONTRACTS[game.choice[0]].bags:
-			_icon("contract", _on_map(origin, pos), 6, ORANGE)
+		for pos in game.goals(0):
+			_icon(_job_icon(0), _on_map(origin, pos), 6, ORANGE)
 	for m in game.markers():
 		draw_circle(_on_map(origin, m[0]), 4.5 if m[3] else 3.0, m[2])
 	for a in game.alive(0):
@@ -546,9 +702,14 @@ func _minimap() -> void:
 		var dir := Vector2(-sin(yaw), -cos(yaw))
 		var s := 1.0 if a == game.player else 0.75
 		draw_colored_polygon([p + dir * 8 * s, p - dir * 5 * s + dir.orthogonal() * 5 * s, p - dir * 5 * s - dir.orthogonal() * 5 * s], Color.WHITE if a == game.player else BLUE)
+	for p in game.pings:
+		_ping_shape(_on_map(origin, p.at), 7.0, "go", Color(PING_TINT[p.kind], minf(p.left, 1.0)))
 	for enemy in game.seen:  # fades out where your team last saw them
 		var s: Array = game.seen[enemy]
 		draw_circle(_on_map(origin, s[0]), 4.5, Color(RED, clampf(1.2 - (game.time - s[1]) / game.MEMORY, 0.0, 1.0)))
+	# Where you are, in words your team can shout
+	var spot: Node3D = game.player if game.player.alive or game.watching == null else game.watching
+	_text(origin + Vector2(extent.x / 2.0, extent.y + 26), game.place(spot.global_position), 20, Color(1, 1, 1, 0.85), 0.5)
 	if game.time > game.LIMIT:
 		for a in game.alive(1):
 			draw_circle(_on_map(origin, a.position), 4.5, RED)

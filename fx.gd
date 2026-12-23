@@ -210,3 +210,44 @@ func _burst(at: Vector3, dir: Vector3, amount: int, size: Vector3, colour: Color
 	add_child(p)
 	p.emitting = true
 	get_tree().create_timer(life + 0.1).timeout.connect(p.queue_free)
+
+# --- grenades ------------------------------------------------------------------------------
+
+## One bright flash that lights everything round it
+func burst(at: Vector3, size: float, tint: Color, life: float) -> void:
+	var root := Node3D.new()
+	root.position = at
+	var m := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * size * 1.6
+	m.mesh = quad
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = _soft
+	mat.albedo_color = tint
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.material_override = mat
+	root.add_child(m)
+	var light := OmniLight3D.new()
+	light.light_color = tint
+	light.light_energy = 9.0
+	light.omni_range = 12.0
+	root.add_child(light)
+	add_child(root)
+	var t := root.create_tween().set_parallel()
+	t.tween_property(m, "scale", Vector3.ONE * 1.8, life)
+	t.tween_property(mat, "albedo_color:a", 0.0, life).set_ease(Tween.EASE_IN)
+	t.tween_property(light, "light_energy", 0.0, life * 2.5)
+	t.chain().tween_callback(root.queue_free)
+
+## Burnt ground
+func scorch(at: Vector3, radius := 1.2) -> void:
+	if _burnt == null:
+		_burnt = _mark_material(_paint(func(p: Vector2, _n): return Color(0.03, 0.025, 0.02, 0.85 * smoothstep(1.0, 0.25, p.length()))))
+	var down := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.2, at + Vector3.DOWN * 1.0, 1))
+	if down:
+		_mark(down.position, down.normal, radius * 2.0, _burnt)
+
+var _burnt: StandardMaterial3D

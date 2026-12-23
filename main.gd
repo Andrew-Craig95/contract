@@ -13,15 +13,29 @@ const SURFACES := {
 	"sheet": "corrugated_iron_02", "container": "container_side", "stone": "white_sandstone_bricks", "grey": "grey_plaster_02"}
 const Bullet := preload("res://bullet.gd")
 const STUFF := {"crate": "wood", "metal": "steel", "container": "steel"}  # what bullets can go through, see bullet.gd
-const DOOR := 2.2        # door height
-const ROOF := 3.2
+# Real buildings scaled to these people, who stand 1.37 m tall
+const DOOR := 1.85       # door height
+const ROOF := 2.55
+const YARD := 2.0        # street walls: nobody sees over them standing, not even with a jump
+const LOW := 0.95        # stand to shoot over, crouch to hide
+const BLOCK := 2.0       # containers and sheds: climb a crate, then the top
+const EDGE := 3.2
+const Cash := preload("res://cash.gd")
+const Match := preload("res://match.gd")
 
+const Lanes := preload("res://lanes.gd")
+
+var map_name := "Lanes"  # or "Houses", the first map
+var lanes: RefCounted = null
 var boxes: Array = []  # [centre, size] of every obstacle, for the minimap
+var machines := {}     # where you stand to use it -> the cash machine
 var _materials := {}
 var _dress: Node3D
+var environment: Environment
 const Dress := preload("res://dress.gd")
 
 func _ready() -> void:
+	map_name = _chosen_map()
 	_materials = {
 		"floor": _material("floor", 0.35), "wall": _material("wall", 0.35),
 		"crate": _material("crate", 0.7), "metal": _material("metal", 0.6)}
@@ -38,15 +52,32 @@ func _ready() -> void:
 	_materials["pink"] = _materials.grey.duplicate()
 	_materials.pink.albedo_color = Color(0.95, 0.62, 0.5)
 	_materials.grey.albedo_color = Color(0.85, 0.92, 0.95)
+	_materials["boards_solid"] = _materials.boards
 	_dress = Dress.new()
 	_dress.arena = self
 	add_child(_dress)
 	_add_light()
+	if map_name == "Lanes":
+		lanes = Lanes.new()
+		lanes.a = self
+		_dress.lanes = true
 	_box(Vector3(0, -0.5, 0), Vector3(HALF.x * 2, 1, HALF.y * 2), "floor")
 	for s in [1, -1]:
-		_box(Vector3(HALF.x + 0.5, 2.5, 0) * Vector3(s, 1, s), Vector3(1, 5, HALF.y * 2 + 2), "factory")
-		_box(Vector3(0, 2.5, HALF.y + 0.5) * Vector3(s, 1, s), Vector3(HALF.x * 2, 5, 1), "factory")
-		_half(s)
+		_box(Vector3(HALF.x + 0.5, EDGE / 2.0, 0) * Vector3(s, 1, s), Vector3(1, EDGE, HALF.y * 2 + 2), "factory")
+		_box(Vector3(0, EDGE / 2.0, HALF.y + 0.5) * Vector3(s, 1, s), Vector3(HALF.x * 2, EDGE, 1), "factory")
+		if lanes:
+			lanes.half(s)
+		else:
+			_half(s)
+		_machines(s)
+		# Rooftops and the world beyond the walls are scenery: people stop, bullets and grenades do not
+		_clip(Vector3(0, 6.5, 14.5 * s), Vector3(68, 7.4, 11.6))
+		_clip(Vector3(12 * s, 6.5, 0), Vector3(4.8, 7.4, 18))
+		_clip(Vector3((HALF.x + 0.5) * s, 7, 0), Vector3(1, 14, HALF.y * 2 + 2))
+		_clip(Vector3(0, 7, (HALF.y + 0.5) * s), Vector3(HALF.x * 2, 14, 1))
+	if lanes:
+		lanes.middle()
+	_machine(Vector3.ZERO, Vector3.ZERO, 0.0, true)
 	_dress.build()
 	_bake_navigation()
 
@@ -59,19 +90,46 @@ func _ready() -> void:
 	add_child(game)
 	_smooth_textures()
 
+## Set in the menu. Tests can ask for one with -- --map=Houses
+func _chosen_map() -> String:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--map="):
+			return arg.trim_prefix("--map=")
+	var file := ConfigFile.new()
+	if file.load("user://settings.cfg") == OK:
+		return file.get_value("settings", "map", "Lanes")
+	return "Lanes"
+
+func drift_spots() -> Array:
+	return Lanes.DRIFT if lanes else Match.DRIFT_SPOTS
+
+## A slope up to a platform that starts at z = from.z and runs away from the middle
+func _ramp(from: Vector3, to: Vector3, wide: float, run: float, s: int) -> void:
+	var tilt := atan2(to.y, run)
+	var long := Vector2(run, to.y).length()
+	var turn := Basis(Vector3.RIGHT, tilt * s)
+	var body := _collider(Vector3(from.x, to.y / 2.0, from.z + run / 2.0 * s) - turn.y * 0.1, Vector3(wide, 0.2, long))
+	body.basis = turn
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(wide, 0.2, long)
+	mesh.mesh = box
+	mesh.material_override = _materials.boards
+	body.add_child(mesh)
+
 ## From base to the middle: base, walled yards (safe cash), roofed houses, then the three open sites.
 ## Doors never line up, so you only get a long view once you step onto a site.
 func _half(s: int) -> void:
-	_wall(s, true, 32, -34, 34, 3.5, [[-24.5, -21.5, "open"], [-1.5, 1.5, "open"], [21.5, 24.5, "open"]])
+	_wall(s, true, 32, -34, 34, YARD, [[-24.5, -21.5, "open"], [-17, -14, "low"], [-1.5, 1.5, "open"], [14, 17, "low"], [21.5, 24.5, "open"]])
 	for x in [-11, 11]:
-		_wall(s, false, x, 20.25, 31.75, 3.5, [[24.5, 27, "open"]])   # yard to yard
+		_wall(s, false, x, 20.25, 31.75, YARD, [[21.2, 23.4, "low"], [24.5, 27, "open"], [28.4, 30.8, "low"]])   # yard to yard
 		_wall(s, false, x, 9.25, 19.75, ROOF, [[15.5, 18, "door"]])   # house to house
 	# Houses: way in from the yards, doors and windows onto the sites
-	_wall(s, true, 20, -34, 34, ROOF, [[-31, -28.5, "door"], [-17, -14.5, "door"], [-8, -5.5, "door"],
-		[5.5, 8, "door"], [14.5, 17, "door"], [28.5, 31, "door"]])
-	_wall(s, true, 9, -34, 34, ROOF, [[-30, -27.5, "window"], [-26, -22.5, "door"], [-19.2, -16.7, "door"], [-13.4, -11.5, "door"],
+	_wall(s, true, 20, -34, 34, ROOF, [[-31, -28.5, "door"], [-21.4, -19.4, "window"], [-17, -14.5, "door"], [-8, -5.5, "door"], [-4.4, -2.6, "window"],
+		[2.6, 4.4, "window"], [5.5, 8, "door"], [14.5, 17, "door"], [19.4, 21.4, "window"], [28.5, 31, "door"]])
+	_wall(s, true, 9, -34, 34, ROOF, [[-33.2, -31.4, "window"], [-30, -27.5, "window"], [-26, -22.5, "door"], [-19.7, -17.3, "door"], [-13.4, -11.5, "door"],
 		[-7, -4.8, "window"], [-2, 2, "door"], [4.8, 7, "window"],
-		[11.5, 13.4, "door"], [16.7, 19.2, "door"], [22.5, 26, "door"], [27.5, 30, "window"]])
+		[11.5, 13.4, "door"], [17.3, 19.7, "door"], [22.5, 26, "door"], [27.5, 30, "window"], [31.4, 33.2, "window"]])
 	for x in [-22.5, 0, 22.5]:
 		_at(s, x, 14.2, Vector3(8.4, ROOF, 0.4), "wall")
 		_at(s, x, 17.1, Vector3(0.4, ROOF, 5.4), "wall")  # two back rooms
@@ -85,35 +143,79 @@ func _half(s: int) -> void:
 		_at(s, x, 14.2, Vector3(3.6, ROOF, 0.4), "wall")
 	_slab(s, 0, 14.5, Vector2(68, 11.5))
 	# Connector between the middle and a side site, with a dogleg inside
-	_wall(s, false, 10, -8.75, 8.75, ROOF, [[4, 6.4, "door"]])
-	_wall(s, false, 14, -8.75, 8.75, ROOF, [[-6.4, -4, "door"]])
+	_wall(s, false, 10, -8.75, 8.75, ROOF, [[-3.6, -1.6, "window"], [4, 6.4, "door"]])
+	_wall(s, false, 14, -8.75, 8.75, ROOF, [[-6.4, -4, "door"], [1.6, 3.6, "window"]])
 	_at(s, 11.2, 1.5, Vector3(1.9, ROOF, 0.4), "wall")
 	_at(s, 12.8, -1.5, Vector3(1.9, ROOF, 0.4), "wall")
 	_slab(s, 12, 0, Vector2(4.5, 17.5))
 	_lamp(s, 12, 4)
 	_lamp(s, 12, -4)
-	# Middle site: the vault, open in the middle of each side
-	for k in [-4, 4]:
-		_at(s, k, 6, Vector3(4, 3, 0.6), "wall")
-		_at(s, 6, k, Vector3(0.6, 3, 4.6), "wall")
-	_at(s, 0, 3.2, Vector3(1.8, 1.2, 0.6), "metal")
-	_at(s, 8.6, 1.2, Vector3(1.2, 1.2, 1.2), "crate")
+	# Middle site: a pavilion. Four pillars hold a roof you can see from anywhere, with a counter to shoot over
+	# on one half of each side and a wall to hide behind on the other
+	for k in [-1, 1]:
+		_at(s, k * 5.8, 5.8, Vector3(1.0, 3.3, 1.0), "wall")
+	_at(s, -3.7, 6, Vector3(3.0, LOW, 0.5), "wall")
+	_at(s, 3.9, 6, Vector3(2.6, 1.9, 0.5), "wall")
+	_at(s, 6, -3.7, Vector3(0.5, LOW, 3.0), "wall")
+	_at(s, 6, 3.9, Vector3(0.5, 1.9, 2.6), "wall")
+	_at(s, -2.2, 2.6, Vector3(1.6, LOW, 0.5), "wall")
+	_at(s, 8.7, 1.2, Vector3(1.0, 1.0, 1.0), "crate")
+	_at(s, 8.6, -7.4, Vector3(1.0, LOW, 1.0), "crate")
 	# Side sites: the same cover seen from both ends
 	for k in [-1, 1]:
-		_at(s, 24 + k * 5.5, k, Vector3(2.4, 2.6, 5), "metal")
-		_at(s, 24 + k * 7.5, k * -6.4, Vector3(2, 1.3, 2), "crate")
-		_prop(s, CRATE, 24 - k * 3.6, k * 5.6, 2.0, 0)
-		_prop(s, BARRIER, 24 + k * 2.4, k * 2.8, 1.3, 0)
+		_at(s, 24 + k * 5.5, k, Vector3(2.4, BLOCK, 5), "metal")
+		_at(s, 24 + k * 5.0, k * 4.15, Vector3(1.2, 1.0, 1.2), "crate")      # the step up onto it
+		_at(s, 24 + k * 7.8, k * -6.4, Vector3(1.6, LOW, 1.6), "crate")
+		_at(s, 24 - k * 0.9, k * 7.0, Vector3(2.6, LOW, 0.4), "wall")        # splits the view from door to door
+		_at(s, 24 - k * 7.6, k * 0.4, Vector3(0.4, LOW, 2.6), "wall")
+		_prop(s, CRATE, 24 - k * 3.6, k * 5.6, 1.6, 0)
+		_prop(s, BARRIER, 24 + k * 2.4, k * 2.8, 1.0, 0)
 	# Yards and base
 	for x in [-14.5, 14.5, -7, 7]:
-		_at(s, x, 25.6 if absf(x) > 10 else 24.5, Vector3(1, 2.6, 4), "metal")  # no looking from yard to yard
+		_at(s, x, 25.6 if absf(x) > 10 else 24.5, Vector3(1, BLOCK, 4), "metal")  # no looking from yard to yard
 	for x in [-23, 0, 23]:
-		_at(s, x, 35.5, Vector3(5, 3, 0.6), "wall")  # nor through the base exits
+		_at(s, x, 35.5, Vector3(5, YARD, 0.6), "wall")  # nor through the base exits
 	for x in [-1, 1]:
-		_at(s, x * 25.5, 23, Vector3(5, 2.6, 2.4), "metal")
-		_prop(s, CRATE, x * 13, 29.8, 2.0, 90)
-		_prop(s, CRATE, x * 9, 36, 2.0, 90)
-	_prop(s, BARRIER, 0, 21.8, 1.3, 0)
+		_at(s, x * 25.5, 23, Vector3(5, BLOCK, 2.4), "metal")
+		_at(s, x * 22.3, 23.6, Vector3(1.2, 1.0, 1.2), "crate")
+		_prop(s, CRATE, x * 13, 29.8, 1.6, 90)
+		_prop(s, CRATE, x * 9, 36, 1.6, 90)
+	_prop(s, BARRIER, 0, 24.0, 1.0, 0)
+
+## Every cash machine is there from the start; the match decides which ones hold money
+func _machines(s: int) -> void:
+	for at: Vector3 in Match.SAFE_BAGS:
+		var turn: float = Match.FACING[at]
+		_machine(at * s, (at - Vector3(sin(turn), 0, cos(turn)) * 0.85) * s, turn + (PI if s < 0 else 0.0), false)
+	if s > 0:
+		for at: Vector3 in Match.FACING:
+			if not at in Match.SAFE_BAGS:
+				var turn: float = Match.FACING[at]
+				_machine(at, at - Vector3(sin(turn), 0, cos(turn)) * 0.85, turn, false)
+
+func _machine(stand: Vector3, at: Vector3, turn: float, big: bool) -> void:
+	var m := Cash.new()
+	m.big = big
+	m.position = at
+	m.rotation.y = turn
+	add_child(m)
+	m.build(self)
+	machines[stand] = m
+
+## Stops players only (layer 2)
+func _clip(pos: Vector3, size: Vector3) -> void:
+	_collider(pos, size).collision_layer = 2
+
+## What is underfoot, for footsteps
+func ground(pos: Vector3) -> String:
+	if lanes and pos.y < 0.4 and absf(pos.z) > 9.0 and absf(pos.z) < 20.0 and pos.x > -7.25:
+		return "stone"   # garage and depot have hard floors
+	if pos.y > 0.4:  # on top of something
+		return "metal" if pos.x > 0.0 and pos.y > 1.2 else "wood"
+	var z := absf(pos.z)
+	if z > 9.0 and z < 20.0 or absf(pos.x) > 10.0 and absf(pos.x) < 14.0 and z < 9.0:
+		return "wood"
+	return "cobble" if z >= 20.0 and z < 32.0 or z <= 9.0 and pos.x < -14.0 else "stone"
 
 ## A wall along x (or z) with gaps: [from, to, "open" / "door" / "window"]
 func _wall(s: int, along_x: bool, at: float, from: float, to: float, height: float, gaps: Array) -> void:
@@ -122,13 +224,20 @@ func _wall(s: int, along_x: bool, at: float, from: float, to: float, height: flo
 		_piece(s, along_x, at, start, g[0], 0.0, height)
 		var mid: float = (g[0] + g[1]) / 2.0
 		var hole := Vector3(mid if along_x else at, 0, at if along_x else mid) * Vector3(s, 1, s)
-		if g[2] != "open":
-			_dress.frame(hole, along_x, g[1] - g[0], 0.0 if g[2] == "door" else 0.95, DOOR if g[2] == "door" else 1.8, absf(hole.x) > 11.5)
+		if g[2] in ["door", "window"]:
+			_dress.frame(hole, along_x, g[1] - g[0], 0.0 if g[2] == "door" else 0.85, DOOR if g[2] == "door" else 1.75, absf(hole.x) > 11.5)
 		if g[2] == "door":
 			_piece(s, along_x, at, g[0], g[1], DOOR, height)
 		elif g[2] == "window":
-			_piece(s, along_x, at, g[0], g[1], 0.0, 0.95)
-			_piece(s, along_x, at, g[0], g[1], 1.8, height)
+			_piece(s, along_x, at, g[0], g[1], 0.0, 0.85)
+			_piece(s, along_x, at, g[0], g[1], 1.75, height)
+		elif g[2] == "loft":   # high up, for someone standing on the platform behind it
+			_piece(s, along_x, at, g[0], g[1], 0.0, 1.42)
+			_piece(s, along_x, at, g[0], g[1], 2.3, height)
+			_dress.frame(hole, along_x, g[1] - g[0], 1.42, 2.3, true)
+		elif g[2] == "low":
+			_piece(s, along_x, at, g[0], g[1], 0.0, LOW)
+			_dress.sill(hole + Vector3.UP * LOW, along_x, g[1] - g[0])
 		start = g[1]
 	_piece(s, along_x, at, start, to, 0.0, height)
 
@@ -138,8 +247,8 @@ func _piece(s: int, along_x: bool, at: float, from: float, to: float, low: float
 	var size := Vector3(to - from if along_x else 0.5, high - low, 0.5 if along_x else to - from)
 	pos *= Vector3(s, 1, s)
 	_box(pos, size, _skin(pos), low == 0.0)
-	if low == 0.0 and high > 2.0:
-		_dress.skirting(pos, size, high > ROOF)
+	if low == 0.0 and high >= YARD:
+		_dress.skirting(pos, size, high == YARD)
 
 ## What a wall is made of depends on where it stands: market, bank or depot, and plaster round the yards
 func _skin(pos: Vector3) -> String:
@@ -152,9 +261,10 @@ func _slab(s: int, x: float, z: float, size: Vector2) -> void:
 
 func _lamp(s: int, x: float, z: float) -> void:
 	var l := OmniLight3D.new()
-	l.position = Vector3(x * s, 2.8, z * s)
-	l.omni_range = 9.0
-	l.light_energy = 0.8
+	l.position = Vector3(x * s, ROOF - 0.35, z * s)
+	l.omni_range = 11.0
+	l.omni_attenuation = 0.7
+	l.light_energy = 2.9
 	l.light_color = Color(1, 0.9, 0.75)
 	add_child(l)
 
@@ -162,7 +272,7 @@ func _at(s: int, x: float, z: float, size: Vector3, kind: String) -> void:
 	var pos := Vector3(x * s, size.y / 2.0, z * s)
 	if kind == "wall":
 		kind = _skin(pos)
-	elif kind == "metal" and size.y > 2.0:
+	elif kind == "metal" and size.y >= BLOCK:
 		var yard := absf(z) > 9.0
 		kind = "container" if pos.x > 0.0 else "grey" if yard else "crate"
 		if yard:
@@ -254,26 +364,47 @@ func _add_light() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-46, 38, 0)
 	sun.light_color = Color(1, 0.93, 0.82)
-	sun.light_energy = 1.25
+	sun.light_energy = 1.1
 	sun.directional_shadow_max_distance = 70.0
 	sun.shadow_enabled = true
 	add_child(sun)
+	for way in [Vector3(-12, 215, 0), Vector3(-12, 125, 0), Vector3(25, 305, 0)]:  # faint, no shadows: nobody hides in a black corner
+		var fill := DirectionalLight3D.new()
+		fill.rotation_degrees = way
+		fill.light_color = Color(0.8, 0.87, 1)
+		fill.light_energy = 0.42
+		fill.light_specular = 0.0
+		fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+		add_child(fill)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
 	var sky := PanoramaSkyMaterial.new()
 	sky.panorama = load("res://assets/textures/sky.hdr")
 	env.sky.sky_material = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.7, 0.7, 0.75)
-	env.ambient_light_energy = 0.6
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR   # a floor under the bounced light, so no corner is black
+	env.ambient_light_color = Color(0.72, 0.76, 0.85)
+	env.ambient_light_energy = 0.62
+	env.sdfgi_enabled = true   # sun and sky light bouncing off the walls
+	env.sdfgi_use_occlusion = false   # it blackens rooms behind thin walls
+	env.sdfgi_min_cell_size = 0.2
+	env.sdfgi_cascades = 4
+	env.sdfgi_energy = 1.3
 	env.ssao_enabled = true
+	env.ssao_radius = 0.7
+	env.ssao_intensity = 1.0
+	env.fog_enabled = true     # a little haze between here and the rooftops
+	env.fog_light_color = Color(0.75, 0.82, 0.92)
+	env.fog_density = 0.0012
+	env.fog_sky_affect = 0.0
 	env.glow_enabled = true
-	env.glow_intensity = 0.35
+	env.glow_intensity = 0.2
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.08
-	env.adjustment_contrast = 1.04
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.adjustment_saturation = 1.22
+	env.adjustment_contrast = 1.0
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = 1.05
 	var world := WorldEnvironment.new()
+	environment = env
 	world.environment = env
 	add_child(world)

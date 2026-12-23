@@ -4,6 +4,8 @@ extends Node3D
 const MODEL := preload("res://assets/models/swat.glb")
 const MULT := {"head": 4.0, "neck": 3.0, "chest": 1.0, "stomach": 1.25, "arm": 0.75, "leg": 0.75}
 const Shape := preload("res://shape.gd")
+const Looks := preload("res://looks.gd")
+const CLOTH := 2.0             # weave and camo repeats per metre
 const SIZE := 0.82            # 0.765 matches the player exactly; a little bigger is easier to see and hit
 const LIFT := [0.12, 0.45]    # own light per team, so enemies never sink into the shade
 # A thin red edge on enemies: the true body in solid red, with the painted body drawn slightly smaller inside it.
@@ -30,6 +32,7 @@ var _bones := {}
 var _to_local: Transform3D  # skeleton space to this node's space
 var _flinch := 0.0          # rocks the body back when hit
 var _snap_head := 0.0
+var _ankles := {}           # where each foot joins its shin, in the shin's space
 
 func _ready() -> void:
 	add_to_group("targets")
@@ -43,20 +46,42 @@ func _ready() -> void:
 	for i in _skel.get_bone_count():
 		_bones[_skel.get_bone_name(i)] = i
 	for m: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		var strength := 0.4 if m.name in ["Swat_Body", "Swat_Head"] else 0.1  # vest and helmet show the team
+		m.mesh = Looks.refine(m.mesh, 100.0, CLOTH)
+		var strength := 0.34 if m.name in ["Swat_Body", "Swat_Head"] else 0.1  # vest and helmet show the team
 		for i in m.mesh.get_surface_count():
 			var mat := m.mesh.surface_get_material(i).duplicate() as StandardMaterial3D
 			mat.albedo_color = mat.albedo_color.lerp(TEAM_COLOURS[team], strength)
+			var part := mat.resource_name
+			if part != "Skin":
+				mat.normal_enabled = true
+				mat.normal_texture = preload("res://assets/textures/cloth_nor.jpg")
+				mat.normal_scale = 0.9
+			if part == "Swat":
+				mat.albedo_texture = Looks.camo()
+				mat.albedo_color = mat.albedo_color * 1.35
+				mat.roughness = 0.95
+			elif part == "Swat_Black":
+				mat.roughness = 0.6
+			elif part == "Visor":
+				mat.normal_enabled = false
+				mat.roughness = 0.08
+				mat.metallic = 0.6
 			mat.emission_enabled = true
 			mat.emission = mat.albedo_color
 			mat.emission_texture = mat.albedo_texture
 			mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY if mat.albedo_texture else BaseMaterial3D.EMISSION_OP_ADD
 			mat.emission_energy_multiplier = LIFT[team]
+			if part == "Visor":
+				mat.albedo_color = Color(0.03, 0.03, 0.035)
+				mat.emission_enabled = false
 			if team == 1:
 				mat.next_pass = _outline()
 				mat.grow = true
 				_skins.append(mat)
 			m.set_surface_override_material(i, mat)
+	for s in ["L", "R"]:
+		var shin := _skel.get_bone_global_rest(_bones["LowerLeg." + s])
+		_ankles[s] = shin.affine_inverse() * _skel.get_bone_global_rest(_bones["Foot." + s]).origin
 	_to_local = global_transform.affine_inverse() * _skel.global_transform
 	_drawn = _skel.global_transform
 	Shape.prepare(model, _skel)
@@ -166,8 +191,19 @@ func _bend(bone: String, angle: float) -> void:
 	var i: int = _bones[bone]
 	_skel.set_bone_pose_rotation(i, _skel.get_bone_pose_rotation(i) * Quaternion(Vector3.RIGHT, angle))
 
+## This model's feet are not joined to its legs: they are bones of their own that only line up in finished
+## animations. Whenever two animations blend they drift off the shin and the boot stretches between the two.
+## So every tick each foot is put back on the end of its leg.
+func _join_feet() -> void:
+	for s in ["L", "R"]:
+		var foot: int = _bones["Foot." + s]
+		var root := _skel.get_bone_global_pose(_skel.get_bone_parent(foot))
+		var ankle: Vector3 = _skel.get_bone_global_pose(_bones["LowerLeg." + s]) * _ankles[s]
+		_skel.set_bone_pose_position(foot, root.affine_inverse() * ankle)
+
 func _physics_process(delta: float) -> void:
 	_anim.advance(delta)
+	_join_feet()
 	_flinch *= exp(-9.0 * delta)
 	_snap_head *= exp(-9.0 * delta)
 	if health > 0:

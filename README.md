@@ -1,40 +1,36 @@
-# Contract, prototype v13 (Godot 4.8)
+# Contract, prototype v14 (Godot 4.8)
 
-Run: Godot Project Manager > Import > select project.godot > F5. Use headphones.
+Run: double-click `Play Contract.bat` one folder up, or import project.godot in Godot and press F5. Use headphones.
 
-**Goal:** first team to bank $4500 wins the round. Kills only make room for that.
+**Goal:** be the richer team. First to bank $4500 wins, or whoever leads when the gold is decided. Kills only make room for that.
 
-**Buy phase:** F1-F3 contract, F5-F8 team spawn, B buy menu, F4 test money.
+**Buy phase:** F1-F3 contract, F5-F8 team spawn, B buy menu, T ready. Three new contracts are dealt every round.
 
-**Cash:** hold E to take it. You stand still, cannot shoot, and everyone nearby hears it. Carry it to your bank.
+**Cash:** hold E at a cash machine to empty it into your duffle, then run it to your bank. Let go and the rest stays inside.
+A duffle makes you 10% slower and can be shot off you.
 
-**Team:** your team sets up outside a site, then hits it together on the countdown. G sends them now.
+**Gold:** it sits in a safe. Hold E for 3 s to set your drill, then guard it. The beeps speed up as it gets close to done; no
+clock is shown. Their drill? Jam it: 7 s without a break, or 3.5 s with a Jammer ($400). Everyone hears the click when you start,
+so a tap can bait them out.
 
-**Move:** WASD, Space or scroll wheel to jump, Shift walk (silent), Ctrl crouch, H autohop.
+**Contract cash melts** from 15 s after it opens. Finishing heals and restocks your team, shows you the enemy and speeds up your drill.
 
-**Fight:** left click fire, right click scope, R reload, 1-3 weapons.
+**Aim pays:** shoot cash drones, clays (grenade, $200) and the fuses a drill throws out. Chain hits quickly for more.
 
-**Grenades:** 4 takes one out and cycles, or 5 HE, 6 flash, 7 smoke, 8 fire. Hold left click to line it up and
-release to throw; right click lobs it. Switching weapon cancels.
+**Ping:** middle mouse or Z marks what you look at. Teammates act on it. Twice quickly means danger.
 
-**Shooting through things:** wood, furniture, cars and containers can be shot through, walls and concrete cannot. The LMG goes
-deepest, pistols barely at all. A hole on the far side means it went through.
+**Move:** WASD, Space or wheel to jump, Shift walk (silent), Ctrl crouch. Wiggling left and right or spamming crouch tires you.
 
-**Spraying:** the red dot shows where the next bullet really goes. K turns it off.
+**Fight:** left click fire, right click scope (twice for more zoom), R reload, 1-3 weapons, G drop gun, E pick one up. Ammo is limited.
 
-**Practice:** F9 changes bot skill (Easy, Normal, Hard; starts on Easy, both teams alike). F10 stops you dying so you can test guns.
+**Grenades:** 4 cycles, or 5 HE, 6 flash, 7 smoke, 8 fire, 9 clays. Hold left click to throw far or right click to lob; the line shows where it lands.
 
-**Cameras:** each site (M market, V vault, D depot) has a console. Stand by it for 3 s to take it, faster with teammates. Yours show enemies who run there; walking stays hidden. Hold two when the contracts open and you learn theirs.
+**Down?** Finishing your contract brings a teammate back at base a few seconds later, with time to buy.
 
-**Reading the screen:** the clock counts to the next stage (cameras, contract, gold). Rings M V D show who owns each camera; the icon under one shows where your job is. Hold Tab for scores and the current job in words. G readies up early, and later sends the team in. F3 shows speed and frame rate.
+**Settings:** Esc. Resolution, field of view, sensitivity, crosshair, volume, bass, brightness, map and all keys.
 
-**Down?** Click to watch the next teammate. Finishing the contract brings you back. Esc releases the mouse.
-
-Snap shot: counter-strafe from a run. As you stop, the crosshair turns gold for a split second and a rifle's first
-shot has no spread. It only works once your recoil has settled.
-
-Bhop: jump as you land, release W in the air, hold A or D and turn the mouse smoothly the same way.
+**Practice:** F9 bot skill (starts on Easy), F10 cannot die, F4 test money, F3 frame rate.
 
 Rules and plans are in DESIGN.md, asset licences in CREDITS.md.
-Tuning: movement at the top of player.gd, round timing, race and money in match.gd, bot difficulty in bot.gd
-(REACT, TRACK, SPREAD, KICK), gun accuracy, kick (PUNCH) and heft (WEIGHT) in weapon.gd, blood and impacts in fx.gd, how far sounds carry in noise.gd, the map in main.gd.
+Tuning: movement in player.gd, round, contracts, drill and money in match.gd, bots in bot.gd, guns in weapon.gd, grenades in
+grenade.gd, effects in fx.gd, sounds in noise.gd, maps in main.gd and lanes.gd, aim targets in targets.gd, decoration in dress.gd, surfaces in looks.gd.
