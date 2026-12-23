@@ -68,7 +68,15 @@ func run() -> void:
 		await pause(3.0)
 		check(game.player.health<100,"remote shot damages host on authority")
 		check(net.weapons[id].ammo.SMG==29,"authoritative shot consumes one round")
-		await pause(1.0)
+		check(remote.crouched_pose,"remote crouch replicated to authority")
+		check(not net._motion_clear(remote,Vector3(0,0,39),Vector3(0,0,35),false),"server capsule sweep rejects traversal through cover")
+		game.player.set_crouched(true)
+		var saw_air:=false
+		for i in 65:
+			await pause(0.1)
+			if remote.position.y>0.4 and not remote.crouched_pose and remote.position.x>0.2:
+				saw_air=true
+		check(saw_air and remote.position.x>0.7,"actual client jump crosses the network movement envelope")
 	else:
 		for i in 100:
 			if net.state_received:
@@ -99,6 +107,21 @@ func run() -> void:
 		net.request("shot",{"gun":"SMG","direction":Vector3(0,-.1,1).normalized()})
 		await pause(.8)
 		check(net.proxies["host"].health<100,"client receives authoritative damage result")
-		await pause(4.0)
+		game.player.set_crouched(true)
+		await pause(3.0)
+		check(net.proxies["host"].crouched_pose,"host crouch replicated to visible client rig")
+		var p: CharacterBody3D=game.player
+		p.set_crouched(false)
+		for i in 60:
+			await physics_frame
+			p._move_tick(1.0/128.0,Vector3.RIGHT,0.0,false)
+		p._jump_timer=0.075
+		var jumped:=false
+		for i in 96:
+			await physics_frame
+			p._move_tick(1.0/128.0,Vector3.RIGHT,0.0,false)
+			jumped=jumped or p.position.y>0.4
+		check(jumped,"actual client movement controller performs jump")
+		await pause(2.0)
 	print("NETWORK TEST ",Config.mode,": ",checks-failures,"/",checks," passed")
 	quit(1 if failures else 0)

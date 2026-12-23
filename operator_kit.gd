@@ -1,6 +1,6 @@
 extends RefCounted
 ## Original contractor visual kit on the established CC0 skeleton.
-## Garments retain the existing skinned body and hit zones; new sculpted pieces are cosmetic.
+## Each rigid piece is assigned to its bone damage region; Shape tests the rendered triangles.
 const Geo:=preload("res://art_geometry.gd")
 const CLOTH_NORMAL:=preload("res://assets/textures/cloth_nor.jpg")
 const STEEL_NORMAL:=preload("res://assets/textures/exchange/satin_steel_nor.jpg")
@@ -31,6 +31,7 @@ static func _mount(operator: Node3D,skel: Skeleton3D,bone: String) -> Node3D:
 	socket.add_child(kit)
 	# Author in metre-scale rest coordinates, then mount in the imported skeleton's units.
 	kit.transform=(skel.global_transform*skel.get_bone_global_rest(skel.find_bone(bone))).affine_inverse()*operator.global_transform
+	kit.set_meta("hit_zone",preload("res://shape.gd").ZONES.get(bone.get_slice(".",0),"arm"))
 	return kit
 
 static func _bone_at(operator: Node3D,skel: Skeleton3D,bone: String) -> Vector3:
@@ -42,6 +43,7 @@ static func _piece(parent: Node3D,pos: Vector3,size: Vector3,mat: StandardMateri
 	part.material_override=mat
 	part.position=pos
 	part.rotation=angle
+	part.set_meta("hit_zone",parent.get_meta("hit_zone","chest"))
 	parent.add_child(part)
 
 static func _capsule(parent: Node3D,pos: Vector3,radius: float,height: float,scale_value: Vector3,mat: StandardMaterial3D,angle:=Vector3.ZERO) -> void:
@@ -59,6 +61,7 @@ static func _capsule(parent: Node3D,pos: Vector3,radius: float,height: float,sca
 	part.position=pos
 	part.scale=scale_value
 	part.rotation=angle
+	part.set_meta("hit_zone",parent.get_meta("hit_zone","chest"))
 	parent.add_child(part)
 
 static func equip(operator: Node3D,skel: Skeleton3D,team: int) -> void:

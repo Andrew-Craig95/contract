@@ -23,7 +23,7 @@ const OPTIONS := {
 	"fov": ["VIDEO", "Field of view", 106.0, [80.0, 115.0, 1.0], "°"],
 	"mouse": ["CONTROLS", "Mouse sensitivity (as CS)", 1.0, [0.1, 5.0, 0.05], ""],
 	"scope": ["CONTROLS", "Scoped sensitivity", 1.0, [0.2, 2.0, 0.05], "x"],
-	"hop": ["CONTROLS", "Hop on holding space", "Off", ["Off", "On"], ""],
+	"hop": ["CONTROLS", "Hop on holding space (offline)", "Off", ["Off", "On"], ""],
 	"volume": ["SOUND", "Volume", 100.0, [0.0, 100.0, 5.0], "%"],
 	"bass": ["SOUND", "Bass", 100.0, [0.0, 200.0, 10.0], "%"],
 	"steps": ["SOUND", "Your own footsteps", 100.0, [0.0, 150.0, 10.0], "%"],
@@ -36,7 +36,7 @@ const OPTIONS := {
 }
 const KEYS := [["W A S D", "Move"], ["SPACE / WHEEL", "Jump"], ["CTRL", "Crouch"], ["SHIFT", "Walk, silent"], ["LMB", "Fire, throw far"],
 	["RMB", "Scope, lob"], ["R", "Reload"], ["E", "Take cash, take gun"], ["G", "Drop gun"], ["1 2 3 4", "Weapons, grenades"], ["5 6 7 8 9", "HE, flash, smoke, fire, clays"],
-	["MIDDLE / Z", "Ping. Twice quickly: danger"], ["B", "Buy"], ["T", "Ready, go now"], ["TAB", "Scoreboard"], ["F9", "Bot skill"], ["F10", "Practice, cannot die"], ["F3", "Frame rate"]]
+	["MIDDLE / Z", "Ping. Twice quickly: danger"], ["B", "Buy"], ["T", "Ready, go now"], ["TAB", "Scoreboard"], ["F9", "Bot skill"], ["F10", "Practice, cannot die"], ["V", "Movement telemetry"]]
 
 var player: CharacterBody3D
 var values := {}
@@ -50,7 +50,15 @@ func _ready() -> void:
 	for k in OPTIONS:
 		values[k] = OPTIONS[k][2]
 	var file := ConfigFile.new()
-	if file.load(FILE) == OK:
+	var loaded := file.load(FILE)
+	# Preserve your own v21/v18 sensitivity/FOV/audio without modifying either branch.
+	if loaded != OK:
+		var previous_root := ProjectSettings.globalize_path("user://").trim_suffix("/").trim_suffix("\\").get_base_dir()
+		for name in ["Contract - Exchange v21","Contract - Exchange v18"]:
+			loaded=file.load(previous_root.path_join(name).path_join("settings.cfg"))
+			if loaded==OK:
+				break
+	if loaded == OK:
 		for k in OPTIONS:
 			var got = file.get_value("settings", "map_v16" if k == "map" else k, values[k])
 			var allowed: Array = OPTIONS[k][3]

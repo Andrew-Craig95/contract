@@ -1261,11 +1261,27 @@ func _stuff(who: Node3D, kind: int, team: int, share: float, rate := -1.0) -> vo
 func _wear(bag: Bag) -> void:
 	bag.at = bag.holder.global_position
 	bag.node.visible = bag.holder != player
-	if bag.holder == player:
+	if bag.holder == player and not is_economic():
 		bag.node.position = bag.at
 		return
-	var turn := Basis(Vector3.UP, bag.holder.rotation.y)
-	bag.node.transform = Transform3D(turn * Basis.from_euler(Vector3(-PI / 2.0, 0, 0.35)), bag.at + turn * Vector3(0, 0.98, -0.12))
+	var yaw: float = player._yaw + PI if bag.holder == player else bag.holder.rotation.y
+	var crouch: bool = player._crouched if bag.holder == player else bag.holder.crouched_pose
+	var turn := Basis(Vector3.UP,yaw)
+	bag.node.transform = Transform3D(turn * Basis.from_euler(Vector3(-PI / 2.0, 0, 0.35)), bag.at + turn * Vector3(0, 0.74 if crouch else 0.98, -0.12))
+
+func cargo_struck(holder: Node3D, from: Vector3, to: Vector3, as_seen: bool) -> Dictionary:
+	var best := {}
+	for bag in bags:
+		if bag.holder == holder and is_instance_valid(bag.node):
+			# Local hidden bag follows the exact same wear transform as remote bags.
+			if holder==player:
+				_wear(bag)
+			var hit := preload("res://shape.gd").rigid_struck(bag.node.find_children("*","MeshInstance3D",true,false),from,to,as_seen)
+			best = preload("res://shape.gd").closer(best,hit,from)
+	return best
+
+func ballistic_targets(shooter: Node3D) -> Array:
+	return (alive(0)+alive(1)).filter(func(a): return a!=shooter)
 
 # --- guns on the floor ---------------------------------------------------------------------
 

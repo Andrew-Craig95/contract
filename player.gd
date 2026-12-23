@@ -1,6 +1,7 @@
 extends CharacterBody3D
 ## Source/GoldSrc-style movement. All distances in metres (1 Source unit = 0.01905 m).
 
+const Movement := preload("res://movement.gd")
 const U := 0.01905  # metres per Source unit, used for tuning and the HUD
 
 @export_group("Speeds (u/s)")
@@ -18,7 +19,7 @@ const U := 0.01905  # metres per Source unit, used for tuning and the HUD
 @export var jump_velocity := 310.0   # 40 u high
 @export var hop_push := 40.0         # speed each jump adds the way you are going, so a chain of hops covers ground
 @export var hop_most := 350.0        # and where that stops. Air strafing can still go past it
-@export var jump_buffer := 0.04      # seconds a jump press is remembered before landing
+@export var jump_buffer := 0.075      # seconds a jump press is remembered before landing
 @export var auto_hop := false        # true = holding space keeps hopping
 
 @export_group("Mouse")
@@ -45,6 +46,7 @@ const CROUCH_EYE := 46.0 * U
 const STEP_LENGTH := 1.5    # metres between footsteps
 const QUIET_SPEED := 140.0  # u/s; slower than this is silent, so walking and crouching are
 
+var _hit_rig: Node3D
 var _camera: Camera3D
 var _shape: CapsuleShape3D
 var _col: CollisionShape3D
@@ -113,6 +115,18 @@ func _ready() -> void:
 	_weapon = preload("res://weapon.gd").new()
 	_weapon.setup(self, _camera, layer)
 	add_child(_weapon)
+	if game.is_economic():
+		_hit_rig = preload("res://bot.gd").new()
+		_hit_rig.name = "LocalBallisticRig"
+		_hit_rig.game = game
+		_hit_rig.team = team
+		_hit_rig.record = {"name":"Local rig","gun":"Pistol","armour":false,"money":0,"nades":[]}
+		_hit_rig.visual_only = true
+		_hit_rig.remote_controlled = true
+		_hit_rig.hide()
+		add_child(_hit_rig)
+		_hit_rig.set_physics_process(false)
+		_hit_rig.set_process(false)
 	_ui = preload("res://hud.gd").new()
 	_ui.setup(self, _weapon)
 	layer.add_child(_ui)
@@ -133,30 +147,42 @@ func _unhandled_input(event: InputEvent) -> void:
 		_yaw -= event.screen_relative.x * scale_rad
 		_pitch = clampf(_pitch - event.screen_relative.y * scale_rad, -1.55, 1.55)
 	elif event is InputEventMouseButton and event.pressed:
-		if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			_jump_timer = jump_buffer
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 
-			KEY_H: auto_hop = not auto_hop
-			KEY_F3: _hud.visible = not _hud.visible   # speed and frame rate
+			KEY_H:
+				if not game.network:
+					auto_hop = not auto_hop
+			KEY_V: _hud.visible = not _hud.visible   # speed and frame rate
+			KEY_SPACE:
+				if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+					_jump_timer = jump_buffer
 
 func _physics_process(delta: float) -> void:
 	if frozen or not alive:
 		velocity = Vector3.ZERO
+		_jump_timer = 0.0
+		_jump_was_down = Input.is_physical_key_pressed(KEY_SPACE)
+		_sync_hit_rig(delta)
 		return
 	_update_crouch()
 
 	var jump_down := Input.is_physical_key_pressed(KEY_SPACE)
-	if jump_down and (auto_hop or not _jump_was_down):
+	if jump_down and ((auto_hop and not game.network) or not _jump_was_down):
 		_jump_timer = jump_buffer
 	_jump_was_down = jump_down
 
 	var x := float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
 	var z := float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))
 	var wish_dir := Vector3(x, 0, z).normalized().rotated(Vector3.UP, _yaw)
+	_move_tick(delta,wish_dir,x,Input.is_physical_key_pressed(KEY_SHIFT))
+
+## Shared by real input and the deterministic in-world movement regression.
+func _move_tick(delta: float, wish_dir: Vector3, x: float, walking: bool) -> void:
 	if looting:
 		if not game.is_economic():
 			wish_dir = Vector3.ZERO
@@ -167,15 +193,21 @@ func _physics_process(delta: float) -> void:
 	var mult := _load() * (1.0 - _slowed) * (1.0 - TIRED_MOST * _tired)
 	if looting and game.is_economic():
 		mult *= 0.55
-	var speed := run_speed
+	var speed: float = _weapon.top_speed() if game.is_economic() else run_speed
 	if _crouched:
-		speed = crouch_speed
-	elif Input.is_physical_key_pressed(KEY_SHIFT):
-		speed = walk_speed
-	var wish_speed := speed * U * mult if wish_dir != Vector3.ZERO else 0.0
+		speed = minf(speed,crouch_speed)
+	elif walking:
+		speed = minf(speed,walk_speed)
+	var wish_speed: float = speed * U * mult if wish_dir != Vector3.ZERO else 0.0
 
 	var jumping := is_on_floor() and _jump_timer > 0.0
-	if is_on_floor() and not jumping:
+	if game.is_economic():
+		var run_limit: float = _weapon.top_speed() * U * mult
+		velocity = Movement.step(velocity,wish_dir,is_on_floor(),jumping,wish_speed,speed*U*mult,run_limit,_crouched or walking or looting,(0.95 if has_duffle else 1.0)*(1.0-0.7*_slowed),delta)
+		if jumping:
+			_jump_timer = 0.0
+			noise("jump",step_sound(global_position),0.0,1.2)
+	elif is_on_floor() and not jumping:
 		_apply_friction(delta)
 		_accelerate(wish_dir, wish_speed, wish_speed, 7.0 if game.is_economic() else ground_accel, delta)
 	else:
@@ -197,6 +229,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_weapon.tick(delta, wish_dir)
 	_footsteps(delta)
+	_sync_hit_rig(delta)
 
 	if global_position.y < -10.0:
 		spawn_at(Vector3(0, 0, 41), 0.0)
@@ -323,6 +356,54 @@ func _catch_ledge(ahead: Vector3) -> void:
 	_sink += rise   # the view follows smoothly
 
 func _update_crouch() -> void:
+	if not game.is_economic():
+		_legacy_crouch()
+		return
+	var want := Input.is_physical_key_pressed(KEY_CTRL)
+	if want == _crouched:
+		return
+	set_crouched(want)
+
+## Re-test the actual standing capsule at the candidate feet position; no
+## standing inside an overhang or teleporting sideways onto a ledge.
+func set_crouched(want: bool) -> bool:
+	if want == _crouched:
+		return true
+	var diff := STAND_H-CROUCH_H
+	if want:
+		_set_height(CROUCH_H)
+		_crouched=true
+		_eye=CROUCH_EYE
+		if not is_on_floor():
+			# Crouch jump pulls feet up without moving the head.
+			position.y += diff
+			_eye = CROUCH_EYE
+		return true
+	var candidate := global_position
+	if not is_on_floor():
+		candidate.y -= diff
+	if not _height_clear(STAND_H,candidate):
+		candidate = global_position
+		if not _height_clear(STAND_H,candidate):
+			return false
+	global_position = candidate
+	_set_height(STAND_H)
+	_crouched = false
+	_eye = STAND_EYE
+	return true
+
+func _height_clear(height: float, feet: Vector3) -> bool:
+	var probe := CapsuleShape3D.new()
+	probe.radius = _shape.radius
+	probe.height = height
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = probe
+	query.transform = Transform3D(Basis.IDENTITY,feet+Vector3.UP*(height*0.5+0.005))
+	query.collision_mask = collision_mask
+	query.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(query,1).is_empty()
+
+func _legacy_crouch() -> void:
 	var want := Input.is_physical_key_pressed(KEY_CTRL)
 	if want == _crouched:
 		return
@@ -352,13 +433,36 @@ func _update_crouch() -> void:
 	_crouched = false
 	_duck_time = 0.0
 
+## The local controller's capsule is for locomotion only. Its concealed third-
+## person rig has the same bones, armour, stance and hit zones as network peers.
+func _sync_hit_rig(delta: float) -> void:
+	if not is_instance_valid(_hit_rig):
+		return
+	_hit_rig.rotation.y = _yaw+PI
+	_hit_rig._pitch = _pitch
+	_hit_rig.health = health
+	_hit_rig.set_stance(_crouched)
+	_hit_rig.remote_velocity = velocity
+	_hit_rig.remote_moving = Movement.horizontal(velocity).length() > 0.15
+	_hit_rig.remote_airborne = not is_on_floor()
+	_hit_rig.sync_held(_weapon.current)
+	_hit_rig._remote_animation()
+	_hit_rig._physics_process(delta)
+
+func struck(from: Vector3,to: Vector3,as_seen:=false) -> Dictionary:
+	if not alive or not is_instance_valid(_hit_rig):
+		return {}
+	_sync_hit_rig(0.0)
+	var hit: Dictionary = _hit_rig.struck(from,to,false)
+	return preload("res://shape.gd").closer(hit,game.cargo_struck(self,from,to,as_seen),from)
+
 func chest() -> Vector3:
 	return global_position + Vector3.UP * (_eye - 0.25)
 
 ## pen = fraction of damage that gets through armour
 func hit(base: float, zone: String, pen: float, by: Node3D = null) -> void:
-	var dmg := base * (4.0 if zone == "head" else 1.0)
-	var covered := armor > 0 and (zone != "head" or helmet)
+	var dmg: float = base * preload("res://shape.gd").MULT.get(zone,1.0) if game.is_economic() else base * (4.0 if zone == "head" else 1.0)
+	var covered := armor > 0 and ((zone in ["head","neck"] and helmet or zone in ["chest","stomach","arm"]) if game.is_economic() else (zone != "head" or helmet))
 	damage(int(dmg * (pen if covered else 1.0)), zone, by)
 
 func damage(amount: int, _zone: String, by: Node3D = null) -> void:
@@ -389,7 +493,7 @@ func slow(share: float) -> void:
 	_hold_back()
 
 func _hold_back() -> void:
-	var flat := Vector2(velocity.x, velocity.z).limit_length(run_speed * U * (1.0 - _slowed))
+	var flat := Vector2(velocity.x, velocity.z).limit_length(run_speed * U * (1.0 - _slowed) * (_load() if game.is_economic() else 1.0))
 	velocity.x = flat.x
 	velocity.z = flat.y
 
@@ -404,6 +508,12 @@ func revive() -> void:
 func spawn_at(pos: Vector3, yaw: float) -> void:
 	position = pos + Vector3.UP * 0.05
 	velocity = Vector3.ZERO
+	_jump_timer = 0.0
+	_jump_was_down = Input.is_physical_key_pressed(KEY_SPACE)
+	_airborne = false
+	_crouched = false
+	_set_height(STAND_H)
+	_eye = STAND_EYE
 	_yaw = yaw
 	_pitch = 0.0
 	_peak = 0.0
@@ -436,12 +546,14 @@ func _process(delta: float) -> void:
 		_spectate(delta)
 		return
 	var target := CROUCH_EYE if _crouched else STAND_EYE
-	_eye = move_toward(_eye, target, (4.0 - 2.8 * _tired) * delta)
+	_eye = target if game.is_economic() else move_toward(_eye, target, (4.0 - 2.8 * _tired) * delta)
 	_sink *= exp(-11.0 * delta)
-	_camera.global_position = get_global_transform_interpolated().origin + Vector3.UP * (_eye - _sink)
+	_camera.global_position = get_global_transform_interpolated().origin + Vector3.UP * (_eye - (0.0 if game.is_economic() else _sink))
 	_camera.rotation = Vector3(_pitch + _punch.y, _yaw + _punch.x, _roll)
 
 	var ups := Vector2(velocity.x, velocity.z).length() / U
 	_peak = maxf(_peak, ups)
-	_hud.text = "%d u/s   peak %d   fps %d\nautohop [H] %s" % [
-		roundi(ups), roundi(_peak), Engine.get_frames_per_second(), "on" if auto_hop else "off"]
+	var cap: float = _weapon.top_speed() * _load() * (1.0-_slowed) * (0.55 if looting else 1.0) * Movement.HOP_LIMIT
+	_hud.text = "%d u/s   peak %d   fps %d\n%s   cap %d u/s   jump buffer %dms\nAuto-hop [H] %s" % [
+		roundi(ups), roundi(_peak), Engine.get_frames_per_second(), "GROUND" if is_on_floor() else "AIR",roundi(cap),roundi(_jump_timer*1000.0),
+		"offline only" if game.network else "on" if auto_hop else "off"]

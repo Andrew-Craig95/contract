@@ -15,6 +15,7 @@ var _glow := StandardMaterial3D.new()
 var _texts: Array[Label3D] = []
 var _notes: Array[MeshInstance3D] = []
 var _state := ""
+var _solid_parts: Array[MeshInstance3D] = []
 
 func build(arena: Node3D) -> void:
 	var wide := 1.15 if big else 0.72
@@ -46,7 +47,11 @@ func build(arena: Node3D) -> void:
 		_notes.append(notes)
 		_text("VAULT" if big else "ATM", Vector3(0, 1.41, z + face * 0.105), face, 52, Color(0.03, 0.05, 0.04))
 		_texts.append(_text("", Vector3(0, 1.07, z + face * 0.028), face, 46, LIVE))
-	Bullet.made_of(arena._collider(global_position + Vector3.UP * 0.75, Vector3(wide, 1.5, deep) if absf(global_basis.z.z) > 0.5 else Vector3(deep, 1.5, wide)), "machine")
+	var body_collider: StaticBody3D = arena._collider(global_position + Vector3.UP * 0.75, Vector3(wide, 1.5, deep) if absf(global_basis.z.z) > 0.5 else Vector3(deep, 1.5, wide))
+	Bullet.made_of(body_collider,"machine")
+	if not "--legacy" in OS.get_cmdline_user_args():
+		var solid := _solid_parts.filter(func(m):return not m in _notes)
+		Art.bind_collision(body_collider,solid)
 	arena.boxes.append([global_position + Vector3.UP * 0.75, Vector3(wide, 1.5, deep)])
 	show_state("off")
 
@@ -74,6 +79,7 @@ func _part(at: Vector3, size: Vector3, mat: Material, tilt := 0.0) -> MeshInstan
 	m.position = at
 	m.rotation.x = tilt
 	add_child(m)
+	_solid_parts.append(m)
 	return m
 
 func _text(text: String, at: Vector3, face: int, size: int, tint: Color) -> Label3D:

@@ -38,7 +38,7 @@ func _ready() -> void:
 	header.add_child(heading)
 	_label(heading,"CONTRACT",80,WHITE)
 	_label(heading,"ECONOMIC WARFARE  /  EXCHANGE",24,GOLD)
-	var version := _label(header,"PRIVATE PLAYTEST     V21",22,DIM)
+	var version := _label(header,"PRIVATE PLAYTEST     V22",22,DIM)
 	version.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var bar := ColorRect.new()
 	bar.color = GOLD
@@ -55,7 +55,7 @@ func _ready() -> void:
 	_section(brief, "SECURE  /  HOLD E", "Find cash, then bank it at your deposit court. Gold is heavy. Carry more by dropping kit (G); hand off cargo with X.")
 	_section(brief, "WIN  /  BANK OR WIPE", "Eliminate their crew, bank $4,500 of the $6,000 available, or lead on banked cash when the 120s clock expires.")
 	_section(brief, "DENY & RECOVER", "Capture their deposit for 3s; retake yours or pay for backup transfer. In close rounds, M votes to hire a fallen operator for $5,000.")
-	_section(brief, "CONTROLS", "WASD + mouse · Space/wheel jump · Shift walk · Ctrl crouch · 1–3 guns · 4–8 utility · R reload · Z ping · Tab scoreboard · Esc settings")
+	_section(brief, "CONTROLS", "WASD + mouse · Space/wheel jump · Shift walk · Ctrl crouch · 1–3 guns · 4–8 utility · R reload · Z ping · Tab scoreboard · V speed · Esc settings")
 	var right := _panel(row, false)
 	_label(right,"DEPLOYMENT",32,WHITE)
 	_button(right,"PRACTICE OFFLINE",func(): _launch("practice"),true)
@@ -74,7 +74,7 @@ func _ready() -> void:
 	_input_style(port)
 	_button(right,"HOST GAME",func(): _launch("host"),true)
 	_button(right,"JOIN HOST",func(): _launch("join"))
-	_label(right,"Up to 10 players. Empty seats use bots. Online hosts need a reachable UDP port or private LAN/VPN. Use the same v21 branch.",20,DIM)
+	_label(right,"Up to 10 players. Empty seats use bots. Online hosts need a reachable UDP port or private LAN/VPN. Use the same v22 branch.",20,DIM)
 	error = _label(right,"",20,Color("#ef9783"))
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL

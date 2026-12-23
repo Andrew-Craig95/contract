@@ -1,4 +1,6 @@
-# Contract: Exchange — visual direction
+# Contract: Exchange — visual direction (v21 historical)
+
+> v22 supersedes v21's box-only collision and cosmetic armour. See [movement and hit geometry](MOVEMENT_AND_HITBOXES.md). The following previews and batching counts describe v21.
 
 **Professional competing crews, contemporary financial infrastructure, readable tactical silhouettes.** Rather than copy another shooter's visual identity, Exchange uses a restrained clearing-house and service-district palette: stone, steel, warm bronze, industrial cladding and desaturated team identifiers.
 

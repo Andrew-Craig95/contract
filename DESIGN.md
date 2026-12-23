@@ -1,6 +1,6 @@
 # Contract — economic warfare
 
-Status: v21 visual-overhaul branch / v18 private online playtest rules. See [ART_DIRECTION.md](docs/ART_DIRECTION.md) for the art implementation.  This is the design source of truth for the next iteration, not a promise that every proposed rule is already balanced. The v14 baseline remains available through the legacy mode and in the Git history.
+Status: v22 movement/hit-geometry branch / v18 private online playtest rules. See [MOVEMENT_AND_HITBOXES.md](docs/MOVEMENT_AND_HITBOXES.md) for current movement and collision decisions and [ART_DIRECTION.md](docs/ART_DIRECTION.md) for historical v21 art.  This is the design source of truth for the next iteration, not a promise that every proposed rule is already balanced. The v14 baseline remains available through the legacy mode and in the Git history.
 
 ## 1. The game
 

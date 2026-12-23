@@ -2,12 +2,12 @@ extends Node3D
 ## Animated operator. Bullets test against its exact shape, see shape.gd. Faces +Z.
 
 const MODEL := preload("res://assets/models/swat.glb")
-const MULT := {"head": 4.0, "neck": 3.0, "chest": 1.0, "stomach": 1.25, "arm": 0.75, "leg": 0.75}
+const MULT := preload("res://shape.gd").MULT
 const Shape := preload("res://shape.gd")
 const OperatorKit := preload("res://operator_kit.gd")
 const Looks := preload("res://looks.gd")
 const CLOTH := 2.0             # weave and camo repeats per metre
-const SIZE := 0.82            # 0.765 matches the player exactly; a little bigger is easier to see and hit
+const SIZE := 0.765           # stand height matches the controller
 const LIFT := [0.13, 0.32]    # own light per team, so enemies never sink into the shade
 # A thin red edge on enemies: the true body in solid red, with the painted body drawn slightly smaller inside it.
 # So the edge is part of the target, never an extra outline. Depth tested: walls and smoke still hide it completely
@@ -24,6 +24,8 @@ var team := 1
 var health := 100
 var _model: Node3D
 var _drawn: Transform3D        # where the last frame showed the skeleton
+var _drawn_bones: Array[Transform3D] = []
+var _drawn_kit: Dictionary = {}
 var _skins: Array[StandardMaterial3D] = []
 var _label: Label3D
 var _anim: AnimationPlayer
@@ -33,11 +35,13 @@ var _bones := {}
 var _to_local: Transform3D  # skeleton space to this node's space
 var _flinch := 0.0          # rocks the body back when hit
 var _snap_head := 0.0
+var crouched_pose := false
+var _kit_meshes: Array[MeshInstance3D] = []
 var _ankles := {}           # where each foot joins its shin, in the shin's space
 
 func _ready() -> void:
 	add_to_group("targets")
-	scale = Vector3.ONE * SIZE
+	scale = Vector3.ONE * (0.82 if "--legacy" in OS.get_cmdline_user_args() else SIZE)
 	var model := MODEL.instantiate()
 	add_child(model)
 	_model = model
@@ -85,7 +89,7 @@ func _ready() -> void:
 			if part == "Visor":
 				mat.albedo_color = Color("#263b48")
 				mat.emission_enabled = false
-			if team == 1:
+			if team == 1 and "--legacy" in OS.get_cmdline_user_args():
 				mat.next_pass = _outline()
 				mat.grow = true
 				_skins.append(mat)
@@ -98,6 +102,9 @@ func _ready() -> void:
 	Shape.prepare(model, _skel)
 	if not "--legacy" in OS.get_cmdline_user_args():
 		OperatorKit.equip(self,_skel,team)
+		for m: MeshInstance3D in model.find_children("*","MeshInstance3D",true,false):
+			if m.has_meta("hit_zone"):
+				_kit_meshes.append(m)
 	_label = Label3D.new()
 	_label.position.y = 2.05
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -149,13 +156,33 @@ func _aim_bone(bone: int, facing: Basis) -> void:
 func struck(from: Vector3, to: Vector3, as_seen := false) -> Dictionary:
 	if health <= 0:
 		return {}
-	var middle := position + Vector3.UP * 0.7
+	var middle := global_position + Vector3.UP * 0.7
 	if Geometry3D.get_closest_point_to_segment(middle, from, to).distance_to(middle) > 1.3:
 		return {}
-	return Shape.struck(_model, _skel, _drawn if as_seen else _skel.global_transform, from, to)
+	var skin := Shape.struck(_model,_skel,_drawn if as_seen else _skel.global_transform,from,to,_drawn_bones if as_seen else [])
+	var gear := Shape.rigid_struck(_kit_meshes,from,to,as_seen,"chest",_drawn_kit)
+	return Shape.closer(skin,gear,from)
+
+## This temporary crouched stance has consistent rendered and ballistic geometry.
+## The old rig has no authored crouch/jump clips; scale the entire silhouette,
+## including rigid armour, not just the movement capsule.
+func set_stance(crouch: bool) -> void:
+	if crouch == crouched_pose:
+		return
+	crouched_pose = crouch
+	scale.y = SIZE * (54.0/72.0 if crouch else 1.0)
+	_drawn = _skel.global_transform
+	_drawn_bones.clear()
+	_drawn_kit.clear()
 
 func _process(_delta: float) -> void:
 	_drawn = get_global_transform_interpolated() * _to_local
+	if health>0:
+		_drawn_bones.resize(_skel.get_bone_count())
+		for i in _drawn_bones.size():
+			_drawn_bones[i]=_skel.get_bone_global_pose(i)
+		for m in _kit_meshes:
+			_drawn_kit[m]=m.get_global_transform_interpolated()
 	if not _skins.is_empty() and health > 0:  # keep the edge the same width on screen at any range
 		var cam := get_viewport().get_camera_3d()
 		if cam:

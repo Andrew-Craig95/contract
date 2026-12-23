@@ -76,3 +76,29 @@ static func _face(st: SurfaceTool, points: Array, normal: Vector3) -> void:
 			st.set_uv(Vector2(p.dot(u),p.dot(v)))
 			st.set_tangent(Plane(u.x,u.y,u.z,1.0))
 			st.add_vertex(p)
+
+## Bake solid static collision directly from its rendered triangle data.
+## The sole approximation left is the player's movement capsule, not cover.
+static func bind_collision(body: StaticBody3D, visuals: Array) -> void:
+	var faces := PackedVector3Array()
+	var inv := body.global_transform.affine_inverse()
+	for visual: MeshInstance3D in visuals:
+		if visual.mesh==null:
+			continue
+		visual.set_meta("solid_visual",true)
+		var relative := inv * visual.global_transform
+		var verts := visual.mesh.get_faces()
+		for v in verts:
+			faces.append(relative*v)
+	if faces.is_empty():
+		return
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(faces)
+	var col: CollisionShape3D
+	if body.get_child_count()>0 and body.get_child(0) is CollisionShape3D:
+		col = body.get_child(0)
+	else:
+		col = CollisionShape3D.new()
+		body.add_child(col)
+	col.shape = shape
+	col.set_meta("exact_visual_collision",true)

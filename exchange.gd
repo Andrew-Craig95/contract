@@ -119,9 +119,15 @@ func _floor_mark(s: int, x: float, z: float, size: Vector2, mat: String) -> void
 
 func _visual(pos: Vector3, size: Vector3, kind: String) -> void:
 	var i := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	i.mesh = mesh
+	if size.y <= 0.05:
+		var paint := PlaneMesh.new()
+		paint.size = Vector2(size.x,size.z)
+		i.mesh = paint
+		i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	else:
+		var mesh := BoxMesh.new()
+		mesh.size = size
+		i.mesh = mesh
 	i.material_override = a._materials[kind]
 	i.position = pos
 	a.add_child(i)

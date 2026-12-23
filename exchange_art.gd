@@ -110,6 +110,8 @@ func signboard(at: Vector3, copy: String, yaw: float, w: float, accent: String="
 	piece(Vector3.ZERO,Vector3(w,.46,.065),"ink",.014,0,mount)
 	piece(Vector3(-w*.5+.055,0,.038),Vector3(.055,.34,.018),accent,.005,0,mount)
 	label(Vector3(0,0,.041),copy,.27,"white",0,mount)
+	if absf(at.x)<34.0 and absf(at.z)<46.0:
+		_solid_collision(mount.find_children("*","MeshInstance3D",true,false),at)
 
 func wall_style(pos: Vector3) -> String:
 	if absf(pos.z)>24 or absf(pos.x)<12:
@@ -125,6 +127,7 @@ func wall(body: StaticBody3D, pos: Vector3, dimensions: Vector3) -> void:
 	var span:=dimensions.x if long_x else dimensions.z
 	var narrow:=dimensions.z if long_x else dimensions.x
 	var h:=dimensions.y
+	var solid_parts: Array=[i]
 	# Flush cladding bays, lower skirting, top coping. Details never extend by more than 2 cm.
 	for side in [-1,1]:
 		var facade:=Node3D.new()
@@ -162,6 +165,8 @@ func wall(body: StaticBody3D, pos: Vector3, dimensions: Vector3) -> void:
 				piece(Vector3(x,-.30,.002),Vector3(panel_w,.018,.006),"gasket",0,0,facade)
 		if absf(pos.z)>24 and span>4.0:
 			piece(Vector3(0,-.25,.007),Vector3(span-.13,.055,.012),"bronze",.003,0,facade)
+		solid_parts.append_array(facade.find_children("*","MeshInstance3D",true,false))
+	Geometry.bind_collision(body,solid_parts)
 
 func counter(body: StaticBody3D, pos: Vector3, dimensions: Vector3) -> void:
 	var i: MeshInstance3D=body.get_child(1)
@@ -171,7 +176,7 @@ func counter(body: StaticBody3D, pos: Vector3, dimensions: Vector3) -> void:
 	var w:=dimensions.x
 	var d:=dimensions.z
 	# Brushed steel slab and a recessed, segmented front. Entire top is still the cover collider.
-	piece(pos+Vector3(0,.55,0),Vector3(w,.13,d),"dark" if style=="steel" else "bronze",.026)
+	var solid_parts: Array=[i,piece(pos+Vector3(0,.55,0),Vector3(w,.13,d),"dark" if style=="steel" else "bronze",.026)]
 	for face in [-1,1]:
 		var facade:=Node3D.new()
 		facade.position=pos+Vector3(0,0,d*.5*face)
@@ -186,6 +191,8 @@ func counter(body: StaticBody3D, pos: Vector3, dimensions: Vector3) -> void:
 			piece(Vector3(x,.19,.011),Vector3(step*.30,.043,.012),"dark",.006,0,facade)
 			if style=="steel":
 				piece(Vector3(x,-.24,.013),Vector3(step*.48,.030,.012),"amber",.004,0,facade)
+		solid_parts.append_array(facade.find_children("*","MeshInstance3D",true,false))
+	Geometry.bind_collision(body,solid_parts)
 
 func floors() -> void:
 	# Broad, calm surface zones; the tiny offset avoids z-fighting and does not affect physics.
@@ -217,6 +224,7 @@ func floors() -> void:
 		piece(Vector3(0,.013,z),Vector3(25,.009,.026),"frame",0,0,null,false)
 
 func canopy(at: Vector3, dims: Vector3, bank: bool) -> void:
+	var before:=root.get_child_count()
 	# Uses the previous canopy silhouette, with inset coffers and real fixture housings.
 	piece(at,dims,"steel",.04)
 	piece(at+Vector3(0,-dims.y*.5-.035,0),Vector3(dims.x-.28,.07,dims.z-.28),"dark",.02)
@@ -231,9 +239,22 @@ func canopy(at: Vector3, dims: Vector3, bank: bool) -> void:
 		var x: float=-dims.x*.5+(dims.x/ribs)*(j+.5)
 		piece(at+Vector3(x,-dims.y*.5-.062,0),Vector3(.12,.09,dims.z-.54),"frame",.01)
 		piece(at+Vector3(x,-dims.y*.5-.117,0),Vector3(.10,.025,dims.z*.42),"lit",.008)
+	var parts: Array=[]
+	for idx in range(before,root.get_child_count()):
+		parts.append(root.get_child(idx))
+	_solid_collision(parts,at)
 	if bank:
 		signboard(at+Vector3(0,-.12,dims.z*.5+.03),"SECURE DEPOSIT",0,3.4,"blue")
 		signboard(at+Vector3(0,-.12,-dims.z*.5-.03),"SECURE DEPOSIT",PI,3.4,"blue")
+
+## Collision-bearing additions are limited to actual playable architecture.
+## The skyline outside the perimeter and floor/wayfinding paint are scenery.
+func _solid_collision(parts: Array, at: Vector3) -> void:
+	var body:=StaticBody3D.new()
+	body.name="ArchitecturalCollision"
+	body.position=at
+	a.add_child(body)
+	Geometry.bind_collision(body,parts)
 
 func district() -> void:
 	# The finance campus outside the arena. All skyline geometry is beyond the v18 boundary
@@ -264,8 +285,9 @@ func district() -> void:
 			_prop("street_lamp_01",Vector3((-30+60*j)*s,0,48.9*s),5.5,PI if s>0 else 0)
 		_prop("utility_box_02",Vector3(36.8*s,0,-20*s),1.5,PI*.5*s)
 		_prop("portable_generator",Vector3(37.0*s,0,-24*s),1.2,PI*.5*s)
-	for x in [-33.48,33.48]:
-		piece(Vector3(x,.17,0),Vector3(.028,.3,91.8),"dark",0,0,null,false)
+	for x in [-33.986,33.986]:
+		var at := Vector3(x,.17,0)
+		_solid_collision([piece(at,Vector3(.028,.3,91.8),"dark",0,0,null,false)],at)
 	# A distant, neutral ground surface prevents the scene looking like a floating level.
 	piece(Vector3(0,-.52,0),Vector3(178,1,190),"asphalt",0,0,null,false)
 
@@ -356,7 +378,7 @@ func optimize() -> void:
 		if m.material_override==null or m.mesh==null or m.mesh.get_surface_count()!=1:
 			continue # preserve imported prop materials and transforms
 		var at:=m.global_position/18.0
-		var key: Array=[m.material_override.get_instance_id(),m.cast_shadow,Vector2i(floori(at.x),floori(at.z))]
+		var key: Array=[m.material_override.get_instance_id(),m.cast_shadow,Vector2i(floori(at.x),floori(at.z)),m.get_meta("solid_visual",false),m.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX]!=null]
 		if not groups.has(key):
 			groups[key]=[]
 		groups[key].append(m)
@@ -379,6 +401,8 @@ func optimize() -> void:
 		batch.mesh=surface.commit()
 		batch.material_override=first.material_override
 		batch.cast_shadow=first.cast_shadow
+		if first.get_meta("solid_visual",false):
+			batch.set_meta("solid_visual",true)
 		root.add_child(batch)
 		after+=1
 	root.set_meta("mesh_instances_before",before)

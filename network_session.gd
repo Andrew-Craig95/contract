@@ -144,7 +144,7 @@ func _physics_process(delta: float) -> void:
 			ticker = 0.04
 			var p: Node = game.player
 			if p.alive:
-				motion.rpc_id(1, p.global_position, p._yaw, p._pitch, p.velocity.length() > 0.4, p.using(), p._weapon.current, p._crouched)
+				motion.rpc_id(1, p.global_position, p._yaw, p._pitch, Vector2(p.velocity.x,p.velocity.z).length() > 0.15, p.using(), p._weapon.current, p._crouched, not p.is_on_floor())
 		return
 	if host_round != game.rounds:
 		host_round = game.rounds
@@ -189,21 +189,20 @@ func _state_for(id: int, who: Node3D) -> Dictionary:
 	return weapons[id]
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
-func motion(at: Vector3, yaw: float, pitch: float, moving: bool, grab: bool, gun: String, crouch: bool) -> void:
+func motion(at: Vector3, yaw: float, pitch: float, moving: bool, grab: bool, gun: String, crouch: bool, airborne: bool) -> void:
 	if is_client:
 		return
 	var id := multiplayer.get_remote_sender_id()
 	if not peers.has(id) or not at.is_finite() or not is_finite(yaw) or not is_finite(pitch):
 		return
-	inputs[id] = {"at": at, "yaw": yaw, "pitch": clampf(pitch,-1.55,1.55), "moving": moving, "grab": grab, "gun": gun, "crouch": crouch, "changed": true}
+	inputs[id] = {"at": at, "yaw": yaw, "pitch": clampf(pitch,-1.55,1.55), "moving": moving, "grab": grab, "gun": gun, "crouch": crouch, "airborne":airborne,"changed": true}
 
-func _apply_motion(who: Node3D, data: Dictionary, delta: float) -> void:
+func _apply_motion(who: Node3D, data: Dictionary, _delta: float) -> void:
 	who.grabbing = data.grab
-	who.remote_moving = data.moving
-	if not data.moving:
-		who.remote_velocity = Vector3.ZERO
 	who.rotation.y = data.yaw + PI
 	who._pitch = data.pitch
+	if data.gun in ["Pistol","Knife",who.record.gun]:
+		who.sync_held(data.gun)
 	if not data.changed:
 		return
 	data.changed = false
@@ -211,21 +210,51 @@ func _apply_motion(who: Node3D, data: Dictionary, delta: float) -> void:
 	var to: Vector3 = data.at
 	if absf(to.x) >= 33.6 or absf(to.z) >= 45.6 or to.y < -0.1 or to.y > 4.0:
 		return
-	# Accept small predicted client updates only; reject traversal through solid geometry.
-	var distance := from.distance_to(to)
-	if distance > 2.2:
+	# Prediction remains client-side, but movement is bounded by legal gear
+	# speed and swept against the same capsule/geometry as the local controller.
+	var now := Time.get_ticks_msec()
+	var elapsed := clampf(float(now-int(who.get_meta("last_motion_ms",now-40)))/1000.0,0.04,0.25)
+	var delta_pos := to-from
+	var distance := delta_pos.length()
+	var move_speed: float = game.player._weapon.GUNS.get(who.held_visual,game.player._weapon.GUNS[who.record.gun]).speed
+	var cap: float = move_speed*preload("res://movement.gd").U*game.load_speed(who)*preload("res://movement.gd").HOP_LIMIT
+	if distance > 2.2 or Vector2(delta_pos.x,delta_pos.z).length()>cap*elapsed+0.20 or absf(delta_pos.y)>10.0*elapsed+0.25:
 		return
-	if distance > 0.045:
-		var q := PhysicsRayQueryParameters3D.create(from + Vector3.UP * 0.85, to + Vector3.UP * 0.85, 1, [game.player.get_rid()])
-		if not who.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
-			return
-		who.remote_velocity = (to - from) / 0.04
-		who.position = to
-		var walked: float = who.get_meta("remote_walk", 0.0) + distance
+	if not _motion_clear(who,from,to,data.crouch):
+		return
+	who.set_meta("last_motion_ms",now)
+	who.set_stance(data.crouch)
+	who.remote_airborne = data.airborne
+	who.remote_moving = data.moving
+	who.remote_velocity = delta_pos/elapsed if data.moving else Vector3.ZERO
+	who.position = to
+	if distance > 0.001:
+		var walked: float = who.get_meta("remote_walk",0.0) + Vector2(delta_pos.x,delta_pos.z).length()
 		if walked >= 1.5:
 			walked = 0.0
-			game.noise.make("step", game.player.step_sound(to), who, to, 0.0, 1.0)
-		who.set_meta("remote_walk", walked)
+			if not data.airborne and not data.crouch and Vector2(who.remote_velocity.x,who.remote_velocity.z).length()>2.66:
+				game.noise.make("step",game.player.step_sound(to),who,to,0.0,1.0)
+		who.set_meta("remote_walk",walked)
+
+func _motion_clear(who: Node3D, from: Vector3, to: Vector3, crouch: bool) -> bool:
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = game.player._shape.radius
+	capsule.height = game.player.CROUCH_H if crouch else game.player.STAND_H
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = capsule
+	query.collision_mask = 3
+	query.exclude = [game.player.get_rid()]
+	var offset := Vector3.UP*(capsule.height*0.5+0.006)
+	query.transform = Transform3D(Basis.IDENTITY,from+offset)
+	query.motion = to-from
+	var space := who.get_world_3d().direct_space_state
+	if query.motion.length()>0.001:
+		var sweep := space.cast_motion(query)
+		if sweep.size()==2 and query.motion.length()*(1.0-sweep[0])>0.025:
+			return false
+	query.transform.origin = to+offset
+	query.motion = Vector3.ZERO
+	return space.intersect_shape(query,1).is_empty()
 
 @rpc("any_peer", "call_remote", "reliable")
 func command(kind: String, data: Dictionary) -> void:
@@ -324,7 +353,7 @@ func _server_shot(id: int, who: Node3D, data: Dictionary) -> void:
 	var direction: Vector3 = data.get("direction",Vector3.ZERO)
 	var w: Node = game.player._weapon
 	var st := _state_for(id,who)
-	if not st.ammo.has(gun) or not direction.is_finite() or direction.length() < 0.9 or direction.length() > 1.1:
+	if (who.held_visual!="" and gun!=who.held_visual) or not st.ammo.has(gun) or not direction.is_finite() or direction.length() < 0.9 or direction.length() > 1.1:
 		return
 	if gun != "Knife" and st.ammo[gun] <= 0:
 		return
@@ -333,22 +362,16 @@ func _server_shot(id: int, who: Node3D, data: Dictionary) -> void:
 	st.last = game.time
 	if gun != "Knife":
 		st.ammo[gun] -= 1
-	var eye := who.global_position + Vector3.UP * (0.9 if inputs.get(id,{}).get("crouch",false) else 1.22)
-	var skip: Array[RID] = []
-	if who.team == 0:
-		skip.append(game.player.get_rid())
-	var targets: Array = game.bots.filter(func(b): return b.team != who.team and b.health > 0)
+	var eye := who.global_position + Vector3.UP * (0.876 if who.crouched_pose else 1.2192)
+	var skip: Array[RID] = [game.player.get_rid()] # never the locomotion capsule
+	var targets: Array = game.ballistic_targets(who)
 	var shot := Bullet.trace(who.get_world_3d().direct_space_state, eye, eye+direction*(1.6 if gun == "Knife" else 120.0), Bullet.POWER[gun],1,skip,targets,false)
 	var hit: Dictionary = w.GUNS[gun]
 	if shot.body:
-		shot.body.slow(w.STOPPING[gun]*shot.left)
-		shot.body.hit(hit.dmg*shot.left,shot.zone,hit.pen,who)
-		confirm_hit.rpc_id(id,shot.zone == "head",shot.body.health <= 0)
-	elif not shot.wall.is_empty() and shot.wall.collider == game.player and who.team == 1:
-		var zone := "head" if shot.end.y - game.player.position.y > game.player._shape.height * 0.83 else "chest"
-		game.player.slow(w.STOPPING[gun]*shot.left)
-		game.player.hit(hit.dmg*shot.left,zone,hit.pen,who)
-		confirm_hit.rpc_id(id,zone == "head",not game.player.alive)
+		if shot.body.team != who.team:
+			shot.body.slow(w.STOPPING[gun]*shot.left)
+			shot.body.hit(hit.dmg*shot.left,shot.zone,hit.pen,who)
+			confirm_hit.rpc_id(id,shot.zone == "head",shot.body.health <= 0)
 	elif not shot.wall.is_empty():
 		game.fx.impact(shot.end,shot.wall.normal)
 	game.fx.tracer(eye,shot.end,Color("#dfbd85"))
@@ -427,7 +450,9 @@ func _send_state(id: int) -> void:
 			"yaw":local._yaw+PI if human else a.rotation.y,"pitch":local._pitch if human else a._pitch,"health":a.health,"armour":local.armor>0 if human else a.record.armour,
 			"money":(local.money if human else a.record.money) if friendly else 0,"gun":primary if primary!="" else "Pistol",
 			"nades":(local._weapon.nades if human else a.record.nades) if friendly else [],"merc":game.is_merc(a),
-			"moving":local.velocity.length()>0.4 if human else a.remote_moving if a.remote_controlled else a._target==null,
+			"moving":Vector2(local.velocity.x,local.velocity.z).length()>0.15 if human else a.remote_moving if a.remote_controlled else a._target==null,
+			"crouch":local._crouched if human else a.crouched_pose,"airborne":not local.is_on_floor() if human else a.remote_airborne,
+			"held":local._weapon.current if human else a.held_visual if a.held_visual!="" else a.record.gun,
 			"stats":game.stats.get(game.actor_name(a),[0,0]),"deposited":game.deposited_by.get(game.actor_name(a),0)})
 	var cargo: Array = []
 	for b in game.bags:
@@ -533,6 +558,9 @@ func snapshot(packet: PackedByteArray) -> void:
 		b.position = info.pos
 		b.rotation.y = info.yaw
 		b._pitch = info.get("pitch", 0.0)
+		b.set_stance(info.get("crouch",false))
+		b.remote_airborne = info.get("airborne",false)
+		b.sync_held(info.get("held",info.gun))
 		b.remote_moving = info.moving
 		game.stats[info.name] = info.stats
 		game.deposited_by[info.name] = info.deposited

@@ -38,8 +38,11 @@ var _pitch := 0.0
 var _heard := Vector3.ZERO
 var _heard_time := 0.0   # seconds left of caring about the last noise
 var _gun: Node3D
+var held_visual := ""
 var _slowed := 0.0       # share of speed lost to being hit
 var remote_controlled := false
+var visual_only := false
+var remote_airborne := false
 var remote_moving := false
 var remote_velocity := Vector3.ZERO
 var grabbing := false    # working on the cash at its feet
@@ -49,7 +52,10 @@ func _ready() -> void:
 	super()
 
 	_scan = randf() * 0.1
-	add_to_group("bots")
+	if visual_only:
+		remove_from_group("targets")
+	else:
+		add_to_group("bots")
 	equip()
 
 func equip() -> void:
@@ -60,7 +66,7 @@ func equip() -> void:
 		return
 	if _gun:
 		_gun.queue_free()
-	_gun = game.player._weapon.make_model(record.gun, 1.0 / scale.x)
+	_gun = game.player._weapon.make_model(held_visual if held_visual != "" else record.gun, 1.0 / scale.x)
 	add_child(_gun)
 
 ## An enemy made a noise in range. Turn towards it, and check it out if there is nothing better to do.
@@ -183,6 +189,37 @@ func _look() -> Node3D:
 			best_dist = dist
 	return best
 
+func _remote_animation() -> void:
+	var anim := "Idle_Gun"
+	var speed := Vector2(remote_velocity.x,remote_velocity.z).length()
+	if remote_moving and speed>0.15 and game.time >= 0.0 and game.over <= 0.0 and not remote_airborne:
+		var direction := global_basis.inverse() * remote_velocity
+		if crouched_pose or speed < 2.0:
+			anim = "Walk"
+		elif absf(direction.x) > absf(direction.z):
+			anim = "Run_Left" if direction.x > 0 else "Run_Right"
+		elif direction.z < -0.1:
+			anim = "Run_Back"
+		else:
+			anim = "Run"
+	_play(anim,true,false,clampf(speed/4.1,0.55,1.45) if anim != "Idle_Gun" else 1.0)
+
+func sync_held(gun: String) -> void:
+	if held_visual == gun or not game.player._weapon.GUNS.has(gun):
+		return
+	held_visual = gun
+	if _gun:
+		_gun.hide()
+		_gun.queue_free()
+	_gun = game.player._weapon.make_model(gun,1.0/scale.x)
+	add_child(_gun)
+
+func struck(from: Vector3,to: Vector3,as_seen:=false) -> Dictionary:
+	var skin := super(from,to,as_seen)
+	if visual_only or not game.is_economic() or health <= 0:
+		return skin
+	return Shape.closer(skin,game.cargo_struck(self,from,to,as_seen),from)
+
 func _physics_process(delta: float) -> void:
 	super(delta)
 	if health <= 0:
@@ -190,17 +227,7 @@ func _physics_process(delta: float) -> void:
 	if remote_controlled:
 		blind = maxf(0.0, blind - delta)
 		_slowed = maxf(0.0, _slowed - delta * 0.9)
-		var anim := "Idle_Gun"
-		if remote_moving and game.time >= 0.0 and game.over <= 0.0:
-			var direction := global_basis.inverse() * remote_velocity
-			var speed := Vector2(remote_velocity.x, remote_velocity.z).length()
-			if absf(direction.x) > absf(direction.z):
-				anim = "Run_Left" if direction.x > 0 else "Run_Right"
-			elif direction.z < -0.1:
-				anim = "Run_Back"
-			else:
-				anim = "Walk" if speed > 0.1 and speed < 2.5 else "Run"
-		_play(anim, true)
+		_remote_animation()
 		return
 	if not game.is_economic() and game.time > game.LIMIT and team == 1:  # overtime reveal
 		_label.no_depth_test = true
@@ -275,9 +302,13 @@ func _physics_process(delta: float) -> void:
 func _pose_arms() -> void:
 	# Both hands on the gun, held at the shoulder. Model space is before SIZE.
 	var aim := Basis(Vector3.RIGHT, -_pitch)
-	var grip := Vector3(-0.1, 1.33, 0.0) + aim * Vector3(0, 0, 0.36 if record.gun != "Pistol" else 0.46)
-	var fore := grip + aim * Vector3(0.03, 0.02, FORE.get(record.gun, 0.31) / scale.x)
-	_gun.transform = Transform3D(aim * Basis(Vector3.UP, PI), grip)
+	var gun: String = held_visual if held_visual != "" else record.gun
+	var grip := Vector3(-0.1, 1.33, 0.0) + aim * Vector3(0, 0, 0.36 if gun != "Pistol" else 0.46)
+	var fore := grip + aim * Vector3(0.03, 0.02, FORE.get(gun, 0.31) / scale.x)
+	var gun_basis := aim * Basis(Vector3.UP,PI)
+	if crouched_pose:
+		gun_basis=gun_basis.scaled(Vector3(1,72.0/54.0,1))
+	_gun.transform = Transform3D(gun_basis,grip)
 	_reach("R", grip - aim * Vector3(0, 0.02, 0.09), Vector3(-0.6, -1, -0.2))
 	_reach("L", fore - aim * Vector3(-0.03, 0.05, 0.17), Vector3(0.6, -1, 0))
 
@@ -322,10 +353,10 @@ func _fire(moving: bool) -> void:
 	var off := Vector2.from_angle(randf() * TAU) * sqrt(randf()) * error
 	line = (line + across * off.x + across.cross(line) * off.y).normalized()
 	var skip: Array[RID] = []
-	if team == 0:
+	if team == 0 or game.is_economic():
 		skip.append(game.player.get_rid())
-	var shot := Bullet.trace(get_world_3d().direct_space_state, eye, eye + line * 120.0, Bullet.POWER[record.gun], 1, skip,
-		game.bots.filter(func(b): return b.team != team), false)
+	var targets: Array = game.ballistic_targets(self) if game.is_economic() else game.bots.filter(func(b): return b.team != team)
+	var shot := Bullet.trace(get_world_3d().direct_space_state, eye, eye + line * 120.0, Bullet.POWER[record.gun], 1, skip,targets,false)
 	var end: Vector3 = shot.end
 	game.fx.tracer(start, end, Color(0.45, 0.7, 1) if team == 0 else Color(1, 0.45, 0.25), 0.02, 0.09)
 	game.fx.muzzle(self, _gun.position + Basis(Vector3.RIGHT, -_pitch) * Vector3(0, 0.05, 0.62), 0.35, false)
@@ -336,9 +367,10 @@ func _fire(moving: bool) -> void:
 		game.fx.impact(hole[0], hole[1])
 	var gun: Dictionary = weapon.GUNS[record.gun]
 	if shot.body:
-		game.fx.blood(end, line, shot.zone == "head")
-		shot.body.slow(weapon.STOPPING[record.gun] * shot.left)
-		shot.body.hit(gun.dmg * shot.left, shot.zone, gun.pen, self)
+		if shot.body.team != team:
+			game.fx.blood(end, line, shot.zone == "head")
+			shot.body.slow(weapon.STOPPING[record.gun] * shot.left)
+			shot.body.hit(gun.dmg * shot.left, shot.zone, gun.pen, self)
 	elif shot.wall and shot.wall.collider == game.player:
 		var up: float = (end.y - game.player.global_position.y) / game.player._shape.height
 		game.player.slow(weapon.STOPPING[record.gun] * shot.left)
