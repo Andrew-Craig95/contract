@@ -66,6 +66,17 @@ const V18_SHOTS := {
 	"M4": preload("res://assets/sounds/v18_shot_heavy.wav"),
 	"LMG": preload("res://assets/sounds/v18_shot_heavy.wav"),
 	"Sniper": preload("res://assets/sounds/v18_shot_sniper.wav")}
+# One shot per gun, in the street and under a roof. Built by tools/build_gun_audio.py
+const NEW_SHOTS := {
+	"Pistol": [preload("res://assets/sounds/guns/pistol_out.wav"), preload("res://assets/sounds/guns/pistol_in.wav")],
+	"Deagle": [preload("res://assets/sounds/guns/deagle_out.wav"), preload("res://assets/sounds/guns/deagle_in.wav")],
+	"SMG": [preload("res://assets/sounds/guns/smg_out.wav"), preload("res://assets/sounds/guns/smg_in.wav")],
+	"AK": [preload("res://assets/sounds/guns/ak_out.wav"), preload("res://assets/sounds/guns/ak_in.wav")],
+	"M4": [preload("res://assets/sounds/guns/m4_out.wav"), preload("res://assets/sounds/guns/m4_in.wav")],
+	"LMG": [preload("res://assets/sounds/guns/lmg_out.wav"), preload("res://assets/sounds/guns/lmg_in.wav")],
+	"Sniper": [preload("res://assets/sounds/guns/sniper_out.wav"), preload("res://assets/sounds/guns/sniper_in.wav")]}
+const SOUND_SETS := ["New", "v22", "v14"]
+static var sound_set := "New"   # F7 or the settings
 const RELOAD_SOUND := preload("res://assets/sounds/reload.wav")
 const SCOPE_SOUND := preload("res://assets/sounds/scope.ogg")
 const PIN_SOUND := preload("res://assets/sounds/pin.ogg")
@@ -95,6 +106,7 @@ const THUMP := preload("res://assets/sounds/thump.wav")
 const HIT_SOUND := preload("res://assets/sounds/hit_body.wav")
 const HEAD_SOUND := preload("res://assets/sounds/hit_head.wav")
 const KILL_SOUND := preload("res://assets/sounds/kill.wav")
+const NEW_KILL_SOUND := preload("res://assets/sounds/kill_new.wav")
 # Every gun climbs its own way, in degrees from where you aim: x = right, y = up. One point every second bullet,
 # after the last it keeps going the same way at a third of the pace
 const CLIMB := {
@@ -377,9 +389,42 @@ func muzzle_at(name: String) -> Vector3:
 		_muzzles[name] = sum / maxi(n, 1)
 	return _muzzles[name]
 
-func shot_stream(name: String) -> AudioStream:
-	return V18_SHOTS[name] if player.game.is_economic() else SHOTS[name][0]
+## at = where it is fired from, so that a roof over it can be heard
+func shot_stream(name: String, at := Vector3.INF) -> AudioStream:
+	if not player.game.is_economic() or sound_set == "v14":
+		return SHOTS[name][0]
+	if sound_set == "v22":
+		return V18_SHOTS[name]
+	return NEW_SHOTS[name][1 if at != Vector3.INF and roofed(at) else 0]
 
+func shot_pitch(name: String) -> float:
+	return 1.0 if sound_set == "New" and player.game.is_economic() else SHOTS[name][1]
+
+func roofed(at: Vector3) -> bool:
+	return not player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + Vector3.UP * 7.0, 1, [player.get_rid()])).is_empty()
+
+var _kill_frame := -1
+
+## A kill of yours that did not come from a bullet still gets its mark and its sound. Never twice for one shot
+func confirm_kill() -> void:
+	_hit_kill = true
+	_hit_time = 0.35
+	kill_sound()
+
+## Something you threw hurt somebody
+func confirm_hit() -> void:
+	if _hit_time <= 0.05:
+		_hit_head = false
+		_hit_kill = false
+	_hit_time = maxf(_hit_time, 0.2)
+	player.game.noise._own(HIT_SOUND, -10.0, 0.9)
+
+func kill_sound() -> void:
+	if _kill_frame == Engine.get_physics_frames():
+		return
+	_kill_frame = Engine.get_physics_frames()
+	var fresh: bool = sound_set == "New" and player.game.is_economic()
+	player.game.noise._own(NEW_KILL_SOUND if fresh else KILL_SOUND, -5.0 if fresh else -10.0 if player.game.is_economic() else 0.0, 1.0)
 
 func make_model(name: String, size: float) -> Node3D:
 	var root := Node3D.new()
@@ -740,7 +785,7 @@ func _shoot() -> void:
 			var sound: Node = player.game.noise
 			sound._own(HEAD_SOUND if _hit_head else HIT_SOUND, -8.0 if player.game.is_economic() else 0.0, randf_range(0.95, 1.05))
 			if _hit_kill:
-				sound._own(KILL_SOUND, -10.0 if player.game.is_economic() else 0.0, 1.0)
+				kill_sound()
 				player.game.aimed_kill(_hit_head)
 	elif shot.wall:
 		fx.impact(to, shot.wall.normal)
@@ -769,8 +814,9 @@ func _shoot() -> void:
 	_aim_view(1.0)
 	if not knife:
 		# The low end you feel more than hear. Only for your own gun, so it gives nothing away
-		player.game.noise._own(THUMP, -20.0 + 4.0 * WEIGHT[current], 1.25 - 0.3 * WEIGHT[current])
-		player.noise("shot", shot_stream(current), 0.0, (1.3 if gold else randf_range(0.97, 1.03)) * SHOTS[current][1])
+		if sound_set != "New" or not player.game.is_economic():   # the new shots have all the body they need
+			player.game.noise._own(THUMP, -20.0 + 4.0 * WEIGHT[current], 1.25 - 0.3 * WEIGHT[current])
+		player.noise("shot", shot_stream(current, from), 0.0, (1.3 if gold else randf_range(0.97, 1.03)) * shot_pitch(current))
 		if player.game.network and not remote:
 			player.game.network.broadcast_shot(player,from,to,current)
 	if current == "Sniper" and zoom > 0:   # off the glass to work the bolt, then straight back on

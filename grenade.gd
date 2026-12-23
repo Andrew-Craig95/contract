@@ -21,6 +21,7 @@ const POP := preload("res://assets/sounds/smoke_pop.ogg")
 var kind := "HE"
 var velocity := Vector3.ZERO
 var thrower: Node3D
+var side := 0            # crew of whoever threw it. It outlives them: people come back as somebody new
 var game: Node
 var player: CharacterBody3D
 var _fuse := -1.0
@@ -32,6 +33,7 @@ var _ball := {}
 
 func _ready() -> void:
 	player = game.player
+	side = thrower.team
 	add_to_group("grenades")
 	_model = game.player._weapon.nade_model(kind)
 	add_child(_model)
@@ -126,7 +128,7 @@ func _explode() -> void:
 			var dist := up.distance_to(chest)
 			if dist < HE_RADIUS and not _ray(up, chest):
 				d.slow(0.5)
-				d.damage(int(HE_DAMAGE * (1.0 - dist / HE_RADIUS)), "blast", thrower)
+				_hurt(d, int(HE_DAMAGE * (1.0 - dist / HE_RADIUS)), "blast")
 		_blast(up)
 	elif kind == "Flash":
 		for bot in get_tree().get_nodes_in_group("bots"):
@@ -159,21 +161,27 @@ func _whiteout(power: float) -> void:
 func _victims() -> Array:
 	if game.network and game.network.is_client:
 		return []
-	var out: Array = game.alive(1 - thrower.team) if is_instance_valid(thrower) else []
-	if thrower == player and player.alive:
+	var out: Array = game.alive(1 - side)
+	if is_instance_valid(thrower) and thrower == player and player.alive:
 		out.append(player)
 	return out
+
+func _hurt(who: Node3D, amount: int, how: String) -> void:
+	var by: Node3D = thrower if is_instance_valid(thrower) else null
+	if by == player and who != player:
+		player._weapon.confirm_hit()
+	who.damage(amount, how, by)
 
 func _burning(delta: float) -> void:
 	_burn -= delta
 	_tick -= delta
-	if _tick <= 0.0 and is_instance_valid(thrower):
+	if _tick <= 0.0:
 		_tick = 0.25
 		for d in _victims():
 			if d.global_position.distance_to(position) < FIRE_RADIUS and not _ray(position + Vector3.UP * 0.15, d.chest()):
 				d.slow(0.3)
-				d.damage(9, "fire", thrower)
-	if _burn <= 0.0 or not is_instance_valid(thrower):
+				_hurt(d, 9, "fire")
+	if _burn <= 0.0:
 		remove_from_group("fire")
 		set_physics_process(false)
 		for c in get_children():

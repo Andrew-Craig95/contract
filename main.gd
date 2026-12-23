@@ -29,9 +29,12 @@ const NetSession := preload("res://network_session.gd")
 const Lanes := preload("res://lanes.gd")
 const Foundry := preload("res://foundry.gd")
 const Exchange := preload("res://exchange.gd")
+const District := preload("res://district.gd")
+const DistrictMatch := preload("res://district_match.gd")
+const MAPS := ["District", "Foundry", "Exchange", "Lanes", "Houses"]
 var exchange: RefCounted = null
 
-var map_name := "Foundry"  # or "Houses", the first map
+var map_name := "District"
 var lanes: RefCounted = null
 var boxes: Array = []  # [centre, size] of every obstacle, for the minimap
 var machines := {}     # where you stand to use it -> the cash machine
@@ -64,8 +67,8 @@ func _ready() -> void:
 	_dress.arena = self
 	add_child(_dress)
 	_add_light()
-	if map_name in ["Exchange", "Foundry"]:
-		exchange = Foundry.new() if map_name == "Foundry" else Exchange.new()
+	if map_name in ["Exchange", "Foundry", "District"]:
+		exchange = District.new() if map_name == "District" else Foundry.new() if map_name == "Foundry" else Exchange.new()
 		exchange.a = self
 		_materials.floor.albedo_color = Color(0.83,0.87,0.89)
 		_materials.floor.normal_scale = 0.25
@@ -109,8 +112,10 @@ func _ready() -> void:
 		_dress.build()
 	_bake_navigation()
 
+	if NetConfig.mode != "practice":   # one set of rules for everybody who is connected
+		preload("res://movement.gd").use(preload("res://movement.gd").ONLINE)
 	var player := Player.new()
-	var game: Node = Match.new() if "--legacy" in OS.get_cmdline_user_args() else EconomicMatch.new()
+	var game: Node = Match.new() if "--legacy" in OS.get_cmdline_user_args() else DistrictMatch.new() if map_name == "District" else EconomicMatch.new()
 	game.player = player
 	game.arena = self
 	player.game = game
@@ -134,14 +139,14 @@ func _chosen_map() -> String:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--map="):
 			var selected := arg.trim_prefix("--map=")
-			return selected if selected in ["Foundry", "Exchange", "Lanes", "Houses"] and not ("--legacy" in OS.get_cmdline_user_args() and selected in ["Foundry", "Exchange"]) else "Lanes"
+			return selected if selected in MAPS and not ("--legacy" in OS.get_cmdline_user_args() and selected in ["District", "Foundry", "Exchange"]) else "Lanes"
 	if "--legacy" in OS.get_cmdline_user_args():
 		return "Lanes"
 	var file := ConfigFile.new()
 	if file.load("user://settings.cfg") == OK:
-		var selected: String = file.get_value("settings", "map_v23", "Foundry")
-		return selected if selected in ["Foundry", "Exchange", "Lanes", "Houses"] else "Foundry"
-	return "Foundry"
+		var selected: String = file.get_value("settings", "map_v24", "District")
+		return selected if selected in MAPS else "District"
+	return "District"
 
 func drift_spots() -> Array:
 	return Lanes.DRIFT if lanes else Match.DRIFT_SPOTS
@@ -251,6 +256,8 @@ func _clip(pos: Vector3, size: Vector3) -> void:
 
 ## What is underfoot, for footsteps
 func ground(pos: Vector3) -> String:
+	if exchange and exchange.has_method("ground"):
+		return exchange.ground(pos)
 	if exchange:
 		return "stone" if pos.y < 0.4 else "metal"
 	if lanes and pos.y < 0.4 and absf(pos.z) > 9.0 and absf(pos.z) < 20.0 and pos.x > -7.25:
@@ -392,19 +399,87 @@ func _smooth_textures() -> void:
 			if mat is BaseMaterial3D and mat.texture_filter == BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS:
 				mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
-## Walkable map for the bots, built from the same boxes the player collides with
-func _bake_navigation() -> void:
+var nav_region: NavigationRegion3D
+var nav_bakes := 0                 # finished background bakes
+var nav_busy := false
+var _nav_source: NavigationMeshSourceGeometryData3D   # everything that never changes, read once
+var _nav_again := false
+
+func _nav_mesh() -> NavigationMesh:
 	var nav := NavigationMesh.new()
 	nav.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	nav.agent_radius = 0.5
 	nav.agent_height = 1.5
 	nav.agent_max_climb = 0.25
-	var source := NavigationMeshSourceGeometryData3D.new()
-	NavigationServer3D.parse_source_geometry_data(nav, source, self)
-	NavigationServer3D.bake_from_source_geometry_data(nav, source)
-	var region := NavigationRegion3D.new()
-	region.navigation_mesh = nav
-	add_child(region)
+	return nav
+
+## Walkable map for the bots, built from the same boxes the player collides with
+func _bake_navigation() -> void:
+	var nav := _nav_mesh()
+	_nav_source = NavigationMeshSourceGeometryData3D.new()
+	var shut: Array = []
+	if map_name == "District":
+		nav.geometry_collision_mask = 1   # not the clips that only stop people
+		for it in exchange.bank.shutters:   # these come and go, so they are added per bake
+			shut.append(it.body)
+			remove_child(it.body)
+	NavigationServer3D.parse_source_geometry_data(nav, _nav_source, self)
+	for body in shut:
+		add_child(body)
+	if map_name == "District":
+		_gate_navigation()
+	NavigationServer3D.bake_from_source_geometry_data(nav, _nav_now())
+	nav_region = NavigationRegion3D.new()
+	nav_region.navigation_mesh = nav
+	add_child(nav_region)
+
+## The base gates are cut out of the walkable map and bridged by links that only lead out, so no bot walks into a base
+func _gate_navigation() -> void:
+	for b in boxes:   # a solid house is hollow to the baker, which would put a floor inside it
+		if b[1].x > 1.3 and b[1].z > 1.3 and b[1].y >= 1.5 and b[0].y - b[1].y / 2.0 < 0.1:
+			var h: Vector3 = b[1] / 2.0
+			_nav_source.add_projected_obstruction(PackedVector3Array([b[0] + Vector3(-h.x, 0, -h.z), b[0] + Vector3(h.x, 0, -h.z),
+				b[0] + Vector3(h.x, 0, h.z), b[0] + Vector3(-h.x, 0, h.z)]), -0.5, b[1].y, true)
+	for s in [1, -1]:
+		for g in exchange.GATES:
+			var z: float = exchange.BASE_Z * s
+			_nav_source.add_projected_obstruction(PackedVector3Array([Vector3(g[0] * s, 0, z - 0.3), Vector3(g[1] * s, 0, z - 0.3),
+				Vector3(g[1] * s, 0, z + 0.3), Vector3(g[0] * s, 0, z + 0.3)]), -0.5, 3.0, true)
+			for k in [0.3, 0.7]:
+				var link := NavigationLink3D.new()
+				link.bidirectional = false
+				link.start_position = Vector3(lerpf(g[0], g[1], k) * s, 0.1, z + 0.8 * s)
+				link.end_position = Vector3(lerpf(g[0], g[1], k) * s, 0.1, z - 0.8 * s)
+				add_child(link)
+
+## The map as it stands: what never changes, plus whichever doors are shut
+func _nav_now() -> NavigationMeshSourceGeometryData3D:
+	if map_name != "District":
+		return _nav_source
+	var now := NavigationMeshSourceGeometryData3D.new()
+	now.merge(_nav_source)
+	for it in exchange.bank.closed():
+		var box := BoxMesh.new()
+		box.size = it[1]
+		now.add_faces(box.get_faces(), Transform3D(Basis.IDENTITY, it[0]))
+	return now
+
+## Same region, new mesh, worked out on another thread. The old one stays in use until the new one is ready
+func rebake_navigation() -> void:
+	if nav_busy:
+		_nav_again = true
+		return
+	nav_busy = true
+	var nav := _nav_mesh()
+	NavigationServer3D.bake_from_source_geometry_data_async(nav, _nav_now(), _nav_ready.bind(nav))
+
+func _nav_ready(nav: NavigationMesh) -> void:
+	nav_region.navigation_mesh = nav
+	nav_bakes += 1
+	nav_busy = false
+	if _nav_again:
+		_nav_again = false
+		rebake_navigation()
 
 func _add_light() -> void:
 	var sun := DirectionalLight3D.new()

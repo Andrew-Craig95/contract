@@ -136,8 +136,12 @@ func _escape(fire: Node3D) -> Vector3:
 			best = path[1] if path.size() > 2 else spot   # round a corner first, then on
 	return best
 
-## Feet on the ramp and the loft; everywhere else the ground is flat
+## Feet on the ramp and the loft; everywhere else the ground is flat, except in the district, where they follow it
 func _stand() -> void:
+	if game.arena.map_name == "District":
+		var under := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(position + Vector3.UP * 0.6, position + Vector3.DOWN * 1.4, 1))
+		position.y = move_toward(position.y, under.position.y if under else 0.0, 0.03)
+		return
 	if not game.arena.lanes or position.x < 17.0 or position.x > 23.0 or absf(position.z) < 9.0 or absf(position.z) > 17.0:
 		position.y = 0.0
 		return
@@ -146,7 +150,7 @@ func _stand() -> void:
 
 func _fire_at(point: Vector3) -> Node3D:
 	for f in get_tree().get_nodes_in_group("fire"):
-		if is_instance_valid(f.thrower) and f.thrower.team != team and f.position.distance_to(point) < Grenade.FIRE_RADIUS + 0.4:
+		if f.side != team and f.position.distance_to(point) < Grenade.FIRE_RADIUS + 0.4:
 			return f
 	return null
 
@@ -360,7 +364,7 @@ func _fire(moving: bool) -> void:
 	var end: Vector3 = shot.end
 	game.fx.tracer(start, end, Color(0.45, 0.7, 1) if team == 0 else Color(1, 0.45, 0.25), 0.02, 0.09)
 	game.fx.muzzle(self, _gun.position + Basis(Vector3.RIGHT, -_pitch) * Vector3(0, 0.05, 0.62), 0.35, false)
-	game.noise.make("shot", weapon.shot_stream(record.gun), self, start, 0.0, weapon.SHOTS[record.gun][1] * randf_range(0.97, 1.03))
+	game.noise.make("shot", weapon.shot_stream(record.gun, eye), self, start, 0.0, weapon.shot_pitch(record.gun) * randf_range(0.97, 1.03))
 	if game.network and not game.network.is_client:
 		game.network.broadcast_shot(self, start, end, record.gun)
 	for hole in shot.passed:
@@ -448,7 +452,8 @@ func _walk(delta: float, turn: bool) -> void:
 		_path.remove_at(0)
 	if _path.is_empty():
 		# In position: watch the site, or whatever made that noise
-		var face: Vector3 = (_heard if _heard_time > 0.0 else game.GOLD_SPOTS[game.focus[team]].pos) - position
+		var watch: Vector3 = game.jobs[team].get(self, {}).get("look", game.GOLD_SPOTS[game.focus[team]].pos)
+		var face: Vector3 = (_heard if _heard_time > 0.0 else watch) - position
 		if turn and face.length() > 1.0:
 			rotation.y = lerp_angle(rotation.y, atan2(face.x, face.z), 1.0 - exp(-8.0 * delta))
 		_play("Idle_Gun", true)

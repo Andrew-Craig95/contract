@@ -6,6 +6,7 @@ const FONT := preload("res://assets/fonts/BarlowCondensed-SemiBold.ttf")
 const BODY := preload("res://assets/fonts/BarlowCondensed-Medium.ttf")
 const BLUE := Color(0.36, 0.68, 1)
 const SIZES := ["1280x720", "1600x900", "1920x1080", "2560x1440", "3840x2160"]
+const Movement := preload("res://movement.gd")
 const PAINT := {"Green": Color(0.2, 1, 0.4), "Cyan": Color(0.2, 0.95, 1), "White": Color.WHITE, "Yellow": Color(1, 0.95, 0.2), "Pink": Color(1, 0.35, 0.85)}
 
 # name: [tab, label, default, choices or [min, max, step], unit]
@@ -15,7 +16,9 @@ const OPTIONS := {
 	"scale": ["VIDEO", "3D resolution", 100.0, [50.0, 100.0, 5.0], "%"],
 	"msaa": ["VIDEO", "Edge smoothing", "4x", ["Off", "2x", "4x", "8x"], ""],
 	"shadows": ["VIDEO", "Shadows", "High", ["Low", "Medium", "High"], ""],
-	"map": ["GAME", "Map (starts over)", "Foundry", ["Foundry", "Exchange", "Lanes", "Houses"], ""],
+	"map": ["GAME", "Map (starts over)", "District", ["District", "Foundry", "Exchange", "Lanes", "Houses"], ""],
+	"feel": ["GAME", "Movement feel (F6)", "New", ["New", "v22", "v14"], ""],
+	"sounds": ["GAME", "Sound set (F7)", "New", ["New", "v22", "v14"], ""],
 	"bounce": ["VIDEO", "Bounced light", "On", ["Off", "On"], ""],
 	"bright": ["VIDEO", "Brightness", 100.0, [70.0, 150.0, 5.0], "%"],
 	"vsync": ["VIDEO", "V-sync", "Off", ["Off", "On"], ""],
@@ -36,7 +39,7 @@ const OPTIONS := {
 }
 const KEYS := [["W A S D", "Move"], ["SPACE / WHEEL", "Jump"], ["CTRL", "Crouch"], ["SHIFT", "Walk, silent"], ["LMB", "Fire, throw far"],
 	["RMB", "Scope, lob"], ["R", "Reload"], ["E", "Take cash, take gun"], ["G", "Drop gun"], ["1 2 3 4", "Weapons, grenades"], ["5 6 7 8 9", "HE, flash, smoke, fire, clays"],
-	["MIDDLE / Z", "Ping. Twice quickly: danger"], ["B", "Buy"], ["T", "Ready, go now"], ["TAB", "Scoreboard"], ["F9", "Bot skill"], ["F10", "Practice, cannot die"], ["V", "Movement telemetry"]]
+	["MIDDLE / Z", "Ping. Twice quickly: danger"], ["B", "Buy"], ["T", "Ready, go now"], ["TAB", "Scoreboard"], ["F9", "Bot skill"], ["F10", "Practice, cannot die"], ["V", "Movement telemetry"], ["F6", "Movement feel"], ["F7", "Sound set"]]
 
 var player: CharacterBody3D
 var values := {}
@@ -51,21 +54,26 @@ func _ready() -> void:
 		values[k] = OPTIONS[k][2]
 	var file := ConfigFile.new()
 	var loaded := file.load(FILE)
+	# The first launch takes over v23's (or an older one's) settings: sensitivity, field of view and the rest.
 	# Preserve your own v21/v18 sensitivity/FOV/audio without modifying either branch.
 	if loaded != OK:
 		var previous_root := ProjectSettings.globalize_path("user://").trim_suffix("/").trim_suffix("\\").get_base_dir()
-		for name in ["Contract - Exchange v22","Contract - Exchange v21","Contract - Exchange v18"]:
+		for name in ["Contract - Foundry v23","Contract - Exchange v22","Contract - Exchange v21","Contract - Exchange v18"]:
 			loaded=file.load(previous_root.path_join(name).path_join("settings.cfg"))
 			if loaded==OK:
 				break
 	if loaded == OK:
 		for k in OPTIONS:
-			var got = file.get_value("settings", "map_v23" if k == "map" else k, values[k])
+			var got = file.get_value("settings", "map_v24" if k == "map" else k, values[k])
 			var allowed: Array = OPTIONS[k][3]
 			if allowed[0] is String:
 				values[k] = got if got in allowed else values[k]
 			elif got is float or got is int:
 				values[k] = clampf(got, allowed[0], allowed[1])
+	for arg in OS.get_cmdline_user_args():     # for tests and comparisons: --feel=v22 --sounds=v14
+		for k in ["feel", "sounds"]:
+			if arg.begins_with("--%s=" % k) and arg.get_slice("=", 1) in OPTIONS[k][3]:
+				values[k] = arg.get_slice("=", 1)
 	_build()
 	_panel.visible = false
 	for k in OPTIONS:
@@ -78,7 +86,22 @@ func show_menu(on: bool) -> void:
 	_panel.visible = on
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_CAPTURED
 
+## F6 and F7 step through the movement presets and the sound sets while you play. Offline only
+func cycle(k: String) -> bool:
+	if player.game.network or not player.game.is_economic():
+		return false
+	var all: Array = OPTIONS[k][3]
+	put(k, all[(all.find(values[k]) + 1) % all.size()])
+	for f in _refresh:
+		f.call()
+	player.game._announce("%s: %s" % ["MOVEMENT" if k == "feel" else "SOUNDS", values[k].to_upper()])
+	return true
+
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_F6, KEY_F7]:
+		if cycle("feel" if event.physical_keycode == KEY_F6 else "sounds"):
+			get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
 		if player._weapon_menu_open():
 			return   # that one closes first
@@ -92,7 +115,7 @@ func put(k: String, v: Variant) -> void:
 	_apply(k)
 	var file := ConfigFile.new()
 	for name in values:
-		file.set_value("settings", "map_v23" if name == "map" else name, values[name])
+		file.set_value("settings", "map_v24" if name == "map" else name, values[name])
 	file.save(FILE)
 	if k == "map" and v != player.game.arena.map_name:   # built at the start, so start again
 		get_tree().reload_current_scene.call_deferred()
@@ -131,6 +154,12 @@ func _apply(k: String) -> void:
 			player.view = rad_to_deg(2.0 * atan(tan(deg_to_rad(v) / 2.0) * 9.0 / 16.0))
 		"mouse":
 			player.sensitivity = v
+		"feel":   # everybody who is connected moves by the same rules, whatever is chosen here
+			Movement.use(Movement.ONLINE if player.game.network else v)
+		"sounds":
+			var weapon := preload("res://weapon.gd")
+			weapon.sound_set = v
+			preload("res://noise.gd").room(v != "New")
 		"scope":
 			player.scope_sensitivity = v
 		"hop":

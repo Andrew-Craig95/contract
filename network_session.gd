@@ -383,7 +383,7 @@ func _server_shot(id: int, who: Node3D, data: Dictionary) -> void:
 		game.fx.impact(shot.end,shot.wall.normal)
 	game.fx.tracer(eye,shot.end,Color("#dfbd85"))
 	if gun != "Knife":
-		game.noise.make("shot", w.shot_stream(gun), who, eye, 0.0, w.SHOTS[gun][1])
+		game.noise.make("shot", w.shot_stream(gun, eye), who, eye, 0.0, w.shot_pitch(gun))
 		broadcast_shot(who,eye,shot.end,gun)
 
 @rpc("authority","call_remote","reliable")
@@ -396,7 +396,7 @@ func confirm_hit(head: bool, killed: bool) -> void:
 	w._hit_time = 0.35 if killed else 0.2
 	game.noise._own(w.HEAD_SOUND if head else w.HIT_SOUND,-8.0,1.0)
 	if killed:
-		game.noise._own(w.KILL_SOUND,-10.0,1.0)
+		w.kill_sound()
 
 func _tally(team: int) -> void:
 	var counts := [0,0,0]
@@ -743,7 +743,7 @@ func broadcast_shot(who: Node3D, from: Vector3, to: Vector3, gun: String) -> voi
 func visual_shot(key: String, from: Vector3, to: Vector3, gun: String) -> void:
 	if is_client and state_received and key != own_key:
 		game.fx.tracer(from,to,Color("#dfbd85"))
-		game.noise._placed(game.player._weapon.shot_stream(gun),from,150.0,-7.0,game.player._weapon.SHOTS[gun][1],"Guns")
+		game.noise._placed(game.player._weapon.shot_stream(gun,from),from,150.0,-7.0,game.player._weapon.shot_pitch(gun),"Guns")
 
 func broadcast_sound(who: Node3D, kind: String, stream: AudioStream, at: Vector3, volume: float, pitch: float) -> void:
 	if not stream.resource_path.is_empty():
