@@ -1,36 +1,60 @@
-# Contract, prototype v14 (Godot 4.8)
+# Contract v15 — Economic Warfare experiment
 
-Run: double-click `Play Contract.bat` one folder up, or import project.godot in Godot and press F5. Use headphones.
+Godot 4.8. This branch is a separate experiment based on the original vision, not a replacement for the saved v14 baseline.
 
-**Goal:** be the richer team. First to bank $4500 wins, or whoever leads when the gold is decided. Kills only make room for that.
+## Play
 
-**Buy phase:** F1-F3 contract, F5-F8 team spawn, B buy menu, T ready. Three new contracts are dealt every round.
+Import `project.godot` in Godot 4.8 and press F5. The experimental mode is the default. One human and nine bots fill the two teams. Headphones recommended.
 
-**Cash:** hold E at a cash machine to empty it into your duffle, then run it to your bank. Let go and the rest stays inside.
-A duffle makes you 10% slower and can be shot off you.
+To compare the legacy v14 rules:
 
-**Gold:** it sits in a safe. Hold E for 3 s to set your drill, then guard it. The beeps speed up as it gets close to done; no
-clock is shown. Their drill? Jam it: 7 s without a break, or 3.5 s with a Jammer ($400). Everyone hears the click when you start,
-so a tap can bait them out.
+```bash
+godot --path . -- --legacy
+```
 
-**Contract cash melts** from 15 s after it opens. Finishing heals and restocks your team, shows you the enemy and speeds up your drill.
+Use `--map=Houses` after the separator to switch map, or choose it in settings.
 
-**Aim pays:** shoot cash drones, clays (grenade, $200) and the fuses a drill throws out. Chain hits quickly for more.
+### Objective
 
-**Ping:** middle mouse or Z marks what you look at. Teammates act on it. Twice quickly means danger.
+Bank more of the finite $6,000 shared cash pool than the opposition. Bank a strict majority to win immediately, or lead at the 105-second time limit. Eliminating players creates opportunities; a wiped team's banked cash does not vanish. Both crews choose a private contract at the start; completing it offers an equipment-only reward and advance reserve intel. The backer tops up genuinely low purses only for a trailing team.
 
-**Move:** WASD, Space or wheel to jump, Shift walk (silent), Ctrl crouch. Wiggling left and right or spamming crouch tires you.
+### Controls
 
-**Fight:** left click fire, right click scope (twice for more zoom), R reload, 1-3 weapons, G drop gun, E pick one up. Ammo is limited.
+| Key | Action |
+| --- | --- |
+| F1–F3 | Select your team's secret contract (human selects for bots; no real team vote yet) |
+| B | Buy equipment during preparation |
+| T | Ready |
+| WASD, Space / wheel, Shift, Ctrl | Move, jump/bhop, walk, crouch |
+| E | Hold to collect cash; tap near dropped gun |
+| G | Drop held gun |
+| X | Drop all carried cash for a handoff |
+| 1–3, 4–8, R | Weapons, grenades, reload |
+| Middle mouse or Z | Ping |
+| Tab | Scoreboard, contracts and cash contribution |
+| Esc | Settings |
+| F3 during play | Speed/frame-rate debug |
+| F9 / F10 / F4 | Bot difficulty / invulnerability / test buying money |
 
-**Grenades:** 4 cycles, or 5 HE, 6 flash, 7 smoke, 8 fire, 9 clays. Hold left click to throw far or right click to lob; the line shows where it lands.
+No drill, jammer or aim minigames in this experiment. Equipment and carried cash reduce mobility and cargo capacity. Light builds can run more cash. At settlement, banked cash, contract payouts and backer support appear separately.
 
-**Down?** Finishing your contract brings a teammate back at base a few seconds later, with time to buy.
+## Regression tests
 
-**Settings:** Esc. Resolution, field of view, sensitivity, crosshair, volume, bass, brightness, map and all keys.
+After import, from the project directory:
 
-**Practice:** F9 bot skill (starts on Easy), F10 cannot die, F4 test money, F3 frame rate.
+```bash
+godot --headless --path . --script tests/test_economic_rules.gd
+godot --headless --path . --script tests/test_economic_integration.gd
+godot --headless --path . --fixed-fps 128 --script tests/test_economic_rounds.gd
+godot --headless --path . --quit-after 250 -- --legacy
+```
 
-Rules and plans are in DESIGN.md, asset licences in CREDITS.md.
-Tuning: movement in player.gd, round, contracts, drill and money in match.gd, bots in bot.gd, guns in weapon.gd, grenades in
-grenade.gd, effects in fx.gd, sounds in noise.gd, maps in main.gd and lanes.gd, aim targets in targets.gd, decoration in dress.gd, surfaces in looks.gd.
+The first two tests check pure math and scene integration without human input. The third plays three bot-driven rounds with a passive human slot and checks cash conservation on every active frame. It is not a competitive balance test.
+
+## Design and development
+
+Read [DESIGN.md](DESIGN.md) before adding mechanics. The v14 [design](docs/V14_DESIGN.md) and [README](docs/V14_README.md) are archival comparisons. Asset licences remain in [CREDITS.md](CREDITS.md).
+
+Provisional values live in `economic_rules.gd`. `economic_match.gd` manages v15, and `match.gd` remains the legacy controller plus common helpers. Do not silently carry v14 balancing assumptions into v15.
+
+Limitations: offline bots only; no network multiplayer, true team voting, real match economy testing, paid redeploy or base capture yet. The experiment deliberately preserves v14 movement and combat tuning rather than claiming they are final.

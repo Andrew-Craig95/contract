@@ -182,7 +182,7 @@ func _physics_process(delta: float) -> void:
 	super(delta)
 	if health <= 0:
 		return
-	if game.time > game.LIMIT and team == 1:  # overtime reveal
+	if not game.is_economic() and game.time > game.LIMIT and team == 1:  # overtime reveal
 		_label.no_depth_test = true
 		_label.text = "ENEMY"
 	if game.time < 0.0 or game.over > 0.0:
@@ -340,7 +340,7 @@ func _strafe(delta: float) -> void:
 	_play("Idle_Gun" if absf(_drift) < 0.8 else ("Run_Left" if _drift > 0.0 else "Run_Right"), true, false, clampf(absf(_drift) / RUN, 0.4, 1.0))
 
 func _goal() -> Vector3:
-	if game.burdened(self) and game.emptying(self) == null:
+	if game.burdened(self) and (game.emptying(self) == null or (game.is_economic() and game.remaining_capacity(self) <= 0)):
 		return game.home(team)
 	var job = game.jobs[team].get(self)
 	if job == null:
@@ -354,6 +354,8 @@ func _goal() -> Vector3:
 func _at_cash() -> bool:
 	var job = game.jobs[team].get(self)
 	if job == null or not game._near(position, job.pos, game._reach(job.pos) - 0.35):
+		return false
+	if game.is_economic() and game.remaining_capacity(self) <= 0:
 		return false
 	if game.burdened(self) and game.emptying(self) == null:
 		return false
@@ -398,7 +400,9 @@ func _walk(delta: float, turn: bool) -> void:
 		_play("Idle_Gun", true)
 		return
 	var speed := RUN
-	if game.carried_by(self) > 0:
+	if game.is_economic():
+		speed *= game.load_speed(self)
+	elif game.carried_by(self) > 0:
 		speed = BAG_RUN
 	elif game.jobs[team].get(self, {}).get("bag") == null and not game.jobs[team].get(self, {}).has("cam") and game.holding(team) and position.distance_to(_goal()) < 9.0:
 		speed = SNEAK  # nearly in position: go quiet

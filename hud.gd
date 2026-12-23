@@ -45,6 +45,8 @@ func _ready() -> void:
 		title.modulate.a = 0.6
 		list.add_child(title)
 		for item in column[1]:
+			if not player.game.shop_item_allowed(item):
+				continue
 			var b := Button.new()
 			b.text = "%s   $%d" % [item.to_upper(), _price(item)]
 			b.custom_minimum_size = Vector2(212, 50)

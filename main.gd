@@ -22,6 +22,7 @@ const BLOCK := 2.0       # containers and sheds: climb a crate, then the top
 const EDGE := 3.2
 const Cash := preload("res://cash.gd")
 const Match := preload("res://match.gd")
+const EconomicMatch := preload("res://economic_match.gd")
 
 const Lanes := preload("res://lanes.gd")
 
@@ -82,11 +83,11 @@ func _ready() -> void:
 	_bake_navigation()
 
 	var player := Player.new()
-	add_child(player)
-	var game := preload("res://match.gd").new()
+	var game: Node = Match.new() if "--legacy" in OS.get_cmdline_user_args() else EconomicMatch.new()
 	game.player = player
 	game.arena = self
 	player.game = game
+	add_child(player)
 	add_child(game)
 	_smooth_textures()
 

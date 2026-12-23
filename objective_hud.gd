@@ -560,7 +560,10 @@ func _scoreboard() -> void:
 	for team in 2:
 		var tint := BLUE if team == 0 else RED
 		_text(Vector2(mid - 306, y), "YOUR TEAM" if team == 0 else "THEIR TEAM", 20, tint)
-		for head in [["K", 70], ["D", 120], ["MONEY", 300]]:
+		var heads := [["K", 70], ["D", 120], ["MONEY", 300]]
+		if game.is_economic():
+			heads = [["BANKED", 30], ["K", 92], ["D", 142], ["BUDGET", 300]]
+		for head in heads:
 			_text(Vector2(mid + head[1], y), head[0], 15, DIM, 1.0)
 		y += 8
 		var rows: Array = game.bots.filter(func(b): return b.team == team)
@@ -576,8 +579,14 @@ func _scoreboard() -> void:
 			_text(Vector2(mid - 304, y + 20), name, 19, ink)
 			if team == 0 and up:
 				_gun_icon(game.player._weapon.slots[0] if me and game.player._weapon.slots[0] != "" else game.player._weapon.slots[1] if me else who.record.gun, Vector2(mid - 160, y + 13), 17, Color(1, 1, 1, 0.8))
-			_text(Vector2(mid + 70, y + 20), str(s[0]), 19, ink, 1.0)
-			_text(Vector2(mid + 120, y + 20), str(s[1]), 19, ink, 1.0)
+			if game.is_economic():
+				if team == 0:
+					_text(Vector2(mid + 30, y + 20), "$%d" % game.deposited_by.get(name, 0), 19, GOOD, 1.0)
+				_text(Vector2(mid + 92, y + 20), str(s[0]), 19, ink, 1.0)
+				_text(Vector2(mid + 142, y + 20), str(s[1]), 19, ink, 1.0)
+			else:
+				_text(Vector2(mid + 70, y + 20), str(s[0]), 19, ink, 1.0)
+				_text(Vector2(mid + 120, y + 20), str(s[1]), 19, ink, 1.0)
 			if team == 0:
 				_text(Vector2(mid + 300, y + 20), "$%d" % (game.player.money if me else who.record.money), 19, Color(GOOD, ink.a), 1.0)
 			y += 30
@@ -710,7 +719,7 @@ func _minimap() -> void:
 	# Where you are, in words your team can shout
 	var spot: Node3D = game.player if game.player.alive or game.watching == null else game.watching
 	_text(origin + Vector2(extent.x / 2.0, extent.y + 26), game.place(spot.global_position), 20, Color(1, 1, 1, 0.85), 0.5)
-	if game.time > game.LIMIT:
+	if not game.is_economic() and game.time > game.LIMIT:
 		for a in game.alive(1):
 			draw_circle(_on_map(origin, a.position), 4.5, RED)
 

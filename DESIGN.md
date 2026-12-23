@@ -1,171 +1,156 @@
-# Contract: design
+# Contract — economic warfare
 
-A 5v5 tactical shooter. Each round your team picks a contract, and that contract is your plan.
-CS-style gunplay and movement, a cash economy, and no fixed bomb site.
+Status: v15 experimental / original-vision branch. This is the design source of truth for the next iteration, not a promise that every proposed rule is already balanced. The v14 baseline remains available through the legacy mode and in the Git history.
 
-**Every iteration tackles the biggest thing stopping this being as good as CS:GO.**
+## 1. The game
 
-## Non-negotiables
-- Movement is the skill ceiling: walk, run, crouch, bhop. No sprint. Only spamming left-right or crouch tires you, one counter-strafe is free.
-- Grenades, not abilities. No vehicles.
-- **Cash decides rounds, kills do not.** Kills buy the time and space to take it.
-- **Intel is the game.** The team that knows more has the advantage, and knowing is a skill. Nothing is given away
-  for free, and every loud action gives you away.
-- **You always know what your team is trying to do.** One headline, one marked job.
-- Money never buys gameplay power outside a match. New and veteran players are equal.
+Contract is a symmetrical, round-based competitive 5v5 first-person shooter about economic warfare between professional crews. Fictional backers finance them, offer contracts and protect a failing investment. Players compete through precise shooting, movement, communication, positioning, intelligence and calculated risk.
 
-## The round (built)
-A race on cash: first team to bank $4500 wins, and the gold settles what is left. No attackers or defenders.
+**Combat serves the economy; the economy does not replace combat.** Taking a fight buys an opportunity to control, carry, protect or deny money. It need not always be wise to take that fight.
 
-| When | Phase | What happens |
-| --- | --- | --- |
-| 15 s before | Buy | Pick one of three dealt contracts in secret, a team spawn, and your kit |
-| 0 s | Safe cash | Machines in your own yards. Teammates race for the camera consoles |
-| 22 s | Contract | Contract machines light up on the sites. Teams use utility and go in together |
-| about 52 s | Flare | Everyone sees which site gets the gold |
-| about 62 s | Gold | A safe. Set a drill on it, then the mind game below |
-| 115 s | Time | Most cash banked wins, but a running drill plays out first |
+The game is not a bank-robbery simulation, an extraction survival game, an arena cashout game or a bomb-defusal clone. Maps are tactical environments rather than puzzle objectives.
 
-- **A wipe does not win by itself**, unless the wiped team was behind. A running drill keeps going after its team is dead.
-- **Finishing your contract brings a fallen teammate back** at base after 6 s, with 10 s to buy.
-- Unbanked cash is worth nothing to anyone.
+## 2. Non-negotiables
 
-## The drill: peek or wait (built)
-Our answer to CS's defuse mind game, open to both teams.
-- Setting takes 3 s, the drill runs 32 s, jamming takes 7 s in one go (3.5 s with a $400 jammer).
-- **Nobody sees the time left.** The beeps get quicker and higher, so judging it is a skill.
-- **Starting to jam makes one loud click.** It may be real or a tap to draw you out. Peek now, or make them wait?
-- Bots play it too: they fake about half the time, stick it when time is short, and wait a random moment before peeking.
-- The gold goes to whoever's drill finishes or whoever jams it. If the other team still has more cash, they win.
+- 5v5, equal starting opportunities; no permanent attackers or defenders.
+- Mechanical skill is central. Preserve run, walk, crouch, air strafing and skill-based bunny hopping; no sprint or universal stamina bar.
+- Everyone has access to the same equipment. Emergent roles come from purchases, equipment mass, positioning and decisions, not heroes or abilities.
+- Cash secured at a bank is the round's objective. A kill is valuable because it creates an economic opportunity, not because it awards objective points.
+- Secured cash earns resources for future rounds. An inexpensive, profitable losing round may be a calculated investment in the next round.
+- Both crews choose from a common contract menu in secret; the chosen contract gives the team a plan but does not prevent improvisation.
+- An optional economic reward and a limited, contestable advantage should follow completion, not combat buffs.
+- Earn information about the opposition through positioning, sight, sound and communication. No free enemy reveal, wallhack-like contract rewards or automatic tracking.
+- No gameplay advantages purchased with real money. Investors, stakes and money in competitive play are fictional.
+- Design for real human competition; bots are useful for smoke testing, not evidence of competitive balance.
 
-## The contracts (built)
-Eleven in the pool, three dealt per round (one per risk), never last round's, with random prices and sometimes a "hot" one worth 1.5x.
-Kinds: empty machines, moving target (the live machine changes), wiretap (hold cameras), hit (a marked enemy carries the cash),
-raid (empty their yard). Safe cash and gold vary too, and some rounds are a payday or have early gold.
+## 3. What this experiment is testing
 
+Can a fixed topology with changing, contested cash distribution create meaningful split pressure, fights, rotations, protection and interception without a mandatory final objective?
 
-## Taking cash (built)
-Hold E at a machine: notes go into your duffle as long as you hold, and what is left stays in. You cannot shoot, and it is heard
-26 m away. The duffle makes you 10% slower. Everything must reach your bank to count. Drop dead and the duffle lies there for anyone.
+Can players choose to buy light even when they have more funds, and gain something other than savings from that decision?
 
+Can a team earn a round win without ending every round in a firefight at the same location?
 
-## The map (built)
-Two maps, chosen in the menu. Every contract works on both.
-**Lanes** (`lanes.gd`, the default) borrows Cache's structure, not its look: three lanes that meet only in known places.
-Market main, garage and depot main lead to the sites. A stockroom and a tiled passage join them at the back, an open underpass
-joins vault and market, a crouch-only vent joins vault and depot (bots cannot use it), and a loft looks down on the depot.
-It is mirrored front to back, so a site is the same place for both teams. **Houses** is the first map, turned half way round.
-Built to the size of the players: walls 1.85 to 2.55 m, plenty of low walls and windows to fight over. Each site has a landmark
-you see from anywhere: yellow bell tower (Market), green copper roof (Vault), blue water tank (Depot), and painted M, V and D at
-every exit. No spawn sees an enemy spawn. The same for both teams, turned half way round.
+If these answers are no, change the core rather than adding more activities.
 
-## Utility (built)
-Grenades take room, not kills. Smoke 18 s, fire shuts a spot for 6 s, flash blinds, HE does at most 57.
-Bots smoke, flash and burn a site as they go in, and throw fire or HE at the sound of someone taking cash.
+## 4. Playable v15 rules (provisional)
 
-## Gunplay (built)
-Target: guns that feel heavy and hits that land, as in CS:GO.
-- **Set recoil, our own.** Each gun has its own path, the same every time: the AK hammers up and right and hooks back, the M4
-  leans left, the SMG rattles, the LMG heaves once and rolls. Calm for 6 to 10 bullets, then wild. Learnable to the end, but hard.
-- Spread grows faster the longer you hold. At 15 m a skilled player lands bullets 1-5 always, 21-30 mostly not.
-- The kick lands on the frame you fire.
-- Every gun has a weight: it trails the mouse, swings as you move, drops when you land and takes longer to draw.
-- You always see where bullets go: tracer from the barrel, dust, bullet holes, and an optional red dot while spraying (off by default).
-- Hits give blood, a flinch, and separate body, headshot and kill sounds. Being hit throws off a bot's aim.
-- Bots fire real bullets: their aim chases you, so moving and cover work. They burst, reload and get recoil.
-- Spraying builds spread on top of the recoil pattern.
-- **Hits stop movement.** Movement is strong, and landing a shot is the counter. A hit takes away 97% of speed (sniper),
-  88% (Deagle), 80% (AK), 75% (LMG), 70% (M4), 40% (SMG) or 30% (pistol), jump height too, and wears off in up to about a second.
+| Parameter | Initial value |
+| --- | --- |
+| Match | First to seven round wins; equal banked cash is a draw/no point |
+| Preparation | 15 seconds; free equal spawns, F1–F3 selects your crew's secret contract |
+| Live round | 105 seconds, no mid-round shopping |
+| Total finite shared map cash | $6,000 |
+| Opening cash | $5,400 split across Vault plus a mirrored pair of side locations |
+| Location variation | Vault $1,200 / $1,800 / $2,400, rest split equally to sides; one of three paired locations selected each round |
+| Small reserve | $600 at 45s, two mirrored $300 caches; sites not used by opening pair |
+| Instant victory | Strict majority (> $3,000) of the fixed map pool banked |
+| Time expiry | Higher banked total wins |
+| Team wiped | If survivors lead on cash, end; otherwise give survivors up to 20s, bounded by the original timer, to overtake |
+| Cash handling | Hold E to collect in $200 chunks, one every 0.55s; last chunk can be smaller |
+| Banking | Reach own bank. Exact cash credited, no score for cash still carried |
+| Voluntary handoff | X drops all carried cash, accessible to either team; G drops held gun |
+| Death | Cash stays where it was dropped, recoverable by either crew |
 
-## The place (built)
-Three areas you can name at a glance: the market (left, ochre walls, stalls), the bank (middle, pale stone) and the depot (right, concrete, containers). `dress.gd` adds everything on top of the plain layout in `main.gd`. Solid props are mirrored for both teams. Walls people fight in front of are never red, because enemies wear red.
+The opening location/value information is public in this first experiment, in line with the agreed public-opportunities/hidden-intentions model; live enemy activity is not. Opening markers show starting amounts, not remote live balances. The reserve opens for both crews simultaneously. A team with its contract completed receives exact reserve locations in advance. It never owns the reserve simply by finishing.
 
-## The opening (built)
-0 to 22 s: safe cash comes out of the machines in your own yards, while the team splits up to race for the camera consoles. Cameras give information, not race money, so losing them hurts without deciding the round. Contracts open at 22 s, gold is announced at 52 s and lands at 62 s, time runs out at 115 s.
+No late reserve is required to win; the entire reserve constitutes 10% of the total. It is only a test of the contested-advantage mechanic and can be removed if it creates a convergence meta.
 
-## The HUD (built)
-Shapes, colours and fixed places, not sentences. One-line hints appear only in the first round after starting the game; words live behind Tab. World markers fade when you look straight at them. New HUD parts should be readable without text.
+### Cash conservation
 
-## Team spawns (built)
-Base is free. Left or right flank costs each player $300, mid push $500. You start in a yard, 14 m closer.
+At any live frame:
 
-## Economy (built)
-- Start $800, cap $10,000. Each player gets 30% of what the team banks, and whoever did the work gets a cut on top.
-- Winners get $1500 more; losers $1200, rising $500 per loss in a row to $3200. A lost round cannot pay for a full buy.
-- Contract payouts rise 20% per round behind, up to 60%. Turn off for ranked.
-- Survivors keep their guns. Dead players' guns lie on the floor for anyone. Each item can be bought once.
-- Buying works before the round, for 6 s after it starts, and for 10 s after coming back, only at base.
+    unopened reserve + uncollected cash + carried cash + dropped cash + banked cash = $6,000
 
+All score transfers are exact integers. Contract/investor money must NEVER enter this equation.
 
-## Sound and intel (built)
-- Every sound comes from a position, has a reach, and is muffled by walls. Bots hear the same distances you do.
-- Reach: taking cash 26 m, landing 22 m, running 20 m, bounces and cash 16 m, reload 15 m, jump 14 m, scope 11 m, grenade pin 9 m.
-  Shots carry everywhere. Walking and crouching are silent.
-- The minimap shows only enemies your team has seen, for 3 s.
-- Their contract stays unknown until someone on your team sees its cash, or they finish it.
+### Contracts
 
-## Decided against
-- Locking the losing team's base at 75% of the cash: punishes them twice and rewards hiding.
+Both teams receive the same menu in this test. The target site for High Stakes changes with the highest value opening opportunities.
 
-## Next, biggest blocker first
-1. Real multiplayer: bots cannot show whether the intel and mind games work
-2. Smarter bots: trading, faking a site, reading your noise
-3. Map pass: height, more to do inside the houses, site identities
-4. Better operator models (free ones are thin, a job for the designer), cheap sniper for skilled players
-5. True 3D audio (HRTF), so above, behind and in front are distinct on headphones
-6. Contract and spawn voting
+| Contract | Success (cash banked, not just collected) | Equipment payout per player |
+| --- | --- | ---: |
+| Capital Preservation | $1,200 total from anywhere | $200 |
+| Diversify | At least $500 from each of any two regions | $350 |
+| High Stakes | $1,500 from the designated highest-value region | $500 |
 
-## Later, if the round is fun
-Extraction area, diamonds, 6th-man revive, eras, ranked, safehouse and cosmetics,
-gambling with earned cash only, battle pass, premium queue with 128 tick.
+Players can abandon their chosen objective when it is no longer practical. No penalty beyond losing its reward. Completion is credited once; the reward settles after the round. Early completion also grants advance reserve location intel. No heal, ammo refill, revive, damage buff or enemy reveal.
 
-## Seeing and hitting people (built)
-Enemies must read instantly against a detailed map. They have a thin red edge and a little light of their own; walls
-and smoke still hide them fully, and bodies lose the edge. Characters are 7% bigger than the player's true size.
-Bullets test against the exact drawn body (`shape.gd`), no hitboxes: what you see is what you can hit, edge included.
-Low, long hops: 40 u high, a timed chain covers 3.4 m a hop. Edges just above your feet are caught.
-The first standing shot of the AK, M4 and Deagle goes exactly where you aim. Recoil and the running penalty are the skill.
-Every 3D texture needs mipmaps on import, or
-the map sparkles when you move.
+These are hypotheses. Capital Preservation is currently a flexible low-risk quota, not an enforced equipment-spending limit. The bot crew uses cheaper equipment for some roles on that strategy. Test whether the low-risk contract needs an actual expenditure condition later.
 
-## Shooting through things (built)
-`bullet.gd` handles every bullet, for players and bots alike. Each gun has a power and each thing in the way a cost;
-what is left is the share of damage (and slowdown) that arrives. Holes show on both sides. Props use their real shape, not a box.
+### The two ledgers
 
-| In the way | Pistol | SMG | M4 | AK | Sniper | LMG |
-| --- | --- | --- | --- | --- | --- | --- |
-| Furniture, metal racks | 32% | 50% | 75% | 80% | 89% | 90% |
-| Wooden crate, 1.2 m | 0 | 0 | 42% | 52% | 74% | 78% |
-| Car, barrel | 0 | 0 | 0 | 16% | 54% | 62% |
-| Steel container | 0 | 0 | 0 | 0 | 23% | 34% |
-| Walls, concrete, planters | 0 | 0 | 0 | 0 | 0 | 0 |
+**Banked score** is finite and shared. It determines who wins a round.
 
-## Checked against the original plan (v13, still true in v14)
-**Kept:** 5v5 fought over cash with even map pressure; a contract as the hinge of each round, hidden from the enemy;
-eco or big buys; run, walk, crouch and bhop with no stamina; weight from guns, bags and gold; grenades, not abilities;
-no free intel; LMG for wallbangs; loss bonus and cash cap; cash spots that change; no pay to win.
+**Equipment purse** is each player's purchasing budget, saved between rounds. The experiment starts at $800, keeps v14 equipment prices and cap of $10,000. At round settlement each player receives:
+- 30% of their crew's cash banked.
+- $800 equal operating payment (not a deficit bailout).
+- A contract cash reward if the crew completed it.
+- If behind on round score and equipment purse is low: a capped fictional investor intervention.
 
-**Changed on purpose:** a wipe alone does not win; cash race to $4500 instead of a 75% lockout; finishing the contract
-brings a teammate back, in place of the paid 6th man; cameras give information instead of fining you.
+Intervention is calculated AFTER normal credits, BEFORE the next buy:
 
-**Still missing from the core:** real teammates voting on the contract, the cheap sniper,
-high and low ground, diamonds. **Later:** see the list above.
+    min(max(0, $2500 - purse), min($1200, $400 + $300 * rounds_behind))
 
-## The look (built)
-Real light: sun, sky and one bounce off the walls, with a faint fill so nobody hides in a black corner. No plain colours: every
-part gets wear, grain or weave from `looks.gd`. The town outside is put together from modular facades. Settings can turn the bounce off.
-Target: over 200 frames per second at 2560x1440. Effects play once behind the loading screen, so the first grenade does not stutter.
+The investor contributes nothing if the team is even/ahead or the purse already reaches $2,500. The support is not an award for dying, deliberately losing a fight or making a particular purchase. It is equipment-only, not recoverable objective cash. Both sides are treated alike. This model deliberately has no flat winner bonus and no special kill or individual collection pay. It is a hypothesis to test against snowballing and deliberate loss.
 
-## Why do the objective (built)
-- Your own cut: 25% of what you carry home, \$300 for setting a drill, \$600 for jamming one.
-- **Contract cash melts**: 15 s after opening it loses 1.5% a second, down to half. Cash in a duffle stops melting.
-- **Finishing helps at once**: team healed and restocked, enemies shown for 5 s, a teammate back, and a drill that needs a third less time.
-  They get the same if they finish first.
-- Losing with your contract done pays \$600 more.
+### Load and movement
 
-## Aim pays (built)
-`targets.gd`. Quick clean shots earn money and intel, and every shot gives you away. Only the player scores these for now, bots do not.
-- Cash drones, twice a round, over the site you are at: \$40, \$80, \$120, \$160 if you chain them within 1.3 s, \$250 for all four.
-- Clays (grenade, \$200): five targets in the air. Each hit shows you one hidden enemy.
-- A running drill spits fuses: shoot one to take 2 s off yours or add 2 s to theirs.
-- Headshot kill or a second kill within 3 s: \$150 (\$300 for both) and a third of a magazine back.
+The existing active weapon speed and recoil are preserved. In addition, load accounts for the full carried kit, armour, helmet, utility and current cargo, even when holding the knife. Each item has a tunable load-unit cost. Cargo capacity:
+
+    max($600, $2400 - 100 * equipment_load)
+
+Movement multiplier:
+
+    clamp(1 - 0.009 * equipment_load - 0.00009 * carried_cash, 0.68, 1.0)
+
+The goal is for light players to have real carrying and mobility advantages, while still needing protection from teammates. G frees space by dropping a weapon; X allows voluntary cargo transfer without a death. Capacity is not a hard cap on guns: picking up more equipment while already carrying excess cash prevents further collection until banking or dropping, rather than destroying cargo.
+
+## 5. Explicitly disabled in the experiment
+
+- Gold drill, jam, countdown and forced central convergence.
+- Drones, clays, drill fuses, kill rewards and ammo refunds.
+- Camera control and global enemy reveals.
+- Contract-induced healing, automatic revives and ammo restoration.
+- Cash decay, paid forward spawn and one-team-only generated contract cash.
+- Individual bank commission (rewarding self-interest before team play is established).
+
+Legacy implementation is preserved. Do not delete it merely because a feature is inactive.
+
+## 6. Open design decisions / next experiments
+
+1. First to seven round wins vs cumulative match wealth: v15 uses round wins provisionally. Compare match-level wealth, scoring surplus and investment trade-offs before locking ranked rules.
+2. Is banking back at one base too much running? Try two bank entrances or forward banking only if actual play shows a problem. Evaluate base capture/lock-out and alternate extraction after the central loop works. Avoid permanent spawn camping.
+3. Can we produce an effective low-investment plan that loses one round profitably without encouraging intentional throwing? Measure purse distribution and loss streak recovery.
+4. Should the contract set a maximum spend or specify profit, rather than only paying on a quota? Keep the current simple quota as the comparison.
+5. Do public opening markers reduce the value of intel? Test scout-only exact locations with public regional stakes, but avoid bot omniscience.
+6. Should gold, diamonds or other cargo differ by physical weight and concealment? Cash-only first; the load model is designed to be extensible.
+7. Does the investor intervention feel too small, too forgiving or too exploitable? Tune after observing player spending and purchases. Consider alternate negotiated recovery contracts only if needed.
+8. One expensive paid redeployment (sixth man) is a future experiment, not automatic and not yet enabled.
+9. Movement feel: measure bhop speed, hit slowdown, gun weight and counter-strafe behaviour against the player's preferences. No gratuitous physics rewrite in this pass.
+10. Real teams, voting, server authority, prediction, reconciliation and latency tests. A headless local bot match is NOT multiplayer.
+11. Later and separately: casual eras, ranked and cosmetic-only progression, profile safehouse, community and monetisation. Never make competitive play depend on an outside-match purchase or real-money gambling.
+
+## 7. Playtest questions
+
+Play five matches on Lanes. Alternate low equipment investment, rifle-heavy buys and coordinated cargo runs. Record:
+- First fight location; how many areas are contested?
+- How long is spent fighting, running cargo and waiting?
+- Are the early contracts useful enough to influence a plan? Does the reserve intel ever matter?
+- Is light equipment a viable deliberate choice? Is carrying cash too punishing?
+- Does the team with more kills always win anyway? Does any round end without a cash lead?
+- Does the bailout give a real fighting chance without erasing earned advantage?
+- Is bank camping stronger than contesting the cash? Can teams comfortably rotate or intercept?
+- What would make you queue the next match?
+
+Capture real player feedback before changing five things at once. Use an experimental branch and put provisional values in economic_rules.gd, with explicit regression checks.
+
+## 8. Technical structure
+
+- economic_rules.gd: pure rule functions and constants, testable independently.
+- economic_match.gd: experimental match controller inheriting bounded shared infrastructure from match.gd.
+- economic_hud.gd: cash, contracts, load and settlement presentation.
+- player.gd / bot.gd: load effects and tightly scoped mode hooks.
+- tests/: pure rule tests, instantiated-scene integration tests and ordinary bot-driven round smoke tests.
+
+This remains an offline single-client prototype and uses an existing centralised bot director. Bot decisions use simplified knowledge of available public machines; human tactical behaviour and network integrity remain unvalidated. Keep the legacy rules available for comparison.

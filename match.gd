@@ -140,6 +140,7 @@ class Bag:
 	var node: Node3D       # the duffle, once it is out
 	var kind := SAFE       # contract index, or SAFE
 	var team := 0          # whose safe cash it is
+	var amount := 0        # exact dollars in the economic ruleset
 	var share := 1.0       # how much of a full machine this is
 	var rate := -1.0       # what melting had left of its price when it was taken. -1 = still melting
 	var holder: Node3D
@@ -247,7 +248,7 @@ func _ready() -> void:
 			roster[team].append({"name": n, "money": START_MONEY, "gun": "Pistol", "armour": false, "nades": []})
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	var hud := Hud.new()
+	var hud := _make_hud()
 	hud.game = self
 	layer.add_child(hud)
 	noise = NoiseMaker.new()
@@ -273,6 +274,19 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		_warm_up()
 	_new_round()
+
+## Mode hooks let the experiment coexist with the v14 baseline.
+func _make_hud() -> Control:
+	return Hud.new()
+
+func is_economic() -> bool:
+	return false
+
+func round_limit() -> float:
+	return LIMIT
+
+func shop_item_allowed(_item: String) -> bool:
+	return true
 
 # --- helpers -------------------------------------------------------------------------------
 

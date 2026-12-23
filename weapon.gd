@@ -392,7 +392,7 @@ func owned(item: String) -> bool:
 
 func buy(item: String) -> void:
 	var price := price_of(item)
-	if player.money < price or owned(item) or not player.game.can_buy():
+	if not player.game.shop_item_allowed(item) or player.money < price or owned(item) or not player.game.can_buy():
 		return
 	player.money -= price
 	if GUNS.has(item):

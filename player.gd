@@ -204,7 +204,7 @@ func using() -> bool:
 
 ## What you carry, as a share of your speed
 func _load() -> float:
-	return DUFFLE if has_duffle else 1.0
+	return game.load_speed(self) if game.is_economic() else DUFFLE if has_duffle else 1.0
 
 func _tire(x: float, delta: float) -> void:
 	_side_time += delta
@@ -224,7 +224,11 @@ func penalties() -> Array:
 	var gun: float = 1.0 - _weapon.top_speed() / 250.0
 	if gun > 0.01:
 		out.append(["scope" if _weapon.zoom > 0 else "gun", gun])
-	if has_duffle:
+	if game.is_economic():
+		var load: float = game.load_speed(self)
+		if load < 0.99:
+			out.append(["duffle", 1.0 - load])
+	elif has_duffle:
 		out.append(["duffle", 1.0 - DUFFLE])
 
 	if _tired > 0.02:
