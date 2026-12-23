@@ -4,6 +4,7 @@
 #include "ContractWeaponMath.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "PhysicsEngine/BodySetup.h"
 #include "Sound/SoundWave.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FContractMotorTest,"ContractLab.Movement.Motor",
@@ -32,20 +33,37 @@ bool FContractWeaponTest::RunTest(const FString& Parameters){
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FContractContentTest,"ContractLab.Content.Imported",
     EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FContractContentTest::RunTest(const FString& Parameters){
-    for(const TCHAR* Name:{TEXT("Pistol"),TEXT("SMG"),TEXT("Rifle"),TEXT("PistolFP"),TEXT("SMGFP"),TEXT("RifleFP")}){
-        const FString Path=FString::Printf(TEXT("/Game/ContractArt/Weapons/SM_%s.SM_%s"),Name,Name);
-        UStaticMesh* Mesh=LoadObject<UStaticMesh>(nullptr,*Path);
-        if(TestNotNull(*Path,Mesh)){
-            const FVector Size=Mesh->GetBounds().BoxExtent*2;
-            TestTrue(TEXT("Imported weapon is human-scale"),Size.GetMax()>10&&Size.GetMax()<150);
-            if(!FString(Name).EndsWith(TEXT("FP")))TestTrue(TEXT("Weapon forward axis X"),Size.X>=Size.Y);
+    for(const TCHAR* Gun:{TEXT("Pistol"),TEXT("SMG"),TEXT("Rifle")}){
+        for(const TCHAR* Part:{TEXT("Body"),TEXT("Mag"),TEXT("ArmR"),TEXT("ArmL")}){
+            const FString N=FString::Printf(TEXT("SM_%s%s"),Gun,Part);
+            const FString Path=TEXT("/Game/ContractArtV2/Weapons/")+N+TEXT(".")+N;
+            UStaticMesh* Mesh=LoadObject<UStaticMesh>(nullptr,*Path);
+            if(TestNotNull(*Path,Mesh)){
+                const FVector Size=Mesh->GetBounds().BoxExtent*2;
+                TestTrue(TEXT("Human-scale weapon part"),Size.GetMax()>2&&Size.GetMax()<150);
+                if(FCString::Strcmp(Part,TEXT("Body"))==0)TestTrue(TEXT("Weapon forward axis X"),Size.X>=Size.Y);
+            }
         }
+        const FString Sound=FString::Printf(TEXT("/Game/ContractArtV2/Audio/S_%s.S_%s"),Gun,Gun);
+        TestNotNull(*Sound,LoadObject<USoundWave>(nullptr,*Sound));
     }
-    for(const TCHAR* Name:{TEXT("MovementLab"),TEXT("Skirmish")}){
+    for(const TCHAR* Part:{TEXT("Torso"),TEXT("Head"),TEXT("Pelvis"),TEXT("UpperArm"),TEXT("ForeArm"),TEXT("Thigh"),TEXT("Shin")}){
+        const FString N=FString::Printf(TEXT("SM_Operator%s"),Part);
+        const FString Path=TEXT("/Game/ContractArtV2/Operators/")+N+TEXT(".")+N;
+        if(auto* Mesh=LoadObject<UStaticMesh>(nullptr,*Path)){
+            const FVector Size=Mesh->GetBounds().BoxExtent*2;
+            TestTrue(*Path,Size.GetMax()>10&&Size.GetMax()<80);
+            TestNotNull(TEXT("Operator has physics body setup"),Mesh->GetBodySetup());
+        }else AddError(FString(TEXT("Missing "))+Path);
+    }
+    for(const TCHAR* Name:{TEXT("MovementLab_Industry"),TEXT("Skirmish_Industry")}){
         const FString Path=FString::Printf(TEXT("/Game/Maps/%s.%s"),Name,Name);
         TestNotNull(*Path,LoadObject<UWorld>(nullptr,*Path));
     }
-    TestNotNull(TEXT("Rifle audio"),LoadObject<USoundWave>(nullptr,TEXT("/Game/ContractArt/Audio/S_Rifle.S_Rifle")));
+    for(const TCHAR* Cue:{TEXT("S_Reload"),TEXT("S_Hit"),TEXT("S_MagOut"),TEXT("S_Bolt")}){
+        const FString Path=FString::Printf(TEXT("/Game/ContractArtV2/Audio/%s.%s"),Cue,Cue);
+        TestNotNull(*Path,LoadObject<USoundWave>(nullptr,*Path));
+    }
     return true;
 }
 #endif

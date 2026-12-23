@@ -14,6 +14,9 @@ void AContractHUD::DrawHUD(){
     Super::DrawHUD();if(!Canvas||!PlayerOwner)return;
     const float W=Canvas->ClipX,H=Canvas->ClipY,MX=W*.5f,MY=H*.5f;
     const FLinearColor Ink(.025f,.04f,.052f,.84f),Ice(.35f,.78f,.93f),Orange(1.f,.54f,.25f),Muted(.66f,.72f,.76f);
+    auto* PC=Cast<AContractController>(PlayerOwner);
+    Label(FString::Printf(TEXT("%.0f FPS   F10 SETTINGS"),1.f/FMath::Max(GetWorld()->GetDeltaSeconds(),.001f)),W-235,20,.95f,Muted);
+    if(PC&&PC->bSettingsOpen){DrawSettings(W,H);return;}
     auto* P=Cast<AContractCharacter>(PlayerOwner->GetPawn());
     auto* GS=GetWorld()->GetGameState<AContractState>();
     if(GS){
@@ -43,10 +46,11 @@ void AContractHUD::DrawHUD(){
     Label(FString::Printf(TEXT("%02d  /  %02d"),P->Ammo,P->Reserve),W-256,H-64,1.65f);
     if(P->bReloading) Label(TEXT("RELOADING"),MX-40,MY+44,1.f,Muted);
     if(!P->IsAlive()){Label(TEXT("ELIMINATED — NEXT ROUND"),MX-120,MY,1.4f,Orange);return;}
-    const float Gap=FMath::Clamp(P->CurrentSpread()*4.5f+4.f,5.f,35.f);
+    const float Gap=(PC?PC->CrosshairGap:5.f)+((!PC||PC->bDynamicCrosshair)?FMath::Clamp(P->CurrentSpread()*4.5f,0.f,30.f):0.f);
+    const float Size=PC?PC->CrosshairSize:8.f;
     const FLinearColor Cross=FLinearColor(.87f,.94f,.94f);
-    Rect(MX-Gap-8,MY-1,8,2,Cross);Rect(MX+Gap,MY-1,8,2,Cross);
-    Rect(MX-1,MY-Gap-8,2,8,Cross);Rect(MX-1,MY+Gap,2,8,Cross);Rect(MX-1,MY-1,2,2,Cross);
+    Rect(MX-Gap-Size,MY-1,Size,2,Cross);Rect(MX+Gap,MY-1,Size,2,Cross);
+    Rect(MX-1,MY-Gap-Size,2,Size,Cross);Rect(MX-1,MY+Gap,2,Size,Cross);Rect(MX-1,MY-1,2,2,Cross);
     if(GetWorld()->GetTimeSeconds()-P->LastDamageFeedback<.15f){
         DrawLine(MX-10,MY-10,MX-4,MY-4,Ice,2);DrawLine(MX+10,MY-10,MX+4,MY-4,Ice,2);
         DrawLine(MX-10,MY+10,MX-4,MY+4,Ice,2);DrawLine(MX+10,MY+10,MX+4,MY+4,Ice,2);
@@ -56,4 +60,35 @@ void AContractHUD::DrawHUD(){
     Label(FString::Printf(TEXT("PEAK %.1f   JUMPS %d"),P->PeakSpeed/100.f,P->HopCount),36,49,1.f,Muted);
     Label(FString::Printf(TEXT("HITS %d"),P->ConfirmedHits),36,67,.95f,Muted);
     if(P->bFrozen)Label(TEXT("Round starting — select 1 / 2 / 3"),MX-135,MY+55,1.f,Muted);
+}
+
+void AContractHUD::NotifyHitBoxClick(FName Name){
+    Super::NotifyHitBoxClick(Name);if(auto* PC=Cast<AContractController>(PlayerOwner))PC->AdjustSetting(Name);
+}
+void AContractHUD::DrawSettings(float W,float H){
+    auto* PC=Cast<AContractController>(PlayerOwner);if(!PC)return;
+    const FLinearColor Bg(.026f,.041f,.05f,.98f),Edge(.12f,.21f,.24f,1),Ice(.43f,.83f,.94f,1),Muted(.70f,.77f,.79f,1);
+    Rect(0,0,W,H,FLinearColor(0,0,0,.58f));
+    const float S=FMath::Min(1.f,FMath::Min(W/610.f,H/500.f));
+    const float X=(W-580*S)/2,Y=(H-462*S)/2;
+    auto R=[&](float A,float B,float C,float D,FLinearColor Color){Rect(X+A*S,Y+B*S,C*S,D*S,Color);};
+    auto T=[&](const FString& V,float A,float B,float Scale,FLinearColor Color){Label(V,X+A*S,Y+B*S,Scale*S,Color);};
+    auto Button=[&](const TCHAR* Name,const FString& Value,float A,float B,float Width){
+        R(A,B,Width,32,Edge);T(Value,A+10,B+7,1.05f,Ice);
+        AddHitBox(FVector2D(X+A*S,Y+B*S),FVector2D(Width*S,32*S),FName(Name),true);
+    };
+    R(0,0,580,462,Bg);R(0,0,580,3,Ice);T(TEXT("CONTRACT / SETTINGS"),24,19,1.55f,Ice);
+    T(TEXT("Changes apply immediately and save locally. F10 to return."),24,49,.92f,Muted);
+    struct Row{const TCHAR* Label;FString Value;const TCHAR* Less;const TCHAR* More;};
+    const Row Rows[]={
+        {TEXT("Mouse sensitivity"),FString::Printf(TEXT("%.2f"),PC->Sensitivity),TEXT("SensLess"),TEXT("SensMore")},
+        {TEXT("Horizontal FOV"),FString::Printf(TEXT("%.0f"),PC->Fov),TEXT("FovLess"),TEXT("FovMore")},
+        {TEXT("Game volume"),FString::Printf(TEXT("%.0f%%"),PC->Volume*100),TEXT("VolLess"),TEXT("VolMore")},
+        {TEXT("Crosshair length"),FString::Printf(TEXT("%.0f"),PC->CrosshairSize),TEXT("SizeLess"),TEXT("SizeMore")},
+        {TEXT("Crosshair gap"),FString::Printf(TEXT("%.0f"),PC->CrosshairGap),TEXT("GapLess"),TEXT("GapMore")}
+    };
+    for(int I=0;I<5;++I){const float B=83+I*40;T(Rows[I].Label,24,B+8,1.1f,Muted);Button(Rows[I].Less,TEXT("-"),340,B,38);T(Rows[I].Value,397,B+7,1.1f,Ice);Button(Rows[I].More,TEXT("+"),514,B,38);}
+    T(TEXT("Invert vertical mouse"),24,293,1.1f,Muted);Button(TEXT("Invert"),PC->bInvertY?TEXT("ON"):TEXT("OFF"),423,283,129);
+    T(TEXT("Dynamic crosshair"),24,333,1.1f,Muted);Button(TEXT("Dynamic"),PC->bDynamicCrosshair?TEXT("ON"):TEXT("OFF"),423,323,129);
+    R(24,371,528,1,Edge);Button(TEXT("Reset"),TEXT("DEFAULTS"),24,390,138);Button(TEXT("Close"),TEXT("RETURN TO GAME"),360,390,192);
 }

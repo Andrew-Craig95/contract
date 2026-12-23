@@ -7,7 +7,9 @@ class CONTRACTLAB_API AContractHUD : public AHUD {
     GENERATED_BODY()
 public:
     virtual void DrawHUD() override;
+    virtual void NotifyHitBoxClick(FName BoxName) override;
 private:
+    void DrawSettings(float W,float H);
     void Label(const FString& Value,float X,float Y,float Scale,FLinearColor Color=FLinearColor::White);
     void Rect(float X,float Y,float W,float H,FLinearColor Color);
 };

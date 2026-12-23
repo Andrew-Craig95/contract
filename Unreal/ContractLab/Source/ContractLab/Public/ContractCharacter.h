@@ -51,6 +51,19 @@ public:
 private:
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> BodyParts;
     UPROPERTY() TObjectPtr<UPointLightComponent> Flash;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> ViewMag;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> ViewArmR;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> ViewArmL;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> WorldMag;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Muzzle;
+    UPROPERTY() TObjectPtr<USoundBase> MagOutSound;
+    UPROPERTY() TObjectPtr<USoundBase> BoltSound;
+    bool bArtV2=false,bDetailedOperator=false,bWasReloading=false;
+    float ReloadElapsed=0.f,StridePhase=0.f;
+    void PoseOperator(float Dt);
+    void PlayCue(USoundBase* Sound,float Gain);
+    float AudioGain() const;
+    bool LocalInputAllowed() const;
     UPROPERTY() TObjectPtr<USoundAttenuation> SpatialAudio;
     UPROPERTY() TArray<TObjectPtr<USoundBase>> ShotSounds;
     UPROPERTY() TArray<TObjectPtr<USoundBase>> StepSounds;

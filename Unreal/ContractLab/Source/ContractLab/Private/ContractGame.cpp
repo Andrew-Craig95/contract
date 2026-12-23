@@ -9,6 +9,8 @@
 #include "Components/CapsuleComponent.h"
 #include "Net/UnrealNetwork.h"
 #include "TimerManager.h"
+#include "Components/InputComponent.h"
+#include "Misc/ConfigCacheIni.h"
 
 void AContractState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
@@ -25,9 +27,55 @@ void AContractPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>&
 void AContractController::BeginPlay(){
     Super::BeginPlay();
     if(IsLocalController()){
+        const TCHAR* Section=TEXT("ContractLab.Player");
+        if(GConfig){
+            GConfig->GetFloat(Section,TEXT("Sensitivity"),Sensitivity,GGameUserSettingsIni);
+            GConfig->GetFloat(Section,TEXT("Fov"),Fov,GGameUserSettingsIni);
+            GConfig->GetFloat(Section,TEXT("Volume"),Volume,GGameUserSettingsIni);
+            GConfig->GetFloat(Section,TEXT("CrosshairSize"),CrosshairSize,GGameUserSettingsIni);
+            GConfig->GetFloat(Section,TEXT("CrosshairGap"),CrosshairGap,GGameUserSettingsIni);
+            GConfig->GetBool(Section,TEXT("InvertY"),bInvertY,GGameUserSettingsIni);
+            GConfig->GetBool(Section,TEXT("DynamicCrosshair"),bDynamicCrosshair,GGameUserSettingsIni);
+        }
+        Sensitivity=FMath::Clamp(Sensitivity,.02f,1.5f);Fov=FMath::Clamp(Fov,80.f,120.f);
+        Volume=FMath::Clamp(Volume,0.f,1.f);CrosshairSize=FMath::Clamp(CrosshairSize,3.f,16.f);CrosshairGap=FMath::Clamp(CrosshairGap,2.f,18.f);
         SetInputMode(FInputModeGameOnly());
         bShowMouseCursor=false;
     }
+}
+void AContractController::SetupInputComponent(){
+    Super::SetupInputComponent();if(InputComponent)InputComponent->BindAction(TEXT("Settings"),IE_Pressed,this,&AContractController::ToggleSettings);
+}
+void AContractController::ToggleSettings(){
+    if(!IsLocalController())return;
+    bSettingsOpen=!bSettingsOpen;bShowMouseCursor=bSettingsOpen;bEnableClickEvents=bSettingsOpen;
+    if(bSettingsOpen){FInputModeGameAndUI Mode;Mode.SetHideCursorDuringCapture(false);SetInputMode(Mode);}
+    else{SetInputMode(FInputModeGameOnly());SaveSettings();}
+}
+void AContractController::SaveSettings(){
+    if(!GConfig)return;const TCHAR* S=TEXT("ContractLab.Player");
+    GConfig->SetFloat(S,TEXT("Sensitivity"),Sensitivity,GGameUserSettingsIni);
+    GConfig->SetFloat(S,TEXT("Fov"),Fov,GGameUserSettingsIni);
+    GConfig->SetFloat(S,TEXT("Volume"),Volume,GGameUserSettingsIni);
+    GConfig->SetFloat(S,TEXT("CrosshairSize"),CrosshairSize,GGameUserSettingsIni);
+    GConfig->SetFloat(S,TEXT("CrosshairGap"),CrosshairGap,GGameUserSettingsIni);
+    GConfig->SetBool(S,TEXT("InvertY"),bInvertY,GGameUserSettingsIni);
+    GConfig->SetBool(S,TEXT("DynamicCrosshair"),bDynamicCrosshair,GGameUserSettingsIni);
+    GConfig->Flush(false,GGameUserSettingsIni);
+}
+void AContractController::AdjustSetting(FName Name){
+    if(!bSettingsOpen)return;
+    if(Name==TEXT("Close")){ToggleSettings();return;}
+    if(Name==TEXT("SensLess"))Sensitivity-=.02f;else if(Name==TEXT("SensMore"))Sensitivity+=.02f;
+    else if(Name==TEXT("FovLess"))Fov-=2;else if(Name==TEXT("FovMore"))Fov+=2;
+    else if(Name==TEXT("VolLess"))Volume-=.10f;else if(Name==TEXT("VolMore"))Volume+=.10f;
+    else if(Name==TEXT("SizeLess"))CrosshairSize-=1;else if(Name==TEXT("SizeMore"))CrosshairSize+=1;
+    else if(Name==TEXT("GapLess"))CrosshairGap-=1;else if(Name==TEXT("GapMore"))CrosshairGap+=1;
+    else if(Name==TEXT("Invert"))bInvertY=!bInvertY;else if(Name==TEXT("Dynamic"))bDynamicCrosshair=!bDynamicCrosshair;
+    else if(Name==TEXT("Reset")){Sensitivity=.18f;Fov=103;Volume=1;CrosshairSize=8;CrosshairGap=5;bInvertY=false;bDynamicCrosshair=true;}
+    Sensitivity=FMath::Clamp(Sensitivity,.02f,1.5f);Fov=FMath::Clamp(Fov,80.f,120.f);Volume=FMath::Clamp(Volume,0.f,1.f);
+    CrosshairSize=FMath::Clamp(CrosshairSize,3.f,16.f);CrosshairGap=FMath::Clamp(CrosshairGap,2.f,18.f);
+    SaveSettings();
 }
 AContractGameMode::AContractGameMode(){
     DefaultPawnClass=AContractCharacter::StaticClass();

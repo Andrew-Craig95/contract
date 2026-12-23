@@ -1,0 +1,228 @@
+"""Unreal Editor Python: versioned art & levels. V1 content remains intact.
+All source models and textures are supplied by the repository. No paid downloads."""
+import pathlib,sys,zipfile,os,math
+import unreal as u
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+REPO=ROOT.parents[1]
+sys.path.insert(0,str(ROOT/"Tools"))
+from layouts_v2 import MAPS_V2
+ART="/Game/ContractArtV2"
+assets=u.AssetToolsHelpers.get_asset_tools();lib=u.EditorAssetLibrary
+edit=u.MaterialEditingLibrary;actors=u.get_editor_subsystem(u.EditorActorSubsystem)
+levels=u.get_editor_subsystem(u.LevelEditorSubsystem)
+CUBE=lib.load_asset("/Engine/BasicShapes/Cube.Cube")
+GEN=ROOT/"ArtSource"/".generated"/"V2";GEN.mkdir(parents=True,exist_ok=True)
+for p in sorted((ROOT/"ArtSource").glob("v2-*.zip")):
+    with zipfile.ZipFile(p) as z:
+        for name in z.namelist():
+            assert pathlib.Path(name).name==name and name.endswith(".fbx"),name
+            with z.open(name) as i, (GEN/name).open("wb") as o:o.write(i.read())
+
+def log(s):u.log("CONTRACT V2: "+str(s))
+def load(path):return lib.load_asset(path) if lib.does_asset_exist(path) else None
+def import_one(file,dest,name,cls=None,options=None):
+    existing=load(dest+"/"+name)
+    if existing:return existing
+    t=u.AssetImportTask();t.set_editor_property("filename",str(file));t.set_editor_property("destination_path",dest)
+    t.set_editor_property("destination_name",name);t.set_editor_property("automated",True);t.set_editor_property("save",True)
+    t.set_editor_property("replace_existing",False)
+    if options:t.set_editor_property("options",options)
+    assets.import_asset_tasks([t])
+    for p in t.get_editor_property("imported_object_paths"):
+        a=lib.load_asset(p)
+        if a and (cls is None or isinstance(a,cls)):return a
+    raise RuntimeError("No expected imported asset: "+str(file))
+
+def texture(file,name,kind="color"):
+    t=import_one(file,f"{ART}/Textures",name,u.Texture2D)
+    if kind!="color":t.set_editor_property("srgb",False)
+    if kind=="normal":
+        t.set_editor_property("compression_settings",u.TextureCompressionSettings.TC_NORMALMAP)
+        try:t.set_editor_property("flip_green_channel",True)
+        except Exception:pass
+    lib.save_loaded_asset(t);return t
+
+def const(m,v,y):
+    e=edit.create_material_expression(m,u.MaterialExpressionConstant,-760,y);e.set_editor_property("r",float(v));return e
+
+def sample(m,t,y,kind="color",tile=1):
+    e=edit.create_material_expression(m,u.MaterialExpressionTextureSample,-740,y);e.set_editor_property("texture",t)
+    sm=u.MaterialSamplerType.SAMPLERTYPE_NORMAL if kind=="normal" else u.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR if kind!="color" else u.MaterialSamplerType.SAMPLERTYPE_COLOR
+    e.set_editor_property("sampler_type",sm)
+    if tile!=1:
+        uv=edit.create_material_expression(m,u.MaterialExpressionTextureCoordinate,-1040,y)
+        uv.set_editor_property("u_tiling",float(tile));uv.set_editor_property("v_tiling",float(tile))
+        edit.connect_material_expressions(uv,"",e,"UVs")
+    return e
+
+def make_m(name,color,rough=.65,metal=0,emissive=0,textures=None,tile=1,world_cm=0):
+    path=f"{ART}/Materials/M_{name}"
+    old=load(path)
+    if old:return old
+    m=assets.create_asset("M_"+name,f"{ART}/Materials",u.Material,u.MaterialFactoryNew())
+    if not m:raise RuntimeError("Material "+name)
+    c=edit.create_material_expression(m,u.MaterialExpressionConstant3Vector,-740,-180)
+    c.set_editor_property("constant",u.LinearColor(*color,1))
+    edit.connect_material_property(c,"",u.MaterialProperty.MP_BASE_COLOR)
+    edit.connect_material_property(const(m,rough,100),"",u.MaterialProperty.MP_ROUGHNESS)
+    edit.connect_material_property(const(m,metal,220),"",u.MaterialProperty.MP_METALLIC)
+    if emissive:
+        e=edit.create_material_expression(m,u.MaterialExpressionConstant3Vector,-720,400)
+        e.set_editor_property("constant",u.LinearColor(*(x*emissive for x in color),1))
+        edit.connect_material_property(e,"",u.MaterialProperty.MP_EMISSIVE_COLOR)
+    # Use real texture samples, with UV scale fallback on architecture if the
+    # engine's built-in world-aligned material function isn't available.
+    if textures:
+        for kind,file in textures.items():
+            if not pathlib.Path(file).exists():log("Missing texture "+str(file));continue
+            try:
+                t=texture(file,"T_"+name+"_"+kind,kind if kind in ("color","normal") else "linear")
+                n=sample(m,t,{"color":-440,"normal":-120,"rough":220,"metal":420,"arm":240}.get(kind,0),kind,tile)
+                if kind=="arm":
+                    for port,prop in [("R",u.MaterialProperty.MP_AMBIENT_OCCLUSION),("G",u.MaterialProperty.MP_ROUGHNESS),("B",u.MaterialProperty.MP_METALLIC)]:edit.connect_material_property(n,port,prop)
+                else:
+                    prop={"color":u.MaterialProperty.MP_BASE_COLOR,"normal":u.MaterialProperty.MP_NORMAL,"rough":u.MaterialProperty.MP_ROUGHNESS,"metal":u.MaterialProperty.MP_METALLIC}[kind]
+                    edit.connect_material_property(n,"RGB" if kind in ("color","normal") else "R",prop)
+                if world_cm and kind=="color":
+                    fn=load("/Engine/Functions/Engine_MaterialFunctions02/Texturing/WorldAlignedTexture.WorldAlignedTexture")
+                    if fn:
+                        obj=edit.create_material_expression(m,u.MaterialExpressionTextureObject,-1020,-650);obj.set_editor_property("texture",t)
+                        size=edit.create_material_expression(m,u.MaterialExpressionConstant3Vector,-1020,-470)
+                        size.set_editor_property("constant",u.LinearColor(world_cm,world_cm,world_cm,1))
+                        call=edit.create_material_expression(m,u.MaterialExpressionMaterialFunctionCall,-730,-650);call.set_material_function(fn)
+                        if edit.connect_material_expressions(obj,"",call,"TextureObject") and edit.connect_material_expressions(size,"",call,"TextureSize"):
+                            edit.connect_material_property(call,"XYZ Texture",u.MaterialProperty.MP_BASE_COLOR)
+            except Exception as exc:log(f"Texture {name}/{kind}: {exc}")
+    edit.recompile_material(m);lib.save_loaded_asset(m);return m
+
+tx=REPO/"assets"/"textures"
+def maps(base):return {k:tx/(base+"_"+suffix+".jpg") for k,suffix in [("color","diff"),("normal","nor"),("rough","rough")]}
+mat={}
+for name,base,col,r,m,tile,cm in [
+ ("Concrete","wall",(.53,.56,.54),.86,0,3,280),("Floor","floor",(.40,.45,.43),.85,0,8,300),
+ ("Brick","factory_brick",(.42,.30,.24),.85,0,4,320),("Steel","metal",(.19,.30,.30),.43,.6,4,160),
+ ("Asphalt","asphalt_02",(.25,.28,.27),.92,0,10,330),("Corrugated","corrugated_iron_02",(.30,.41,.40),.52,.5,4,160),
+ ("Roof","corrugated_iron_02",(.13,.20,.20),.61,.3,5,230)]:
+    mat[name]=make_m(name,col,r,m,textures=maps(base),tile=tile,world_cm=cm)
+for name,col,r,m,e in [
+ ("Dark",(.035,.06,.065),.65,.25,0),("Ochre",(.51,.34,.105),.58,.2,0),("Accent",(.72,.52,.14),.6,0,0),
+ ("Paint",(.84,.70,.30),.86,0,0),("Glass",(.09,.21,.23),.27,.35,.15),
+ ("OperatorFabric",(.075,.105,.105),.89,0,0),("OperatorArmor",(.15,.21,.22),.42,.25,0),
+ ("OperatorRubber",(.028,.037,.04),.78,0,0),("OperatorTeam",(.10,.35,.53),.52,.1,0),
+ ("OperatorVisor",(.045,.11,.14),.22,.52,.08),("TeamBlue",(.06,.38,.65),.48,.1,.10),
+ ("TeamOrange",(.76,.22,.045),.48,.1,.10),("GunFrame",(.055,.067,.075),.46,.2,0),
+ ("GunGrip",(.035,.043,.049),.8,0,0),("GunAccent",(.265,.31,.30),.42,.45,0),
+ ("GunSteel",(.11,.13,.145),.28,.75,0),("GunSight",(.35,.60,.43),.28,.1,.2),
+ ("Muzzle",(.95,.55,.13),.32,0,8),("Target",(.85,.66,.25),.64,0,.07)]:
+    mat[name]=make_m(name,col,r,m,e,textures={"normal":tx/"cloth_nor.jpg"} if name=="OperatorFabric" else None,tile=3 if name=="OperatorFabric" else 1)
+m4=REPO/"assets/models/src/m4"
+mat["RifleTexture"]=make_m("RifleTexture",(.18,.2,.2),.47,.25,textures={
+ "color":m4/"M4A1_Base_Color.png","normal":m4/"M4A1_Normal.png",
+ "rough":m4/"M4A1_Roughness.png","metal":m4/"M4A1_Metallic.png"})
+p=REPO/"assets/models/src/service_pistol/textures"
+mat["PistolTexture"]=make_m("PistolTexture",(.17,.18,.19),.47,.25,textures={
+ "color":p/"service_pistol_diff_1k.jpg","normal":p/"service_pistol_nor_gl_1k.jpg","arm":p/"service_pistol_arm_1k.jpg"})
+
+for f in sorted(GEN.glob("SM_*.fbx")):
+    opts=u.FbxImportUI();opts.set_editor_property("import_mesh",True);opts.set_editor_property("import_as_skeletal",False)
+    opts.set_editor_property("import_materials",False);opts.set_editor_property("import_textures",False)
+    imp=opts.get_editor_property("static_mesh_import_data");imp.set_editor_property("combine_meshes",True);imp.set_editor_property("auto_generate_collision",True)
+    folder="Operators" if f.stem.startswith("SM_Operator") else "Weapons"
+    mesh=import_one(f,f"{ART}/{folder}",f.stem,u.StaticMesh,opts)
+    for i,slot in enumerate(mesh.get_editor_property("static_materials")):
+        n=str(slot.get_editor_property("imported_material_slot_name")).lower()
+        if n=="none":n=str(slot.get_editor_property("material_slot_name")).lower()
+        selected=next((mat[k] for k in sorted(mat,key=len,reverse=True) if k.lower() in n),None)
+        if not selected:
+            selected=mat["RifleTexture"] if "Rifle" in f.stem and "Arm" not in f.stem else mat["PistolTexture"] if "Pistol" in f.stem and "Arm" not in f.stem else mat["OperatorArmor"] if folder=="Operators" else mat["GunFrame"]
+        mesh.set_material(i,selected)
+    if folder=="Operators":
+        # Hits use actual render-mesh triangles; movement stays on the capsule.
+        try:
+            body=mesh.get_editor_property("body_setup")
+            body.set_editor_property("collision_trace_flag",u.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+        except Exception as exc:log(f"Collision flag {f.stem}: {exc}")
+    lib.save_loaded_asset(mesh)
+    log("Imported "+f.stem)
+
+for f in (ROOT/"ArtSource"/"AudioV2").glob("S_*.wav"):
+    import_one(f,f"{ART}/Audio",f.stem,u.SoundWave)
+old=REPO/"assets/sounds"
+for name,file in {"S_MagOut":"mag_out.wav","S_Bolt":"bolt.wav","S_Step0":"steps/stone1.wav","S_Step1":"steps/stone2.wav","S_Step2":"steps/stone3.wav","S_Step3":"steps/metal1.wav"}.items():
+    import_one(old/file,f"{ART}/Audio",name,u.SoundWave)
+
+# Licensed PBR props are optional scenery well beyond the combat boundaries.
+props={}
+for name in ["portable_generator","wooden_military_crate","Barrel_01","metal_tool_chest"]:
+    file=REPO/"assets/models/props"/name/(name+".gltf")
+    try:props[name]=import_one(file,f"{ART}/Props/{name}","SM_"+name,u.StaticMesh)
+    except Exception as exc:log("Optional prop "+name+": "+str(exc))
+
+vec=lambda t:u.Vector(*t)
+def spawn(cls,at,rot=None):
+    a=actors.spawn_actor_from_class(cls,vec(at),rot or u.Rotator())
+    if not a:raise RuntimeError(f"Spawn failed {cls} {at}")
+    return a
+def box_actor(b):
+    a=spawn(u.StaticMeshActor,b["at"]);a.set_actor_label(b["name"])
+    a.static_mesh_component.set_static_mesh(CUBE)
+    a.set_actor_scale3d(vec([x/100 for x in b["size"]]))
+    a.static_mesh_component.set_material(0,mat[b["material"]])
+    if b["solid"]:a.static_mesh_component.set_collision_profile_name("BlockAll")
+    else:
+        a.static_mesh_component.set_collision_enabled(u.CollisionEnabled.NO_COLLISION)
+        a.static_mesh_component.set_editor_property("cast_shadow",False)
+    return a
+def label(message,at,yaw):
+    try:
+        a=spawn(u.TextRenderActor,at,u.Rotator(yaw=yaw))
+        a.set_actor_label(message);c=a.get_component_by_class(u.TextRenderComponent)
+        c.set_text(message);c.set_world_size(39.0);c.set_text_render_color(u.Color(222,226,218,255))
+        c.set_horizontal_alignment(u.HorizTextAligment.EHTA_CENTER)
+    except Exception as exc:log("Sign "+message+": "+str(exc))
+def lighting(fills):
+    spawn(u.SkyAtmosphere,(0,0,0))
+    sun=spawn(u.DirectionalLight,(0,0,2100),u.Rotator(pitch=-51,yaw=-38,roll=0))
+    c=sun.get_component_by_class(u.DirectionalLightComponent)
+    c.set_editor_property("intensity",4.5);c.set_editor_property("light_color",u.Color(255,239,218,255));c.set_editor_property("atmosphere_sun_light",True)
+    c.set_mobility(u.ComponentMobility.MOVABLE)
+    sky=spawn(u.SkyLight,(0,0,800));sc=sky.get_component_by_class(u.SkyLightComponent)
+    sc.set_editor_property("intensity",1.6);sc.set_mobility(u.ComponentMobility.MOVABLE)
+    # Capture from existing sky once each map. Optional HDR asset already in repo.
+    try:
+        cube=import_one(tx/"sky.hdr",f"{ART}/Textures","T_Daylight",u.TextureCube)
+        sc.set_editor_property("source_type",u.SkyLightSourceType.SLS_SPECIFIED_CUBEMAP);sc.set_editor_property("cubemap",cube)
+    except Exception as exc:log("HDR sky fallback: "+str(exc))
+    for i,at in enumerate(fills):
+        a=spawn(u.PointLight,at);c=a.get_component_by_class(u.PointLightComponent)
+        c.set_editor_property("intensity",4400.0);c.set_editor_property("attenuation_radius",1050.0)
+        c.set_editor_property("cast_shadows",False);c.set_mobility(u.ComponentMobility.MOVABLE)
+        c.set_editor_property("light_color",u.Color(255,217,174,255) if i%2==0 else u.Color(185,226,242,255))
+target=u.load_class(None,"/Script/ContractLab.ContractTarget")
+for name,make in MAPS_V2.items():
+    path=f"/Game/Maps/{name}"
+    if lib.does_asset_exist(path):log("Preserving existing editable "+path);continue
+    if not levels.new_level(path):raise RuntimeError("Create level "+path)
+    boxlist,starts,targets,scenery,signs,fills=make()
+    for b in boxlist:box_actor(b)
+    for i,s in enumerate(starts):
+        a=spawn(u.PlayerStart,s["at"],u.Rotator(yaw=s["yaw"]))
+        a.set_actor_label(s["name"]+" Start "+str(i+1));a.set_editor_property("player_start_tag",s["name"])
+    for t in targets:
+        a=spawn(target,t["at"]);a.set_actor_label(t["name"]);a.set_editor_property("moving",t["moving"])
+    for _,key,at,desired in scenery:
+        mesh=props.get(key)
+        if not mesh:continue
+        try:
+            a=spawn(u.StaticMeshActor,at);a.static_mesh_component.set_static_mesh(mesh);a.set_actor_label("Background prop "+key)
+            bounds=mesh.get_bounding_box();size=bounds.max-bounds.min
+            scale=desired/max(size.x,size.y,size.z,.001);a.set_actor_scale3d(u.Vector(scale,scale,scale))
+            a.static_mesh_component.set_collision_enabled(u.CollisionEnabled.NO_COLLISION)
+        except Exception as exc:log("Scenery "+key+": "+str(exc))
+    for message,at,yaw in signs:label(message,at,yaw)
+    lighting(fills)
+    if not levels.save_current_level():raise RuntimeError("Save level "+path)
+    log(f"Saved {path} with {len(boxlist)} authored geometry pieces")
+lib.save_directory(ART,only_if_is_dirty=False,recursive=True)
+levels.load_level("/Game/Maps/MovementLab_Industry")
+log("SETUP COMPLETE — Industry movement lab ready")

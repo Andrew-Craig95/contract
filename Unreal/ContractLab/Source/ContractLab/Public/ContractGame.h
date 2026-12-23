@@ -38,6 +38,12 @@ class CONTRACTLAB_API AContractController : public APlayerController {
     GENERATED_BODY()
 public:
     virtual void BeginPlay() override;
+    virtual void SetupInputComponent() override;
+    float Sensitivity=.18f,Fov=103.f,Volume=1.f,CrosshairSize=8.f,CrosshairGap=5.f;
+    bool bInvertY=false,bDynamicCrosshair=true,bSettingsOpen=false;
+    void ToggleSettings();
+    void AdjustSetting(FName Name);
+    void SaveSettings();
 };
 UCLASS()
 class CONTRACTLAB_API AContractGameMode : public AGameModeBase {

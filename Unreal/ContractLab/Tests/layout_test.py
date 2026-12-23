@@ -1,6 +1,7 @@
 import math,sys,pathlib,collections
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"Tools"))
 from layouts import MAPS
+from layouts_v2 import MAPS_V2
 def blocked(b,x,y,rad=34,z=94):
     if not b["solid"]:return False
     bx,by,bz=b["at"];w,d,h=b["size"]
@@ -15,14 +16,14 @@ def reach(boxes,start):
             if any(blocked(b,nx,ny) for b in boxes):continue
             seen.add((nx,ny));q.append((nx,ny))
     return seen
-for name,m in MAPS.items():
-    boxes,starts,targets=m()
+for name,m in {**MAPS,**MAPS_V2}.items():
+    boxes,starts,targets,*_=m()
     for s in starts:
         x,y,z=s["at"]
         assert not any(blocked(b,x,y) for b in boxes),s
     assert all(min(b["size"])>0 for b in boxes)
     print(name, len(boxes),"boxes",len(starts),"spawn positions")
-    if name=="Skirmish":
+    if name.startswith("Skirmish"):
         for x in [-2850,2850]:
             visited=reach(boxes,(x,0))
             for site in [(0,850),(0,-1800),(0,0)]:

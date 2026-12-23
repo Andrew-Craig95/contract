@@ -9,10 +9,10 @@ $ErrorActionPreference="Stop"
 $Project=Join-Path (Split-Path -Parent $PSScriptRoot) "ContractLab.uproject"
 $Editor=Join-Path $EngineRoot "Engine\Binaries\Win64\UnrealEditor.exe"
 if(!(Test-Path $Editor)){throw "Set -EngineRoot to your UE 5.9 installation"}
-if(!(Test-Path (Join-Path (Split-Path -Parent $PSScriptRoot) "Content\Maps\Skirmish.umap"))){throw "Run SetupLab.ps1 first"}
+if(!(Test-Path (Join-Path (Split-Path -Parent $PSScriptRoot) "Content\Maps\Skirmish_Industry.umap"))){throw "Run SetupLab.ps1 first"}
 switch($Mode){
-    "Host" {$Destination="/Game/Maps/Skirmish?listen"}
+    "Host" {$Destination="/Game/Maps/Skirmish_Industry?listen"}
     "Join" {$Destination="${HostAddress}:${Port}"}
-    default {$Destination="/Game/Maps/MovementLab"}
+    default {$Destination="/Game/Maps/MovementLab_Industry"}
 }
 & $Editor $Project $Destination -game "-port=$Port" -ResX=1600 -ResY=900 -windowed -log
