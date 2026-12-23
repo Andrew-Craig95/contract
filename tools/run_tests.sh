@@ -22,7 +22,6 @@ D="-- --map=District"
 if [ $part = all ] || [ $part = new ]; then
 	run rounds_full --fixed-fps 128 --script tests/test_district_rounds.gd $D --full
 	run rounds --fixed-fps 128 --script tests/test_district_rounds.gd $D
-	run map --fixed-fps 128 --script tests/test_district_map.gd $D
 	run movement_presets --fixed-fps 128 --script tests/test_movement_presets.gd -- --map=Exchange
 	run bots --fixed-fps 128 --script tests/test_district_bots.gd $D
 	run grenades --fixed-fps 128 --script tests/test_district_grenades.gd $D
@@ -30,6 +29,9 @@ if [ $part = all ] || [ $part = new ]; then
 	run match --fixed-fps 128 --script tests/test_district_match.gd $D
 	run sound --script tests/test_sound.gd $D
 	run settings --script tests/test_settings_v24.gd
+	wait       # this one times single frames, so it gets the machine to itself
+	run map --fixed-fps 128 --script tests/test_district_map.gd $D
+	wait
 fi
 if [ $part = all ] || [ $part = old ]; then
 	run old_rounds --fixed-fps 128 --script tests/test_economic_rounds.gd -- --map=Foundry --feel=v22

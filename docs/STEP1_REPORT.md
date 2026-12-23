@@ -73,10 +73,18 @@ The difference is the mean over third-octaves and three slices of time; larger m
 
 **Rendering load**, software renderer, 2560 x 1440, 4x smoothing, High shadows, bounced light off. These are counts, not speed.
 
-@@DRAW@@
+| View | Draw calls | Objects | Triangles |
+| --- | --- | --- | --- |
+| long street | 1562 | 2220 | 979 k |
+| bank blue | 1266 | 1855 | 665 k |
+| lobby blue | 1097 | 1659 | 612 k |
+| enemy gate | 648 | 1186 | 387 k |
+| arcade | 1836 | 2581 | 1034 k |
 
-**Navigation:** baking again when a side door changes took 55 to 101 ms on another thread. On its own it made the longest frame
-1.5 ms longer. The frame that starts a new round took 20 to 50 ms here, mostly nine new bots, as in v23.
+Over 22 views: 648 to 1836 draw calls, all shadow passes included.
+
+**Navigation:** baking again when a side door changes took 48 to 101 ms on another thread. On its own, on a quiet machine,
+it made the longest frame at most 0.5 ms longer; with three other suites running, 10 ms. The frame that starts a new round took 20 to 50 ms here, mostly nine new bots, as in v23.
 
 ## Tests
 
@@ -85,7 +93,7 @@ The difference is the mean over third-octaves and three slices of time; larger m
 | Suite | Result |
 | --- | --- |
 | District rules | 244 of 244 |
-| District map: reach, run times, gates, windows, side doors, symmetry | 224 of 224 |
+| District map: reach, run times, gates, windows, side doors, symmetry | 224 of 224 alone, see below |
 | District match: capture, overtime, waves, fees, shop, switches | 65 of 65 |
 | District bots: take, hold, retake, feet on the ramp | 23 of 23 |
 | District grenades | 74 of 74 |
@@ -97,7 +105,7 @@ The difference is the mean over third-octaves and three slices of time; larger m
 | Network, two processes: peer 10 + 9, utility 5 + 6 | all pass |
 
 - v23's suites were not edited. They run with `--feel=v22` and their map named, because the defaults changed.
-- Failures on the way: with the machine overloaded, the rounds test ran into its wall-clock limit and the bake test into a fixed 8 ms limit. The first now counts game ticks. The second now compares with an ordinary frame, which is a change to my own new test, not to an old one.
+- Failures on the way: with the machine overloaded, the rounds test ran into its wall-clock limit and the bake test into a fixed 8 ms limit. The first now counts game ticks. The second now compares with an ordinary frame, which is a change to my own new test, not to an old one. It still failed once in the last full run (10.1 ms against a limit of 8, 223 of 224), with other suites on the same four cores, and passed twice alone. The runner now runs it by itself.
 - The rounds test starts the clock at 72 s to stay near a minute. `--full` plays a whole round.
 
 ## Differences from the brief
@@ -130,3 +138,5 @@ The difference is the mean over third-octaves and three slices of time; larger m
 - A gun you swap away while down lands where you died.
 - The plots are bare building sites, and the houses that cannot be entered have painted-on shutters.
 - Bot steps up the garage dock are only tested by placing them there; their posts do not use it.
+
+Screenshots are in [docs/screenshots](screenshots).

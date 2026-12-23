@@ -66,7 +66,7 @@ func _plain(name: String, tint: Color, rough := 0.8, metal := 0.0) -> void:
 	a._materials[name] = mat
 
 func _materials() -> void:
-	for m in [["bank_stone", "honed_stone", 0.45, Color(1.0, 0.95, 0.84)], ["bank_floor", "terrazzo", 0.5, Color(0.95, 0.94, 0.9)], ["vault_steel", "satin_steel", 0.6, Color(0.72, 0.8, 0.88)], ["pavement", "cast_concrete", 0.5, Color(0.86, 0.85, 0.82)]]:
+	for m in [["bank_stone", "honed_stone", 0.45, Color(1.0, 0.95, 0.84)], ["bank_floor", "terrazzo", 0.5, Color(0.95, 0.94, 0.9)], ["vault_steel", "satin_steel", 0.6, Color(0.95, 0.84, 0.72)], ["pavement", "cast_concrete", 0.5, Color(0.86, 0.85, 0.82)]]:
 		a._materials[m[0]] = a._material("exchange/" + m[1], m[2])
 		a._materials[m[0]].albedo_color = m[3]
 		a._materials[m[0]].normal_scale = 0.3
