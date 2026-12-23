@@ -150,6 +150,8 @@ func _physics_process(delta: float) -> void:
 	if time < 0.0:
 		return
 	_count_kit()
+	if not player.alive and not is_instance_valid(watching):
+		watch_next()     # whoever you were watching has come back as somebody new
 	player.looting = false
 	player.has_duffle = false
 	_update_returning(delta)

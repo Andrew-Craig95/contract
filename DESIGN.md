@@ -1,4 +1,80 @@
-# Contract — economic warfare
+# Contract — two crews, three plots
+
+Status: **step 1 of the building plan** (branch `buildings-claude`). Offline practice opens on the District, where the
+round is about holding one bank. Online still plays v23's cash rules on Foundry with v22's movement. Part A below is the
+current design; part B is the v15–v23 design, still true for Foundry, Exchange and everything online.
+
+# Part A. The District
+
+**The idea.** Players reset between rounds, the battlefield doesn't. Two crews are paid by backers to build, hold and steal
+buildings, and every death pays the enemy. Step 1 has one finished building, the bank, and two empty plots.
+
+## A1. The round (`district_rules.gd`, `district_match.gd`)
+
+| Rule | Value |
+| --- | --- |
+| Length, match | 150 s, first to 7 |
+| Win | Hold the bank at 0:00. Nobody holds it: draw |
+| Capture | 8 s inside with no enemy inside. More people are no faster. A contest pauses it, leaving drains it at the same speed |
+| Ownership | Carries into the next round. Round 1 of a match starts neutral |
+| Overtime | An enemy of the holder is inside at 0:00. Ends when none is, when the bank changes hands, or after 20 s in the holder's favour |
+| Waves | 10, 25, 40 … 130 s: every 15 s, the last with 20 s left. After it, and in overtime, death is final |
+| Ends early | After the last wave, if the crew that does not hold the bank has nobody left |
+| Dying | You lose your gun (it lies where you fell). You can shop while you wait and for 8 s at base |
+| Kill fee | $100 + 25% of the victim's kit, to the nearest $50. The killer gets half at once. The other half is the crew fund's, which is step 2: it is counted, paid to nobody |
+| No fee | Victim inside their own base |
+| Round pay | Win $2,100, loss $1,100, draw $1,400. No backer support here |
+
+Not in this mode: cash machines, cases, bullion, deposits, carrying, contracts, mercenaries. Gear still weighs what it did.
+
+## A2. The map (`district.gd`, `buildings.gd`)
+
+68 × 92 m, blue's half written once and turned half a turn for red. Three plots with the same 16 × 12 m footprint: the
+middle at the origin, blue's at (-16, 20), red's at (16, -20). Any building should later fit any plot.
+
+- From base with a pistol out: own plot about 5.6 s, bank 9.8 s (9.0 s through your side door), enemy plot 14.8 s.
+- Three gates out of each base. They let everybody out and nobody in: a coloured curtain with bars and a no-entry sign. Bullets pass.
+- Between the plots: an alley with a bend, a cafe, the long street, a garage with a raised dock, an arcade each side of the bank, a back alley, an outer lane.
+- Tall things overlap across every long view. No view from base to base; the longest between streets is just under 60 m and a single smoke closes the long street.
+- Bank: two wide public entrances (east, west), four windows only a crouch jump gets you through, a vault with two offset doors, a lobby round it, and a side door per crew (south blue, north red). A side door is open for the whole round if that crew held the bank when the round began, otherwise a shutter with hazard stripes and a red lamp.
+- The roof edge, signs, lobby light and a tower on the roof take the holder's colour the moment it changes.
+- Everything is one storey and under 4 m, because the net code rejects positions above that.
+- Navigation: one region. When a side door changes, the map is baked again on another thread and swapped in. The gates are one-way links.
+
+## A3. Movement (`movement.gd`)
+
+Three presets, switched with F6 or in the settings, offline only. Online always uses `ONLINE` (v22) for everybody.
+
+| | New | v22 | v14 |
+| --- | --- | --- | --- |
+| Gravity, jump (u/s) | 1200, 310 | 800, 280 | 1200, 310 |
+| Height, time in the air | 0.74 m, 0.52 s | 0.91 m, 0.70 s | 0.74 m, 0.52 s |
+| Ground, air acceleration, air cap | 7, 16, 34 | 7, 12, 30 | 5.5, 40, 30 |
+| Most speed in a chain | 1.75 × run | 1.42 × run | no limit |
+| Speed a jump hands you | none | none | +40 u/s up to 350 |
+| Ledge catch | yes | no | yes |
+| Crouch view, landing dip | 85 ms, 4.5 cm | snaps, none | 85 ms, 7 cm |
+
+New's limit is 1.75 and not the 1.6 first planned: at 1.6 a strafed chain with a rifle out covered 3.1 m a hop, less than v14's 3.4 m.
+
+## A4. Sound (`noise.gd`, `weapon.gd`, `tools/build_gun_audio.py`)
+
+- One shot per gun: crack, body and mechanism cut from the CC0 recordings, with a street tail and a room tail. A roof over the shooter picks the room. F7 switches between New, v22 and v14.
+- With a wall in the way, the navigation path says how far sound goes round it. You hear it from the opening it comes through, from that distance, duller by the length of the detour in four steps. If going round costs more than the wall (a metre through a wall counts as 2.2), you hear it through the wall, dullest of all.
+- Duller the further behind you, and duller below than above.
+- Bots hear through the same function, so exactly as far as you.
+- Later option: the Steam Audio plugin, for reflections and real transmission. Not added.
+
+## A5. HUD (`district_hud.gd`)
+
+Clock, score, one bank icon in the holder's colour with the capture round it, dots for who is inside, a wave timer when you
+are down (a skull when nobody comes back), +$ by the crosshair. Words are behind Tab.
+
+## A6. Steps after this one (not built)
+
+Crew fund and paying for buildings, building on the two empty plots, contracts, small jobs, intel, and any of this online.
+
+# Part B. v15 to v23: cash, contracts and banking
 
 Status: v22 movement/hit-geometry branch / v18 private online playtest rules. See [MOVEMENT_AND_HITBOXES.md](docs/MOVEMENT_AND_HITBOXES.md) for current movement and collision decisions and [ART_DIRECTION.md](docs/ART_DIRECTION.md) for historical v21 art.  This is the design source of truth for the next iteration, not a promise that every proposed rule is already balanced. The v14 baseline remains available through the legacy mode and in the Git history.
 

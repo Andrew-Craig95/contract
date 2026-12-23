@@ -1,19 +1,27 @@
-# CONTRACT — Foundry / operation experiment v23
+# CONTRACT — Buildings, step 1 (v24 experiment)
 
-A 5v5 tactical shooter about **economic warfare**. Fight for contested assets, protect your carriers, deny enemy banking and decide how much of your future buying power to risk now.
+A 5v5 tactical shooter in Godot 4.8. Two crews fight over one bank: hold it when the clock runs out. Dying costs you your
+gun and your time, and pays whoever killed you. The bank stays with whoever took it, into the next round.
 
-This experimental Godot 4.8 branch builds on **movement-hitbox-v22**. v23 tries an original enclosed industrial map, guaranteed round payouts, different cash source types, rotating optional contracts, and utility fixes. The previous core design and maps remain available for comparison. See [v23 experiment and playtest questions](docs/OPERATION_V23.md). See [movement and hit geometry](docs/MOVEMENT_AND_HITBOXES.md) and [historical v21 art direction](docs/ART_DIRECTION.md). No paid assets.
+**This branch:** offline practice opens on the new **District**. Foundry, Exchange, Lanes and Houses are still there (Esc, GAME, Map).
+**Online is unchanged:** v23's cash rules on Foundry, with v22's movement for everybody.
+
+- What was built, measured and left open: [step 1 report](docs/STEP1_REPORT.md)
+- Rules and numbers: [DESIGN.md](DESIGN.md)
+- Keys new here: **F6** movement feel (New, v22, v14), **F7** sound set (New, v22, v14). Offline only
+
+The sections on private matches and the round briefing below describe v23, which is what online plays.
 
 ## Quick start (Windows)
 
 Everyone needs the same branch and Godot 4.8.
 
 ```powershell
-git clone -b operation-v23 https://github.com/Andrew-Craig95/contract.git contract-v23
-cd contract-v23
+git clone -b buildings-claude https://github.com/Andrew-Craig95/contract.git contract-buildings
+cd contract-buildings
 ```
 
-Open Godot's Project Manager, import `contract-v23/project.godot`, allow the assets to import, and press **F5**. Read the opening briefing and choose **Practice Offline**, **Host Game**, or **Join Host**. F12 returns to the briefing. Headphones recommended.
+Open Godot's Project Manager, import `contract-buildings/project.godot`, allow the assets to import, and press **F5**. Read the opening briefing and choose **Practice Offline**, **Host Game**, or **Join Host**. F12 returns to the briefing. Headphones recommended.
 
 ### Private matches with friends
 
@@ -32,9 +40,9 @@ godot --path . -- --map=Exchange
 godot --path . -- --legacy
 ```
 
-The last launch is v14's legacy mode. Lanes and Houses remain offline comparisons. Foundry is mandatory online. A headless host is useful for protocol testing but still occupies the tenth player slot; standalone dedicated hosting is not implemented.
+The last launch is v14's legacy mode. Lanes and Houses remain offline comparisons. Foundry is mandatory online; the District is offline only for now. A headless host is useful for protocol testing but still occupies the tenth player slot; standalone dedicated hosting is not implemented.
 
-## Round briefing
+## Round briefing (v23 rules: online, Foundry, Exchange)
 
 - **Plan:** $800 starting purse. Select an optional hidden team bonus (F1–F3) and buy kit during the 15-second preparation. Human crew votes determine the contract in online matches; every crew receives the same choices.
 - **Secure:** $3,000 opening cash across three regions: three quick cases and two slower terminals on Foundry; at 40 seconds two $1,500 bullion caches activate. Hold E to collect in chunks, then carry to the marked deposit court. Gold is twice as heavy per dollar. More equipment means less carrying capacity.
@@ -58,7 +66,7 @@ The last launch is v14's legacy mode. Lanes and Houses remain offline comparison
 
 There is no sprint or stamina bar. Tactical movement and legitimate intelligence matter. No drill, jammer, abilities or player-funded real-money gambling.
 
-## Playtest agenda
+## Playtest agenda (v23)
 
 For v23, compare with v22 on identical sensitivity and video settings: readability of each district, enemy silhouettes at range, footstep/gunfire directional clarity, muzzle visibility, frame rate and control feel. Art previews are historical v21 geometry renders, not in-game screenshots. Try consecutive forward jumps, then release W and use timed A/D + mouse turns; use V to inspect speed.
 
@@ -66,19 +74,22 @@ Play two short warm-up rounds to learn banking, then play a full match. Try one 
 
 ## Regression tests
 
-After asset import:
+After asset import, on Linux or in Git Bash:
 
 ```bash
-godot --headless --path . --script tests/test_economic_rules.gd
-godot --headless --path . --script tests/test_economic_integration.gd -- --map=Exchange
-godot --headless --path . --script tests/test_exchange.gd -- --map=Exchange
-godot --headless --path . --script tests/test_visual_art.gd -- --map=Exchange
-godot --headless --path . --script tests/test_hit_geometry.gd -- --map=Exchange
-godot --headless --path . --fixed-fps 128 --script tests/test_movement.gd
-godot --headless --path . --script tests/test_briefing.gd -- --briefing-test
-godot --headless --path . --script tests/test_operation.gd
-godot --headless --path . --fixed-fps 128 --script tests/test_economic_rounds.gd
-godot --headless --path . --quit-after 250 -- --legacy
+tools/run_tests.sh          # everything, about four suites at a time
+tools/run_tests.sh new      # the District, the movement presets, sound, settings
+tools/run_tests.sh old      # v22 and v23's own suites, on their maps, with --feel=v22
+tools/run_tests.sh net      # two real processes over ENet
+python tools/build_gun_audio.py --check   # measures the gun sounds
+```
+
+It uses an empty settings folder, so your own settings are neither read nor changed. Any suite also runs alone; its first
+lines say how, for example:
+
+```bash
+godot --headless --path . --fixed-fps 128 --script tests/test_district_map.gd -- --map=District
+godot --headless --path . --fixed-fps 128 --script tests/test_movement.gd -- --map=Exchange --feel=v22
 ```
 
 Two separate terminals (start host first) exercise the actual ENet transport in a controlled test:
@@ -92,7 +103,7 @@ godot --headless --path . --script tests/test_network_peer.gd -- --join=127.0.0.
 
 - Network transport is an initial private-playtest implementation, with host-authoritative purchases, cash, damage and match state, but client-predicted movement, no lag compensation/anti-cheat, no reconnect identity/persistence, no game relay or matchmaking. The server's snapshots contain hidden-world data for rendering; not secure against modified clients. Online shop uses a standard pistol, armour, rifles/SMG/LMG/sniper and utility (Deagle and helmet upgrades are offline-only for now). Projectile visuals, reloads, pings and animation parity are not production-ready. Movement now has a speed envelope and capsule sweep on the host, but still lacks server-replayed inputs and lag compensation; exact local geometry does not eliminate latency/animation timing differences across peers.
 - Exchange retains v18 obstacle placement, route structure and objective positions. Solid cover collision now derives from rendered triangles (including bevels, cladding, signs, canopy and terminal parts), rather than the old boxes. Paint and inaccessible skyline are non-solid; map navigation remains tested. The existing CC0 character rig is reused with new modular tactical equipment, first-person material detail, directional remote movement and smoother reload finger poses. The underlying low-poly body and gun meshes are not replaced. Gunshots retain v18 remasters; objective confirmation tones are original. Actual frame rate, final graphic quality and sound mix must be reviewed on players' PCs.
-- v23 uses a separate project settings directory. On first launch it attempts to read your v22, v21 or v18 sensitivity, FOV, audio and other settings without changing the old files; verify settings before comparing movement. All players must use the same branch.
+- This branch has its own settings folder. On first launch it reads your v23, v22, v21 or v18 sensitivity, FOV, audio and other settings without changing the old files; verify settings before comparing movement. All players must use the same branch.
 - Automated checks cannot establish feel or human competitive balance. No external 10-person playtest has been performed here.
 
 See [DESIGN.md](DESIGN.md), [CREDITS.md](CREDITS.md) and historical [v15 design](docs/V15_DESIGN.md).

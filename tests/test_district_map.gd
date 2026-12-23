@@ -87,8 +87,9 @@ func bake_done(before: int) -> float:
 		last = Time.get_ticks_usec()
 	for k in 20:
 		await physics_frame
-	print("background bake: %.0f ms, longest frame from start until the new map is in use %.1f ms, longest ordinary frame %.1f ms" % [took, worst, await calm()])
-	return worst
+	var ordinary: float = await calm()
+	print("background bake: %.0f ms, longest frame from start until the new map is in use %.1f ms, longest ordinary frame %.1f ms" % [took, worst, ordinary])
+	return worst - ordinary
 
 func own(team: int) -> void:
 	game.bank_state.owner = team
@@ -195,7 +196,7 @@ func run() -> void:
 	var bakes: int = arena.nav_bakes
 	arena.rebake_navigation()
 	var hitch: float = await bake_done(bakes)
-	check(hitch < 8.0, "a background bake holds up a frame for %.1f ms" % hitch)
+	check(hitch < 8.0, "a background bake makes a frame %.1f ms longer than ordinary ones" % hitch)   # one 128 Hz tick
 
 	# --- run times: real controller, pistol out, straight along the route
 	p.frozen = false

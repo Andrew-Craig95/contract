@@ -1,6 +1,6 @@
 extends SceneTree
 ## Renders the district in the real game, HUD included. Needs a display and Vulkan (software will do):
-##   xvfb-run -s "-screen 0 2560x1440x24" godot --path . --resolution 2560x1440 -s tools/screenshots.gd -- --map=District --out=/tmp/shots [--only=name,name] [--fast]
+##   xvfb-run -s "-screen 0 2560x1440x24" godot --path . --resolution 2560x1440 -s tools/screenshots.gd -- --map=District --no-warmup --out=/tmp/shots [--only=name,name] [--fast] [--bounce]
 ## Prints draw calls and object counts per view.
 const VIEWS := {   # position, look at, [owner, hud]
 	"01_base_exit": [Vector3(-0.5, 0, 40.5), Vector3(-3.0, 1.2, 30), -1],
@@ -30,17 +30,36 @@ var game: Node
 var out := "/tmp/shots"
 var only: PackedStringArray = []
 var fast := false
-var settle := 24        # frames before the first picture, so the bounced light has arrived
+var verbose := false
+var bounce := false    # takes minutes a frame without a graphics card
+var shadow_size := 0
+var settle := 3         # frames before a picture, 24 with --bounce so that the light arrives
+
+## Software rendering: everything but the picture itself goes at a sixteenth of the pixels, with small shadows.
+## The picture has the game's own defaults: full resolution, 4x edge smoothing, High shadows
+func cheap(on: bool) -> void:
+	root.scaling_3d_scale = 0.25 if on else 1.0
+	root.msaa_3d = Viewport.MSAA_DISABLED if on or fast else Viewport.MSAA_4X
+	var wanted_size := 1024 if on or fast else 8192
+	if wanted_size != shadow_size:
+		shadow_size = wanted_size
+		RenderingServer.directional_shadow_atlas_set_size(wanted_size, true)
 
 func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out = arg.trim_prefix("--out=")
+		elif arg == "--bounce":
+			bounce = true
+		elif arg == "--verbose":
+			verbose = true
 		elif arg == "--fast":
 			fast = true
 		elif arg.begins_with("--only="):
 			only = arg.trim_prefix("--only=").split(",")
 	DirAccess.make_dir_recursive_absolute(out)
+	if bounce:
+		settle = 24
 	call_deferred("run")
 
 func wanted(name: String) -> bool:
@@ -52,10 +71,18 @@ func wanted(name: String) -> bool:
 	return false
 
 func snap(name: String, frames := 5) -> void:
+	var clock := Time.get_ticks_msec()
+	cheap(true)
 	for i in mini(frames, 3) if fast else frames:
 		await process_frame
+		if verbose:
+			print("   frame %d, a frame every %.1f s" % [i, (Time.get_ticks_msec() - clock) / 1000.0 / (i + 1)])
+	cheap(false)
+	await process_frame
+	await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_jpg("%s/%s.jpg" % [out, name], 0.9)
+	print("(%.1f s a frame)" % ((Time.get_ticks_msec() - clock) / 1000.0 / maxi(1, mini(frames, 3) if fast else frames)))
 	print("%s: %d draw calls, %d objects, %d primitives, %d nodes" % [name, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
 		Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
@@ -77,6 +104,7 @@ func run() -> void:
 	change_scene_to_file("res://main.tscn")
 	await process_frame
 	await process_frame
+	cheap(true)
 	for child in current_scene.get_children():
 		if child.has_method("is_economic"):
 			game = child
@@ -85,12 +113,15 @@ func run() -> void:
 	for b in game.bots:
 		b.set_physics_process(false)
 		b._anim.advance(0.1)
+	if not bounce:     # the settings' own "Bounced light: Off"
+		game.player._settings.put("bounce", "Off")
 	if fast:     # layout check only: no bounced light, small shadows
 		game.arena.environment.sdfgi_enabled = false
 		game.arena.environment.ssao_enabled = false
 		game.arena.environment.ambient_light_energy = 0.9
 		RenderingServer.directional_shadow_atlas_set_size(1024, true)
 		root.msaa_3d = Viewport.MSAA_DISABLED
+	print("loaded after %.0f s" % (Time.get_ticks_msec() / 1000.0))
 	for i in 6:      # past the warm-up cover, and long enough for the bounced light to settle
 		await create_timer(0.35).timeout
 	game.time = 47.0
@@ -113,7 +144,7 @@ func run() -> void:
 		enemy.rotation.y = atan2(-way.x, -way.z)
 		enemy.reset_physics_interpolation()
 		await snap(name, 2 if fast else settle)
-		settle = 6
+		settle = 6 if bounce else 3
 	if wanted("hud"):
 		await hud()
 	quit()

@@ -278,7 +278,7 @@ func _ready() -> void:
 			_marker(home(0 if s > 0 else 1) + Vector3(3.5 * k, 0, 0), paint, Vector3(0.14, 0.022, 5))
 	_build_cams()
 	player.died.connect(func(by): actor_died(player, by))
-	if DisplayServer.get_name() != "headless" and not network:
+	if DisplayServer.get_name() != "headless" and not network and not "--no-warmup" in OS.get_cmdline_user_args():
 		_warm_up()
 	_new_round()
 

@@ -1,7 +1,7 @@
 extends SceneTree
 ## Lets the mode run by itself with a passive player, to catch script errors, stuck bots and rounds that never end.
 ## Not a balance test: it says nothing about how the mode plays.
-## The clock starts 70 s in, so that two rounds with their last waves and endings fit in about a minute; --full plays one whole.
+## The clock starts 72 s in, so that two rounds with their last waves and endings fit in about a minute; --full plays one whole.
 ## godot --headless --path . --fixed-fps 128 --script tests/test_district_rounds.gd -- --map=District [--full]
 var game: Node
 var last := -1
@@ -14,13 +14,11 @@ var stuck := {}
 var highest := 0.0
 var in_base := 0
 var thrown := {}
-var began := 0
 var frames := 0
 var full := "--full" in OS.get_cmdline_user_args()
 
 func _initialize() -> void:
 	change_scene_to_file("res://main.tscn")
-	began = Time.get_ticks_msec()
 
 func _process(_delta: float) -> bool:
 	if done:
@@ -35,8 +33,8 @@ func _process(_delta: float) -> bool:
 	if game.time < -0.5:
 		game.time = -0.5
 	if not full and game.time > 0.1 and game.time < 60.0:
-		game.time = 70.0
-		game.ready_in = [84.0, 84.0]
+		game.time = 72.0
+		game.ready_in = [86.0, 86.0]
 	if game.owner_team() != was:
 		was = game.owner_team()
 		captures += int(was >= 0)
@@ -68,7 +66,7 @@ func _process(_delta: float) -> bool:
 		last = game.rounds
 		rounds += 1
 		print("round %d ended after %.0f s: %s" % [game.rounds, game.time, game.summary])
-	if rounds >= (1 if full else 2) or Time.get_ticks_msec() - began > 85000:
+	if rounds >= (1 if full else 2) or frames > 30000:     # ticks, not seconds: a busy machine is no failure
 		done = true
 		call_deferred("finish")
 	return false
