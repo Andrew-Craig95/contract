@@ -1,38 +1,42 @@
 extends Node3D
-## Animated operator with per-zone hitboxes that follow the skeleton. Faces +Z.
+## Animated operator. Bullets test against its exact shape, see shape.gd. Faces +Z.
 
 const MODEL := preload("res://assets/models/swat.glb")
 const MULT := {"head": 4.0, "neck": 3.0, "chest": 1.0, "stomach": 1.25, "arm": 0.75, "leg": 0.75}
-# zone, from bone, to bone, width, depth, extra length
-const HITBOXES := [
-	["leg", "UpperLeg.L", "LowerLeg.L", 0.17, 0.19, 0.04], ["leg", "LowerLeg.L", "Foot.L", 0.14, 0.16, 0.04],
-	["leg", "UpperLeg.R", "LowerLeg.R", 0.17, 0.19, 0.04], ["leg", "LowerLeg.R", "Foot.R", 0.14, 0.16, 0.04],
-	["arm", "UpperArm.L", "LowerArm.L", 0.12, 0.13, 0.04], ["arm", "LowerArm.L", "Middle1.L", 0.1, 0.1, 0.1],
-	["arm", "UpperArm.R", "LowerArm.R", 0.12, 0.13, 0.04], ["arm", "LowerArm.R", "Middle1.R", 0.1, 0.1, 0.1],
-	["stomach", "Hips", "Torso", 0.34, 0.24, 0.02],
-	["chest", "Torso", "Neck", 0.4, 0.28, 0.0],
-	["neck", "Neck", "Head", 0.12, 0.13, 0.02],
-	["head", "Head", "", 0.23, 0.26, 0.0],
-]
-const HEAD_LENGTH := 0.28
+const Shape := preload("res://shape.gd")
+const SIZE := 0.82            # 0.765 matches the player exactly; a little bigger is easier to see and hit
+const LIFT := [0.12, 0.45]    # own light per team, so enemies never sink into the shade
+# A thin red edge on enemies: the true body in solid red, with the painted body drawn slightly smaller inside it.
+# So the edge is part of the target, never an extra outline. Depth tested: walls and smoke still hide it completely
+const EDGE_CODE := "shader_type spatial;
+render_mode unshaded, cull_front, shadows_disabled;
+void fragment() { ALBEDO = vec3(1.0, 0.09, 0.06); }"
+const EDGE_PIXELS := 1.6
+const EDGE_MOST := 0.013      # metres
+static var _edge: ShaderMaterial
 const TEAM_COLOURS := [Color(0.12, 0.3, 0.65), Color(0.65, 0.1, 0.08)]
 
 var armoured := false
 var team := 1
 var health := 100
-var _parts: Array[StaticBody3D] = []
+var _model: Node3D
+var _drawn: Transform3D        # where the last frame showed the skeleton
+var _skins: Array[StandardMaterial3D] = []
 var _label: Label3D
 var _anim: AnimationPlayer
 var _skel: Skeleton3D
 var _playing := ""
 var _bones := {}
 var _to_local: Transform3D  # skeleton space to this node's space
+var _flinch := 0.0          # rocks the body back when hit
+var _snap_head := 0.0
 
 func _ready() -> void:
 	add_to_group("targets")
-	scale = Vector3.ONE * 0.765  # match the 72-unit (1.37 m) player
+	scale = Vector3.ONE * SIZE
 	var model := MODEL.instantiate()
 	add_child(model)
+	_model = model
 	_skel = model.find_children("*", "Skeleton3D", true, false)[0]
 	_anim = model.find_children("*", "AnimationPlayer", true, false)[0]
 	_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
@@ -43,18 +47,31 @@ func _ready() -> void:
 		for i in m.mesh.get_surface_count():
 			var mat := m.mesh.surface_get_material(i).duplicate() as StandardMaterial3D
 			mat.albedo_color = mat.albedo_color.lerp(TEAM_COLOURS[team], strength)
+			mat.emission_enabled = true
+			mat.emission = mat.albedo_color
+			mat.emission_texture = mat.albedo_texture
+			mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY if mat.albedo_texture else BaseMaterial3D.EMISSION_OP_ADD
+			mat.emission_energy_multiplier = LIFT[team]
+			if team == 1:
+				mat.next_pass = _outline()
+				mat.grow = true
+				_skins.append(mat)
 			m.set_surface_override_material(i, mat)
 	_to_local = global_transform.affine_inverse() * _skel.global_transform
-	for h in HITBOXES:
-		var a := _bone(h[1]).origin
-		var length: float = HEAD_LENGTH if h[2] == "" else a.distance_to(_bone(h[2]).origin)
-		_part(h[0], Vector3(h[3], length + h[5], h[4]))
+	_drawn = _skel.global_transform
+	Shape.prepare(model, _skel)
 	_label = Label3D.new()
 	_label.position.y = 2.05
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(_label)
 	_play("Idle_Gun", true)
-	_update_hitboxes()
+
+static func _outline() -> ShaderMaterial:
+	if _edge == null:
+		_edge = ShaderMaterial.new()
+		_edge.shader = Shader.new()
+		_edge.shader.code = EDGE_CODE
+	return _edge
 
 ## Bone transform in this node's space
 func _bone(bone: String) -> Transform3D:
@@ -78,32 +95,35 @@ func _reach(side: String, target: Vector3, pole: Vector3) -> void:
 	var along := (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
 	var elbow := a.origin + dir * along + bend * sqrt(maxf(l1 * l1 - along * along, 0.0))
 	var turn := Quaternion((b.origin - a.origin).normalized(), (elbow - a.origin).normalized())
-	_skel.set_bone_global_pose(up, Transform3D(Basis(turn) * a.basis, a.origin))
+	_aim_bone(up, Basis(turn) * a.basis)
 	var fore := Basis(turn) * b.basis
 	var hand := Basis(turn) * (c.origin - b.origin)
 	var turn2 := Quaternion(hand.normalized(), (a.origin + dir * d - elbow).normalized())
-	_skel.set_bone_global_pose(low, Transform3D(Basis(turn2) * fore, elbow))
+	_aim_bone(low, Basis(turn2) * fore)
 
-func _part(zone: String, size: Vector3) -> void:
-	var body := StaticBody3D.new()
-	body.collision_layer = 2  # bullets hit these, movement ignores them
-	body.set_meta("zone", zone)
-	var col := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = size
-	col.shape = shape
-	body.add_child(col)
-	add_child(body)
-	_parts.append(body)
+## Turns a bone to a skeleton-space direction. Only ever writes the angle: writing the whole pose back each
+## tick lets tiny size errors compound until limbs stretch across the map.
+func _aim_bone(bone: int, facing: Basis) -> void:
+	var parent := _skel.get_bone_global_pose(_skel.get_bone_parent(bone)).basis
+	_skel.set_bone_pose_rotation(bone, (parent.inverse() * facing).get_rotation_quaternion())
 
-func _update_hitboxes() -> void:
-	for i in HITBOXES.size():
-		var h: Array = HITBOXES[i]
-		var from := _bone(h[1])
-		var to: Vector3 = from.origin + from.basis.y.normalized() * HEAD_LENGTH if h[2] == "" else _bone(h[2]).origin
-		var y := (to - from.origin).normalized()
-		var x := y.cross(Vector3.BACK if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
-		_parts[i].transform = Transform3D(Basis(x, y, x.cross(y)), (from.origin + to) / 2.0)
+## Where a bullet from -> to touches the body, or {}. as_seen: test against the last frame drawn, not this tick
+func struck(from: Vector3, to: Vector3, as_seen := false) -> Dictionary:
+	if health <= 0:
+		return {}
+	var middle := position + Vector3.UP * 0.7
+	if Geometry3D.get_closest_point_to_segment(middle, from, to).distance_to(middle) > 1.3:
+		return {}
+	return Shape.struck(_model, _skel, _drawn if as_seen else _skel.global_transform, from, to)
+
+func _process(_delta: float) -> void:
+	_drawn = get_global_transform_interpolated() * _to_local
+	if not _skins.is_empty() and health > 0:  # keep the edge the same width on screen at any range
+		var cam := get_viewport().get_camera_3d()
+		if cam:
+			var pixel := cam.global_position.distance_to(global_position) * 2.0 * tan(deg_to_rad(cam.fov) / 2.0) / 900.0
+			for skin in _skins:
+				skin.grow_amount = -minf(EDGE_PIXELS * pixel, EDGE_MOST) / _drawn.basis.x.length()
 
 func _play(anim: String, loop := false, restart := false, speed := 1.0) -> void:
 	_anim.speed_scale = speed
@@ -126,21 +146,35 @@ func hit(base: float, zone: String, pen: float, by: Node3D = null) -> void:
 func damage(amount: int, zone: String, _by: Node3D = null) -> void:
 	if health <= 0:
 		return
+	_flinch = 1.0
+	if zone in ["head", "neck"]:
+		_snap_head = 1.0
 	health -= amount
 	if health <= 0:
 		_die()
 
 func _die() -> void:
 	_label.text = ""
-	_play("Death")
-	for p in _parts:
-		p.collision_layer = 0
+	for skin in _skins:  # bodies lose the edge, so it always means a live enemy
+		skin.next_pass = null
+		skin.grow_amount = 0.0
+		skin.emission_energy_multiplier = LIFT[0]
+	_play("Death", false, false, 1.35)
+
+## Bends a bone on top of the animation, which resets it every tick
+func _bend(bone: String, angle: float) -> void:
+	var i: int = _bones[bone]
+	_skel.set_bone_pose_rotation(i, _skel.get_bone_pose_rotation(i) * Quaternion(Vector3.RIGHT, angle))
 
 func _physics_process(delta: float) -> void:
 	_anim.advance(delta)
+	_flinch *= exp(-9.0 * delta)
+	_snap_head *= exp(-9.0 * delta)
 	if health > 0:
+		if _flinch > 0.02:
+			_bend("Torso", -0.38 * _flinch)
+			_bend("Head", -0.7 * _snap_head)
 		_pose_arms()
-		_update_hitboxes()
-
+	
 func _pose_arms() -> void:
 	pass

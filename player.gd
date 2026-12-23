@@ -56,14 +56,19 @@ signal died(by: Node3D)
 const team := 0
 var game: Node
 var alive := true
+var looting := false
+var immortal := false    # practice mode, F10
 var hurt_from := Vector3.ZERO
 var hurt_time := 0.0
+var _slowed := 0.0       # share of speed lost to being hit
 
 var _walked := 0.0
 var _airborne := false
 var _weapon: Node
 var _ui: Control
 var _punch := Vector2.ZERO  # view kick in radians (yaw, pitch)
+var _roll := 0.0
+const HURT := preload("res://assets/sounds/hit_body.wav")
 
 func _ready() -> void:
 	_shape = CapsuleShape3D.new()
@@ -83,7 +88,8 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	_hud = Label.new()
-	_hud.position = Vector2(24, 372)
+	_hud.visible = false
+	_hud.position = Vector2(24, 300)
 	_hud.add_theme_font_size_override("font_size", 15)
 	_hud.modulate.a = 0.7
 	layer.add_child(_hud)
@@ -114,6 +120,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		match event.physical_keycode:
 			KEY_ESCAPE: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			KEY_H: auto_hop = not auto_hop
+			KEY_F3: _hud.visible = not _hud.visible   # speed and frame rate
 
 func _physics_process(delta: float) -> void:
 	if frozen or not alive:
@@ -129,8 +136,12 @@ func _physics_process(delta: float) -> void:
 	var x := float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
 	var z := float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))
 	var wish_dir := Vector3(x, 0, z).normalized().rotated(Vector3.UP, _yaw)
+	if looting:
+		wish_dir = Vector3.ZERO
+		_jump_timer = 0.0
 
-	var mult := bag_speed_mult if _has_bag else 1.0
+	_slowed = maxf(_slowed - _weapon.SHAKE_OFF * delta, 0.0)
+	var mult := (bag_speed_mult if _has_bag else 1.0) * (1.0 - _slowed)
 	var speed := run_speed
 	if _crouched:
 		speed = crouch_speed
@@ -145,7 +156,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		# Jumping on the landing tick skips friction, which preserves bhop speed
 		if jumping:
-			velocity.y = jump_velocity * U * (bag_jump_mult if _has_bag else 1.0)
+			velocity.y = jump_velocity * U * (bag_jump_mult if _has_bag else 1.0) * (1.0 - 0.7 * _slowed)
 			_jump_timer = 0.0
 			noise("jump", STEPS.pick_random(), 2.0, 1.35)
 		var capped := minf(wish_speed, air_wish_cap * U * mult)
@@ -153,12 +164,18 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= gravity * U * delta
 
 	_jump_timer = maxf(_jump_timer - delta, 0.0)
+	if _slowed > 0.0:
+		_hold_back()
 	move_and_slide()
 	_weapon.tick(delta, wish_dir)
 	_footsteps(delta)
 
 	if global_position.y < -10.0:
-		spawn_at(Vector3(0, 0, 36), 0.0)
+		spawn_at(Vector3(0, 0, 41), 0.0)
+
+## Holding E to take cash: you stand still and cannot shoot
+func using() -> bool:
+	return alive and not frozen and Input.is_physical_key_pressed(KEY_E) and is_on_floor()
 
 func _weapon_menu_open() -> bool:
 	return _ui._menu.visible
@@ -233,6 +250,10 @@ func damage(amount: int, _zone: String, by: Node3D = null) -> void:
 	if not alive:
 		return
 	health -= amount
+	if immortal:
+		health = maxi(health, 1)
+	if by:
+		game.noise._own(HURT, 2.0, 0.8)
 	armor = maxi(armor - amount / 3, 0)
 	hurt_time = 1.0
 	if by:
@@ -246,8 +267,19 @@ func damage(amount: int, _zone: String, by: Node3D = null) -> void:
 		_weapon.put_away()
 		died.emit(by)
 
+## Being shot takes your legs away, in the air too, so nobody hops out of a fight they are losing
+func slow(share: float) -> void:
+	_slowed = maxf(_slowed, share)
+	_hold_back()
+
+func _hold_back() -> void:
+	var flat := Vector2(velocity.x, velocity.z).limit_length(run_speed * U * (1.0 - _slowed))
+	velocity.x = flat.x
+	velocity.z = flat.y
+
 func revive() -> void:
 	alive = true
+	_slowed = 0.0
 	health = 100
 	collision_layer = 1
 	hurt_time = 0.0
@@ -266,9 +298,9 @@ func _set_height(h: float) -> void:
 
 ## Chase camera on the teammate you are watching
 func _spectate(delta: float) -> void:
-	var mate: Node3D = game.watching if game else null
-	if not is_instance_valid(mate):
+	if game == null or not is_instance_valid(game.watching):
 		return
+	var mate: Node3D = game.watching
 	var focus := mate.get_global_transform_interpolated().origin + Vector3.UP * 1.35
 	var back := Vector3(-sin(mate.rotation.y), 0.25, -cos(mate.rotation.y)) * 2.6
 	var q := PhysicsRayQueryParameters3D.create(focus, focus + back, 1, [get_rid()])
@@ -280,6 +312,8 @@ func _spectate(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	hurt_time = maxf(hurt_time - delta, 0.0)
+	if immortal and alive and hurt_time <= 0.0:
+		health = 100
 	if not alive:
 		_hud.text = ""
 		_spectate(delta)
@@ -287,7 +321,7 @@ func _process(delta: float) -> void:
 	var target := CROUCH_EYE if _crouched else STAND_EYE
 	_eye = move_toward(_eye, target, 4.0 * delta)
 	_camera.global_position = get_global_transform_interpolated().origin + Vector3.UP * _eye
-	_camera.rotation = Vector3(_pitch + _punch.y, _yaw + _punch.x, 0)
+	_camera.rotation = Vector3(_pitch + _punch.y, _yaw + _punch.x, _roll)
 
 	var ups := Vector2(velocity.x, velocity.z).length() / U
 	_peak = maxf(_peak, ups)

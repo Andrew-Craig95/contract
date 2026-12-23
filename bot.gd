@@ -1,16 +1,13 @@
 extends "res://dummy.gd"
 ## Teammate or enemy. The match hands out jobs (jobs[team]); this walks, fights and carries.
 
+const Bullet := preload("res://bullet.gd")
 const RUN := 4.1
 const BAG_RUN := 3.4
 const GOLD_RUN := 2.7
-const STRAFE := 1.6
+const STRAFE := 3.0      # between bursts; they stop to shoot
 const SNEAK := 2.0       # silent
 const STEP := 1.7        # metres between footsteps
-const REACT := 0.55      # seconds of seeing someone before shooting
-const SKILL := 0.65       # scales everyone's hit chance
-const VS_PLAYER := 0.7   # and how much of that applies against you
-const FIRE_GAP := {"Pistol": 0.45, "SMG": 0.28, "AK": 0.36, "M4": 0.34}
 const FORE := {"Pistol": 0.05, "SMG": 0.2, "AK": 0.33, "M4": 0.3}  # support hand, metres ahead of the grip
 
 var game: Node
@@ -23,6 +20,11 @@ var _path := PackedVector3Array()
 var _repath := 0.0
 var _seen := 0.0
 var _shot := 0.0
+var _react := 0.5
+var _aim_at := Vector3.ZERO  # where the gun really points, always chasing the target
+var _burst := 0          # bullets left in this burst
+var _fired := 0          # bullets since the burst began
+var _ammo := 20
 var _scan := 0.0
 var _walked := 0.0
 var _slide := 1.0
@@ -31,6 +33,9 @@ var _pitch := 0.0
 var _heard := Vector3.ZERO
 var _heard_time := 0.0   # seconds left of caring about the last noise
 var _gun: Node3D
+var _slowed := 0.0       # share of speed lost to being hit
+var grabbing := false    # working on the cash at its feet
+const Grenade := preload("res://grenade.gd")
 
 func _ready() -> void:
 	super()
@@ -41,6 +46,7 @@ func _ready() -> void:
 
 func equip() -> void:
 	armoured = record.armour
+	_ammo = game.player._weapon.GUNS[record.gun].mag
 	if not is_inside_tree():
 		return
 	if _gun:
@@ -49,18 +55,65 @@ func equip() -> void:
 	add_child(_gun)
 
 ## An enemy made a noise in range. Turn towards it, and check it out if there is nothing better to do.
-func hear(at: Vector3, distance: float) -> void:
+func hear(at: Vector3, distance: float, kind := "") -> void:
+	if kind == "loot" and distance < 18.0 and _target == null and randf() < 0.3:  # drive them off it
+		if not toss("Fire", at):
+			toss("HE", at)
 	if _target == null and (_heard_time <= 0.0 or distance < global_position.distance_to(_heard)):
 		_heard = at + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * distance * 0.1  # not pixel perfect
 		_heard_time = 3.0
 
+## Lobs a grenade to land on a spot. False if there is no clean arc from here.
+func toss(kind: String, at: Vector3) -> bool:
+	if not kind in record.nades or health <= 0:
+		return false
+	var from := position + Vector3.UP * 1.4
+	for t: float in [0.7, 0.9, 1.1, 1.5, 2.0, 2.5]:
+		var v := (at - from) / t + Vector3.UP * 6.0 * t
+		if v.length() > 20.0:
+			continue
+		var clear := true
+		var last := from
+		for i in range(1, 12):
+			var s := t * i / 12.0
+			var p := from + v * s + Vector3.DOWN * 6.0 * s * s
+			if _blocked(last, p):
+				clear = false
+				break
+			last = p
+		if clear:
+			var g := Grenade.new()
+			g.kind = kind
+			g.thrower = self
+			g.game = game
+			g.velocity = v
+			g.position = from
+			g._fuse = t + 0.15
+			get_tree().current_scene.add_child(g)
+			record.nades.erase(kind)
+			return true
+	return false
+
+## Burning ground laid by the other team at this point, or null
+func _fire_at(point: Vector3) -> Node3D:
+	for f in get_tree().get_nodes_in_group("fire"):
+		if is_instance_valid(f.thrower) and f.thrower.team != team and f.position.distance_to(point) < Grenade.FIRE_RADIUS + 0.4:
+			return f
+	return null
+
 func chest() -> Vector3:
 	return global_position + Vector3.UP * 0.95
+
+## Being shot takes your legs away. The hardest hit counts, small ones never add up past it
+func slow(share: float) -> void:
+	_slowed = maxf(_slowed, share)
 
 func damage(amount: int, zone: String, by: Node3D = null) -> void:
 	if health <= 0:
 		return
 	_alert = 2.0
+	if _target:  # being hit throws their aim off, so landing the first shot pays
+		_aim_at += Vector3(randf_range(-1, 1), randf_range(0, 0.8), randf_range(-1, 1)) * position.distance_to(_aim_at) * 0.04
 	super(amount, zone, by)
 	if health <= 0:
 		_gun.visible = false
@@ -74,7 +127,7 @@ func _can_see(eye: Vector3, target: Vector3) -> bool:
 	if blind > 0.0 or _blocked(eye, target):
 		return false
 	for s in get_tree().get_nodes_in_group("smoke"):
-		if Geometry3D.segment_intersects_sphere(eye, target, s.position, 2.8).size() > 0:
+		if Geometry3D.segment_intersects_sphere(eye, target, s.position, Grenade.SMOKE_RADIUS).size() > 0:
 			return false
 	return true
 
@@ -102,6 +155,8 @@ func _physics_process(delta: float) -> void:
 	if game.time < 0.0 or game.over > 0.0:
 		_play("Idle_Gun", true)
 		return
+	grabbing = false
+	_slowed = maxf(_slowed - game.player._weapon.SHAKE_OFF * delta, 0.0)
 	blind -= delta
 	_alert -= delta
 	_heard_time -= delta
@@ -111,30 +166,47 @@ func _physics_process(delta: float) -> void:
 		_scan = 0.1
 		var spotted := _look()
 		if spotted != _target:
-			_seen = 0.0 if spotted == null or _target == null else _seen * 0.5
+			if spotted:
+				_seen = 0.0
+				_react = _skill("react") * randf_range(0.8, 1.4) * (0.7 if _alert > 0.0 or _heard_time > 0.0 else 1.0)
+				_burst = 0
+				var off := Vector3(randf_range(-1, 1), randf_range(-0.3, 0.4), randf_range(-1, 1))
+				_aim_at = spotted.chest() + off * position.distance_to(spotted.global_position) * 0.2
+			elif is_instance_valid(_target) and _target.health > 0:
+				_heard = _target.global_position  # lost sight: watch that corner, go and look if free
+				_heard_time = 3.0
 			_target = spotted
 	if _target and (not is_instance_valid(_target) or _target.health <= 0):
 		_target = null
+	var fire := _fire_at(position)
+	if fire:  # get out first
+		var out := (position - fire.position) * Vector3(1, 0, 1)
+		var next := position + (out.normalized() if out.length() > 0.05 else Vector3.RIGHT) * RUN * delta
+		position = NavigationServer3D.map_get_closest_point(get_world_3d().navigation_map, next) * Vector3(1, 0, 1)
+		_play("Run", true)
+		return
 	var carrying: bool = game.burdened(self)
 	if _target:
 		_seen += delta
-		var to: Vector3 = _target.chest() - (position + Vector3.UP * 1.05)
+		_aim_at = _aim_at.lerp(_target.chest(), 1.0 - exp(-_skill("track") * delta))
+		var to: Vector3 = _aim_at - (position + Vector3.UP * 1.05)
 		rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), 1.0 - exp(-14.0 * delta))
 		_pitch = atan2(to.y, Vector2(to.x, to.z).length())
 		# Carriers keep running for their bank while they shoot, everyone else strafes
 		if carrying:
 			_walk(delta, false)
+		elif _burst > 0:
+			_play("Idle_Gun", true)
 		else:
 			_strafe(delta)
-		if _seen > REACT and _shot <= 0.0:
-			_shot = FIRE_GAP[record.gun] * randf_range(0.9, 1.3)
-			_fire(carrying)
+		if _seen > _react and _shot <= 0.0:
+			_trigger(carrying)
 		return
 	_pitch = 0.0
 	_walk(delta, true)
 
 func _pose_arms() -> void:
-	# Both hands on the gun, held at the shoulder. Model space is before the 0.765 scale.
+	# Both hands on the gun, held at the shoulder. Model space is before SIZE.
 	var aim := Basis(Vector3.RIGHT, -_pitch)
 	var grip := Vector3(-0.1, 1.33, 0.0) + aim * Vector3(0, 0, 0.36 if record.gun != "Pistol" else 0.46)
 	var fore := grip + aim * Vector3(0.03, 0.02, FORE[record.gun] / scale.x)
@@ -142,35 +214,72 @@ func _pose_arms() -> void:
 	_reach("R", grip - aim * Vector3(0, 0.02, 0.09), Vector3(-0.6, -1, -0.2))
 	_reach("L", fore - aim * Vector3(-0.03, 0.05, 0.17), Vector3(0.6, -1, 0))
 
+## Short bursts at range, longer up close, then a pause to move. Empty mags mean a reload you can hear.
+func _trigger(moving: bool) -> void:
+	var weapon: Node = game.player._weapon
+	var gun: Dictionary = weapon.GUNS[record.gun]
+	if _burst <= 0:
+		_burst = randi_range(2, 4) if to_target() > 16.0 else randi_range(4, 7)
+		_fired = 0
+	_fire(moving)
+	_fired += 1
+	_burst -= 1
+	_ammo -= 1
+	_shot = 60.0 / gun.rpm if gun.auto else randf_range(0.2, 0.3)
+	if _ammo <= 0:
+		_ammo = gun.mag
+		_burst = 0
+		_shot = gun.reload
+		game.noise.make("reload", weapon.RELOAD_SOUND, self, position + Vector3.UP)
+	elif _burst <= 0:
+		_shot += randf_range(0.3, 0.6)
+
+## Set by the match, F9 in game
+func _skill(what: String) -> float:
+	return game.LEVELS[game.level][what]
+
+func to_target() -> float:
+	return global_position.distance_to(_target.global_position)
+
 func _fire(moving: bool) -> void:
 	var weapon: Node = game.player._weapon
 	var start := global_transform * (_gun.position + Basis(Vector3.RIGHT, -_pitch) * Vector3(0, 0.05, 0.6))
-	var target: Vector3 = _target.chest()
-	var chance := clampf(0.6 - start.distance_to(target) * 0.011, 0.1, 0.5) * SKILL
-	if moving:
-		chance *= 0.6
-	if _target == game.player:
-		chance *= VS_PLAYER
-	var hit := randf() < chance
-	var end := target if hit else target + Vector3(randf_range(-1, 1), randf_range(-0.3, 0.8), randf_range(-1, 1))
-	if start.distance_to(end) > 1.0:
-		var look := Basis.looking_at((end - start).normalized())
-		look.z *= start.distance_to(end)
-		weapon._flash(Vector3(0.015, 0.015, 1.0), (start + end) / 2.0, look,
-			Color(0.5, 0.8, 1) if team == 0 else Color(1, 0.4, 0.25), 0.06)
+	# A real bullet: it goes where the gun points, and cover stops it
+	var eye := position + Vector3.UP * 1.22
+	var line := (_aim_at - eye).normalized()
+	var across := line.cross(Vector3.UP).normalized()
+	var error := deg_to_rad(_skill("spread") + _skill("kick") * minf(_fired, 8.0) + (3.0 if moving else 0.0))
+	var off := Vector2.from_angle(randf() * TAU) * sqrt(randf()) * error
+	line = (line + across * off.x + across.cross(line) * off.y).normalized()
+	var skip: Array[RID] = []
+	if team == 0:
+		skip.append(game.player.get_rid())
+	var shot := Bullet.trace(get_world_3d().direct_space_state, eye, eye + line * 120.0, Bullet.POWER[record.gun], 1, skip,
+		game.bots.filter(func(b): return b.team != team), false)
+	var end: Vector3 = shot.end
+	game.fx.tracer(start, end, Color(0.45, 0.7, 1) if team == 0 else Color(1, 0.45, 0.25), 0.02, 0.09)
+	game.fx.muzzle(self, _gun.position + Basis(Vector3.RIGHT, -_pitch) * Vector3(0, 0.05, 0.62), 0.35, false)
 	game.noise.make("shot", weapon.shot_stream(record.gun), self, start, 0.0, weapon.SHOTS[record.gun][1] * randf_range(0.97, 1.03))
-	if hit:
-		var gun: Dictionary = weapon.GUNS[record.gun]
-		# No random headshots on you, that is no fun to die to
-		var zone := "chest" if _target == game.player or randf() > 0.12 else "head"
-		_target.hit(gun.dmg, zone, gun.pen, self)
+	for hole in shot.passed:
+		game.fx.impact(hole[0], hole[1])
+	var gun: Dictionary = weapon.GUNS[record.gun]
+	if shot.body:
+		game.fx.blood(end, line, shot.zone == "head")
+		shot.body.slow(weapon.STOPPING[record.gun] * shot.left)
+		shot.body.hit(gun.dmg * shot.left, shot.zone, gun.pen, self)
+	elif shot.wall and shot.wall.collider == game.player:
+		var up: float = (end.y - game.player.global_position.y) / game.player._shape.height
+		game.player.slow(weapon.STOPPING[record.gun] * shot.left)
+		game.player.hit(gun.dmg * shot.left * (0.75 if up < 0.42 else 1.0), "head" if up > 0.84 else "chest", gun.pen, self)
+	elif shot.wall:
+		game.fx.impact(end, shot.wall.normal)
 
 func _strafe(delta: float) -> void:
 	_slide_time -= delta
 	if _slide_time <= 0.0:
 		_slide_time = randf_range(0.5, 1.1)
 		_slide = [-1.0, 0.0, 1.0].pick_random()
-	var next := position + Vector3(cos(rotation.y), 0, -sin(rotation.y)) * _slide * STRAFE * delta
+	var next := position + Vector3(cos(rotation.y), 0, -sin(rotation.y)) * _slide * STRAFE * (1.0 - _slowed) * delta
 	var on_nav := NavigationServer3D.map_get_closest_point(get_world_3d().navigation_map, next)
 	if Vector2(on_nav.x - next.x, on_nav.z - next.z).length() > 0.05:
 		_slide = -_slide
@@ -184,14 +293,23 @@ func _goal() -> Vector3:
 	var job = game.jobs[team].get(self)
 	if job == null:
 		return position
-	if job.bag == null and _heard_time > 0.0 and position.distance_to(_heard) < 18.0:
+	# While setting up they hold their angle. Once the team has gone in, they chase noise
+	if job.bag == null and not game.holding(team) and _heard_time > 0.0 and position.distance_to(_heard) < 14.0:
 		return _heard
-	if job.bag == null and not (game.gold_out() and game.gold_holder == null):
-		# Spread out instead of standing on one spot
-		return job.pos + Vector3(4.0, 0, 0).rotated(Vector3.UP, index * TAU / 5.0 + team)
 	return job.pos
 
+## Close enough to the cash it was sent for to start taking it
+func _at_cash() -> bool:
+	var job = game.jobs[team].get(self)
+	if job == null or game.burdened(self) or not game._near(position, job.pos, 1.0):
+		return false
+	return job.bag != null or (game.gold_out() and game.gold_holder == null and job.pos == game.gold.position)
+
 func _walk(delta: float, turn: bool) -> void:
+	if _at_cash():
+		grabbing = true
+		_play("Idle_Gun", true)
+		return
 	_repath -= delta
 	if _repath <= 0.0:
 		_repath = randf_range(0.35, 0.5)
@@ -203,6 +321,10 @@ func _walk(delta: float, turn: bool) -> void:
 			break
 		_path.remove_at(0)
 	if _path.is_empty():
+		# In position: watch the site, or whatever made that noise
+		var face: Vector3 = (_heard if _heard_time > 0.0 else game.GOLD_SPOTS[game.focus[team]].pos) - position
+		if turn and face.length() > 1.0:
+			rotation.y = lerp_angle(rotation.y, atan2(face.x, face.z), 1.0 - exp(-8.0 * delta))
 		_play("Idle_Gun", true)
 		return
 	var speed := RUN
@@ -210,9 +332,13 @@ func _walk(delta: float, turn: bool) -> void:
 		speed = GOLD_RUN
 	elif game.carried_by(self) > 0:
 		speed = BAG_RUN
-	elif game.jobs[team].get(self, {}).get("bag") == null and not game.gold_out() and position.distance_to(_goal()) < 9.0:
+	elif game.jobs[team].get(self, {}).get("bag") == null and not game.jobs[team].get(self, {}).has("cam") and game.holding(team) and position.distance_to(_goal()) < 9.0:
 		speed = SNEAK  # nearly in position: go quiet
+	speed *= 1.0 - _slowed
 	var step := minf(speed * delta, to.length())
+	if _fire_at(position + to.normalized() * 0.3):  # wait for it to burn out
+		_play("Idle_Gun", true)
+		return
 	position += to.normalized() * step
 	if turn:
 		var face := _heard - position if _heard_time > 0.0 else to
