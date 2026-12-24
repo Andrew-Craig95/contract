@@ -108,6 +108,7 @@ try {
     $Importer=Start-Process -FilePath $Editor -ArgumentList $ImportArgs -PassThru -Wait
     if($Importer.ExitCode -ne 0 -or !(Test-Log 'import' 'SETUP COMPLETE') -or
         (Test-Log 'import' 'LogPython: Error:|Failed to compile Material|Fatal error:|Traceback \(most recent call last\)')){
+        & (Join-Path $PSScriptRoot 'ShowImportError.ps1') -LogPath $ImportPath
         throw "Content generation did not finish cleanly. Inspect $ImportPath"
     }
     Set-Stage 'automation'

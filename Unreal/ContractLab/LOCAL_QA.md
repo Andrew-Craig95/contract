@@ -33,3 +33,13 @@ After generating content, run `powershell.exe -NoProfile -ExecutionPolicy Bypass
 - Join during procurement. Check that the newcomer waits for the next round and cannot spend. Finish a match and confirm it returns to the lobby.
 - Check for metal steps on the practice platforms, stone on the runway, quieter walking, audible landings and no invented metal steps on concrete.
 - Test a short rifle burst, a sustained spray and a reload after one shot. Check reticle, hand alignment and damage on a second player under real latency.
+
+## Inspect a failed SetupLab import
+
+If compilation succeeds but the editor exits while generating content, run this from the ContractLab folder to read the existing import log. This command does not launch Unreal or change project files.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tools\ShowImportError.ps1
+```
+
+SetupLab writes the current editor import to `Saved\Logs\ContractArtSetup.log` and preserves the previous run with a timestamp on retry. To inspect a particular log, pass its path with `-LogPath`. VerifyLocal keeps a separate `import.log` inside each run folder. If the editor never wrote a log, look for a matching timestamp under `Saved\Logs` and `Saved\Crashes`. After fixing an import-only issue, use `SetupLab.ps1 -SkipBuild` if the compiled code has not changed.

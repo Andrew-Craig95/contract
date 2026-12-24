@@ -36,17 +36,23 @@ if (!$SkipContent) {
     $LogDir=Join-Path $Root "Saved\Logs"
     New-Item -Force -ItemType Directory $LogDir | Out-Null
     $ImportLog=Join-Path $LogDir "ContractArtSetup.log"
-    if(Test-Path $ImportLog){Remove-Item $ImportLog -Force}
+    if(Test-Path -LiteralPath $ImportLog){
+        $Previous=Join-Path $LogDir ("ContractArtSetup-{0}.log" -f (Get-Date -Format 'yyyyMMdd-HHmmss-fffffff'))
+        Move-Item -LiteralPath $ImportLog -Destination $Previous
+        Write-Host "Previous import log preserved at $Previous"
+    }
+    Write-Host "Import log: $ImportLog"
     # Use known engine map until the first import creates the project maps.
     $Arguments = @(('"' + $Project + '"'),'/Engine/Maps/Entry',('-ExecutePythonScript="' + $Generator + '"'),'-NoSplash','-unattended','-log',('-abslog="'+$ImportLog+'"'))
     $proc = Start-Process -FilePath $Editor -ArgumentList $Arguments -Wait -PassThru
-    if ($proc.ExitCode -ne 0) { throw "Unreal Editor exited with code $($proc.ExitCode). See Saved\Logs\ContractLab.log." }
-    if(!(Test-Path $ImportLog) -or !(Select-String -Path $ImportLog -Pattern "SETUP COMPLETE - Contract art kit and Depot Art ready" -Quiet)){
-        throw "Art import did not report completion. See $ImportLog; resolve the first Python/material error."
+    if ($proc.ExitCode -ne 0 -or !(Test-Path -LiteralPath $ImportLog) -or
+        !(Select-String -LiteralPath $ImportLog -SimpleMatch "SETUP COMPLETE - Contract art kit and Depot Art ready" -Quiet)) {
+        & (Join-Path $Root 'Tools\ShowImportError.ps1') -LogPath $ImportLog
+        throw "Content import failed (editor exit $($proc.ExitCode)). See $ImportLog"
     }
     foreach($RequiredMap in @("MovementLab_Industry","Skirmish_Industry","Takeover_Depot","Contract_Menu","Takeover_Depot_Art","MovementLab_Art","RifleDuel_Pressroom_Art")) {
         if (!(Test-Path (Join-Path $Root "Content\Maps\$RequiredMap.umap"))) {
-            throw "Map $RequiredMap was not generated. See Saved\Logs\ContractLab.log (Python import errors)."
+            throw "Map $RequiredMap was not generated. See $ImportLog"
         }
     }
 }
