@@ -4,12 +4,15 @@
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerState.h"
 #include "ContractMatchRules.h"
+#include "OperatorContracts.h"
 #include "OperatorGrid.h"
 #include "OperatorMatch.generated.h"
 
 class AOperatorBot;
 class AOperatorCharacter;
+class AOperatorItem;
 
+/** Ready is the planning phase: voting, buying, then a few seconds with the result. */
 UENUM()
 enum class EOperatorPhase : uint8 { Waiting, Ready, Live, Over, Finished };
 
@@ -19,23 +22,54 @@ UCLASS()
 class CONTRACTLAB_API AOperatorState : public AGameStateBase {
     GENERATED_BODY()
 public:
+    enum ESound : uint8 {Ding,Flare,Beep,Blast,Money,Alert,Defused};
     UPROPERTY(Replicated) EOperatorPhase Phase=EOperatorPhase::Waiting;
     UPROPERTY(Replicated) float EndsAt=0;       // Server time.
     UPROPERTY(Replicated) int32 Round=0;
     UPROPERTY(Replicated) int32 Blue=0;
     UPROPERTY(Replicated) int32 Orange=0;
     UPROPERTY(Replicated) int8 Attack=0;        // Team on the attack.
+    UPROPERTY(Replicated) bool bLocked=false;   // Votes are in.
     UPROPERTY(Replicated) bool bOvertime=false; // The match is past twelve rounds.
-    UPROPERTY(Replicated) bool bLastPush=false; // Time is out but a takeover is still running.
+    UPROPERTY(Replicated) bool bLastPush=false; // Time is out but the goal is still in progress.
     UPROPERTY(Replicated) FVector_NetQuantize SiteAt[2];
+    /** The level needs these before anyone sees them, so clients know them early. The HUD doesn't say so. */
+    UPROPERTY(ReplicatedUsing=OnRep_Layout) uint8 Layout[2]={OperatorContracts::None,OperatorContracts::None};
     UPROPERTY(Replicated) uint8 Capture[2];     // Percent.
-    UPROPERTY(Replicated) uint8 Taking[2];      // ContractMatch::Site::state.
+    UPROPERTY(Replicated) uint8 Taking[2];      // 0 idle, 1 filling, 2 contested, 3 draining.
+    UPROPERTY(Replicated) float FuseEnds=0;     // Server time the bomb goes off, 0 without one.
+    UPROPERTY(Replicated) int8 FuseSite=-1;
+    UPROPERTY(Replicated) FVector_NetQuantize Exit;
+    UPROPERTY(Replicated) int8 Loose=-1;        // Which trophy is off its plinth.
+    UPROPERTY(Replicated) FVector_NetQuantize Tracked; // Where that trophy was at its last ping.
     UPROPERTY(Replicated) int8 Winner=-1;       // Of the last round, or the match once finished.
     UPROPERTY(Replicated) FString Reason;
     TArray<FOperatorKill> Feed;
+    UPROPERTY() TObjectPtr<AOperatorSite> Built[2];
+
     float Left() const{return FMath::Max(0.f,EndsAt-float(GetServerWorldTimeSeconds()));}
+    void SetLayout(int32 A,int32 B){Layout[0]=uint8(A);Layout[1]=uint8(B);OnRep_Layout();}
+    void Sound(ESound What,const FVector& At) const;
     UFUNCTION(NetMulticast,Reliable) void MulticastKill(const FString& By,const FString& Down,int8 ByTeam,bool bHead);
+    UFUNCTION(NetMulticast,Reliable) void MulticastSound(uint8 What,FVector_NetQuantize At);
+    UFUNCTION() void OnRep_Layout();
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
+};
+
+/** What one team knows and has. Sent only to that team's players. */
+USTRUCT()
+struct FOperatorPlan {
+    GENERATED_BODY()
+    UPROPERTY() uint8 Offers[4]={255,255,255,255};  // One per contract person. 255 while they recover.
+    UPROPERTY() uint8 Votes[4]={0,0,0,0};
+    UPROPERTY() uint8 Mine=255;                     // This player's vote.
+    UPROPERTY() uint8 Job=255;                      // The team's contract, once voted.
+    UPROPERTY() uint8 Seen=255;                     // The other team's contract, once known.
+    UPROPERTY() uint8 SeenSites=0;                  // Bit per site whose layout is known.
+    UPROPERTY() uint8 Bought=0;                     // Bit per service.
+    UPROPERTY() bool bJammed=false;
+    UPROPERTY() int32 Bank=0;
+    UPROPERTY() TObjectPtr<AOperatorCharacter> Vip;
 };
 UCLASS()
 class CONTRACTLAB_API AOperatorPlayer : public APlayerState {
@@ -44,15 +78,21 @@ public:
     UPROPERTY(Replicated) int8 Team=-1;
     UPROPERTY(Replicated) int32 Kills=0;
     UPROPERTY(Replicated) int32 Deaths=0;
+    UPROPERTY(Replicated) FOperatorPlan Plan;
+    /** Short news for this player only, such as intel or money. */
+    UFUNCTION(Client,Reliable) void ClientNote(const FString& Text);
+    FString Note;
+    float NoteAt=-100;
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
 };
 /**
- * Attackers take over one of two sites by standing on it; defenders stop them. One life a round,
- * sides swap after six, first to seven. Scoring and takeover timing come from ContractMatchRules.h.
- * URL options: ?Size=1..5 players a side, ?Bots=1..3 difficulty, ?Time=seconds a round. Empty places are filled by bots.
+ * Defenders hire someone to build the sites, attackers hire someone for a goal. One life a round,
+ * sides swap after six, first to seven.
+ * URL options: ?Size=1..5 players a side, ?Bots=1..3 difficulty, ?Time=seconds a round, ?Plan=seconds
+ * to choose. Empty places are filled by bots.
  *
- * Maps need PlayerStarts tagged Attack and Defend, TargetPoints tagged Site_A and Site_B, and for
- * bots TargetPoints tagged Post, Attack or Defend, Lane_0..2 (A side to B side) and Depth_0..1.
+ * Maps need PlayerStarts tagged Attack and Defend, TargetPoints tagged Site_A and Site_B, Exit_Base and
+ * Exit_Mid, several Stash_A and Stash_B and Drop, and for bots Post, Attack or Defend, Lane_0..2 and Depth_0..1.
  */
 UCLASS()
 class CONTRACTLAB_API AOperatorMatch : public AGameModeBase {
@@ -67,36 +107,85 @@ public:
     FOperatorGrid Grid;
     void OnDown(AOperatorCharacter* Who,AController* By,bool bHead);
     void OnContact(){if(FirstContact<0)FirstContact=LiveFor();}
-    static constexpr float SiteRadius=330;
+    void DropKey(AOperatorCharacter* Who);
+    void OnNoise(const AOperatorCharacter* Who);
+    void Vote(AOperatorPlayer* Who,int32 Broker);
+    void Buy(AOperatorPlayer* Who,int32 Service);
+    /** Sound is masked around here at the moment. */
+    bool IsLoud(const FVector& At) const;
+
+    // For bots.
     bool Post(bool bAttack,int32 Lane,int32 Depth,FTransform& Out) const;
-    FVector Site(int32 I) const{return Sites[I&1];}
-    FVector2D RingSpot(int32 I) const;
+    FVector Site(int32 I) const{return Sites[I&1]+FVector(0,0,Layout(I).Height);}
+    const FOperatorLayout& Layout(int32 I) const;
+    float Radius(int32 I) const{return Layout(I).Radius;}
+    FVector RingSpot(int32 I) const;
+    /** With the VIP down, only eliminating the defenders wins. */
+    bool Hunting() const{return bVipDown;}
+    FVector HuntSpot() const;
+    int32 GoalSite() const{return Target;}
     /** Attackers take ground first, then move onto the site together. */
     bool Going() const{return LiveFor()>=GoAt;}
-    /** Site being taken over now, or -1. */
-    int32 Alarm() const;
+    bool MayGo(const AOperatorCharacter* C) const;
+    /** Site where something is happening that everyone can tell, or -1. */
+    int32 Alarm(bool bAttack) const;
     /** 1 while there is time to be patient, 0 when the clock is nearly out. */
     float Rush() const{return FMath::Clamp((RoundTime-LiveFor()-20)/25,0.f,1.f);}
+    /** A particular errand for this bot, such as carrying the trophy. */
+    bool Errand(const AOperatorBot* Bot,FVector& Where,bool& bUse) const;
+    bool IsQuiet() const;
+    static FVector Feet(const AOperatorCharacter* C);
 private:
-    int32 Size=5,Level=2,SimRounds=0;
-    float ReadyTime=5,RoundTime=ContractMatch::LiveSeconds,OverTime=5,LiveAt=0,GoAt=0,FirstContact=-1;
+    int32 Size=5,Level=2,SimRounds=0,ForceJob=-1,ForceSetup=-1;
+    float PlanTime=16,LockTime=4,RoundTime=ContractMatch::LiveSeconds,OverTime=6;
+    float LiveAt=0,GoAt=0,FirstContact=-1,NextTick=0;
     bool bReady=false;
     UPROPERTY() TArray<TObjectPtr<AOperatorBot>> Bots;
+    UPROPERTY() TObjectPtr<AOperatorItem> Trophies[2];
+    UPROPERTY() TObjectPtr<AOperatorItem> Bomb;
+    UPROPERTY() TArray<TObjectPtr<AOperatorItem>> Caches;   // Stash A, stash B, drop.
+    UPROPERTY() TArray<TObjectPtr<AOperatorItem>> Guns;      // Left on the ground.
     TArray<FTransform> Starts[2],Posts[2][3][2];
-    FVector Sites[2];
-    ContractMatch::Site Progress[2];
-    float SiteAt=0;
-    int32 AttackWins=0,Takeovers=0;
+    TArray<FVector> StashSpots[2],DropSpots;
+    FVector Sites[2],Exits[2];
+    FBox Area=FBox(ForceInit);
     int32 BotName=0;
+
+    // This round's contracts. Side 0 attacks, 1 defends.
+    int32 Offer[2][4],Rested[2][4],Job[2]={0,0},Target=0;
+    int32 Bank[2],Losses[2];                    // By team.
+    float Capture[2]={0,0},NoiseAt=-10,PingAt=0,BlastAt=0,DropAt=0,PushUntil=0,LoudUntil[2]={0,0};
+    bool bVipDown=false,bIntel=false,bRacket[2]={false,false};
+    TWeakObjectPtr<AOperatorCharacter> Vip;
+    struct FHands{EOperatorUse What=EOperatorUse::None;float Since=0;};
+    TMap<TWeakObjectPtr<AOperatorCharacter>,FHands> Hands;
+    // For the simulation report.
+    int32 AttackWins=0,Takeovers=0,Played[12]={},Done[12]={},Won[12]={},SetupPlayed[12]={},SetupWon[12]={},Opened=0;
     TArray<float> Lengths,Contacts;
 
     AOperatorState* State() const;
+    const FOperatorJob& Goal() const{return OperatorContracts::Job(0,Job[0]);}
     float LiveFor() const;
     void SetPhase(EOperatorPhase To,float For);
     void FillTeams();
-    void TickSites();
+    void NewMatch();
     void StartRound();
-    void EndRound(int32 Winner,const FString& Why);
-    void Alive(int32 (&Count)[2],float (&Health)[2]) const;
+    void MakeOffers();
+    void Lock();
+    void GoLive();
+    void EndRound(int32 Winner,const FString& Why,bool bGoal=false);
+    void Alive(int32 (&Count)[2]) const;
+    void TickGoal(float Step);
+    void TickHands(float Step);
+    void TickSides();
+    void Use(AOperatorCharacter* C,EOperatorUse What);
+    EOperatorUse CanUse(const AOperatorCharacter* C) const;
+    static float UseTime(EOperatorUse What);
+    int32 SideOf(int32 Team) const;
+    bool Allows(int32 Site) const{return Goal().Site<0||Goal().Site==Site;}
+    void Reveal(int32 ToSide);
+    template<class T> void EachPlayer(T&& Do) const;
+    void Tell(int32 Team,const FString& Text) const;
+    void Blast(const FVector& At,float Loud);
     void Report();
 };

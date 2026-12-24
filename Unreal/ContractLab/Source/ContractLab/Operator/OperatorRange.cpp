@@ -77,8 +77,25 @@ void AOperatorController::SetupInputComponent(){
     InputComponent->BindAction(TEXT("PracticeDamage"),IE_Pressed,this,&AOperatorController::ToggleShooter);
     InputComponent->BindAction(TEXT("PracticeReset"),IE_Pressed,this,&AOperatorController::ResetRange);
     InputComponent->BindAction(TEXT("PracticeRunway"),IE_Pressed,this,&AOperatorController::ToggleHelp);
-    InputComponent->BindAction(TEXT("SpectateNext"),IE_Pressed,this,&AOperatorController::WatchNext);
+    InputComponent->BindAction(TEXT("SpectateNext"),IE_Pressed,this,&AOperatorController::UsePressed);
+    InputComponent->BindAction(TEXT("SpectateNext"),IE_Released,this,&AOperatorController::UseReleased);
+    InputComponent->BindKey(EKeys::G,IE_Pressed,this,&AOperatorController::DropPressed).bConsumeInput=false;
+    // Planning. The same keys do their usual work once the round starts.
+    static const FKey Votes[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four},Buys[]={EKeys::Five,EKeys::Six,EKeys::Seven};
+    auto Planning=[this](){const auto* GS=GetWorld()->GetGameState<AOperatorState>();return GS&&GS->Phase==EOperatorPhase::Ready&&!GS->bLocked&&!bSettingsOpen;};
+    for(int32 I=0;I<7;++I){
+        FInputKeyBinding Key(FInputChord(I<4?Votes[I]:Buys[I-4]),IE_Pressed);Key.bConsumeInput=false;
+        Key.KeyDelegate.GetDelegateForManualSet().BindLambda([this,I,Planning](){if(!Planning())return;if(I<4)ServerVote(uint8(I));else ServerBuy(uint8(I-4));});
+        InputComponent->KeyBindings.Add(Key);
+    }
 }
+void AOperatorController::DropPressed(){if(auto* C=Cast<AOperatorCharacter>(GetPawn());C&&C->bHauling&&!bSettingsOpen)C->ServerDrop();}
+void AOperatorController::UsePressed(){
+    if(auto* C=Cast<AOperatorCharacter>(GetPawn());C&&C->IsAlive()){if(!bSettingsOpen)C->SetUsing(true);}else WatchNext();
+}
+void AOperatorController::UseReleased(){if(auto* C=Cast<AOperatorCharacter>(GetPawn()))C->SetUsing(false);}
+void AOperatorController::ServerVote_Implementation(uint8 Broker){if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())M->Vote(GetPlayerState<AOperatorPlayer>(),Broker);}
+void AOperatorController::ServerBuy_Implementation(uint8 Service){if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())M->Buy(GetPlayerState<AOperatorPlayer>(),Service);}
 void AOperatorController::ToggleShooter(){if(auto* R=GetWorld()->GetAuthGameMode<AOperatorRange>())R->bShooterActive=!R->bShooterActive;}
 void AOperatorController::ResetRange(){
     if(auto* R=GetWorld()->GetAuthGameMode<AOperatorRange>()){R->ResetAll();if(auto* C=Cast<AOperatorCharacter>(GetPawn());C&&C->IsAlive())C->Gun->Refill();}
@@ -87,7 +104,7 @@ void AOperatorController::PlayerTick(float Dt){
     Super::PlayerTick(Dt);
     if(IsLocalController()&&GetWorld()->GetGameState<AOperatorState>())Watch();
 #if !UE_BUILD_SHIPPING
-    if(IsLocalController()){RunCheck(Dt);Tour();}
+    if(IsLocalController()){RunCheck(Dt);Tour();Album();}
 #endif
 }
 

@@ -11,13 +11,17 @@ $Running=foreach($G in 1..$Games){
 }
 $Clock=[Diagnostics.Stopwatch]::StartNew()
 foreach($P in $Running){if(!$P.WaitForExit([Math]::Max(1,240000-$Clock.ElapsedMilliseconds))){Stop-Process -Id $P.Id -Force;Write-Host "Game $($P.Id) ran out of time"}}
-$Lines=Get-ChildItem $Out -Filter *.log | Select-String 'OPERATOR_ROUND \d+ winner=(-?\d) length=([\d.]+) contact=(-?[\d.]+) alive=(\d)-(\d) attack=(\d) why=(.*)$'
-$Data=foreach($L in $Lines){$M=$L.Matches[0].Groups;[pscustomobject]@{Win=[int]$M[1].Value;Length=[double]$M[2].Value;Contact=[double]$M[3].Value;Attack=[int]$M[6].Value;Why=$M[7].Value.Trim()}}
+$Lines=Get-ChildItem $Out -Filter *.log | Select-String 'OPERATOR_ROUND \d+ winner=(-?\d) length=([\d.]+) contact=(-?[\d.]+) alive=(\d)-(\d) attack=(\d) goal=(\d) job=(.*) setup=(.*) why=(.*)$'
+$Data=foreach($L in $Lines){$M=$L.Matches[0].Groups;[pscustomobject]@{Win=[int]$M[1].Value;Length=[double]$M[2].Value;Contact=[double]$M[3].Value;Attack=[int]$M[6].Value;Goal=[int]$M[7].Value;Job=$M[8].Value;Setup=$M[9].Value;Why=$M[10].Value.Trim()}}
 if(!$Data){Get-ChildItem $Out -Filter *.log | Select-String 'OPERATOR|Error:|Fatal' | Select-Object -First 15 | ForEach-Object Line;throw "No rounds were played. See $Out"}
 $Len=@($Data | ForEach-Object {$_.Length} | Sort-Object);$Con=@($Data | ForEach-Object {$_.Contact} | Where-Object {$_ -ge 0} | Sort-Object);$N=@($Data).Count
 $A=@($Data | Where-Object {$_.Win -eq $_.Attack}).Count;$B=@($Data | Where-Object {$_.Win -eq 0}).Count
 "level $Level rounds $N of $($Games*$Rounds)  attackers won $([Math]::Round(100*$A/$N))%  blue won $([Math]::Round(100*$B/$N))%"
 "round length: median $($Len[[int]($N/2)])  range $($Len[0])-$($Len[-1])   first contact: median $($Con[[int]($Con.Count/2)])"
 $Data | Group-Object Why | Sort-Object Count -Descending | ForEach-Object {"  $($_.Count)  $($_.Name)"}
+'contract: rounds, attackers won, contract done'
+$Data | Group-Object Job | Sort-Object Name | ForEach-Object {"  {0,-18} {1,3} {2,4}% {3,4}%" -f $_.Name,$_.Count,[int](100*@($_.Group | Where-Object {$_.Win -eq $_.Attack}).Count/$_.Count),[int](100*@($_.Group | Where-Object Goal).Count/$_.Count)}
+'setup: rounds, defenders won'
+$Data | Group-Object Setup | Sort-Object Name | ForEach-Object {"  {0,-18} {1,3} {2,4}%" -f $_.Name,$_.Count,[int](100*@($_.Group | Where-Object {$_.Win -ne $_.Attack}).Count/$_.Count)}
 Get-ChildItem $Out -Filter *.log | Select-String 'OPERATOR_SIM (.*)$' | ForEach-Object {$_.Matches[0].Groups[1].Value}
 "wall time $([int]$Clock.Elapsed.TotalSeconds) s   logs $Out"

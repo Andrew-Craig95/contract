@@ -17,7 +17,12 @@ public:
     virtual void PlayerTick(float Dt) override;
     virtual void SetupInputComponent() override;
     bool bHelp=true;
+    UFUNCTION(Server,Reliable) void ServerVote(uint8 Broker);
+    UFUNCTION(Server,Reliable) void ServerBuy(uint8 Service);
 private:
+    void UsePressed();
+    void DropPressed();
+    void UseReleased();
     void ToggleShooter();
     /** After death, watch through a living teammate's eyes. */
     void Watch();
@@ -26,6 +31,7 @@ private:
     float TourAt=0;
     int32 TourStep=-1;
     void Tour();
+    void Album();
     void ResetRange();
     void ToggleHelp(){bHelp=!bHelp;}
     // Scripted check, enabled with -OperatorCheck=<folder>. See Tools/CheckOperator.ps1.
@@ -50,13 +56,15 @@ private:
     void DrawFeed(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
     void DrawMessages(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
     void DrawBoard(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
-    void PaintRings(const AOperatorState* GS);
+    void DrawPlanning(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
+    void DrawContract(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
+    void DrawGoalMarks(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
+    void DrawPrompt(const FOperatorPen& Pen,const AOperatorCharacter* C);
+    void PaintRings(const AOperatorController* PC,const AOperatorState* GS);
     // The radar is drawn from the level's own walls (actors tagged Plan), so it can't go out of date.
     TArray<TPair<FBox2D,bool>> Walls;
     FBox2D Plan=FBox2D(ForceInit);
-    bool bPlanMade=false,bRingsSought=false;
-    TArray<TWeakObjectPtr<class UMaterialInstanceDynamic>> Rings[2];
-    FLinearColor RingInk[2]={FLinearColor::Transparent,FLinearColor::Transparent};
+    bool bPlanMade=false;
 };
 /** Practice level with living targets. Place TargetPoints tagged Dummy, plus Strafe, Crouch or Shooter. */
 UCLASS()

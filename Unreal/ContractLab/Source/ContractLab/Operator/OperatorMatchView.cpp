@@ -8,6 +8,7 @@
 #include "Engine/DamageEvents.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 
@@ -35,7 +36,7 @@ void AOperatorController::Tour(){
     if(TourStep==-2)return;
     const float Now=GetWorld()->GetTimeSeconds();
     const auto* GS=GetWorld()->GetGameState<AOperatorState>();
-    if(CheckFolder.IsEmpty()&&!FParse::Value(FCommandLine::Get(),TEXT("OperatorTour="),CheckFolder)){TourStep=-2;return;}
+    static const bool Wanted=FParse::Value(FCommandLine::Get(),TEXT("OperatorTour="),CheckFolder);if(!Wanted)return;
     if(!GS||GS->Phase==EOperatorPhase::Waiting||Now<TourAt)return;
     static int32 Step=0;static TWeakObjectPtr<ACameraActor> Cam;static int32 Kills=0;
     if(APawn* P=GetPawn()){P->DisableInput(this);bShowMouseCursor=true;}
@@ -51,9 +52,15 @@ void AOperatorController::Tour(){
     auto Check=[&](const TCHAR* Name,bool Ok){(Ok?Good:Bad)++;UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK %s %s"),Ok?TEXT("PASS"):TEXT("FAIL"),Name);};
     auto Go=[&](float Wait){++Step;TourAt=Now+Wait;};
     switch(Step){
-    case 0:Go(1.2f);break;
-    case 1:Snap(TEXT("01-round-start"),.3f);break;
-    case 2:if(GS->Phase==EOperatorPhase::Live)Go(.1f);break;
+    case 0:ServerVote(1);Go(1.2f);break;
+    case 1:{
+        const auto* PS=GetPlayerState<AOperatorPlayer>();const auto& P=PS->Plan;static const float Until=Now+3;if(P.Mine!=1&&Now<Until)break;int32 Offers=0;for(int32 I=0;I<4;++I)Offers+=P.Offers[I]!=OperatorContracts::None&&P.Offers[I]/3==I;
+        Check(TEXT("one offer from each person"),Offers==4);Check(TEXT("vote counted"),P.Mine==1&&P.Votes[1]==1);
+        ServerBuy(OperatorContracts::Jammer);Snap(TEXT("01-planning"),.6f);break;}
+    case 2:if(GS->Phase==EOperatorPhase::Live){const auto& P=GetPlayerState<AOperatorPlayer>()->Plan;
+        Check(TEXT("bought from the bank"),P.Bank==4000-OperatorContracts::Service(OperatorContracts::Jammer).Price&&P.Bought==4);
+        Check(TEXT("their contract hidden"),P.Job!=OperatorContracts::None&&P.Seen==OperatorContracts::None);
+        Check(TEXT("sites built"),GS->Built[0]&&GS->Built[1]&&GS->Built[0]->Layout==GS->Layout[0]);Go(.1f);}break;
     case 3:Film(FVector(-3300,-100,5200),FVector(-150,0,0));Go(.4f);break;
     case 4:Snap(TEXT("02-overview"),.2f);break;
     case 5:Film(FVector(700,1500,210),FVector(1650,1800,90));Go(.4f);break;
@@ -85,18 +92,54 @@ void AOperatorController::Tour(){
     case 19:if(GS->Phase==EOperatorPhase::Over){Check(TEXT("round result shown"),!GS->Reason.IsEmpty()&&GS->Blue+GS->Orange==1);Snap(TEXT("10-round-end"),.6f);}break;
     case 20:if(GS->Round==2&&GS->Phase==EOperatorPhase::Ready)Go(1.f);break;
     case 21:{
+        {const auto& P=GetPlayerState<AOperatorPlayer>()->Plan;int32 Resting=0;for(int32 I=0;I<4;++I)Resting+=P.Offers[I]==OperatorContracts::None;Check(TEXT("last round's person rests"),Resting==1);Check(TEXT("round paid"),P.Bank>2800);ServerVote(0);}
         const auto* Mine=Cast<AOperatorCharacter>(GetPawn());
         Check(TEXT("back for round two"),Mine&&Mine->IsAlive()&&Mine->Health>=100&&GetViewTarget()==Mine&&Mine->Gun->Loaded()==Mine->Gun->Weapon()->Magazine);
         Check(TEXT("held before the round"),Mine&&Mine->bFrozen);Snap(TEXT("11-round-two"),.4f);break;}
     case 22:if(GS->Phase==EOperatorPhase::Live){const auto* Mine=Cast<AOperatorCharacter>(GetPawn());if(Mine&&Mine->bFrozen)break;Check(TEXT("released"),Mine&&Mine->CanAct());
-        if(!HasAuthority()){Step=26;break;}   // The rest moves the player, which only the host may do.
-        GetPawn()->SetCanBeDamaged(false);GetPawn()->TeleportTo(FVector(GS->SiteAt[0])+FVector(-260,-60,95),FRotator(0,0,0));SetControlRotation(FRotator(-4,25,0));Go(1.2f);}break;
-    case 23:if(GS->Capture[0]>=22||GS->Phase!=EOperatorPhase::Live){Check(TEXT("takeover counts"),GS->Capture[0]>0&&GS->Taking[0]>0);Snap(TEXT("12-takeover"),.4f);}break;
+        if(!HasAuthority()){Step=29;break;}   // The rest moves the player, which only the host may do.
+        GetPawn()->SetCanBeDamaged(false);GetPawn()->TeleportTo(FVector(GS->SiteAt[0])+FVector(-105,0,95+OperatorContracts::Layouts()[GS->Layout[0]].Height),FRotator(0,0,0));SetControlRotation(FRotator(-14,0,0));Go(.6f);}break;
+    case 23:{auto* Mine=Cast<AOperatorCharacter>(GetPawn());static bool Held=false;
+        if(!Held){Held=true;Check(TEXT("trophy can be taken"),Mine->Prompt==EOperatorUse::TakeTrophy);Mine->SetUsing(true);TourAt=Now+.8f;break;}
+        if(Mine->PromptPart>0){Snap(TEXT("12-taking-the-trophy"),1.2f);--Step;Shoot(TEXT("12-taking-the-trophy"));break;}
+        Mine->SetUsing(false);Check(TEXT("trophy taken"),GS->Loose==0);Check(TEXT("trophy slows you"),Mine->bHauling&&Mine->GetCharacterMovement()->GetMaxSpeed()<400);
+        Snap(TEXT("12b-trophy-carried"),.3f);break;}
     case 24:if(auto* Mine=Cast<AOperatorCharacter>(GetPawn())){Mine->SetCanBeDamaged(true);
         for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->IsAlive()&&!It->IsFriend(Mine)){Mine->TakeDamage(25,FDamageEvent(),It->GetController(),*It);break;}
-        Mine->Gun->Press();}Go(.12f);break;
+        Mine->SetCanBeDamaged(false);Mine->Gun->Press();}Go(.12f);break;
     case 25:Snap(TEXT("13-hurt-and-firing"),.3f);break;
+    case 26:if(auto* Mine=Cast<AOperatorCharacter>(GetPawn());Mine&&HasAuthority()&&!Mine->bUnarmed){
+        Mine->Gun->Release();Mine->ServerDrop();Check(TEXT("full speed without the gun"),Mine->bUnarmed&&Mine->GetCharacterMovement()->GetMaxSpeed()>500);TourAt=Now+.5f;break;}
+        Shoot(TEXT("13b-gun-dropped"));Go(.3f);break;
+    case 27:if(HasAuthority()){Cast<AOperatorCharacter>(GetPawn())->SetCanBeDamaged(false);GetPawn()->TeleportTo(FVector(GS->Exit)+FVector(0,0,95),FRotator(0,0,0));}Go(.8f);break;
+    case 28:if(HasAuthority())Check(TEXT("trophy delivered"),GS->Phase!=EOperatorPhase::Live&&GS->Winner==GS->Attack&&GS->Reason==TEXT("Trophy delivered"));Snap(TEXT("14-delivered"),.4f);break;
     default:UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK done pass=%d fail=%d"),Good,Bad);TourStep=-2;ConsoleCommand(TEXT("quit"));
     }
+#endif
+}
+
+void AOperatorController::Album(){
+#if !UE_BUILD_SHIPPING
+    // -OperatorAlbum=<folder> photographs every site layout from both teams' side.
+    static int32 Step=0;static TWeakObjectPtr<ACameraActor> Cam;auto* GS=GetWorld()->GetGameState<AOperatorState>();const float Now=GetWorld()->GetTimeSeconds();
+    if(!HasAuthority()||!GS||GS->Phase==EOperatorPhase::Waiting||Now<TourAt)return;
+    static const bool Wanted=FParse::Value(FCommandLine::Get(),TEXT("OperatorAlbum="),CheckFolder);if(!Wanted)return;
+    // First the defenders' own screens.
+    static int32 Page=0;
+    if(Page==0){++Page;TourAt=Now+.8f;return;}
+    if(Page==1){ServerVote(0);++Page;TourAt=Now+.5f;return;}
+    if(Page==2){Shoot(TEXT("90-defend-planning"));++Page;return;}
+    if(Page==3){if(GS->bLocked){TourStep=-1;++Page;TourAt=Now+1;}return;}
+    if(Page==4){Shoot(TEXT("91-defend-contract"));++Page;return;}
+    if(Page==5){if(GS->Phase==EOperatorPhase::Live){GetPawn()->SetCanBeDamaged(false);++Page;TourAt=Now+13;}return;}
+    if(Page==6){Shoot(TEXT("92-defend-live"));++Page;TourAt=Now+.3f;return;}
+    if(!Cam.IsValid()){Cam=GetWorld()->SpawnActor<ACameraActor>();if(GetHUD())GetHUD()->bShowHUD=false;}
+    const int32 L=Step/4,I=Step/2%2;TourStep=1;SetViewTarget(Cam.Get());
+    if(L>=OperatorContracts::Layouts().Num()){TourAt=1e9f;ConsoleCommand(TEXT("quit"));return;}
+    if(Step%2==0){
+        GS->SetLayout(L,L);const FVector At(GS->SiteAt[I]);const FVector From=At+(I?FVector(-880,560,190):FVector(-1150,-560,760));
+        Cam->SetActorLocationAndRotation(From,(At+FVector(0,0,60)-From).Rotation());TourAt=Now+.35f;
+    }else{Shoot(*FString::Printf(TEXT("%02d-%s-%s"),L,OperatorContracts::Layouts()[L].Name,I?TEXT("B"):TEXT("A")));TourAt=Now+.25f;}
+    ++Step;
 #endif
 }

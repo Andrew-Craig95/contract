@@ -36,6 +36,7 @@ public:
     static void Noise(const AOperatorCharacter* Who,float Radius);
 
     float StuckSeconds=0;
+    bool Holds(const FVector& At) const{return !bAttack&&GetPawn()&&FVector::Dist(Goal,At)<90;}
     bool HasContact() const{return Target.IsValid();}
 private:
     FOperatorSkill Skill=FOperatorSkill::For(2);
@@ -46,9 +47,12 @@ private:
     bool bVisible=false,bHead=false,bThreat=false,bPosted=false;
     TWeakObjectPtr<AOperatorCharacter> Target,Candidate;
     FVector Threat=FVector::ZeroVector,Spot=FVector::ZeroVector,LookPoint=FVector::ZeroVector,LastPlace=FVector::ZeroVector;
-    FVector2D AimSpeed=FVector2D::ZeroVector,Slip=FVector2D::ZeroVector,Goal=FVector2D::ZeroVector;
+    FVector2D AimSpeed=FVector2D::ZeroVector,Slip=FVector2D::ZeroVector;
+    FVector Goal=FVector::ZeroVector,PathTo=FVector::ZeroVector,Chore=FVector::ZeroVector;
+    bool bErrand=false,bUse=false;
+    float ErrandAt=0;
     float PostYaw=0;
-    TArray<FVector2D> Path;
+    TArray<FVector> Path;
 
     AOperatorCharacter* Me() const;
     AOperatorMatch* Match() const;
@@ -58,9 +62,10 @@ private:
     void Roam(float Dt,FVector& Travel);
     void Steer(const FVector& At,float Quick,float Dt);
     void Halt(FVector& Travel) const;
-    bool Follow(const FVector2D& To,FVector& Travel);
+    bool Follow(const FVector& To,FVector& Travel);
     void NextPost();
     void GoHome(int32 To);
     void Answer();
-    FVector Corner(const FVector2D& Toward) const;
+    FVector Corner(const FVector& Toward) const;
+    FVector Ahead(const FVector& End) const;
 };

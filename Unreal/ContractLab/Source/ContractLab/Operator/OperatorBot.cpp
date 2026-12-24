@@ -24,21 +24,22 @@ void AOperatorBot::NewRound(bool bInAttack,int32 InSite,int32 InLane,float InPat
     bAttack=bInAttack;Site=InSite;bHome=false;Answered=-1;AnswerAt=0;
     Skill=FOperatorSkill::For(Level);Lane=InLane;Patience=InPatience;Depth=-1;Taste=FMath::Rand();
     Target.Reset();Candidate.Reset();Path.Reset();
-    bVisible=bThreat=bPosted=false;Awareness=0;BurstLeft=0;HoldUntil=FireAt=StrafeUntil=RouteAt=LookAt=CrouchUntil=0;
+    bVisible=bThreat=bPosted=bErrand=bUse=false;ErrandAt=0;Awareness=0;BurstLeft=0;HoldUntil=FireAt=StrafeUntil=RouteAt=LookAt=CrouchUntil=0;
     AimSpeed=Slip=FVector2D::ZeroVector;StuckAt=GetWorld()->GetTimeSeconds()+1;
     SenseAt=GetWorld()->GetTimeSeconds()+FMath::FRand()*SenseStep;
-    LastPlace=GetPawn()?GetPawn()->GetActorLocation():FVector::ZeroVector;
+    Goal=FVector::ZeroVector;LastPlace=GetPawn()?GetPawn()->GetActorLocation():FVector::ZeroVector;
     NextPost();
 }
 void AOperatorBot::NextPost(){
     bPosted=false;++Depth;
-    if(!Match())return;
-    if(bAttack&&(Depth>1||Match()->Going())){
-        if(Match()->Going()){GoHome(Site);return;}
+    if(!Match()||!Me())return;
+    if(bAttack&&Match()->Hunting()){bHome=false;Goal=Match()->HuntSpot();PostYaw=GetControlRotation().Yaw;Path.Reset();return;}
+    if(bAttack&&(Depth>1||Match()->MayGo(Me()))){
+        if(Match()->MayGo(Me())){GoHome(Site);return;}
         Depth=1;   // Not yet. Try another angle in the same lane.
     }
     FTransform Post;if(!Match()->Post(bAttack,Lane,bAttack?Depth:0,Post))return;
-    Goal=FVector2D(Post.GetLocation());PostYaw=Post.Rotator().Yaw;Path.Reset();
+    Goal=Post.GetLocation();PostYaw=Post.Rotator().Yaw;Path.Reset();
 }
 void AOperatorBot::GoHome(int32 To){
     Site=To;bHome=true;bPosted=false;Path.Reset();RouteAt=0;
@@ -47,7 +48,7 @@ void AOperatorBot::GoHome(int32 To){
 }
 void AOperatorBot::Answer(){
     // A takeover is announced to everyone, as it is on a player's screen. Each bot reacts in its own time.
-    const int32 Hot=Match()->Alarm();const float Now=GetWorld()->GetTimeSeconds();
+    const int32 Hot=Match()->Alarm(bAttack);const float Now=GetWorld()->GetTimeSeconds();
     if(Hot<0){Answered=-1;AnswerAt=0;return;}
     if(Hot==Answered)return;
     if(AnswerAt<=0){AnswerAt=Now+FMath::FRandRange(.35f,1.8f);return;}
@@ -122,6 +123,7 @@ void AOperatorBot::Hear(const FVector& At,float Doubt){
 }
 void AOperatorBot::Hurt(AOperatorCharacter* By){if(By&&!bVisible){ThreatAge=99;Hear(By->GetActorLocation(),60);HoldUntil=0;}}
 void AOperatorBot::Noise(const AOperatorCharacter* Who,float Radius){
+    if(auto* Match=Who->GetWorld()->GetAuthGameMode<AOperatorMatch>()){Match->OnNoise(Who);if(Match->IsLoud(Who->GetActorLocation()))Radius*=.35f;}
     for(TActorIterator<AOperatorBot> It(Who->GetWorld());It;++It){
         const auto* C=It->Me();if(!C||C==Who||!C->IsAlive()||C->IsFriend(Who))continue;
         const float D=FVector::Dist(C->GetActorLocation(),Who->GetActorLocation());if(D>Radius)continue;
@@ -139,7 +141,11 @@ void AOperatorBot::Tick(float Dt){
     if(Now>=SenseAt){SenseAt=Now+SenseStep;Sense(SenseStep);}
     if(Target.IsValid()&&!Target->IsAlive()){Target.Reset();bVisible=bThreat=false;HoldUntil=Now+FMath::FRandRange(.3f,1.1f);}
     FVector Travel=FVector::ZeroVector;
-    if(bVisible&&Target.IsValid())Engage(Dt,Travel);else Roam(Dt,Travel);
+    if(bVisible&&Target.IsValid()&&!C->bUnarmed){C->SetUsing(false);Engage(Dt,Travel);}
+    else{
+        Roam(Dt,Travel);C->SetUsing(bErrand&&bUse);
+        if(bAttack&&Match()->IsQuiet()&&FVector::Dist2D(C->GetActorLocation(),Match()->Site(Site))<Match()->Radius(Site)+260)C->DoWalk(true);
+    }
     if(!Travel.IsNearlyZero()){
         for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(*It!=C&&It->IsAlive()){
             const FVector Gap=C->GetActorLocation()-It->GetActorLocation();
@@ -183,8 +189,8 @@ void AOperatorBot::Engage(float Dt,FVector& Travel){
     const FVector Side=FRotationMatrix(FRotator(0,GetControlRotation().Yaw,0)).GetUnitAxis(EAxis::Y);
     const bool Busy=G->IsReloading()||G->EquipAge()<W->EquipTime;
     if(Busy||Now<StrafeUntil){
-        const FVector2D Here(C->GetActorLocation());
-        if(!Match()->Grid.Clear(Here,Here+FVector2D(Side)*StrafeWay*95))StrafeWay=-StrafeWay;
+        const FVector Here=AOperatorMatch::Feet(C);
+        if(!Match()->Grid.Clear(Here,Here+Side*StrafeWay*95))StrafeWay=-StrafeWay;
         Travel=Side*StrafeWay;
     }else Halt(Travel);
     if(Busy||Now<FireAt)return;
@@ -205,23 +211,24 @@ void AOperatorBot::Engage(float Dt,FVector& Travel){
         else if(D>1300&&FMath::FRand()<.4f)CrouchUntil=Now+FMath::FRandRange(.8f,1.6f);
     }
 }
-FVector AOperatorBot::Corner(const FVector2D& Toward) const{
+FVector AOperatorBot::Corner(const FVector& Toward) const{
     // Look where they would first come into view, not at the wall in front of them.
-    const auto* C=Me();const FVector2D Here(C->GetActorLocation());const float Z=C->Eye().Z-12;
-    TArray<FVector2D> Line;auto& Grid=Match()->Grid;
-    if(Grid.Clear(Here,Toward)||!Grid.Route(Here,Toward,Taste,Line))return FVector(Toward,Z);
+    const auto* C=Me();const FVector Here=AOperatorMatch::Feet(C),Up(0,0,C->Eye().Z-Here.Z-12);
+    TArray<FVector> Line;auto& Grid=Match()->Grid;const FVector To=Grid.Snap(Toward);
+    if(Grid.Clear(Here,To)||!Grid.Route(Here,To,Taste,Line))return To+Up;
     int32 Last=0;while(Last+1<Line.Num()&&Grid.Clear(Line[0],Line[Last+1]))++Last;
-    if(Last+1>=Line.Num())return FVector(Toward,Z);
-    return FVector(Line[Last]+(Line[Last+1]-Line[Last]).GetSafeNormal()*120,Z);
+    if(Last+1>=Line.Num())return To+Up;
+    return Line[Last]+(Line[Last+1]-Line[Last]).GetSafeNormal2D()*120+Up;
 }
-bool AOperatorBot::Follow(const FVector2D& To,FVector& Travel){
-    const FVector2D Here(Me()->GetActorLocation());const float Now=GetWorld()->GetTimeSeconds();
-    if(Path.IsEmpty()&&Now>=RouteAt){RouteAt=Now+.4f;PathAt=0;Match()->Grid.Route(Here,To,Taste,Path);}
-    while(PathAt<Path.Num()&&FVector2D::Distance(Here,Path[PathAt])<55)++PathAt;
+bool AOperatorBot::Follow(const FVector& To,FVector& Travel){
+    const FVector Here=AOperatorMatch::Feet(Me());const float Now=GetWorld()->GetTimeSeconds();
+    if(FVector::Dist(To,PathTo)>160){Path.Reset();RouteAt=FMath::Min(RouteAt,Now+.1f);}
+    if(Path.IsEmpty()&&Now>=RouteAt){RouteAt=Now+.4f;PathAt=0;PathTo=To;Match()->Grid.Route(Here,To,Taste,Path);}
+    while(PathAt<Path.Num()&&FVector::Dist2D(Here,Path[PathAt])<(FMath::Abs(Path[PathAt].Z-Here.Z)>40?30:55)&&FMath::Abs(Path[PathAt].Z-Here.Z)<90)++PathAt;
     if(PathAt>=Path.Num()){const bool Done=!Path.IsEmpty();Path.Reset();return Done;}
     // Cut to a later corner as soon as the way is open.
     if(PathAt+1<Path.Num()&&Match()->Grid.Clear(Here,Path[PathAt+1]))++PathAt;
-    Travel=FVector(Path[PathAt]-Here,0).GetSafeNormal();
+    Travel=(Path[PathAt]-Here).GetSafeNormal2D();
     return false;
 }
 void AOperatorBot::Roam(float Dt,FVector& Travel){
@@ -233,20 +240,32 @@ void AOperatorBot::Roam(float Dt,FVector& Travel){
         else if(G->Loaded()<W->Magazine*.4f)G->Reload();
     }
     Answer();
+    if(Now>=ErrandAt){ErrandAt=Now+.25f;const bool Was=bErrand;bErrand=Match()->Errand(this,Chore,bUse);if(Was&&!bErrand){bPosted=false;Path.Reset();}}
+    // The first of two sites is done.
+    if(bAttack&&bHome&&Match()->Hunting())NextPost();
+    if(bAttack&&bHome&&Answered<0&&Site!=Match()->GoalSite())GoHome(Match()->GoalSite());
     const float Rush=bAttack?Match()->Rush():1;   // Only attackers are hurried by the clock.
     // Someone standing on the site has a reason to stay there. Everyone else may give chase.
-    const bool OnSite=bHome&&FVector2D::Distance(FVector2D(C->GetActorLocation()),FVector2D(Match()->Site(Site)))<AOperatorMatch::SiteRadius*.9f;
-    if(bThreat&&!OnSite&&ThreatAge>1.2f&&(Answered>=0||(bAttack&&Match()->Going())))bThreat=false;
+    const bool OnSite=bHome&&FVector::Dist2D(C->GetActorLocation(),Match()->Site(Site))<Match()->Radius(Site)*.95f;
+    if(bThreat&&!OnSite&&ThreatAge>1.2f&&(Answered>=0||(bAttack&&Match()->MayGo(C))))bThreat=false;
     // Defenders guard ground. A sound far from their post isn't worth leaving it for.
     if(bThreat&&!bAttack&&Now>=HoldUntil&&FVector::Dist2D(Threat,C->GetActorLocation())>900){bThreat=false;bPosted=false;Path.Reset();RouteAt=0;}
     // Time to go: stop holding ground, wherever this one is.
-    if(bAttack&&!bHome&&!bThreat&&Match()->Going())GoHome(Site);
+    if(bAttack&&!bHome&&!bThreat&&!Match()->Hunting()&&Match()->MayGo(C))GoHome(Match()->GoalSite());
     const bool Waiting=OnSite||(Now<HoldUntil&&(Rush>.05f||bThreat));
+    // With nobody around, run for it without the gun.
+    if(C->IsBurdened()&&!bThreat)Match()->DropKey(C);
+    if(bErrand&&(C->bUnarmed||!(bThreat&&ThreatAge<1.f))){
+        C->DoWalk(false);
+        if(bUse)Halt(Travel);else Follow(Chore,Travel);
+        if(Now>=LookAt){LookAt=Now+.2f;LookPoint=Ahead(Chore);}
+        Steer(LookPoint,Skill.Hand*.5f,Dt);return;
+    }
     if(bThreat){
         C->DoWalk(!Waiting&&Rush>.2f&&Patience>1.05f&&FVector::Dist2D(Threat,C->GetActorLocation())<1300);
         if(Waiting)Halt(Travel);
-        else if(Follow(FVector2D(Threat),Travel)||FVector::Dist2D(Threat,C->GetActorLocation())<170){bThreat=false;Path.Reset();}
-        if(Now>=LookAt){LookAt=Now+.25f;LookPoint=Corner(FVector2D(Threat));}
+        else if(Follow(Match()->Grid.Snap(Threat-FVector(0,0,85)),Travel)||FVector::Dist2D(Threat,C->GetActorLocation())<170){bThreat=false;Path.Reset();}
+        if(Now>=LookAt){LookAt=Now+.25f;LookPoint=Corner(Threat-FVector(0,0,85));}
         Steer(LookPoint,Skill.Hand*.75f,Dt);
         return;
     }
@@ -258,18 +277,19 @@ void AOperatorBot::Roam(float Dt,FVector& Travel){
         Steer(C->Eye()+FRotator(0,PostYaw+Sweep,0).Vector()*1000,Skill.Hand*.45f,Dt);
         return;
     }
-    if(Follow(Goal,Travel)||FVector2D::Distance(Goal,FVector2D(C->GetActorLocation()))<70){
+    if(const FVector Off=Goal-AOperatorMatch::Feet(C);Follow(Goal,Travel)||(Off.Size2D()<70&&FMath::Abs(Off.Z)<90)){
         bPosted=true;Path.Reset();
         HoldUntil=Now+(bAttack?FMath::FRandRange(.4f,4.5f)*(Depth==0?.25f:1.f)*Rush:FMath::FRandRange(9.f,22.f))*Patience;
         if(FMath::FRand()<.25f)CrouchUntil=FMath::Min(HoldUntil,Now+5);
     }
-    if(Now>=LookAt){
-        LookAt=Now+.2f;
-        const FVector2D Here(C->GetActorLocation());
-        FVector2D Ahead=PathAt<Path.Num()?Path[PathAt]:Goal;
-        // Close to a corner, look along the next stretch so the gun is already up when it opens.
-        if(PathAt+1<Path.Num()&&FVector2D::Distance(Here,Ahead)<420)Ahead+=(Path[PathAt+1]-Ahead).GetSafeNormal()*260;
-        LookPoint=C->Eye()+FVector(Ahead-Here,0).GetSafeNormal()*900;LookPoint.Z=C->Eye().Z-14;
-    }
+    if(Now>=LookAt){LookAt=Now+.2f;LookPoint=Ahead(Goal);}
     Steer(LookPoint,Skill.Hand*.5f,Dt);
+}
+
+FVector AOperatorBot::Ahead(const FVector& End) const{
+    const FVector Here=AOperatorMatch::Feet(Me());FVector At=PathAt<Path.Num()?Path[PathAt]:End;
+    // Close to a corner, look along the next stretch so the gun is already up when it opens.
+    if(PathAt+1<Path.Num()&&FVector::Dist2D(Here,At)<420)At+=(Path[PathAt+1]-At).GetSafeNormal()*260;
+    FVector Way=At-Here;Way.Z*=.8f;
+    return Me()->Eye()+Way.GetSafeNormal()*900-FVector(0,0,14);
 }

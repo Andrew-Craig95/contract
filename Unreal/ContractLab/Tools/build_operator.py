@@ -304,6 +304,19 @@ def outdoors(fill=1.15,air=1.):
     for k,v in dict(intensity=3.2,light_color=u.Color(r=255,g=243,b=226,a=255),atmosphere_sun_light=True,dynamic_shadow_distance_movable_light=6500.,dynamic_shadow_cascades=4).items():c.set_editor_property(k,v)
     sky=spawn(u.SkyLight,(0,0,900));c=sky.get_component_by_class(u.SkyLightComponent);c.set_editor_property("mobility",u.ComponentMobility.MOVABLE)
     c.set_editor_property("real_time_capture",True);c.set_editor_property("intensity",fill);c.set_editor_property("lower_hemisphere_is_black",False)
+def trophy():
+    path=BASE+"/Items/SM_Trophy"
+    if not fresh(path,"trophy"):return
+    m=imported(ROOT/"ArtSource/Operator/Meshes/Trophy.obj","SM_Trophy",BASE+"/Items",u.StaticMesh)
+    b=m.get_bounding_box();u.log(f"OPERATOR trophy {b.min} {b.max} slots {[str(s.material_slot_name) for s in m.static_materials]}")
+    def gold(x):   # The arena has little to reflect, so a bright sky and a dark horizon are painted in.
+        color(x,(.62,.36,.06));number(x,.28,P.MP_ROUGHNESS);number(x,.3,P.MP_METALLIC)
+        to(custom(x,"float z=normalize(UV).z,s=smoothstep(.08,.5,z),g=smoothstep(-.05,-.7,z);float key=pow(saturate(dot(normalize(UV),normalize(float3(-.5,.35,.6)))),18);"
+            "return float3(1.,.62,.17)*(s*.42+g*.16)+float3(1.,.86,.55)*key*.9;",3,u.MaterialExpressionReflectionVectorWS),P.MP_EMISSIVE_COLOR)
+    def plinth(x):color(x,(.035,.03,.03));number(x,.35,P.MP_ROUGHNESS)
+    looks=dict(Gold=material("M_Gold",gold),Base=material("M_TrophyBase",plinth))
+    for i,s in enumerate(m.static_materials):m.set_material(i,looks["Base" if "Base" in str(s.material_slot_name) else "Gold"])
+    lib.save_loaded_asset(m)
 def close_map(mode):
     world=u.get_editor_subsystem(u.UnrealEditorSubsystem).get_editor_world()
     world.get_world_settings().set_editor_property("default_game_mode",mode)
@@ -396,29 +409,26 @@ def arena():
     wall("Mid_West",-1900,-150,-1860,520);wall("Mid_East",960,-520,1000,120)
     container("Mid_Container",-300,-150,120,150,250,"M_Steel")
     crate("Mid_Crate_W",-980,400,140,105);crate("Mid_Crate_E",710,-430,140,105)
-    # Site A.
+    # Site A. What stands inside either site comes from the defenders' contract, in OperatorContracts.cpp.
     wall("A_South_1",1000,1200,1160,1240,"M_WallA");wall("A_South_2",1420,1200,2480,1240,"M_WallA");wall("A_South_3",2800,1200,3100,1240,"M_WallA")
     wall("A_Back",2380,1700,2420,2600,"M_WallA");wall("A_Screen",900,2300,940,2600,"M_WallA")
-    container("A_Container",1500,1830,1800,1960,150);crate("A_Crate_1",1250,1570,140,120)
-    crate("A_Crate_2",2040,2320,160,120);crate("A_Crate_3",2130,1490,140,105)
-    # Site B, indoors.
+    # Site B, indoors. The roof leaves room to stand on a platform.
+    HB=460
     wall("B_Main_1",-900,-2150,-850,-1650,"M_WallB");wall("B_Main_2",150,-2600,200,-2120,"M_WallB")
     crate("B_Main_Crate",-350,-2510,140,120)
-    wall("B_West",700,-1650,740,-1200,"M_WallB")
-    wall("B_North_0",700,-1240,1160,-1200,"M_WallB");wall("B_North_1",1400,-1240,2480,-1200,"M_WallB");wall("B_North_2",2800,-1240,3100,-1200,"M_WallB")
-    wall("B_Back",2380,-2600,2420,-1750,"M_WallB")
-    for i,(x,y) in enumerate(((1120,-2300),(1120,-1650),(2150,-2300),(2150,-1650))):wall(f"B_Pillar_{i}",x-35,y-35,x+35,y+35,"M_WallB")
-    container("B_Container",1520,-1960,1780,-1830,150);crate("B_Crate_1",1570,-2490,140,120);crate("B_Crate_2",1920,-1330,140,120)
-    look("B_Floor",740,-2600,-1,2380,-1240,1,"M_Slab");box("B_Roof",(700,-2600,H),(2420,-1200,H+20),"M_Steel","metal")
-    for i,x in enumerate((980,1385,1790,2195)):look(f"B_Beam_{i}",x-10,-2600,H-34,x+10,-1240,H,"M_Trim")
-    for i,(x,y) in enumerate((x,y) for x in (1180,1650,2080) for y in (-2300,-1890,-1480)):ceiling_light(i,x,y,H-36)
+    wall("B_West",700,-1650,740,-1200,"M_WallB",HB)
+    wall("B_North_0",700,-1240,1160,-1200,"M_WallB",HB);wall("B_North_1",1400,-1240,2480,-1200,"M_WallB",HB);wall("B_North_2",2800,-1240,3100,-1200,"M_WallB",HB)
+    wall("B_Back",2380,-2600,2420,-1750,"M_WallB",HB)
+    look("B_Floor",740,-2600,-1,2380,-1240,1,"M_Slab");box("B_Roof",(700,-2600,HB),(2420,-1200,HB+20),"M_Steel","metal")
+    for i,x in enumerate((980,1385,1790,2195)):look(f"B_Beam_{i}",x-10,-2600,HB-34,x+10,-1240,HB,"M_Trim")
+    for i,(x,y) in enumerate((x,y) for x in (1180,1650,2080) for y in (-2300,-1890,-1480)):ceiling_light(i,x,y,HB-36)
     # Defenders' courtyard, with a wall that covers the walk between sites.
     wall("Court_Cover",2300,-750,2340,750);container("Court_Block",1560,-220,1860,160,260,"M_Container");crate("Court_Crate",1170,-690,140,120)
     # Attackers' yard.
     container("Yard_Block_N",-2350,1000,-2200,1500,260);container("Yard_Block_S",-2350,-1500,-2200,-1000,260)
     # Door frames where a connector meets a site, in that site's colour.
     for n,x0,x1,y,m in (("A_Mid",1160,1420,1220,"M_WallA"),("A_Court",2480,2800,1220,"M_WallA"),("B_Mid",1160,1400,-1220,"M_WallB"),("B_Court",2480,2800,-1220,"M_WallB")):
-        box("Lintel_"+n,(x0,y-20,265),(x1,y+20,H),m,"stone")
+        box("Lintel_"+n,(x0,y-20,265),(x1,y+20,HB if y<0 else H),m,"stone")
         for k,x in enumerate((x0,x1)):look(f"Jamb_{n}_{k}",x-9,y-27,0,x+9,y+27,265,"M_Trim")
         look(f"Head_{n}",x0-9,y-27,258,x1+9,y+27,272,"M_Trim")
     # Set dressing. Solid only where someone could walk into it, and always against a wall.
@@ -442,9 +452,10 @@ def arena():
         s=spawn(u.PlayerStart,(2820,y,95),(0,180,0));s.set_editor_property("player_start_tag","Defend");s.set_actor_label(f"Start_Defend_{i}")
     for n,y in (("A",1890),("B",-1890)):
         s=spawn(u.TargetPoint,(1650,y,0));s.tags=["Site_"+n];s.set_actor_label("Site_"+n)
-        for i in range(48):   # The ring's colour follows the takeover while playing.
-            a=math.radians(i*7.5);c=(1650+math.cos(a)*330,y+math.sin(a)*330)
-            box(f"Ring_{n}_{i}",(c[0]-5,c[1]-19,1),(c[0]+5,c[1]+19,2.4),"M_Mark","stone",(0,i*7.5,0),False).tags=["Ring_"+n]
+    # Where goods are handed over, and the hiding places of side objectives.
+    for n,spots in dict(Exit_Base=[(-2700,0)],Exit_Mid=[(-1000,0)],Stash_A=[(60,-1705),(-790,-2545),(250,-2180)],Stash_B=[(-790,1650),(195,2095),(560,1250)],
+        Drop=[(560,-250),(-700,-330),(285,860),(-150,-1050)]).items():
+        for i,(x,y) in enumerate(spots):s=spawn(u.TargetPoint,(x,y,0));s.tags=[n];s.set_actor_label(f"{n}_{i}")
     def sign(word,at,yaw,size=150,rgb=(240,236,225),pitch=0):
         c=spawn(u.TextRenderActor,at,(pitch,yaw,0)).text_render;c.set_text(word);c.set_world_size(size)
         c.set_horizontal_alignment(u.HorizTextAligment.EHTA_CENTER);c.set_vertical_alignment(u.VerticalTextAligment.EVRTA_TEXT_CENTER);c.set_text_render_color(u.Color(r=rgb[0],g=rgb[1],b=rgb[2],a=255))
@@ -457,9 +468,7 @@ def arena():
     post("Attack",0,0,(-1400,1900,0),(-1250,1450,0));post("Attack",0,1,(-50,1400,0),(120,1900,-60),(-500,1850,0))
     post("Attack",1,0,(-1300,-350,0),(-1250,100,0));post("Attack",1,1,(-420,320,0),(-160,-700,-90),(280,450,60))
     post("Attack",2,0,(-1400,-2350,0),(-1250,-1850,0));post("Attack",2,1,(-50,-1800,0),(20,-2400,30),(-500,-2100,0))
-    post("Defend",0,0,(1250,1400,160),(2050,2480,195),(2280,1650,180),(1450,2450,190))
     post("Defend",1,0,(1100,350,180),(1500,-420,150),(1450,300,190),(700,200,180))
-    post("Defend",2,0,(850,-1380,200),(2050,-2480,165),(2280,-1650,180),(1420,-2330,175))
     outdoors(1.35,2.)   # Lit shadows, so nobody disappears in them.
     f=spawn(u.ExponentialHeightFog,(0,0,0)).component
     for k,v in dict(fog_density=.012,fog_height_falloff=.05,start_distance=5200.,fog_max_opacity=.75).items():f.set_editor_property(k,v)
@@ -469,5 +478,5 @@ def arena():
     v.set_editor_property("settings",s)
     close_map(u.OperatorMatch)
 
-sounds();materials();weapons();scenery();roster();range_map();arena()
+sounds();materials();weapons();scenery();trophy();roster();range_map();arena()
 u.log("OPERATOR content ready")

@@ -3,6 +3,7 @@
 #include "ContractMovement.h"
 #include "GameFramework/Character.h"
 #include "OperatorView.h"
+#include "OperatorContracts.h"
 #include "OperatorCharacter.generated.h"
 
 class UAnimSequence;
@@ -67,6 +68,18 @@ public:
     UPROPERTY(Replicated,BlueprintReadOnly) bool bFrozen=false;
     /** Which of the team's five operators this is. */
     UPROPERTY(ReplicatedUsing=OnRep_Team,BlueprintReadOnly) uint8 Seat=0;
+    /** Carrying the trophy. Slow and unable to jump, unless the gun has been dropped. */
+    UPROPERTY(Replicated) bool bHauling=false;
+    UPROPERTY(Replicated) bool bUnarmed=false;
+    bool IsBurdened() const{return bHauling&&!bUnarmed;}
+    /** While carrying: first drops the gun, then the trophy. */
+    UFUNCTION(Server,Reliable) void ServerDrop();
+    /** What the use key would do here, and how far along it is in percent. The match decides. */
+    UPROPERTY(Replicated) EOperatorUse Prompt=EOperatorUse::None;
+    UPROPERTY(Replicated) uint8 PromptPart=0;
+    void SetPrompt(EOperatorUse What,uint8 Part){Prompt=What;PromptPart=Part;}
+    void SetUsing(bool bOn);
+    bool IsUsing() const{return bUsing;}
     void SetTeam(int32 To,int32 InSeat){Team=int8(To);Seat=uint8(InSeat);OnRep_Team();}
     bool IsFriend(const AOperatorCharacter* Other) const{return Other&&Team>=0&&Other->Team==Team;}
     /** True when the local screen shows this operator's own view, by playing or spectating. */
@@ -106,7 +119,8 @@ private:
     float EyeOffset=0,CrouchBlend=0,AirBlend=0,Gait=0,FlashLeft=0,FallSpeed=0,FeetZ=0,StepSmooth=0;
     float JumpUntil=-1,NextJump=0;
     uint64 FlashFrame=0;
-    bool bFeetKnown=false,bFell=false;
+    bool bFeetKnown=false,bFell=false,bUsing=false;
+    UFUNCTION(Server,Reliable) void ServerUse(bool bOn);
     FTransform MeshRest,GripRest;
 
     void Pose(float Dt);

@@ -59,6 +59,8 @@ void UOperatorFx::Tracer(const FVector& From,const FVector& To){
     Streaks[NextStreak]={From,(To-From)/Length,Length};NextStreak=(NextStreak+1)%StreakCount;
 }
 void UOperatorFx::Impact(const FVector& At,const FVector& Normal,EOperatorSurface Surface){
+    // A hit on yourself would puff in your own eyes.
+    if(const auto* PC=GetWorld()->GetFirstPlayerController();Surface==EOperatorSurface::Flesh&&PC&&PC->PlayerCameraManager&&FVector::Dist(At,PC->PlayerCameraManager->GetCameraLocation())<130)return;
     if(!Ready())return;
     const FVector N=Normal.GetSafeNormal(UE_SMALL_NUMBER,FVector::UpVector);
     const bool Flesh=Surface==EOperatorSurface::Flesh,Metal=Surface==EOperatorSurface::Metal;

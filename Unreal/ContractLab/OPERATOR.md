@@ -3,7 +3,7 @@
 A new player character, built beside the existing game rather than inside it. Breach, the
 practice maps and `AContractCharacter` are unchanged.
 
-- `PlayMatch.cmd`: 5v5 takeover rounds against bots. `PlayMatch.cmd 1` is easy, `3` is hard.
+- `PlayMatch.cmd`: 5v5 contract rounds against bots. `PlayMatch.cmd 1` is easy, `3` is hard.
 - `PlayOperator.cmd`: the practice range.
 
 First-time setup, or after pulling: `powershell -ExecutionPolicy Bypass -File Tools\SetupOperator.ps1`
@@ -22,6 +22,9 @@ It copies the mannequin and guns from your own UE 5.9 install, so those files st
 | Range | `OperatorRange` |
 | HUD layout, and the text and shape helpers under it | `OperatorHud`, `OperatorPen.h` |
 | Rounds, teams, sites, scoring | `OperatorMatch` |
+| Contract people, jobs, site layouts, services (all tables) | `OperatorContracts` |
+| Trophy, bomb, terminals, drops, guns on the ground | `OperatorItem` |
+| Contract voting screen and markers | `OperatorPlanHud` |
 | Spectating, scripted match tour | `OperatorMatchView` |
 | Bots, and the map they walk on | `OperatorBot`, `OperatorGrid` |
 | Who each player looks like | `OperatorRoster.h` |
@@ -51,18 +54,39 @@ Its key also needs a binding in `AOperatorCharacter::SetupPlayerInputComponent`.
 
 ## The match
 
-Attackers take a site by standing in its ring for 12 seconds. A defender in the ring pauses it, and
-defenders alone push it back. Eliminating the other side also wins. When time runs out the defenders
-win, unless a takeover is under way: that one may finish, but it ends once no attacker is on the site.
+Before each round both teams vote on a contract (keys 1 to 4). Each contract person knows three jobs and
+offers one of them. Whoever is hired has just paid out, so they sit out the next round. Defenders hire
+someone to build the sites, which picks a layout for A and one for B out of ten. Attackers hire someone for a goal:
+
+- **Steal the trophy** and carry it out. It slows you to 60% and stops you jumping. `G` drops your gun, which
+  gives you full movement back but leaves you unarmed; `G` again puts the trophy down. Its place shows on the
+  defenders' radar every three seconds.
+- **Bomb**: plant, then guard it until it goes off. Defenders can defuse it.
+- **VIP**: one player has to stay on the site. If they go down, only eliminating the defenders wins.
+- **Hold** a site: plainly, without a shot or a running step, or by keeping every defender away from it.
+
+Eliminating the other side also wins, but pays attackers far less than finishing the contract. When time runs
+out the defenders win, unless a goal is under way. Hold `E` to use things.
+
+Neither side knows the other's contract at first. After ten seconds a terminal starts dinging near each site.
+The one near B tells attackers what A looks like, and the other way round. Either one tells defenders what the
+attackers want. Later a drop with a flare lands around mid and is worth $900. Attackers also learn a layout by
+getting close to it. The team bank buys a wiretap (their contract after ten seconds), a racket (blasts that hide
+footsteps and shots) or a jammer (no radar for them) with keys 5 to 7.
+
+To add a person, job, layout or service, add a line to the tables in `OperatorContracts.cpp`. The voting screen
+shows four people at a time; more than that needs a rule for who turns up.
+
 Sides swap after six rounds and seven wins takes it. A 6-6 match goes to overtime pairs, one attack
-each, for up to six rounds. Timings and payouts come from `ContractMatchRules.h`, shared with Breach.
+each, for up to six rounds.
 
 Bots know only what they see, hear or are told by a nearby teammate, plus the takeover warning that
 every player gets. Difficulty is one line per level in `FOperatorSkill::For`.
 
 Match maps need five PlayerStarts tagged `Attack` and five tagged `Defend`, TargetPoints tagged
-`Site_A` and `Site_B`, and bot positions tagged `Post`, `Attack` or `Defend`, `Lane_0` to `Lane_2`
-(A side, mid, B side) and `Depth_0` or `Depth_1`. Bots expect one storey and a floor near height zero.
+`Site_A`, `Site_B`, `Exit_Base`, `Exit_Mid`, `Stash_A`, `Stash_B` and `Drop`, and bot positions tagged `Post`, `Attack` or `Defend`, `Lane_0` to `Lane_2`
+(A side, mid, B side) and `Depth_0` or `Depth_1`. Bots handle ramps, platforms and
+the space under them. Leave the inside of the sites empty: the layouts fill it.
 
 ## Keeping it readable
 
@@ -98,14 +122,15 @@ Set the level's game mode to `OperatorRange`. Tag floors and walls `Step_metal`,
 `Saved/OperatorCheck`. It can't tell you how the game feels or sounds.
 
 `Tools\CheckMatch.ps1` plays the start of a match on screen and again as a client of a dedicated
-server. `Tools\SimulateMatch.ps1 -Level 2` plays 48 bot-only rounds in about a minute and reports
-round length, how rounds ended and which side won. Bots show pacing problems, not competitive balance.
+server. `Tools\SimulateMatch.ps1 -Level 2` plays 48 bot-only rounds in a minute or two and reports
+round length, how rounds ended, and how each contract did. `CheckMatch.ps1 -Photos` photographs every layout. Bots show pacing problems, not competitive balance.
 
 ## Not done yet
 
 - No aim-down-sights. The guns are hip-fire accurate when standing still, as in Counter-Strike.
 - No lag compensation. The server traces against where targets are when the shot arrives.
-- No team bank, buying, Org Contracts or Timed Clauses. No grenades, knife, SMG, heavy or marksman rifle.
+- The bank only buys the three services. No weapon buying or bans, Org Contracts or Timed Clauses yet, so
+  money piles up. No grenades, knife, SMG, heavy or marksman rifle.
 - The arena is built from boxes, trims and stock props. An artist's pass would replace those.
 - Lighting is all real-time, with no baked or bounced light. That keeps the Blackout contract possible.
 - The range and arena aren't in the packaged build. Their folder isn't listed for cooking yet.

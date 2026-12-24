@@ -41,7 +41,8 @@ UOperatorMovement::UOperatorMovement(){
 float UOperatorMovement::LoadoutSpeed() const{
     const auto* C=Cast<AOperatorCharacter>(CharacterOwner);
     const auto* W=C&&C->Gun?C->Gun->Weapon():nullptr;
-    return W?W->RunSpeed:550.f;
+    if(C&&C->bUnarmed)return 570.f;
+    return (W?W->RunSpeed:550.f)*(C&&C->IsBurdened()?.6f:1.f);
 }
 float UOperatorMovement::GetMaxSpeed() const{
     // A heavy landing costs a little speed, but a clean hop never touches the ground long enough to pay.
@@ -126,7 +127,8 @@ void AOperatorCharacter::BeginPlay(){
 }
 void AOperatorCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-    DOREPLIFETIME(AOperatorCharacter,Health);DOREPLIFETIME(AOperatorCharacter,Team);DOREPLIFETIME(AOperatorCharacter,Seat);DOREPLIFETIME(AOperatorCharacter,bFrozen);
+    DOREPLIFETIME(AOperatorCharacter,Health);DOREPLIFETIME(AOperatorCharacter,Team);DOREPLIFETIME(AOperatorCharacter,Seat);DOREPLIFETIME(AOperatorCharacter,bFrozen);DOREPLIFETIME(AOperatorCharacter,bHauling);DOREPLIFETIME(AOperatorCharacter,bUnarmed);
+    DOREPLIFETIME_CONDITION(AOperatorCharacter,Prompt,COND_OwnerOnly);DOREPLIFETIME_CONDITION(AOperatorCharacter,PromptPart,COND_OwnerOnly);
 }
 bool AOperatorCharacter::IsViewed() const{
     if(GetNetMode()==NM_DedicatedServer)return false;
@@ -180,7 +182,7 @@ void AOperatorCharacter::Look(float V){const auto* PC=Cast<AContractController>(
 void AOperatorCharacter::JumpPressed(){
     // One press or wheel notch is one jump. Holding the key never repeats it.
     const float Now=GetWorld()->GetTimeSeconds();
-    if(!CanAct()||!InputAllowed()||Now<NextJump)return;
+    if(!CanAct()||!InputAllowed()||IsBurdened()||Now<NextJump)return;
     NextJump=Now+ContractMotor::JumpRetry;
     if(GetCharacterMovement()->IsMovingOnGround())Jump();else JumpUntil=Now+JumpBuffer;
 }
@@ -191,9 +193,13 @@ void AOperatorCharacter::CrouchOff(){UnCrouch();}
 void AOperatorCharacter::FireOn(){if(CanAct()&&InputAllowed())Gun->Press();}
 void AOperatorCharacter::FireOff(){Gun->Release();}
 void AOperatorCharacter::ReloadKey(){if(InputAllowed())Gun->Reload();}
-void AOperatorCharacter::Primary(){if(InputAllowed())Gun->Swap(0);}
-void AOperatorCharacter::Sidearm(){if(InputAllowed())Gun->Swap(1);}
+void AOperatorCharacter::Primary(){if(InputAllowed()&&!bFrozen)Gun->Swap(0);}
+void AOperatorCharacter::Sidearm(){if(InputAllowed()&&!bFrozen)Gun->Swap(1);}
 void AOperatorCharacter::Last(){if(InputAllowed())Gun->SwapLast();}
+
+void AOperatorCharacter::SetUsing(bool bOn){if(bUsing==bOn)return;bUsing=bOn;if(!HasAuthority())ServerUse(bOn);}
+void AOperatorCharacter::ServerDrop_Implementation(){if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())M->DropKey(this);}
+void AOperatorCharacter::ServerUse_Implementation(bool bOn){bUsing=bOn;}
 
 // --- Movement events -------------------------------------------------------------------
 void AOperatorCharacter::OnStartCrouch(float H,float Scaled){
@@ -284,6 +290,7 @@ void AOperatorCharacter::CalcCamera(float Dt,FMinimalViewInfo& Out){
 }
 void AOperatorCharacter::Pose(float Dt){
     const auto* W=Gun->Weapon();if(!W)return;
+    Arms->SetHiddenInGame(bUnarmed,true);BodyGun->SetHiddenInGame(bUnarmed,true);
     const FVector Local=GetActorRotation().UnrotateVector(GetVelocity());
     const FVector2D Eased=FMath::Vector2DInterpTo(FVector2D(PoseSpeed),FVector2D(Local.X,Local.Y),Dt,13);
     PoseSpeed=FVector2f(Eased);
@@ -394,7 +401,7 @@ void AOperatorCharacter::Revive(const FTransform& At){
     Body->SetRelativeTransform(MeshRest);
     GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
     UnCrouch();
-    if(HasAuthority()){SetActorTransform(At,false,nullptr,ETeleportType::ResetPhysics);Health=100;Gun->Refill();ForceNetUpdate();}
+    if(HasAuthority()){SetActorTransform(At,false,nullptr,ETeleportType::ResetPhysics);Health=100;bHauling=bUnarmed=false;Gun->Refill();ForceNetUpdate();}
     GetCharacterMovement()->SetMovementMode(MOVE_Walking);
     Arms->SetVisibility(true,true);for(auto& C:FlashCards)C->SetVisibility(false);
     bFell=bFeetKnown=false;FallSpeed=LandPenalty=StepSmooth=0;HurtAt=-10;

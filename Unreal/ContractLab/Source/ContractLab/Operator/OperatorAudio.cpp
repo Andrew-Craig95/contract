@@ -44,10 +44,11 @@ EOperatorSurface OperatorSurfaceOf(const FHitResult& Hit){
     const AActor* A=Hit.GetActor();
     if(!A)return EOperatorSurface::Stone;
     if(A->IsA<APawn>())return EOperatorSurface::Flesh;
-    if(A->ActorHasTag(TEXT("Step_metal")))return EOperatorSurface::Metal;
-    if(A->ActorHasTag(TEXT("Step_wood")))return EOperatorSurface::Wood;
+    auto Is=[&](const TCHAR* Tag){return A->ActorHasTag(Tag)||(Hit.GetComponent()&&Hit.GetComponent()->ComponentHasTag(Tag));};
+    if(Is(TEXT("Step_metal")))return EOperatorSurface::Metal;
+    if(Is(TEXT("Step_wood")))return EOperatorSurface::Wood;
     if(A->ActorHasTag(TEXT("Step_cobble")))return EOperatorSurface::Cobble;
-    if(A->ActorHasTag(TEXT("Step_stone")))return EOperatorSurface::Stone;
+    if(Is(TEXT("Step_stone")))return EOperatorSurface::Stone;
     // Untagged maps still get a sensible answer from their kit materials.
     if(const auto* C=Hit.GetComponent())if(const auto* M=C->GetMaterial(0)){
         const FString N=M->GetName();

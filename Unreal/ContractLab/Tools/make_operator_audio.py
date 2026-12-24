@@ -145,5 +145,12 @@ def main():
     save("S_HitTick",mix(.08,(1,0,ring([(1850,1),(3700,.25)],.012,.07,2))),-9)
     save("S_HeadTick",mix(.22,(1,0,ring([(2650,1),(5300,.4),(7950,.2)],.045,.2,3)),(.5,0,ring([(1320,1)],.016,.1,4))),-7)
     save("S_KillTick",mix(.3,(1,0,ring([(990,1),(1980,.3)],.03,.2,5)),(.9,.065,ring([(1480,1),(2960,.3)],.06,.23,6))),-7)
+    # Match cues. Each has its own pitch and rhythm, so they are never mistaken for each other.
+    save("S_Ding",mix(1.3,(1,0,ring([(1568,1),(3136,.35),(4710,.15)],.32,1.1,21)),(.7,.16,ring([(2093,1),(4186,.3)],.36,1.1,22))),-5)
+    save("S_Beep",mix(.12,(1,0,ring([(2200,1),(4400,.25)],.05,.1,23))),-6)
+    n=int(1.9*SR);hiss=biquad(noise(n,24),"bp",3200,.5);save("S_Flare",[v*min(1,i/(.05*SR))*(.7+.3*math.sin(i/SR*41))*(1-i/n)**.6 for i,v in enumerate(hiss)],-9)
+    save("S_Blast",drive(mix(3.4,(1,0,thump(92,31,.34,1.2)),(.9,0,norm(decay(biquad(noise(int(.7*SR),25),"lp",1700),.12))),(.75,.03,diffuse(3.2,26,1500,60,.85,.02)),(.3,.4,norm(decay(biquad(noise(int(1.6*SR),27),"lp",420),.5,.2)))),2.2),-1.5)
+    save("S_Alert",mix(.75,(1,0,ring([(740,1),(1480,.3)],.13,.3,28)),(1,.17,ring([(988,1),(1976,.3)],.2,.5,29))),-7)
+    save("S_Money",mix(.6,(.8,0,ring([(1319,1),(2638,.3)],.06,.2,30)),(1,.08,ring([(1760,1),(3520,.3)],.15,.4,31))),-7)
     print(len(list(OUT.glob("*.wav"))),"files in",OUT)
 if __name__=="__main__":main()

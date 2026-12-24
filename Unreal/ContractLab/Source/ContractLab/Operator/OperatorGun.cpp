@@ -72,6 +72,7 @@ void UOperatorGun::Halt(){
 
 // --- Owner -----------------------------------------------------------------------------
 void UOperatorGun::Press(){
+    if(Me()->bUnarmed)return;
     bTrigger=true;QueuedUntil=Now()+PressBuffer;
     if(Loaded()<=0&&!bReloading&&Me()->CanAct()){
         Me()->Audio->DryFire();bTrigger=false;QueuedUntil=-1;Reload();return;
@@ -90,7 +91,7 @@ void UOperatorGun::TickComponent(float Dt,ELevelTick Type,FActorComponentTickFun
 }
 void UOperatorGun::TryFire(){
     auto* C=Me();const auto* W=Weapon();
-    if(!C||!W||!C->CanAct()||!C->InputAllowed()||bReloading||EquipAge()<W->EquipTime||Loaded()<=0)return;
+    if(!C||!W||!C->CanAct()||C->bUnarmed||!C->InputAllowed()||bReloading||EquipAge()<W->EquipTime||Loaded()<=0)return;
     const float T=Now();if(T<NextShot)return;
     const bool Chain=T-LastShot<W->Interval()*1.5f;
     Heat=W->Cool(Heat,T-LastShot);
@@ -108,7 +109,7 @@ void UOperatorGun::TryFire(){
 }
 void UOperatorGun::ApplyRecoil(float Dt){
     auto* C=Me();const auto* W=Weapon();
-    if(!C->Controller||!C->CanAct()||!C->InputAllowed()){Settle={};PendingKick=FVector2D::ZeroVector;return;}
+    if(!C->Controller||!C->CanAct()||C->bUnarmed||!C->InputAllowed()){Settle={};PendingKick=FVector2D::ZeroVector;return;}
     FRotator R=C->Controller->GetControlRotation();
     const float Before=FRotator::NormalizeAxis(R.Pitch);float Pitch=Before;
     if(!PendingKick.IsNearlyZero(.0005)){
@@ -122,11 +123,11 @@ void UOperatorGun::ApplyRecoil(float Dt){
 }
 void UOperatorGun::Reload(){
     const auto* W=Weapon();
-    if(!W||!Me()->CanAct()||bReloading||Loaded()>=W->Magazine||Spare()<=0||EquipAge()<W->EquipTime*.6f)return;
+    if(!W||!Me()->CanAct()||Me()->bUnarmed||bReloading||Loaded()>=W->Magazine||Spare()<=0||EquipAge()<W->EquipTime*.6f)return;
     bTrigger=false;ServerReload();
 }
 void UOperatorGun::Swap(int32 To){
-    if(!Weapons.IsValidIndex(To)||To==Slot||!Me()->CanAct())return;
+    if(!Weapons.IsValidIndex(To)||To==Slot||!Me()->CanAct()||Me()->bUnarmed)return;
     bTrigger=false;QueuedUntil=-1;ServerSwap(To);
 }
 void UOperatorGun::BeginSwap(){
@@ -170,7 +171,7 @@ void UOperatorGun::ShowShot(const FVector& End,const FVector& Normal,EOperatorSu
 void UOperatorGun::ServerFire_Implementation(FVector_NetQuantizeNormal Aim,uint16 Id,uint8 FromSlot){
     Acknowledged=Id;   // Refused requests are acknowledged too, so the ammo display recovers.
     auto* C=Me();const auto* W=Weapon();
-    if(!C||!W||FromSlot!=Slot||!C->CanAct()||bReloading||!Ammo.IsValidIndex(Slot)||Ammo[Slot].Loaded<=0)return;
+    if(!C||!W||FromSlot!=Slot||!C->CanAct()||C->bUnarmed||bReloading||!Ammo.IsValidIndex(Slot)||Ammo[Slot].Loaded<=0)return;
     const float T=Now();
     if(T-SwapAt<W->EquipTime-.1f)return;
     // Shots leave the client evenly but arrive unevenly. Time is saved up to a small limit and each
@@ -223,7 +224,7 @@ void UOperatorGun::MulticastShot_Implementation(const FOperatorShot& S){
 void UOperatorGun::ClientConfirm_Implementation(bool bHead,bool bKill){if(auto* C=Me();C&&IsOwn())C->OnHitConfirmed(bHead,bKill);}
 void UOperatorGun::ServerReload_Implementation(){
     const auto* W=Weapon();
-    if(!W||!Me()->CanAct()||bReloading||!Ammo.IsValidIndex(Slot)||Ammo[Slot].Loaded>=W->Magazine||Ammo[Slot].Spare<=0)return;
+    if(!W||!Me()->CanAct()||Me()->bUnarmed||bReloading||!Ammo.IsValidIndex(Slot)||Ammo[Slot].Loaded>=W->Magazine||Ammo[Slot].Spare<=0)return;
     bReloading=true;OnRep_Reloading();
     GetWorld()->GetTimerManager().SetTimer(Loading,this,&UOperatorGun::CommitReload,W->ReloadTime*W->ReloadCommit,false);
 }
@@ -233,7 +234,7 @@ void UOperatorGun::CommitReload(){
     GetWorld()->GetTimerManager().SetTimer(Loading,FTimerDelegate::CreateWeakLambda(this,[this]{bReloading=false;OnRep_Reloading();}),W->ReloadTime*(1-W->ReloadCommit),false);
 }
 void UOperatorGun::ServerSwap_Implementation(uint8 To){
-    if(!Weapons.IsValidIndex(To)||To==Slot||!Me()->CanAct())return;
+    if(!Weapons.IsValidIndex(To)||To==Slot||!Me()->CanAct()||Me()->bUnarmed)return;
     GetWorld()->GetTimerManager().ClearTimer(Loading);bReloading=false;NextCue=3;
     Slot=To;OnRep_Slot();
 }
