@@ -18,6 +18,13 @@ public:
     UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> RingMarks;
     virtual void OnConstruction(const FTransform& Transform) override;
     virtual void BeginPlay() override;
+    virtual void Tick(float DeltaSeconds) override;
+    UPROPERTY() TObjectPtr<class USoundBase> Beep;
+    UPROPERTY() TObjectPtr<class USoundAttenuation> Falloff;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Led;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Casing;
+    float NextPulse=0;
+    bool bDeviceVisible=false;
 private:
     void RefreshMarker();
 };

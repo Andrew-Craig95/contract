@@ -14,7 +14,7 @@ with tempfile.TemporaryDirectory(prefix="contract-") as output:
     depot = Path(output) / "Depot.txt"
     depot.write_text("".join(" ".join(map(str, (*b["at"], *b["size"]))) + "\n"
                              for b in depot_art()[0] if b["solid"]))
-    for name in ("bots", "lobby", "match", "trial", "motor", "weapon", "feedback"):
+    for name in ("breach", "bots", "lobby", "match", "trial", "motor", "weapon", "feedback"):
         binary = Path(output) / (name + (".exe" if os.name == "nt" else ""))
         subprocess.run([os.environ.get("CXX", "g++"), "-std=c++17", "-Wall", "-Wextra", "-O2",
                         str(tests / f"{name}_test.cpp"), "-o", str(binary)], check=True)

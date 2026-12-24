@@ -7,6 +7,7 @@
 #include "GameFramework/GameUserSettings.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/CharacterMovementComponent.h"
 namespace {
@@ -62,8 +63,8 @@ void AContractHUD::DrawLobby(float W,float H){
     Panel(X,Y,944,584,Gold);
     Label(TEXT("CONTRACT    /    PRIVATE ROOM"),X+34,Y+24,1.05f,Gold);
     Right(TEXT("F10   SETTINGS  /  LEAVE"),X+910,Y+24,.95f,Muted);
-    Label(GS->bRifleDuel?TEXT("PRESSROOM   /   RIFLE DUEL"):GS->bTakeover?TEXT("TAKEOVER"):TEXT("ELIMINATION"),X+34,Y+53,2.35f,White);
-    Label(GS->bRifleDuel?TEXT("Identical rifles. One life. Swap ends each round. First to seven or highest score after twelve rounds wins."):GS->bTakeover?TEXT("Hold either site uncontested for 12 seconds. Defenders can purge progress. A wipe wins for either crew."):
+    Label(GS->bRifleDuel?TEXT("PRESSROOM   /   RIFLE DUEL"):GS->bBreach?TEXT("BREACH"):GS->bTakeover?TEXT("CONTROL"):TEXT("ELIMINATION"),X+34,Y+53,2.35f,White);
+    Label(GS->bRifleDuel?TEXT("Identical rifles. One life. Swap ends each round. First to seven or highest score after twelve rounds wins."):GS->bBreach?TEXT("Hold E at A or B to arm (3s). Defuse in 5s before the 35s fuse expires."):GS->bTakeover?TEXT("Hold either site uncontested for 12 seconds. Defenders can purge progress. A wipe wins for either crew."):
         TEXT("Eliminate the other crew. At timeout the larger surviving crew wins."),X+34,Y+107,1.08f,Muted);
     ContractLobby::Room Room;
     for(int T=0;T<2;++T){
@@ -131,17 +132,71 @@ void AContractHUD::DrawHUD(){
         Rect((W-Window)/2,0,Window,(H-Window)/2,FLinearColor::Black);Rect((W-Window)/2,(H+Window)/2,Window,(H-Window)/2,FLinearColor::Black);
     }
     Right(FString::Printf(TEXT("%.0f FPS   |   F10 SETTINGS"),1.f/FMath::Max(GetWorld()->GetDeltaSeconds(),.001f)),W-24,18,.88f,Muted);
+    DrawIncoming(W,H);
     if(Match){
         const TCHAR* Phase=GS->Phase==EContractPhase::Waiting?TEXT("WAITING FOR CREWS"):GS->Phase==EContractPhase::Prep?(GS->bRifleDuel?TEXT("GET READY"):TEXT("PROCUREMENT")):GS->Phase==EContractPhase::Settlement?TEXT("ROUND COMPLETE"):GS->Phase==EContractPhase::MatchOver?TEXT("MATCH COMPLETE"):GS->bTakeover?(Attack?TEXT("ATTACK"):TEXT("DEFEND")):TEXT("ELIMINATION");
         const float X=MX-239;
         Rect(X,16,478,81,Ink);Rect(X,16,173,3,Ice);Rect(X+305,16,173,3,Orange);
         Label(TEXT("BLUE"),X+14,24,.92f,Ice);Right(TEXT("ORANGE"),X+464,24,.92f,Orange);
         Center(FString::FromInt(GS->BlueScore),MX-128,39,2.55f,White);
-        Center(FString::Printf(TEXT("%02d:%02d"),GS->Seconds/60,GS->Seconds%60),MX,33,2.35f,GS->Seconds<=10&&GS->Phase==EContractPhase::Live?Danger:White);
+        const bool Armed=GS->bBreach&&GS->ArmedSite>=0&&GS->Phase==EContractPhase::Live;
+        const float TimeLeft=GS->bBreach&&GS->Phase==EContractPhase::Live?
+            FMath::Max(0.f,GS->Deadline-float(GS->GetServerWorldTimeSeconds())):float(GS->Seconds);
+        const int Seconds=FMath::CeilToInt(TimeLeft);
+        const FString ClockText=Armed&&TimeLeft<10?FString::Printf(TEXT("%.1fs"),TimeLeft):
+            FString::Printf(TEXT("%02d:%02d"),Seconds/60,Seconds%60);
+        Center(ClockText,MX,33,2.35f,Armed||(Seconds<=10&&GS->Phase==EContractPhase::Live)?Danger:White);
         Center(FString::FromInt(GS->OrangeScore),MX+128,39,2.55f,White);
         Center(FString::Printf(TEXT("%s  /  ROUND %02d"),GS->bOvertime?TEXT("OVERTIME"):Phase,GS->Round),MX,77,.9f,GS->bOvertime?Gold:Muted);
         for(int I=0;I<5;++I){Rect(X+14+I*19,75,14,8,I<GS->BlueAlive?Ice:Edge);Rect(X+369+I*19,75,14,8,I<GS->OrangeAlive?Orange:Edge);}
-        if(GS->bTakeover&&GS->Phase==EContractPhase::Live){
+        if(GS->bBreach&&GS->Phase==EContractPhase::Live){
+            const TCHAR* Objective=Armed?(Attack?TEXT("PROTECT"):TEXT("RETAKE")):(Attack?TEXT("ARM A OR B"):TEXT("GUARD A AND B"));
+            const FString TargetLabel=Armed?FString::Printf(TEXT("%s   /   %s ARMED"),Objective,GS->ArmedSite==0?TEXT("A"):TEXT("B")):FString(Objective);
+            Panel(MX-155,101,310,37,Armed?Danger:Crew);
+            Center(TargetLabel,MX,108,1.1f,Armed?Gold:White);
+            if(Armed)Rect(MX-155,134,310*FMath::Clamp(TimeLeft/ContractBreach::FuseSeconds,0.f,1.f),4,Danger);
+            if(PC&&P&&P->IsAlive()&&!Scoped){
+                for(int I=0;I<2;++I){
+                    if(Armed&&GS->ArmedSite!=I)continue;
+                    const FVector At=I==0?GS->SiteA:GS->SiteB;
+                    const FVector Delta=At-P->GetActorLocation();
+                    if(Delta.SizeSquared2D()<270*270)continue;
+                    FVector2D Projected;
+                    const bool Front=PlayerOwner->ProjectWorldLocationToScreen(At+FVector(0,0,110),Projected,true);
+                    const float Side=FVector::DotProduct(Delta,FRotator(0,PC->GetControlRotation().Yaw,0).RotateVector(FVector::RightVector));
+                    float PX=Front?float(Projected.X)/LayoutScale:(Side<0?55:W-55);
+                    float PY=Front?float(Projected.Y)/LayoutScale:MY;
+                    if(!Front||PX<55||PX>W-55)PY=MY+(I?39:-39);
+                    PX=FMath::Clamp(PX,55.f,W-55.f);PY=FMath::Clamp(PY,200.f,H-176.f);
+                    if(FMath::Abs(PX-MX)<145&&FMath::Abs(PY-MY)<145)PY=MY-153;
+                    Rect(PX-38,PY-16,76,32,Ink);
+                    Center(FString::Printf(TEXT("%s  %dm"),I==0?TEXT("A"):TEXT("B"),int32(Delta.Size2D()/100)),PX,PY-10,1.09f,Armed?Gold:White);
+                }
+                if(P->UseSite>=0){
+                    const bool Working=P->UseStart>=0;
+                    float Started=P->UseStart;
+                    if(!Working){
+                        const FVector Here=P->UseSite==0?GS->SiteA:GS->SiteB;
+                        const FVector Other=P->UseSite==0?GS->SiteB:GS->SiteA;
+                        for(TActorIterator<AContractCharacter> It(GetWorld());It;++It){
+                            if(It->Team!=P->Team||It->UseStart<0||!It->IsAlive())continue;
+                            const FVector Pos=It->GetActorLocation();
+                            if((Pos-Here).SizeSquared2D()<(Pos-Other).SizeSquared2D()){
+                                Started=It->UseStart;break;
+                            }
+                        }
+                    }
+                    const float Done=ContractBreach::Fraction(GS->GetServerWorldTimeSeconds(),Started,Armed);
+                    const bool Busy=P->bReloading||P->GetVelocity().SizeSquared2D()>=900;
+                    const TCHAR* Prompt=Working?(Armed?TEXT("DEFUSING"):TEXT("ARMING")):
+                        Started>=0?TEXT("COVER YOUR TEAMMATE"):Busy?TEXT("STOP AND HOLD E"):
+                        Armed?TEXT("HOLD E   /   DEFUSE  5s"):TEXT("HOLD E   /   ARM  3s");
+                    Panel(MX-162,MY+192,324,54,Gold);
+                    Center(Prompt,MX,MY+201,1.25f,White);
+                    Rect(MX-145,MY+231,290,5,Edge);Rect(MX-145,MY+231,290*Done,5,Gold);
+                }
+            }
+        }else if(GS->bTakeover&&GS->Phase==EContractPhase::Live){
             const int Values[]={GS->ProgressA,GS->ProgressB},States[]={GS->StatusA,GS->StatusB};const FVector Places[]={GS->SiteA,GS->SiteB};
             for(int I=0;I<2;++I){const float SX=MX-239+I*242;const auto C=States[I]==2?Gold:States[I]==3?Orange:Crew;
                 Panel(SX,105,236,42,C);Label(I==0?TEXT("A"):TEXT("B"),SX+12,111,1.5f,White);
@@ -184,9 +239,22 @@ void AContractHUD::DrawHUD(){
             if(GS->Phase==EContractPhase::MatchOver){DrawScoreboard(W,H);DrawFlashOverlay(W,H);return;}
         }
     }
+    if(Match){
+        int RowIndex=0;
+        for(int K=GS->Feed.Num()-1;K>=0;--K){
+            const auto& Entry=GS->Feed[K];
+            if(GetWorld()->GetTimeSeconds()-Entry.At>4.5f)continue;
+            const float Y=50.f+RowIndex++*34;
+            Panel(W-475,Y,451,30,Entry.Team<0?Muted:TeamColor(Entry.Team));
+            Label(Entry.By,W-464,Y+6,1.f,White);
+            const TCHAR* Tool=Entry.Weapon==255?TEXT("HE"):GunName(Entry.Weapon);
+            Center(FString::Printf(TEXT("%s%s"),Tool,Entry.Head?TEXT("  /  HS"):TEXT("")),W-250,Y+6,.89f,Entry.Head?Gold:Muted);
+            Right(Entry.Target,W-36,Y+6,1.f,White);
+        }
+    }
     if(PS&&Match&&!GS->bRifleDuel){
-        Panel(24,20,258,77,Crew);Label(TEXT("CREW BANK"),38,27,.95f,Muted);
-        Label(FString::Printf(TEXT("%d CR"),PS->Bank),38,43,2.2f,Gold);
+        if(!GS->bBreach){Panel(24,20,258,77,Crew);Label(TEXT("CREW BANK"),38,27,.95f,Muted);
+        Label(FString::Printf(TEXT("%d CR"),PS->Bank),38,43,2.2f,Gold);}
         if(PS->Org>0){
             Panel(24,106,258,72,Gold);Label(FString::Printf(TEXT("CONTRACT  /  %s"),OrgName(PS->Org)),38,115,1.08f,White);
             Label(PS->bOrgUsed?TEXT("USED THIS ROUND"):PS->Org==1?TEXT("REPLACEMENT RESERVED"):PS->bCaptain?TEXT("F  ACTIVATE SERVICE"):TEXT("CAPTAIN ACTIVATES"),38,141,.97f,Gold);
@@ -215,14 +283,14 @@ void AContractHUD::DrawHUD(){
     Rect(40,BY+72,310,4,Edge);Rect(40,BY+72,310*FMath::Clamp(P->Health/100.f,0.f,1.f),4,P->Health<=25?Danger:Crew);
     const float HurtAge=GetWorld()->GetTimeSeconds()-P->HurtAt;
     if(HurtAge<.9f&&P->HitsTaken>0){
+        if(PC){
+            const float Was=FMath::Max(0.f,float(PC->Incoming.priorHp)-P->Health);
+            Rect(40+310*P->Health/100.f,BY+72,310*Was/100.f,4,Danger);
+        }
         const bool Shell=P->bLastHead&&P->bHelmetBroken;
         const FLinearColor Signal=Shell?Gold:Danger;
         Rect(24,BY-33,342,29,Ink);
         Label(FString::Printf(TEXT("-%d HP    /    %s"),P->LastLoss,Shell?TEXT("HELMET BROKEN"):P->bLastHead?TEXT("HEAD HIT"):TEXT("BODY HIT")),39,BY-28,1.f,Signal);
-        if(HurtAge<.23f){
-            const FLinearColor FlashTint(Signal.R,Signal.G,Signal.B,.65f*(1-HurtAge/.23f));
-            Rect(0,0,6,H,FlashTint);Rect(W-6,0,6,H,FlashTint);
-        }
     }
     const float AX=W-336;Panel(AX,BY,312,88,Crew);
     Icon(P->WeaponIndex,AX+13,BY+18,138,40,Muted);
@@ -308,7 +376,7 @@ void AContractHUD::DrawHUD(){
             Label(FString::Printf(TEXT("%+.2f m/s"),Gain*.01f),39,363,1.5f,Gain>1?Ice:White);
             Label(FString::Printf(TEXT("CHAIN   %d       BEST   %d"),Chain,Hops.best),39,399,.97f,Muted);
         }
-        Center(TEXT("F5   RUNWAY     /     F6   JUMPS     /     F7   FIVE TARGETS"),MX,24,1.06f,White);
+        Center(TEXT("F5   RUNWAY     /     F6   JUMPS     /     F7   FIVE TARGETS     /     F8   TEST DAMAGE"),MX,24,1.06f,White);
         Center(P->PracticeLane==2?TEXT("1/2/4/5/6   CHANGE GUN       T   RESTART       STAY BEHIND LINE"):
             TEXT("1 RIFLE   2 PISTOL   3 KNIFE   4 SMG   5 HEAVY   6 SCOPE    /    T RESET"),MX,49,.95f,Muted);
     }else{
@@ -337,7 +405,9 @@ void AContractHUD::DrawPrep(float W,float H){
     auto Click=[&](float A,float B,float Width,float Height,const FString& N){if(PC&&!PC->bScoreboard)Hit(X+A*S,Y+B*S,Width*S,Height*S,FName(*N));};
     Rect(0,0,W,H,FLinearColor(0,0,0,.36f));R(0,0,1120,646,Ink);R(0,0,1120,3,Crew);
     T(TEXT("PROCUREMENT"),24,14,2.1f,White);
-    T(PS->Team==GS->AttackTeam?TEXT("ATTACK  /  Capture either site or eliminate the opposition."):TEXT("DEFEND  /  Hold both sites until time expires."),24,53,1.05f,Muted);
+    if(GS->bBreach)T(PS->Team==GS->AttackTeam?TEXT("ATTACK   /   At A or B, stop and hold E for 3s. Protect the charge for 35s."):
+        TEXT("DEFEND   /   Guard both sites. If armed, hold E for 5s even after a wipe."),24,53,1.05f,Muted);
+    else T(PS->Team==GS->AttackTeam?TEXT("ATTACK  /  Capture either site or eliminate the opposition."):TEXT("DEFEND  /  Hold both sites until time expires."),24,53,1.05f,Muted);
     RT(FString::Printf(TEXT("%d CR"),PS->Bank),1096,14,2.4f,Gold);RT(TEXT("SHARED CREW BANK"),1096,56,.95f,Muted);
     R(24,84,1072,1,Edge);T(TEXT("PRIMARY WEAPON"),24,95,1.15f,Crew);T(TEXT("ORG SERVICE"),710,95,1.15f,Gold);
     const TCHAR* Descs[]={TEXT("Free / versatile backup"),TEXT("Fast movement / close quarters"),TEXT("Balanced / accurate bursts"),TEXT("High damage / slow handling"),TEXT("Scoped / precision")};
@@ -458,4 +528,57 @@ void AContractHUD::DrawSettings(float W,float H){
     R(24,525,528,1,SettingsEdge);Button(TEXT("Reset"),TEXT("DEFAULTS"),24,540,138);
     if(!GetWorld()->GetMapName().Contains(TEXT("Contract_Menu")))Button(TEXT("Leave"),TEXT("MAIN MENU"),192,540,148);
     Button(TEXT("Close"),TEXT("DONE"),360,540,192);
+}
+
+// Lives on the local controller so the killing impact cannot vanish with a
+// pawn, an immediate spectator switch or a coalesced health replication.
+void AContractHUD::DrawIncoming(float W,float H){
+    const auto* PC=Cast<AContractController>(PlayerOwner);
+    if(!PC)return;
+    const float Now=GetWorld()->GetTimeSeconds();
+    const auto& Stack=PC->Incoming;
+    const auto& Latest=Stack.recent[0];
+    if(Latest.Fade(Now)<=0)return;
+    const float MX=W*.5f,MY=H*.5f;
+    const float Pulse=Latest.Pulse(Now)*Latest.Weight();
+    if(Pulse>.001f){
+        for(int I=0;I<12;++I){
+            const float EdgeWeight=1-I/12.f;
+            const FLinearColor Wash(.81f,.028f,.013f,(.44f*EdgeWeight*EdgeWeight+.018f)*Pulse);
+            const float DX=W*.0125f,DY=H*.013f;
+            Rect(I*DX,0,DX+1,H,Wash);Rect(W-(I+1)*DX,0,DX+1,H,Wash);
+            Rect(0,I*DY,W,DY+1,Wash);Rect(0,H-(I+1)*DY,W,DY+1,Wash);
+        }
+    }
+    const float Yaw=PC->GetControlRotation().Yaw;
+    int Seen=0;
+    for(int I=0;I<3;++I){
+        const auto& Hit=Stack.recent[I];
+        const float Fade=Hit.Fade(Now)*(I==0?1.f:.62f);
+        if(Fade<=0||Hit.sector>=ContractFeedback::UnknownBearing||(Seen&(1<<Hit.sector)))continue;
+        Seen|=1<<Hit.sector;
+        const float Middle=FMath::DegreesToRadians(Hit.sector*45.f-Yaw);
+        const float Radius=103.f+17.f*Hit.Pulse(Now);
+        const FLinearColor Tint=Hit.shell?FLinearColor(1,.60f,.08f,Fade):FLinearColor(1,.065f,.026f,Fade);
+        for(int J=-12;J<12;++J){
+            const float A=Middle+J*.047f,B=A+.049f;
+            const float Thick=(3.f+8.f*Hit.Weight())*(1.f-FMath::Abs(J+.5f)/14.f);
+            const float X1=MX+Radius*FMath::Sin(A),Y1=MY-Radius*FMath::Cos(A);
+            const float X2=MX+Radius*FMath::Sin(B),Y2=MY-Radius*FMath::Cos(B);
+            Line(X1,Y1,X2,Y2,FLinearColor(.024f,.004f,.004f,.83f*Fade),Thick+3);
+            Line(X1,Y1,X2,Y2,Tint,Thick);
+        }
+        const float DX=FMath::Sin(Middle),DY=-FMath::Cos(Middle);
+        Line(MX+DX*(Radius-13),MY+DY*(Radius-13),MX+DX*(Radius+9),MY+DY*(Radius+9),FLinearColor(1,.95f,.82f,Fade),3.f);
+    }
+    const float A=Latest.Fade(Now);
+    if(Latest.lethal){
+        Rect(MX-156,MY-179,312,36,FLinearColor(.14f,.019f,.015f,.92f*A));
+        Center(FString::Printf(TEXT("ELIMINATED   /   %s   -%d HP"),Latest.head?TEXT("HEAD"):TEXT("HIT"),Stack.total),
+            MX,MY-172,1.1f,FLinearColor(1,.91f,.78f,A));
+    }else{
+        const TCHAR* Note=Latest.shell?TEXT("HELMET BROKEN"):Latest.head?TEXT("HEAD HIT"):Latest.plate?TEXT("VEST HIT"):TEXT("HIT");
+        Rect(MX-102,MY+141,204,31,FLinearColor(.021f,.025f,.034f,.88f*A));
+        Center(FString::Printf(TEXT("-%d HP    /    %s"),Stack.total,Note),MX,MY+146,1.08f,FLinearColor(1,.91f,.78f,A));
+    }
 }

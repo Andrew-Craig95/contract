@@ -5,6 +5,7 @@
 #include "ContractWeaponMath.h"
 #include "ContractMatchRules.h"
 #include "ContractTrial.h"
+#include "ContractBreach.h"
 #include "ContractCharacter.generated.h"
 class UCameraComponent;
 class UStaticMeshComponent;
@@ -86,6 +87,15 @@ public:
     UPROPERTY(BlueprintReadOnly) int32 HopCount=0;
     UPROPERTY(BlueprintReadOnly) float LocalKick=0.f;
     UPROPERTY(BlueprintReadOnly) float LastDamageFeedback=-100.f;
+    UPROPERTY(Replicated) int32 UseSite=-1;
+    UPROPERTY(Replicated) float UseStart=-1;
+    bool bWantsDevice=false;
+    UFUNCTION(Server,Reliable) void ServerDevice(bool Held);
+    UFUNCTION(NetMulticast,Unreliable) void MulticastTool();
+    bool CanUseDevice() const;
+    float ToolBlend=0;
+    void PracticeDamage();
+    int32 DrillImpact=0;
     bool HasSettledBody() const;
     bool IsAlive() const{return Health>0.f;}
     bool CanAct() const;

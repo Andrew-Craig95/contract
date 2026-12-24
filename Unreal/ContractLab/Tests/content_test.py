@@ -20,10 +20,10 @@ required|={f'SM_{name}.fbx' for name in ('HeavyRifleBody','HeavyRifleMag','Marks
 required|={f'SM_OperatorField{part}.fbx' for part in ('Head','Torso','UpperArm','ForeArm','Pelvis','Thigh','Shin')}
 required|={'SM_FieldGlove.fbx','SM_FieldCompact.fbx','SM_FieldSlide.fbx','SM_FieldLatch.fbx','SM_FieldBlade.fbx','SM_FieldBladeHand.fbx'}
 assert required==names,(required-names,names-required)
-for cue in ('S_Pistol','S_SMG','S_Rifle','S_Reload','S_Hit','S_Grenade','S_Pin'):
+for cue in ('S_Pistol','S_SMG','S_Rifle','S_Reload','S_Hit','S_Grenade','S_Pin','S_Wound','S_Shell'):
     with wave.open(str(art/'AudioV2'/(cue+'.wav'))) as w:
         assert w.getnchannels()==1 and w.getframerate()==48000 and w.getnframes()>1000
-print(f'CONTENT: {len(names)} unique FBX parts validated, seven PCM audio sources validated')
+print(f'CONTENT: {len(names)} unique FBX parts validated, nine PCM audio sources validated')
 
 import sys
 sys.path.insert(0,str(root/'Tools'))
@@ -80,10 +80,10 @@ sources=root/'Source/ContractLab/Private'
 code=''.join((sources/f'Contract{part}.cpp').read_text(encoding="utf8") for part in ("Character","Game"))
 for key,action in {"One":"Rifle","Two":"Pistol","Three":"Knife","Four":"SMG","Five":"Heavy",
                    "Six":"Marksman","Q":"PreviousWeapon","Z":"Flash","X":"HE","C":"Smoke",
-                   "Enter":"LobbyStart","E":"SpectateNext","R":"Reload","RightMouseButton":"Scope"}.items():
+                   "F8":"PracticeDamage","Enter":"LobbyStart","E":"SpectateNext","R":"Reload","RightMouseButton":"Scope"}.items():
     assert [name for name,k in actions if k==key]==[action],key
     assert f'BindAction(TEXT("{action}"),IE_Pressed' in code,action
-print("CONTROLS: checked 14 keys against bound input actions")
+print("CONTROLS: checked 15 keys against bound input actions")
 for launch in ("SetupLab.ps1","Tools/RunPrivate.ps1"):
     assert "-ResX=" not in (root/launch).read_text()
 hud=(sources/"ContractHUD.cpp").read_text(encoding="utf8")

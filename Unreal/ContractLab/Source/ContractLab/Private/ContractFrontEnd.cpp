@@ -26,20 +26,24 @@ void AContractController::ShowFrontEnd(){
     +SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(FMargin(55,44))[
         SNew(SVerticalBox)
         +SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(FText::FromString(TEXT("CONTRACT"))).Font(TitleFont).ColorAndOpacity(FLinearColor::White)]
-        +SVerticalBox::Slot().AutoHeight().Padding(0,7,0,0)[SNew(STextBlock).Text(FText::FromString(TEXT("PRIVATE PLAYTEST    /    0.8.0"))).Font(BodyFont).ColorAndOpacity(Ice)]
+        +SVerticalBox::Slot().AutoHeight().Padding(0,7,0,0)[SNew(STextBlock).Text(FText::FromString(TEXT("PRIVATE PLAYTEST    /    0.9.0"))).Font(BodyFont).ColorAndOpacity(Ice)]
     ]
     +SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[
         SNew(SBox).WidthOverride(520)[
             SNew(SBorder).BorderImage(Brush).BorderBackgroundColor(Panel).Padding(28)[
                 SNew(SVerticalBox)
                 +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,6)[SNew(STextBlock).Text(FText::FromString(TEXT("DEPLOY"))).Font(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"),24)).ColorAndOpacity(Gold)]
-                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,18)[SNew(STextBlock).Text(FText::FromString(TEXT("Plan together. Commit resources. Take the site."))).Font(SmallFont).ColorAndOpacity(Muted)]
+                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,10)[SNew(SButton).ContentPadding(FMargin(12,9))
+                    .Text_Lambda([Weak](){return FText::FromString(Weak.IsValid()&&Weak->bClassicControl?
+                        TEXT("MODE    /    CONTROL     •     Hold a site for 12s    >"):
+                        TEXT("MODE    /    BREACH     •     Arm or defuse with E    >"));})
+                    .OnClicked_Lambda([Weak](){if(auto* C=Weak.Get())C->bClassicControl=!C->bClassicControl;return FReply::Handled();})]
                 +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,7)[
                     SNew(SHorizontalBox)
                     +SHorizontalBox::Slot().FillWidth(1)[SNew(SButton).ContentPadding(FMargin(14,12))
                         .Text(FText::FromString(TEXT("PLAY VS BOTS    /    5 v 5")))
                         .OnClicked_Lambda([Weak](){
-                            if(auto* C=Weak.Get())UGameplayStatics::OpenLevel(C,FName(TEXT("/Game/Maps/Takeover_Depot_Art")),true,FString::Printf(TEXT("Bots=%d"),C->BotLevel));
+                            if(auto* C=Weak.Get())UGameplayStatics::OpenLevel(C,FName(TEXT("/Game/Maps/Takeover_Depot_Art")),true,FString::Printf(TEXT("Bots=%d%s"),C->BotLevel,C->bClassicControl?TEXT("?Control=1"):TEXT("")));
                             return FReply::Handled();
                         })]
                     +SHorizontalBox::Slot().AutoWidth().Padding(6,0,0,0)[SNew(SButton).ContentPadding(FMargin(12,12))
@@ -49,7 +53,7 @@ void AContractController::ShowFrontEnd(){
                 ]
                 +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,7)[SNew(SButton).ContentPadding(FMargin(14,13)).Text(FText::FromString(TEXT("PRACTICE   /   MOVEMENT & WEAPONS"))).OnClicked_Lambda([Go](){return Go(TEXT("/Game/Maps/MovementLab_Art"),TEXT(""));})]
                 +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,7)[SNew(SButton).ContentPadding(FMargin(14,13)).Text(FText::FromString(TEXT("HOST RIFLE DUEL   /   1 v 1"))).OnClicked_Lambda([Go](){return Go(TEXT("/Game/Maps/RifleDuel_Pressroom_Art"),TEXT("listen"));})]
-                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,18)[SNew(SButton).ContentPadding(FMargin(14,13)).Text(FText::FromString(TEXT("HOST TAKEOVER   /   UP TO 10 PLAYERS"))).OnClicked_Lambda([Go](){return Go(TEXT("/Game/Maps/Takeover_Depot_Art"),TEXT("listen"));})]
+                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,18)[SNew(SButton).ContentPadding(FMargin(14,13)).Text(FText::FromString(TEXT("HOST SELECTED MODE   /   5 v 5"))).OnClicked_Lambda([Go,Weak](){return Go(TEXT("/Game/Maps/Takeover_Depot_Art"),Weak.IsValid()&&Weak->bClassicControl?TEXT("listen?Control=1"):TEXT("listen"));})]
                 +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,5)[SNew(STextBlock).Text(FText::FromString(TEXT("HOST ADDRESS / PORT"))).Font(SmallFont).ColorAndOpacity(Muted)]
                 +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,8)[SAssignNew(JoinAddress,SEditableTextBox).Text(FText::FromString(TEXT("127.0.0.1:7777"))).Font(BodyFont)]
                 +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,7)[SNew(SButton).ContentPadding(FMargin(14,13)).Text(FText::FromString(TEXT("JOIN MATCH"))).OnClicked_Lambda([Weak](){

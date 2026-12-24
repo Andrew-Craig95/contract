@@ -33,12 +33,14 @@ void AContractBot::Think(AContractCharacter* Self,float Now){
     Travel=FVector::ZeroVector;
     auto* GS=GetWorld()->GetGameState<AContractState>();
     if(!GS||GS->Phase!=EContractPhase::Live)return;
+    Self->bWantsDevice=false;
     if(Self->BlindEndServerTime>GS->GetServerWorldTimeSeconds()&&Self->BlindStrength>.1f){
         Enemy.Reset();return;
     }
     const FVector Eye=Self->GetPawnViewLocation(),Here=Self->GetActorLocation();
     const bool Attacking=Self->Team==GS->AttackTeam;
-    const int Site=ContractBots::Objective(Attacking,Slot,GS->Round,GS->ProgressA,GS->ProgressB);
+    const int Site=GS->bBreach&&GS->ArmedSite>=0?GS->ArmedSite:
+        ContractBots::Objective(Attacking,Slot,GS->Round,GS->ProgressA,GS->ProgressB);
     const auto Goal=Routes->AimPoint(Site,Slot,{float(Here.X),float(Here.Y)});
     const FVector Delta=FVector(Goal.x,Goal.y,Here.Z)-Here;
     FVector Separate=FVector::ZeroVector;
@@ -67,6 +69,14 @@ void AContractBot::Think(AContractCharacter* Self,float Now){
         FCollisionQueryParams Query(SCENE_QUERY_STAT(ContractBotSight),true,Self);
         if(GetWorld()->LineTraceSingleByChannel(Hit,Eye,Target,ECC_Visibility,Query)&&Hit.GetActor()!=Other)continue;
         Seen=Other;Nearest=D;
+    }
+    if(GS->bBreach&&Self->UseSite==Site&&!Self->bReloading){
+        const bool Desperate=GS->Seconds<=(Attacking?4:6);
+        if(!Seen||Desperate||Self->UseStart>=0){
+            Self->bWantsDevice=true;
+            // A backup can take over on the next tick if the operator falls.
+            return;
+        }
     }
     if(Self->Ammo==0&&!Self->bReloading)Self->BotReload();
     if(Enemy.Get()!=Seen){

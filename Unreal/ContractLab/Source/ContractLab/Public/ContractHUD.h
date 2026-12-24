@@ -19,6 +19,7 @@ private:
     void Panel(float X,float Y,float W,float H,FLinearColor Accent);
     void Right(const FString& Value,float X,float Y,float Scale,FLinearColor C);
     void Center(const FString& Value,float X,float Y,float Scale,FLinearColor C);
+    void DrawIncoming(float W,float H);
     void DrawSettings(float W,float H);
     void DrawLobby(float W,float H);
     void DrawPrep(float W,float H);

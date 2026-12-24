@@ -13,6 +13,36 @@ constexpr bool Scores(Contact kind){
     return kind==Contact::Target||kind==Contact::Opponent;
 }
 constexpr int MaxMarks=32;
+// Send a coarse world bearing, never a player ID, location or range.
+constexpr int UnknownBearing=8;
+inline int Bearing(float dx,float dy){
+    if(dx*dx+dy*dy<1.f)return UnknownBearing;
+    return (int(std::round(std::atan2(dy,dx)*4.f/3.14159265f))+8)%8;
+}
+struct Impact {
+    float time=-100.f;
+    int sector=UnknownBearing,loss=0,plate=0;
+    bool shell=false,head=false,lethal=false;
+    float Fade(float now)const{
+        const float t=std::clamp((now-time-.17f)/.68f,0.f,1.f);
+        return 1.f-t*t*(3.f-2.f*t);
+    }
+    float Pulse(float now)const{
+        float v=std::clamp(1.f-(now-time)/.32f,0.f,1.f);
+        return v*v;
+    }
+    float Weight()const{return std::clamp(.48f+loss*.012f,.48f,1.f);}
+};
+struct DamageHistory {
+    Impact recent[3];
+    int priorHp=0,total=0;
+    void Push(Impact hit,int hpLeft){
+        if(hit.time-recent[0].time>.65f||recent[0].lethal){priorHp=hpLeft;total=0;}
+        priorHp=std::min(100,std::max(priorHp,hpLeft+hit.loss));
+        total=std::min(100,total+hit.loss);
+        recent[2]=recent[1];recent[1]=recent[0];recent[0]=hit;
+    }
+};
 // Fire requests use one ordered reliable stream for this pawn. Count requests
 // since the last weapon change, including those waiting for a server response.
 struct Magazine {

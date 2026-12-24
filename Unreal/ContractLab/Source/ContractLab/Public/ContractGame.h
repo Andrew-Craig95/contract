@@ -5,6 +5,8 @@
 #include "GameFramework/PlayerState.h"
 #include "GameFramework/PlayerController.h"
 #include "ContractMatchRules.h"
+#include "ContractBreach.h"
+#include "ContractFeedback.h"
 #include "ContractGame.generated.h"
 class AContractCharacter;
 class AContractBot;
@@ -13,6 +15,7 @@ class APointLight;
 class ACameraActor;
 class SWidget;
 class SEditableTextBox;
+struct FContractFeedItem { FString By,Target; int32 Team; uint8 Weapon; bool Head; float At; };
 UENUM(BlueprintType)
 enum class EContractPhase : uint8 { Practice, Waiting, Prep, Live, Settlement, MatchOver };
 UCLASS()
@@ -31,6 +34,12 @@ public:
     UPROPERTY(Replicated,BlueprintReadOnly) bool bRifleDuel=false;
     UPROPERTY(Replicated,BlueprintReadOnly) bool bTakeover=false;
     UPROPERTY(Replicated,BlueprintReadOnly) bool bOvertime=false;
+    UPROPERTY(Replicated) bool bBreach=false;
+    UPROPERTY(Replicated) int32 ArmedSite=-1;
+    UPROPERTY(Replicated) float Deadline=0;
+    UFUNCTION(NetMulticast,Reliable) void MulticastDevice(int32 Site,uint8 EventType);
+    UFUNCTION(NetMulticast,Reliable) void MulticastElimination(const FString& Killer,const FString& Victim,int32 Crew,uint8 Weapon,bool Headshot);
+    TArray<FContractFeedItem> Feed;
     UPROPERTY(Replicated,BlueprintReadOnly) int32 ProgressA=0;
     UPROPERTY(Replicated,BlueprintReadOnly) int32 ProgressB=0;
     UPROPERTY(Replicated,BlueprintReadOnly) int32 StatusA=0;
@@ -79,6 +88,10 @@ public:
     virtual void PlayerTick(float DeltaTime) override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     void ReturnToMenu();
+    ContractFeedback::DamageHistory Incoming;
+    UFUNCTION(Client,Reliable) void ClientImpact(uint8 Bearing,uint8 Loss,uint8 HpLeft,uint8 Absorbed,uint8 Flags);
+    UPROPERTY() TObjectPtr<class USoundBase> HurtSound;
+    UPROPERTY() TObjectPtr<class USoundBase> ShellSound;
     float ExposureEV=-1.25f;
     void ApplyExposure(class UCameraComponent* Camera) const;
     void StepResolution(int32 Direction);
@@ -96,6 +109,8 @@ public:
     void SaveSettings();
     void SelectOrgNone();void SelectOrgMerc();void SelectOrgIntel();void SelectOrgBlackout();void ActivateOrg();
     void ScorePress(){bScoreboard=true;}void ScoreRelease(){bScoreboard=false;}
+    void InteractPress();
+    void InteractRelease();
     void SpectateNext();
     FString SpectatingName() const;
     AContractCharacter* SpectatingPawn() const;
@@ -113,6 +128,7 @@ private:
     TSharedPtr<SEditableTextBox> JoinAddress;
     FString MenuError;
     int32 BotLevel=2;
+    bool bClassicControl=false;
     bool bBuyCursor=false;
     // Opt-in local validation. Inactive during normal games.
     FString ValidationDir;
@@ -138,6 +154,7 @@ public:
     virtual void Logout(AController* Exiting) override;
     virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
     virtual void PreLogin(const FString& Options,const FString& Address,const FUniqueNetIdRepl& UniqueId,FString& ErrorMessage) override;
+    void ReleaseDevice(AContractCharacter* User);
     void OnEliminated(AContractCharacter* Victim,AController* Killer);
     bool CanDamage(const AController* Attacker,const AController* Victim) const;
     bool IsPractice() const;
@@ -157,6 +174,10 @@ private:
     ContractMatch::Site Progress[2];
     UPROPERTY() TArray<TObjectPtr<AContractSite>> Sites;
     void UpdateClock();void TickSites();
+    void TickBreach(AContractState* State);
+    ContractBreach::Hold DeviceHolds[2];
+    TWeakObjectPtr<AContractCharacter> DeviceUsers[2];
+    void ResetDevices();
     void ReturnToLobby();
     void StartMatch();void StartRound();void EndRound(int32 Winner,const FString& Reason);
     void CountAlive();void CountRoster(int32 (&Counts)[2]) const;

@@ -358,8 +358,8 @@ void AContractCharacter::PoseOperator(float Dt){
     const auto Reload=ContractHandling::Rifle(bReloading?ReloadElapsed/Spec(WeaponIndex).reload:0.f);
     const bool Blade=WeaponIndex==ContractMatch::Knife;
     const auto Cut=ContractHandling::Slash(ShotAge);
-    const FVector Grip(19-3*Kick-3*Reload.turn,6+Sway,24-C*12+Bounce-6*Reload.turn);
-    const FRotator GunRot(Aim+4*Kick-12*Reload.turn+(Blade?22-36*Cut.sweep:0),Blade?-62*Cut.sweep:0,17*Reload.turn);
+    const FVector Grip(19-3*Kick-3*Reload.turn,6+Sway,24-C*12+Bounce-6*Reload.turn-12*ToolBlend);
+    const FRotator GunRot(Aim-43*ToolBlend+4*Kick-12*Reload.turn+(Blade?22-36*Cut.sweep:0),Blade?-62*Cut.sweep:0,17*Reload.turn);
     Set(0,FVector(0,0,8-C*12+Bounce),FRotator(-C*10-Run*5,0,Tilt*.6f));
     Set(1,FVector(Run*3,Tilt*.5,62-C*23+Bounce),FRotator(Aim*.45f,0,Tilt*.6f));
     Set(6,FVector(0,0,-18+C*3+Bounce),FRotator(0,4*Sway,0));
@@ -450,6 +450,24 @@ void AContractCharacter::SetFrozen(bool bNew){
     else if(IsAlive()){GetCharacterMovement()->SetMovementMode(MOVE_Walking);}
     ForceNetUpdate();
 }
+void AContractCharacter::ServerDevice_Implementation(bool Held){
+    if(!Held){
+        bWantsDevice=false;
+        if(auto* GM=GetWorld()->GetAuthGameMode<AContractGameMode>())GM->ReleaseDevice(this);
+        return;
+    }
+    auto* State=GetWorld()->GetGameState<AContractState>();
+    if(State&&State->bBreach&&State->Phase==EContractPhase::Live&&CanAct()){
+        bWantsDevice=true;
+    }
+}
+void AContractCharacter::MulticastTool_Implementation(){
+    PlayCue(BoltSound,.85f);
+}
+bool AContractCharacter::CanUseDevice() const{
+    return CanAct()&&!bReloading&&GetCharacterMovement()->IsMovingOnGround()&&
+        GetVelocity().SizeSquared2D()<30*30&&GetWorld()->GetTimeSeconds()>=NextServerShot;
+}
 bool AContractCharacter::CanAct() const {return IsAlive()&&!bFrozen;}
 FString AContractCharacter::WeaponLabel() const{return Names[FMath::Min<uint8>(WeaponIndex,ContractMatch::Knife)];}
 bool AContractCharacter::SteadyAim() const{
@@ -477,6 +495,7 @@ void AContractCharacter::SetupPlayerInputComponent(UInputComponent* I){
     I->BindAction(TEXT("Jump"),IE_Released,this,&AContractCharacter::JumpRelease);
     I->BindAction(TEXT("PracticeRunway"),IE_Pressed,this,&AContractCharacter::PracticeRunway);
     I->BindAction(TEXT("PracticePlatforms"),IE_Pressed,this,&AContractCharacter::PracticePlatforms);
+    I->BindAction(TEXT("PracticeDamage"),IE_Pressed,this,&AContractCharacter::PracticeDamage);
     I->BindAction(TEXT("PracticeRange"),IE_Pressed,this,&AContractCharacter::PracticeRange);
     I->BindAction(TEXT("Walk"),IE_Pressed,this,&AContractCharacter::WalkPress);
     I->BindAction(TEXT("Walk"),IE_Released,this,&AContractCharacter::WalkRelease);
@@ -545,7 +564,7 @@ void AContractCharacter::FlashPress(){UtilityPress(0);}
 void AContractCharacter::HEPress(){UtilityPress(1);}
 void AContractCharacter::SmokePress(){UtilityPress(2);}
 void AContractCharacter::UtilityPress(uint8 Id){
-    if(!LocalInputAllowed()||!IsAlive()||!Controller)return;auto* GS=GetWorld()->GetGameState<AContractState>();
+    if(UseStart>=0||!LocalInputAllowed()||!IsAlive()||!Controller)return;auto* GS=GetWorld()->GetGameState<AContractState>();
     if(GS&&GS->Phase!=EContractPhase::Prep){
         if(!CanAct()||GetWorld()->GetTimeSeconds()<NextLocalThrow||(GS->Phase!=EContractPhase::Practice&&(GS->Phase!=EContractPhase::Live||GrenadeCount(Id)==0)))return;
         NextLocalThrow=GetWorld()->GetTimeSeconds()+1.f;
@@ -560,7 +579,7 @@ void AContractCharacter::UtilityPress(uint8 Id){
 }
 void AContractCharacter::ServerArmour_Implementation(){if(auto* GM=GetWorld()->GetAuthGameMode<AContractGameMode>())GM->BuyArmour(this);}
 void AContractCharacter::ServerUtility_Implementation(uint8 Id,FVector_NetQuantizeNormal Aim){
-    if(Id>2||!IsAlive()||!Controller)return;auto* GM=GetWorld()->GetAuthGameMode<AContractGameMode>();if(!GM)return;
+    if(Id>2||UseStart>=0||!IsAlive()||!Controller)return;auto* GM=GetWorld()->GetAuthGameMode<AContractGameMode>();if(!GM)return;
     auto* GS=GetWorld()->GetGameState<AContractState>();if(GS&&GS->Phase==EContractPhase::Prep){GM->BuyGrenade(this,Id);return;}
     if(!CanAct()||(!GM->IsPractice()&&GrenadeCount(Id)==0)||(!GM->IsPractice()&&(!GS||GS->Phase!=EContractPhase::Live)))return;
     const float Now=GetWorld()->GetTimeSeconds();if(Now<NextThrow)return;
@@ -574,8 +593,8 @@ void AContractCharacter::ServerUtility_Implementation(uint8 Id,FVector_NetQuanti
     if(!GM->IsPractice())SetGrenadeCount(Id,GrenadeCount(Id)-1);NextThrow=Now+1.f;NextServerShot=FMath::Max(NextServerShot,Now+.38f);
 }
 void AContractCharacter::Select(uint8 I){if(IsAlive()&&LocalInputAllowed()){bTrigger=false;ServerSelect(I);}}
-void AContractCharacter::ScopePress(){if(!CanAct()||!LocalInputAllowed()||WeaponIndex!=4||bReloading)return;bLocalScope=!bLocalScope;ServerScope(bLocalScope);}
-void AContractCharacter::ServerScope_Implementation(bool Aim){if(CanAct()&&WeaponIndex==4&&!bReloading){bScoped=Aim;ForceNetUpdate();}}
+void AContractCharacter::ScopePress(){if(!CanAct()||UseStart>=0||!LocalInputAllowed()||WeaponIndex!=4||bReloading)return;bLocalScope=!bLocalScope;ServerScope(bLocalScope);}
+void AContractCharacter::ServerScope_Implementation(bool Aim){if(CanAct()&&UseStart<0&&WeaponIndex==4&&!bReloading){bScoped=Aim;ForceNetUpdate();}}
 void AContractCharacter::ReloadPress(){if(CanAct()&&LocalInputAllowed()){bTrigger=false;bLocalScope=false;ServerScope(false);ServerReload();}}
 void AContractCharacter::PracticeRunway(){ChooseLane(0);}
 void AContractCharacter::PracticePlatforms(){ChooseLane(1);}
@@ -590,7 +609,27 @@ void AContractCharacter::PracticeReset(){if(LocalInputAllowed())ServerPracticeRe
 void AContractCharacter::ServerPracticeReset_Implementation(){
     if(auto* GM=GetWorld()->GetAuthGameMode<AContractGameMode>();GM&&GM->IsPractice())ResetForPractice();
 }
+void AContractCharacter::PracticeDamage(){
+    // Real TakeDamage and owner notification path, restricted to the solo range.
+    if(!bTrialMap||GetNetMode()!=NM_Standalone||!HasAuthority()||!CanAct()||!LocalInputAllowed())return;
+    auto* PC=Cast<AContractController>(Controller);
+    if(!PC||GetWorld()->GetTimeSeconds()-HurtAt<.35f)return;
+    const int Index=DrillImpact++%4;
+    Health=100;HitsTaken=0;bHelmetBroken=false;
+    bHelmet=Index==1;Armour=Index==2?ContractCombat::VestCapacity:0;
+    OnRep_Helmet();PC->Incoming={};
+    FHitResult Contact;
+    Contact.Component=BodyParts[Index==1?1:0].Get();
+    const FVector Heading=FRotator(0,PC->GetControlRotation().Yaw+Index*90.f,0).Vector();
+    const float Amount=Index==1?88.f:38.f;
+    FPointDamageEvent Simulated(Amount,Contact,-Heading,UDamageType::StaticClass());
+    TakeDamage(Amount,Simulated,PC,this);
+}
 void AContractCharacter::ResetForPractice(){
+    if(bTrialMap){
+        DrillImpact=0;HitsTaken=0;LastLoss=0;Armour=0;bHelmetBroken=bHelmet=bLastHead=false;HurtAt=-10.f;
+        OnRep_Helmet();if(auto* PC=Cast<AContractController>(Controller))PC->Incoming={};
+    }
     GetCharacterMovement()->StopMovementImmediately();
     Health=100;const auto S=Spec(WeaponIndex);Ammo=S.magazine;Reserve=S.reserve;
     GetWorldTimerManager().ClearTimer(ReloadTimer);bReloading=false;
@@ -628,6 +667,8 @@ void AContractCharacter::Tick(float Dt){
     Super::Tick(Dt);
     if(!IsAlive()){PoseFall(Dt);return;}
     ShotAge=FMath::Min(1.f,ShotAge+Dt);
+    ToolBlend=ContractHandling::Follow(ToolBlend,UseStart>=0?1.f:0.f,Dt,16.f);
+    if(UseStart>=0){bTrigger=false;bLocalScope=false;}
     const float Now=GetWorld()->GetTimeSeconds();
     const float Speed=GetVelocity().Size2D();
     const bool Ground=GetCharacterMovement()->IsMovingOnGround();
@@ -708,8 +749,14 @@ void AContractCharacter::Tick(float Dt){
             }
         }
         // Cosmetic motion only. Camera, movement and server shot origin stay untouched.
-        Offset+=FVector(.8f*Seat,Draw*4,Breath+.45f*Seat);
+        Offset+=FVector(.8f*Seat,Draw*4,Breath+.45f*Seat)+FVector(-4,6,-21)*ToolBlend;
         if(Blade)Offset+=FVector(-3,4,1)*Cut.wind+FVector(8,-24,5)*Cut.sweep;
+        // A short shove on the arms only. No forced camera rotation or aim correction.
+        if(const auto* PC=Cast<AContractController>(Controller)){
+            const auto& Hit=PC->Incoming.recent[0];
+            const float Shove=Hit.Pulse(Now)*Hit.Weight();
+            Offset+=FVector(-1.9f,.55f,-1.48f)*Shove;
+        }
         ViewWeapon->SetRelativeLocation(ViewRest+Offset);
         const float Pitch=(Blade?31.f+6*Cut.wind-29*Cut.sweep:LocalKick*1.35f)-(WeaponIndex==2?7.f:15.f)*Tilt-23.f*Draw+2.1f*Seat;
         const float Yaw=Blade?-31.f+14*Cut.wind-49*Cut.sweep:9.f*Draw-1.5f*StrafeLean;
@@ -755,7 +802,7 @@ void AContractCharacter::Tick(float Dt){
     UGameplayStatics::PlaySoundAtLocation(this,StepSounds[Index],Feet,Gain*AudioGain(),Landing?.85f:.96f+Variant*.03f,0.f,SpatialAudio);
 }
 void AContractCharacter::LocalFire(){
-    if(!CanAct()||bReloading||!Controller||!LocalInputAllowed()||UtilityAnim>0)return;
+    if(!CanAct()||UseStart>=0||bReloading||!Controller||!LocalInputAllowed()||UtilityAnim>0)return;
     const float Now=GetWorld()->GetTimeSeconds();
     const auto S=Spec(WeaponIndex);
     if(Now<NextLocalShot)return;
@@ -800,7 +847,7 @@ void AContractCharacter::ServerFire_Implementation(FVector_NetQuantizeNormal Aim
     // Acknowledge rejected requests too. RequestId affects local display only.
     ProcessedShot=RequestId;
     ForceNetUpdate();
-    if(WeaponIndex!=ExpectedWeapon)return;
+    if(WeaponIndex!=ExpectedWeapon||UseStart>=0)return;
     if(!CanAct()||!Controller||bReloading||(WeaponIndex!=ContractMatch::Knife&&Ammo<=0))return;
     const float Now=GetWorld()->GetTimeSeconds();
     const auto S=Spec(WeaponIndex);
@@ -884,7 +931,7 @@ void AContractCharacter::ClientHit_Implementation(bool bKill,bool bHead){
     if(Cue)UGameplayStatics::PlaySound2D(this,Cue,(bKill?.48f:.32f)*AudioGain());
 }
 void AContractCharacter::ServerReload_Implementation(){
-    if(!CanAct()||WeaponIndex==ContractMatch::Knife||bReloading||Ammo>=Spec(WeaponIndex).magazine||Reserve<=0)return;
+    if(UseStart>=0||!CanAct()||WeaponIndex==ContractMatch::Knife||bReloading||Ammo>=Spec(WeaponIndex).magazine||Reserve<=0)return;
     bReloading=true;MulticastReload();
     GetWorldTimerManager().SetTimer(ReloadTimer,this,&AContractCharacter::FinishReload,Spec(WeaponIndex).reload,false);
     ForceNetUpdate();
@@ -907,7 +954,7 @@ void AContractCharacter::PlayCue(USoundBase* Sound,float Gain){
 }
 void AContractCharacter::MulticastReload_Implementation(){/* Staged cues follow replicated reload state. */}
 void AContractCharacter::ServerSelect_Implementation(uint8 I){
-    if(!IsAlive()||I>ContractMatch::WeaponCount)return;
+    if(UseStart>=0||!IsAlive()||I>ContractMatch::WeaponCount)return;
     const bool Previous=I==ContractMatch::WeaponCount;
     auto* GM=GetWorld()->GetAuthGameMode<AContractGameMode>();if(!GM)return;
     auto* GS=GetWorld()->GetGameState<AContractState>();
@@ -944,9 +991,11 @@ float AContractCharacter::TakeDamage(float Amount,const FDamageEvent& Event,ACon
     if(!HasAuthority()||!CanAct()||Amount<=0)return 0;
     const auto* Point=Event.IsOfType(FPointDamageEvent::ClassID)?static_cast<const FPointDamageEvent*>(&Event):nullptr;
     const auto* Shooter=Cast<AContractCharacter>(Causer);
+    const int32 VestBefore=Armour;
+    const bool Protected=bHelmet;
     LastSource=Shooter?Shooter->WeaponIndex:255;
     bLastHead=Point&&Point->HitInfo.GetComponent()&&Point->HitInfo.GetComponent()->ComponentHasTag(TEXT("Head"))
-        &&Shooter&&Shooter->WeaponIndex!=ContractMatch::Knife;
+        &&Shooter&&(Shooter->WeaponIndex!=ContractMatch::Knife||(bTrialMap&&Shooter==this));
     if(bLastHead){
         if(bHelmet){
             bHelmetBroken=true;
@@ -958,6 +1007,12 @@ float AContractCharacter::TakeDamage(float Amount,const FDamageEvent& Event,ACon
     const float Actual=FMath::Min(Health,Amount);
     LastLoss=FMath::CeilToInt(Actual);
     Health-=Actual;
+    if(auto* OwnerPC=Cast<AContractController>(Controller)){
+        const FVector Source=Point?-FVector(Point->ShotDirection)*100.:Causer?Causer->GetActorLocation()-GetActorLocation():FVector::ZeroVector;
+        const uint8 Sector=ContractFeedback::Bearing(float(Source.X),float(Source.Y));
+        OwnerPC->ClientImpact(Sector,uint8(LastLoss),uint8(FMath::CeilToInt(Health)),uint8(VestBefore-Armour),
+            (Protected&&bLastHead?1:0)|(bLastHead?2:0));
+    }
     OnRep_Health();
     if(!IsAlive()){
         if(auto* GM=GetWorld()->GetAuthGameMode<AContractGameMode>())GM->OnEliminated(this,DamageInstigator);
@@ -967,6 +1022,8 @@ float AContractCharacter::TakeDamage(float Amount,const FDamageEvent& Event,ACon
 void AContractCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(AContractCharacter,Health);
+    DOREPLIFETIME(AContractCharacter,UseStart);
+    DOREPLIFETIME_CONDITION(AContractCharacter,UseSite,COND_OwnerOnly);
     DOREPLIFETIME(AContractCharacter,bHelmet);
     DOREPLIFETIME_CONDITION(AContractCharacter,LastSource,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AContractCharacter,HitsTaken,COND_OwnerOnly);

@@ -5,6 +5,24 @@
 #include <iostream>
 using namespace ContractFeedback;
 int main(){
+    assert(Bearing(0,0)==UnknownBearing);
+    for(int d=-720;d<=720;++d){
+        float r=d*3.14159265f/180;
+        int expected=int(std::round(d/45.f)+24)%8;
+        assert(Bearing(320*std::cos(r),320*std::sin(r))==expected);
+    }
+    DamageHistory impacts;
+    impacts.Push({2.f,0,38,0,false,false,false},62);
+    impacts.Push({2.1f,2,22,13,false,false,false},40);
+    assert(impacts.priorHp==100&&impacts.total==60&&impacts.recent[1].sector==0);
+    impacts.Push({2.3f,6,40,0,true,true,true},0);
+    assert(impacts.total==100&&impacts.recent[0].lethal&&impacts.recent[0].shell);
+    assert(impacts.recent[0].Fade(2.4f)==1&&impacts.recent[0].Fade(3.2f)==0);
+    assert(impacts.recent[0].Pulse(2.31f)>.8f&&impacts.recent[0].Pulse(2.7f)==0);
+    impacts.Push({2.4f,1,17,0,false,false,false},83);
+    assert(impacts.total==17);
+    impacts.Push({3.25f,4,16,0,false,false,false},67);
+    assert(impacts.total==16&&impacts.priorHp==83);
     static_assert(!Scores(Classify(false,true,false)));
     static_assert(!Scores(Classify(true,false,false)));
     static_assert(Scores(Classify(true,true,false)));

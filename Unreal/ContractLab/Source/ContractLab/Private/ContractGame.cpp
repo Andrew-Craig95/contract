@@ -1,4 +1,5 @@
 #include "ContractGame.h"
+#include "Sound/SoundBase.h"
 #include "ContractLobby.h"
 #include "ContractBot.h"
 #include "ContractCombatRules.h"
@@ -37,6 +38,7 @@
 void AContractState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(AContractState,bRifleDuel);
+    DOREPLIFETIME(AContractState,bBreach);DOREPLIFETIME(AContractState,ArmedSite);DOREPLIFETIME(AContractState,Deadline);
     DOREPLIFETIME(AContractState,Phase);DOREPLIFETIME(AContractState,Seconds);
     DOREPLIFETIME(AContractState,BlueScore);DOREPLIFETIME(AContractState,OrangeScore);
     DOREPLIFETIME(AContractState,BlueAlive);DOREPLIFETIME(AContractState,OrangeAlive);DOREPLIFETIME(AContractState,Result);
@@ -45,7 +47,12 @@ void AContractState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
     DOREPLIFETIME(AContractState,SiteA);DOREPLIFETIME(AContractState,SiteB);DOREPLIFETIME(AContractState,Notice);DOREPLIFETIME(AContractState,NoticeSeconds);
     DOREPLIFETIME(AContractState,ResultReason);DOREPLIFETIME(AContractState,BlackoutSeconds);
 }
-void AContractState::OnRep_Phase(){UE_LOG(LogTemp,Display,TEXT("CONTRACT_NET phase=%d"),static_cast<int32>(Phase));}
+void AContractState::MulticastElimination_Implementation(const FString& Killer,const FString& Victim,int32 Crew,uint8 Weapon,bool Headshot){
+    if(GetNetMode()==NM_DedicatedServer)return;
+    if(Feed.Num()>=4)Feed.RemoveAt(0);
+    Feed.Add(FContractFeedItem{Killer.Left(14),Victim.Left(14),Crew,Weapon,Headshot,GetWorld()->GetTimeSeconds()});
+}
+void AContractState::OnRep_Phase(){if(Phase==EContractPhase::Prep)Feed.Reset();UE_LOG(LogTemp,Display,TEXT("CONTRACT_NET phase=%d"),static_cast<int32>(Phase));}
 void AContractState::SetBlackout(int32 Time){BlackoutSeconds=Time;OnRep_Blackout();ForceNetUpdate();}
 void AContractState::OnRep_Blackout(){
     if(GetNetMode()==NM_DedicatedServer)return;
@@ -80,6 +87,8 @@ void AContractController::BeginPlay(){
             ValidationNext=GetWorld()->GetTimeSeconds()+5.f;
         }
 #endif
+        HurtSound=LoadObject<USoundBase>(nullptr,TEXT("/Game/ContractArtV2/Audio/S_Wound.S_Wound"));
+        ShellSound=LoadObject<USoundBase>(nullptr,TEXT("/Game/ContractArtV2/Audio/S_Shell.S_Shell"));
         const TCHAR* Section=TEXT("ContractLab.Player");
         if(GConfig){
             GConfig->GetFloat(Section,TEXT("ExposureEV"),ExposureEV,GGameUserSettingsIni);
@@ -98,6 +107,15 @@ void AContractController::BeginPlay(){
         if(GetWorld()->GetMapName().Contains(TEXT("Contract_Menu")))ShowFrontEnd();
     }
 }
+void AContractController::ClientImpact_Implementation(uint8 Bearing,uint8 Loss,uint8 HpLeft,uint8 Absorbed,uint8 Flags){
+    const float Now=GetWorld()->GetTimeSeconds();
+    const bool Shell=(Flags&1)!=0;
+    const bool Head=(Flags&2)!=0;
+    Incoming.Push({Now,Bearing,Loss,Absorbed,Shell,Head,HpLeft==0},HpLeft);
+    auto* Cue=Shell?ShellSound.Get():HurtSound.Get();
+    if(Cue)UGameplayStatics::PlaySound2D(this,Cue,Volume*(Shell?1.f:.90f),Shell?1.f:Absorbed>0?.86f:1.f);
+    UE_LOG(LogTemp,Verbose,TEXT("CONTRACT_IMPACT local loss=%d remaining=%d"),int32(Loss),int32(HpLeft));
+}
 void AContractController::SetupInputComponent(){
     Super::SetupInputComponent();if(!InputComponent)return;
     InputComponent->BindAction(TEXT("LobbyReady"),IE_Pressed,this,&AContractController::ToggleReady);
@@ -112,12 +130,14 @@ void AContractController::SetupInputComponent(){
     InputComponent->BindAction(TEXT("OrgActivate"),IE_Pressed,this,&AContractController::ActivateOrg);
     InputComponent->BindAction(TEXT("Scoreboard"),IE_Pressed,this,&AContractController::ScorePress);
     InputComponent->BindAction(TEXT("Scoreboard"),IE_Released,this,&AContractController::ScoreRelease);
-    InputComponent->BindAction(TEXT("SpectateNext"),IE_Pressed,this,&AContractController::SpectateNext);
+    InputComponent->BindAction(TEXT("SpectateNext"),IE_Pressed,this,&AContractController::InteractPress);
+    InputComponent->BindAction(TEXT("SpectateNext"),IE_Released,this,&AContractController::InteractRelease);
 }
 void AContractController::ToggleSettings(){
     if(!IsLocalController())return;
     if(FrontEndWidget.IsValid()){RemoveFrontEnd();bEnableClickEvents=false;}
     bSettingsOpen=!bSettingsOpen;
+    if(bSettingsOpen)InteractRelease();
     if(!bSettingsOpen){
         SaveSettings();
         if(GetWorld()->GetMapName().Contains(TEXT("Contract_Menu"))){ShowFrontEnd();return;}
@@ -232,6 +252,16 @@ void AContractController::ClientFlash_Implementation(float Strength,float Durati
     const float Now=GetWorld()->GetTimeSeconds();if(FlashEnd-Now>Duration)return;
     FlashDuration=FMath::Clamp(Duration,.1f,3.5f);FlashStrength=FMath::Clamp(Strength,0.f,1.f);FlashEnd=Now+FlashDuration;
 }
+void AContractController::InteractPress(){
+    if(bSettingsOpen)return;
+    auto* PawnNow=Cast<AContractCharacter>(GetPawn());
+    if(!PawnNow||!PawnNow->IsAlive()){SpectateNext();return;}
+    auto* GS=GetWorld()->GetGameState<AContractState>();
+    if(GS&&GS->bBreach&&GS->Phase==EContractPhase::Live)PawnNow->ServerDevice(true);
+}
+void AContractController::InteractRelease(){
+    if(auto* PawnNow=Cast<AContractCharacter>(GetPawn()))PawnNow->ServerDevice(false);
+}
 void AContractController::SpectateNext(){
     if(!IsLocalController()||bSettingsOpen)return;
     if(auto* P=Cast<AContractCharacter>(GetPawn());P&&P->IsAlive())return;
@@ -250,6 +280,7 @@ void AContractController::PlayerTick(float Dt){
     Super::PlayerTick(Dt);if(!IsLocalController())return;
     RefreshCursorMode();
     auto* P=Cast<AContractCharacter>(GetPawn());
+    if(P&&P->IsAlive()&&P->HitsTaken==0&&P->bFrozen&&Incoming.total>0)Incoming={};
 #if !UE_BUILD_SHIPPING
     if(!ValidationDir.IsEmpty())TickValidation();
     // Optional loopback QA only: legitimate inputs, same RPCs and funds checks as players.
@@ -342,14 +373,14 @@ void AContractGameMode::BeginPlay(){
     if(bTakeover)for(TActorIterator<AContractSite> It(GetWorld());It;++It)if(It->SiteIndex>=0&&It->SiteIndex<2)Sites[It->SiteIndex]=*It;
     if(bTakeover&&(!Sites[0]||!Sites[1])){UE_LOG(LogTemp,Error,TEXT("Takeover map is missing sites A/B"));bTakeover=false;}
     if(auto* GS=GetGameState<AContractState>()){
-        GS->Phase=bPractice?EContractPhase::Practice:EContractPhase::Waiting;GS->Seconds=0;GS->bTakeover=bTakeover;GS->bRifleDuel=bDuel;GS->OnRep_Phase();
+        GS->Phase=bPractice?EContractPhase::Practice:EContractPhase::Waiting;GS->Seconds=0;GS->bTakeover=bTakeover;GS->bBreach=bTakeover&&!UGameplayStatics::HasOption(OptionsString,TEXT("Control"));GS->bRifleDuel=bDuel;GS->OnRep_Phase();
         if(bTakeover){GS->SiteA=Sites[0]->GetActorLocation();GS->SiteB=Sites[1]->GetActorLocation();}
     }
     if(!bPractice){SetPlayersFrozen(true);SyncTeams();}
     GetWorldTimerManager().SetTimer(Clock,this,&AContractGameMode::UpdateClock,1.f,true);
     if(bTakeover&&GetNetMode()==NM_Standalone&&UGameplayStatics::HasOption(OptionsString,TEXT("Bots")))
         GetWorldTimerManager().SetTimerForNextTick(this,&AContractGameMode::StartOffline);
-    if(bTakeover)GetWorldTimerManager().SetTimer(SiteClock,this,&AContractGameMode::TickSites,.25f,true);
+    if(bTakeover)GetWorldTimerManager().SetTimer(SiteClock,this,&AContractGameMode::TickSites,UGameplayStatics::HasOption(OptionsString,TEXT("Control"))?.25f:.05f,true);
 }
 bool AContractGameMode::IsPractice() const{return bPractice;}
 void AContractGameMode::CountRoster(int32 (&Counts)[2]) const{
@@ -443,6 +474,7 @@ void AContractGameMode::StartRound(){
     auto* GS=GetGameState<AContractState>();if(!GS)return;CancelServices();int Counts[2];CountRoster(Counts);
     if(!bDuel&&Completed==ContractMatch::RoundsPerHalf){for(int T=0;T<2;++T)Budgets[T].Reset(Counts[T]);}
     for(int T=0;T<2;++T){Budgets[T].Begin(Counts[T]);if(bDuel){Budgets[T].bank=0;Budgets[T].Lock();}Progress[T]={};}
+    ResetDevices();GS->ArmedSite=-1;GS->Deadline=0;
     GS->Round=Completed+1;GS->AttackTeam=bDuel?Completed%2:ContractMatch::Attacker(Completed);GS->Phase=EContractPhase::Prep;GS->Seconds=ContractMatch::Format(bDuel).prep;GS->Result=-1;GS->ResultReason.Reset();GS->bOvertime=false;
     GS->ProgressA=GS->ProgressB=GS->StatusA=GS->StatusB=0;GS->Notice.Reset();GS->NoticeSeconds=0;GS->OnRep_Phase();
     TArray<AController*> Players;for(FConstPlayerControllerIterator It=GetWorld()->GetPlayerControllerIterator();It;++It)if(auto* PC=It->Get()){
@@ -462,7 +494,7 @@ void AContractGameMode::StartRound(){
     if(!bDuel&&Completed==ContractMatch::RoundsPerHalf)Notice(TEXT("HALFTIME — sides swapped, banks reset"),7);
 }
 void AContractGameMode::EndRound(int32 Winner,const FString& Reason){
-    auto* GS=GetGameState<AContractState>();if(!GS||GS->Phase!=EContractPhase::Live)return;CancelServices();++Completed;
+    auto* GS=GetGameState<AContractState>();if(!GS||GS->Phase!=EContractPhase::Live)return;ResetDevices();CancelServices();++Completed;
     if(Winner==0)++GS->BlueScore;else if(Winner==1)++GS->OrangeScore;
     int Awards[2];for(int T=0;T<2;++T)Awards[T]=bDuel?0:Budgets[T].Settle(Winner<0?-1:Winner==T?1:0,Budgets[T].roster);
     for(FConstPlayerControllerIterator It=GetWorld()->GetPlayerControllerIterator();It;++It)if(auto* PC=It->Get())if(auto* PS=PC->GetPlayerState<AContractPlayerState>()){PS->LastAward=Awards[FMath::Clamp(PS->Team,0,1)];PS->IntelSeconds=0;}
@@ -474,6 +506,13 @@ void AContractGameMode::EndRound(int32 Winner,const FString& Reason){
 void AContractGameMode::Notice(const FString& Text,int32 Duration){if(auto* GS=GetGameState<AContractState>()){GS->Notice=Text;GS->NoticeSeconds=Duration;GS->ForceNetUpdate();}}
 void AContractGameMode::EvaluateWipe(){
     auto* GS=GetGameState<AContractState>();if(!GS||GS->Phase!=EContractPhase::Live)return;CountAlive();
+    if(GS->bBreach){
+        const int32 Blue=GS->BlueAlive,Orange=GS->OrangeAlive;
+        const auto Outcome=ContractBreach::Wipe(GS->AttackTeam==0?Blue:Orange,GS->AttackTeam==0?Orange:Blue,GS->ArmedSite>=0);
+        if(Outcome!=ContractBreach::Result::Ongoing)
+            EndRound(Outcome==ContractBreach::Result::Attack?GS->AttackTeam:Outcome==ContractBreach::Result::Defence?1-GS->AttackTeam:-1,TEXT("Crew eliminated"));
+        return;
+    }
     if(GS->BlueAlive==0||GS->OrangeAlive==0)EndRound(GS->BlueAlive==GS->OrangeAlive?-1:GS->BlueAlive>0?0:1,TEXT("Crew eliminated"));
 }
 void AContractGameMode::UpdateClock(){
@@ -484,10 +523,11 @@ void AContractGameMode::UpdateClock(){
     if(GS->BlackoutSeconds>0)GS->SetBlackout(GS->BlackoutSeconds-1);
     for(FConstPlayerControllerIterator It=GetWorld()->GetPlayerControllerIterator();It;++It)if(auto* PC=It->Get())if(auto* PS=PC->GetPlayerState<AContractPlayerState>();PS&&PS->IntelSeconds>0)--PS->IntelSeconds;
     if(GS->Phase==EContractPhase::Prep&&--GS->Seconds<=0){
-        for(auto& B:Budgets)B.Lock();GS->Phase=EContractPhase::Live;GS->Seconds=ContractMatch::Format(bDuel).live;GS->OnRep_Phase();SetPlayersFrozen(false);SyncTeams();return;
+        for(auto& B:Budgets)B.Lock();GS->Phase=EContractPhase::Live;GS->Seconds=ContractMatch::Format(bDuel).live;if(GS->bBreach)GS->Deadline=GS->GetServerWorldTimeSeconds()+GS->Seconds;GS->OnRep_Phase();SetPlayersFrozen(false);SyncTeams();return;
     }
     if(GS->Phase==EContractPhase::Live){
         EvaluateWipe();if(GS->Phase!=EContractPhase::Live)return;
+        if(GS->bBreach){SyncTeams();return;}
         if(--GS->Seconds<=0){
             if(bTakeover){
                 bool Active=false;for(auto& S:Progress)Active|=(S.capture>0.f&&(S.state==1||S.state==2));
@@ -506,6 +546,7 @@ void AContractGameMode::UpdateClock(){
 }
 void AContractGameMode::TickSites(){
     auto* GS=GetGameState<AContractState>();if(!GS||GS->Phase!=EContractPhase::Live||!bTakeover)return;
+    if(GS->bBreach){TickBreach(GS);return;}
     bool Active=false;
     for(int I=0;I<2;++I){auto* S=Sites[I].Get();if(!S)continue;int Attackers=0,Defenders=0;const FVector At=S->GetActorLocation();
         for(TActorIterator<AContractCharacter> It(GetWorld());It;++It){auto* P=*It;if(!P->IsAlive()||!P->GetController())continue;
@@ -576,6 +617,10 @@ void AContractGameMode::OnEliminated(AContractCharacter* Victim,AController* Kil
     if(Killer&&Killer!=Victim->GetController())if(auto* PS=Killer->GetPlayerState<AContractPlayerState>())++PS->Kills;
     if(bPractice){if(auto* C=Victim->GetController()){C->UnPossess();Victim->Destroy();RestartPlayer(C);}return;}
     auto* GS=GetGameState<AContractState>();if(!GS||GS->Phase!=EContractPhase::Live)return;
+    ReleaseDevice(Victim);
+    const auto* Down=Victim->GetPlayerState<AContractPlayerState>();
+    const auto* Scorer=Killer?Killer->GetPlayerState<AContractPlayerState>():nullptr;
+    if(Down)GS->MulticastElimination(Scorer?Scorer->GetPlayerName():TEXT("WORLD"),Down->GetPlayerName(),Scorer?Scorer->Team:-1,Victim->LastSource,Victim->bLastHead);
     const int T=FMath::Clamp(Victim->Team,0,1);CountAlive();EvaluateWipe();if(GS->Phase!=EContractPhase::Live)return;
     if(AController* PC=Victim->GetController();PC&&Budgets[T].Activate(1)){
         PendingMerc[T]=PC;Notice(T==0?TEXT("BLUE — Sixth Man inbound in 6s"):TEXT("ORANGE — Sixth Man inbound in 6s"),6);
@@ -760,7 +805,23 @@ void AContractController::TickValidation(){
                 UE_LOG(LogTemp,Error,TEXT("CONTRACT_QA centre target headshot failed"));ValidationStep=-1;return;
             }
             UE_LOG(LogTemp,Display,TEXT("CONTRACT_QA range head=1 cleared=1"));
-            Capture(TEXT("range"));ValidationStep=-1;break;
+            Capture(TEXT("range"));break;
+        case 11:
+            Operator->PracticeDamage();ValidationNext=Now+.075f;++ValidationStep;break;
+        case 12:
+            if(Operator->Health!=62||Incoming.recent[0].sector!=0||Incoming.total!=38||!HurtSound){
+                UE_LOG(LogTemp,Error,TEXT("CONTRACT_QA incoming body feedback failed"));ValidationStep=-1;return;
+            }
+            Capture(TEXT("incoming"));break;
+        case 13:
+            Operator->PracticeDamage();ValidationNext=Now+.075f;++ValidationStep;break;
+        case 14:
+            if(Operator->bHelmet||!Operator->bHelmetBroken||!Incoming.recent[0].shell||
+                Incoming.recent[0].sector!=2||Incoming.total!=58||!ShellSound){
+                UE_LOG(LogTemp,Error,TEXT("CONTRACT_QA incoming shell feedback failed"));ValidationStep=-1;return;
+            }
+            UE_LOG(LogTemp,Display,TEXT("CONTRACT_QA incoming body=front helmet=right"));
+            Capture(TEXT("helmet"));ValidationStep=-1;break;
     }
 #endif
 }

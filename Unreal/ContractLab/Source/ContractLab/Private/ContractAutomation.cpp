@@ -5,6 +5,7 @@
 #include "ContractMatchRules.h"
 #include "ContractLobby.h"
 #include "ContractCombatRules.h"
+#include "ContractBreach.h"
 #include "ContractSite.h"
 #include "Engine/Level.h"
 #include "Engine/StaticMesh.h"
@@ -58,6 +59,14 @@ bool FContractMatchTest::RunTest(const FString& Parameters){
     TestFalse(TEXT("No live purchases"),Bank.Change(0,1));TestFalse(TEXT("No live contract refunds"),Bank.ChooseOrg(0));
     TestTrue(TEXT("Merc activates once"),Bank.Activate(1));TestFalse(TEXT("Merc cannot repeat"),Bank.Activate(1));
     Bank.Settle(1,5);Bank.Begin(5);TestEqual(TEXT("No Org refund at settlement"),Bank.bank,Before+6250);
+    ContractBreach::Hold Device;
+    Device.Update(90.f,1,true,true);
+    TestTrue(TEXT("Arm before deadline"),Device.Complete(93.f,false,95.f));
+    TestTrue(TEXT("After arm a defender must defuse even against zero attackers"),
+        ContractBreach::Wipe(0,1,true)==ContractBreach::Result::Ongoing);
+    Device.Cancel();
+    Device.Update(123.f,1,true,true);
+    TestFalse(TEXT("Charge wins an exact tie"),Device.Complete(128.f,true,128.f));
     Site S;for(int I=0;I<20;++I)S.Step(1,0,.25f);const float Existing=S.capture;
     for(int I=0;I<40;++I)S.Step(4,1,.25f);TestEqual(TEXT("Contested progress pauses"),S.capture,Existing);
     for(int I=0;I<40;++I)S.Step(0,1,.25f);TestEqual(TEXT("Defenders purge progress"),S.capture,0.f);
@@ -129,7 +138,7 @@ bool FContractContentTest::RunTest(const FString& Parameters){
         const FString Path=FString::Printf(TEXT("/Game/ContractArtV2/Audio/%s.%s"),*CueName,*CueName);
         TestNotNull(*Path,LoadObject<USoundWave>(nullptr,*Path));
     }
-    for(const TCHAR* Cue:{TEXT("S_HeadConfirm"),TEXT("S_KillConfirm"),TEXT("S_Reload"),TEXT("S_Hit"),TEXT("S_MagOut"),TEXT("S_Bolt"),TEXT("S_HeavyRifle"),TEXT("S_Marksman"),TEXT("S_Knife"),TEXT("S_Grenade"),TEXT("S_Pin")}){
+    for(const TCHAR* Cue:{TEXT("S_Wound"),TEXT("S_Shell"),TEXT("S_Notify"),TEXT("S_HeadConfirm"),TEXT("S_KillConfirm"),TEXT("S_Reload"),TEXT("S_Hit"),TEXT("S_MagOut"),TEXT("S_Bolt"),TEXT("S_HeavyRifle"),TEXT("S_Marksman"),TEXT("S_Knife"),TEXT("S_Grenade"),TEXT("S_Pin")}){
         const FString Path=FString::Printf(TEXT("/Game/ContractArtV2/Audio/%s.%s"),Cue,Cue);
         TestNotNull(*Path,LoadObject<USoundWave>(nullptr,*Path));
     }

@@ -131,7 +131,8 @@ try {
         (Test-Log 'practice' 'CONTRACT_QA shot=1 moved=100') -and
         (Test-Log 'practice' 'CONTRACT_QA target=hit reload=verified smoke=detonated') -and
         (Test-Log 'practice' 'CONTRACT_QA range head=1 cleared=1') -and
-        (Test-Pictures @('pistol','smg','rifle','heavy','marksman','knife','after-shot','reload','smoke','range'))
+        (Test-Log 'practice' 'CONTRACT_QA incoming body=front helmet=right') -and
+        (Test-Pictures @('incoming','helmet','pistol','smg','rifle','heavy','marksman','knife','after-shot','reload','smoke','range'))
     }
     Stop-TestGame $Solo
     Set-Stage 'offline-bots'

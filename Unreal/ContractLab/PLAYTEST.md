@@ -1,11 +1,11 @@
-# Contract — private playtest alpha 0.8.0
+# Contract — private playtest alpha 0.9.0
 
 Contract is a round-based tactical shooter for two crews, up to five players each. Fight to take either terminal site, defend both sites, or eliminate the opposition. Crew credits persist across rounds: buy guns/armour/utility together, or prepay a service from an Org. A purchased service expires after the round even if unused.
 
 ## Launch
 
 - In a Windows package, start `ContractLab.exe` from the packaged Windows directory. Keep the entire folder together; do not distribute just the exe.
-- On the main menu, choose **Practice** for unlimited grenades, target drills, movement and weapons; **Host Private Takeover** to open a listen-server game; **Join Match** with the host's reachable private LAN/VPN IP and port (default UDP 7777). The room waits for the host. Both crews must have the same size, from one to five per side.
+- On the main menu, choose **Practice** for unlimited grenades, target drills, movement and weapons; **Host Selected Mode** to open a listen-server game; **Join Match** with the host's reachable private LAN/VPN IP and port (default UDP 7777). The room waits for the host. Both crews must have the same size, from one to five per side.
 - Use the same build on every machine. For remote friends, use a trusted private network/VPN and permit the game's private-network traffic on the host as needed. No automatic internet relay, public matchmaking, anti-cheat or dedicated server distribution in this alpha. UE source testers can run `Tools\RunPrivate.ps1` from the project directory.
 - F10 opens settings (sensitivity, inversion, FOV, crosshair, volume, brightness, FPS cap, display mode and resolution); F11 toggles borderless fullscreen/windowed while in game. The settings screen also returns to the main menu. Returning to the main menu on the listen host closes that match for the clients.
 
@@ -15,13 +15,15 @@ During planning, click a weapon, utility item or (captains only) Org service on 
 
 Choose a difficulty with the button next to **Play vs Bots** and click **Play vs Bots**. No IP address or second player is needed. Four bots join your crew against five bots on Depot. You captain Blue. Buy with the mouse or the number keys. Press **Enter** when ready or use the entire 18 seconds. Team purchases use the regular shared bank. Allies budget around your purchases, reserving up to 2,400 credits before they spend. **F2** buys a Sixth Man for the first eligible loss if the bank can cover it.
 
-Attack either terminal and hold its zone uncontested for 12 seconds. Defend by entering the zone to contest and clearing attackers to purge their progress. Bots split, rotate on capture progress, stop to shoot, reload, and lose sight through smoke. Difficulty adjusts their reaction time, aim error and burst spacing. They can buy weapons and armour. They do not throw grenades. Their movement capsules can pass through players to prevent door jams, but cover and bullet collision still apply.
+In **Breach**, enter A or B, stop with clear sight of the device and hold **E**. Cover the operator if someone else has started. An enemy in the ring can still shoot the operator, but their presence alone cannot stop the arm or defuse.
+
+Bots split, rotate to the armed charge, stop to shoot, reload, and lose sight through smoke. Difficulty adjusts their reaction time, aim error and burst spacing. They can buy weapons and armour. They do not throw grenades. Their movement capsules can pass through players to prevent door jams, but cover and bullet collision still apply.
 
 Press **E** to watch a living teammate after dying. **F10** opens the menu. A completed solo match returns to the main menu.
 
 ## First session with a friend
 
-Choose **Host Rifle Duel**. Your friend uses **Join Match** with the same private network setup as Takeover. Both press **Y** and the host presses **Enter**. Pressroom supports exactly two players. Each round starts with a rifle, pistol and knife on both sides. Use 1, 2 and 3 to switch. Purchases, armour, utility and outside organisations are disabled in this drill.
+Choose **Host Rifle Duel**. Your friend uses **Join Match** with the same private network setup as Breach. Both press **Y** and the host presses **Enter**. Pressroom supports exactly two players. Each round starts with a rifle, pistol and knife on both sides. Use 1, 2 and 3 to switch. Purchases, armour, utility and outside organisations are disabled in this drill.
 
 You have three seconds to get ready and 40 seconds to fight. Eliminations score one point. A timeout with both players alive scores neither player a point. After three seconds the ends swap and both kits reset. First to seven or the higher score after 12 rounds wins. Equal scores after 12 are a draw.
 
@@ -33,7 +35,7 @@ Press **U** or click Switch crew to change sides. If the other crew is full, req
 
 Everyone, including the host, presses **Y** to ready up. Press Y again to withdraw. When the crews are equal and everyone is ready, the host presses **Enter** or clicks Start match. Wait for all invited players before starting. The opening bank is calculated at that point. Players joining during procurement or combat sit out until the next round. An empty crew returns the room to the lobby.
 
-In a 1v1 Takeover match, try the SMG or save for a rifle next round. Sixth Man requires a living teammate and is disabled in 1v1. Practice lets you try every weapon immediately.
+In a 1v1 Breach match, try the SMG or save for a rifle next round. Sixth Man requires a living teammate and is disabled in 1v1. Practice lets you try every weapon immediately.
 
 ## Solo drills and shot feedback
 
@@ -65,14 +67,17 @@ Use a fresh space press or scroll detent for each hop. You can queue a jump up t
 | LMB / R | Fire or knife swing / reload | — | Fire or knife swing / reload |
 | RMB | Marksman scope | — | Marksman scope |
 | Tab | — | Scoreboard | Scoreboard |
-| E | — | — | Cycle living teammates when eliminated |
+| E | — | — | Hold to arm or defuse in Breach. Cycle teammates when eliminated |
+| F8 | Test incoming hits from four directions | — | — |
 | F5 / F6 / F7 | Runway / jump course / five targets | — | — |
 | T | Restart selected drill with fresh ammunition | — | — |
 
 ## How a match works
 
 1. **Planning**: everybody has a free pistol and knife. Buy one primary from the crew bank, armour and up to one grenade of each type. Change purchases or return items until planning ends. The first connected regular crew member (lowest PlayerId) is captain and selects a single service in planning. The whole crew sees its bank and purchased service. No reactive purchases during combat.
-2. **Takeover**: Blue attacks first; defenders have the eastern starts. Attack either A (Freight) or B (Control). An attacker must be inside the marked area with a clear line to its centre. Twelve cumulative uncontested seconds at either site win the round; enemy presence pauses progress, defenders alone purge it, and abandoned progress decays. Kill the other crew to win instead. Defenders win if 95 seconds expire; a live takeover can enter up to 10 seconds of overtime, ending if attackers leave both active sites.
+2. **Breach** is the default. Blue attacks first. Either site has a fixed device, so there is no bomb carrier. Any attacker can arm one charge in three seconds before the 95-second clock runs out. The other site then locks. Defenders have 35 seconds to finish a five-second defuse. Release E, move away, jump, lose line of sight or die and progress resets. A teammate cannot inherit the time. Interaction makes a sound and prevents firing. Defenders win on timeout or an attacking wipe before the arm. An armed charge remains live after an attacking wipe. Eliminating all defenders wins for the attackers. The timer wins an exact tie.
+
+   **Control** is available via Mode. Attack either A (Freight) or B (Control). An attacker must be inside the marked area with a clear line to its centre. Twelve cumulative uncontested seconds at either site win the round; enemy presence pauses progress, defenders alone purge it, and abandoned progress decays. Kill the other crew to win instead. Defenders win if 95 seconds expire; a live takeover can enter up to 10 seconds of overtime, ending if attackers leave both active sites.
 3. **Settlement**: all crews receive income, with higher income for consecutive losses to allow comebacks. Unspent funds carry over, minus purchases, with a cap. No kill cash and no cash pickups. First to seven rounds wins; switch sides and reset banks after six. A 6–6 regulation match is a draw. Results return to the lobby after 18 seconds. Ready up again for a rematch.
 
 ### Protection

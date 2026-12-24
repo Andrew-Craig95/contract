@@ -1,16 +1,20 @@
-# Contract alpha 0.8.0 — Takeover and Pressroom
+# Contract alpha 0.9.0 — Breach and Pressroom
 
-Contract is a private tactical shooter for Unreal Engine 5.9. Practice solo, take a fixed rifle into a 1v1 on Pressroom, or play Takeover with two crews of up to five. Takeover combines personal equipment purchases with prepaid crew contracts.
+Contract is a private tactical shooter for Unreal Engine 5.9. Practice solo, take a fixed rifle into a 1v1 on Pressroom, or play Breach or Control with two crews of up to five. Both modes combine personal equipment purchases with prepaid crew contracts.
 
-**0.8.0 is a source alpha.** It still needs a Windows build, a rendered inspection and multiplayer testing in Unreal.
+**0.9.0 is a source alpha.** It still needs a Windows build, a rendered inspection and multiplayer testing in Unreal.
 
 ## First test on Windows
 
 From a checkout of this branch, save and close Contract, then double-click **TestContract.cmd**. It runs the local build, import, Unreal checks and loopback sessions. On success it opens the evidence folder and main menu. On failure it stops with the logs under Saved/LocalQA. There is no upload. The Windows path is awaiting its first engine run.
 
-For a friend session, use **Host Rifle Duel** for the fixed-kit 1v1 court or **Host Takeover** for crew purchases and two sites. Both players need matching builds. Both press Y, then the host presses Enter. [Controls and network setup](PLAYTEST.md).
+For a friend session, use **Host Rifle Duel** for the fixed-kit 1v1 court or **Host Selected Mode** for crew purchases and two sites. Both players need matching builds. Both press Y, then the host presses Enter. [Controls and network setup](PLAYTEST.md).
 
-## What to try in 0.8
+## What to try in 0.9
+
+Run the full setup once to import the two new impact sounds. Open **Practice** and press **F8** four times, about a second apart. Each press starts at 100 HP and tests a hit from the front, right (helmet), rear (vest) or left. Look for the directional arc, the delayed health bar and the amount lost. A gold arc and a metal crack indicate a broken helmet. Press **T** to reset.
+
+**Breach** is the default on Depot. Both sites contain a charge. Any attacker can arm one, which deactivates the other. Defenders must defuse a live charge even after eliminating every attacker. The Mode button switches back to **Control** for the old 12-second zone rules.
 
 Open Settings from the menu or press F10 during a match. Select Fullscreen before choosing a smaller full-screen resolution. F11 switches between a native borderless desktop and a window. The game starts with lower exposure and reduced bloom. Adjust brightness in quarter stops.
 
@@ -20,14 +24,14 @@ The 13 new equipment meshes include all seven operator segments, a field knife a
 
 ## Offline match
 
-Choose **Play vs Bots** for a local 5v5 on Depot. Click the difficulty beside the button to cycle Easy, Normal and Hard. You lead Blue with four allies against five opponents. Click a weapon or press **1** for the rifle, then **Enter** to finish buying. Follow the A/B markers into a capture zone. Control either zone for 12 uncontested seconds or eliminate the other crew. After a death, **E** cycles living teammates. Use **F10** to leave.
+Choose **Play vs Bots** for a local 5v5 on Depot. Click the difficulty beside the button to cycle Easy, Normal and Hard. You lead Blue with four allies against five opponents. Click a weapon or press **1** for the rifle, then **Enter** to finish buying. Follow A or B, stop inside the ring with sight of the charge and hold **E** for three seconds. Protect it for 35 seconds. On defence, hold **E** for five uninterrupted seconds to defuse. After a death, **E** cycles living teammates. Use **F10** to leave.
 
 Run the full setup after updating to compile the changes and import the new meshes. Existing level files stay in place. Solo play is restricted to the built-in Depot level.
 
 
 In Practice, press **F7**, equip the rifle with **1**, and clear five targets. Try a second run with **T** and compare the effect of stopping before each shot. The shot panel shows the current movement penalty and spread. F5 and F6 switch to the movement trials. The jump panel measures speed gained in the air and linked hops.
 
-In Pressroom, shoot a wall to see the pattern, then try a short burst against a friend. Recoil recovery accounts for manual pull-down. End-of-round feedback shows how fast you were moving on the first shot, hits and damage. The ammo display accounts for outstanding shots while the server decides which ones count. Takeover keeps its existing economy.
+In Pressroom, shoot a wall to see the pattern, then try a short burst against a friend. Recoil recovery accounts for manual pull-down. End-of-round feedback shows how fast you were moving on the first shot, hits and damage. The ammo display accounts for outstanding shots while the server decides which ones count. Breach and Control share the crew economy.
 
 Run the [Windows checks](LOCAL_QA.md) to import the additional hit cues and exercise the game. Existing editable levels are preserved. See [playtest controls](PLAYTEST.md) for the lobby, rematches and practice rules.
 
@@ -60,7 +64,7 @@ This script runs the native compile, content import, UE automation, optional two
 - Native standalone practice/host/join menu, private listen matches up to 10 human players, persistent player settings, scoreboard, first-person teammate spectating, feedback and round HUD.
 - Free pistol and four buyable firearms plus melee knife, independent magazines/arm components, reload phases, model-based trace hit detection, scope on expensive marksman rifle, weight-dependent run/walk/crouch/air movement. Primary ammunition retained when swapping to sidearm/knife and back. Initial V2 motor retained, with 128Hz max motor substeps and manual scroll/space hops; no stamina/sprinting. No measured in-engine FPS guarantee.
 - Shared bank, planning-only purchases/refunds, capped comeback payout, armour and flash/HE/smoke grenades. Auth gameplay and grenades on server. No cash pickups/ATMs, no kit retention between rounds. Unspent credits persist until halftime/match reset.
-- Two clearly marked takeover areas in a map version you can edit. Attack/defence role, 12s shared uncontested progress, contest/purge/decay, timeout/overtime, elimination, round results, six-round halftime, first to 7 / 12-round cap, return to the ready room.
+- Two editable objective sites. Play Breach or Control, swap sides after six rounds and return to the ready room after seven wins or twelve rounds.
 - One prepaid Org service per crew: Vanguard Sixth Man, Spectre Intel Sweep, Grid Blackout. Captains reserve one service before live start; strict sunk cost; no mid-round buying. Sixth Man is limited to one eligible replacement, intel gives warned snapshot counts near the objectives, blackout dims tagged local point lights. No unsolicited/random global disruptions.
 
 [PLAYTEST.md](PLAYTEST.md) is the complete controls and match rules, values and what to test. [ORG_DIRECTION.md](ORG_DIRECTION.md) records the design decisions and unresolved trade-offs.

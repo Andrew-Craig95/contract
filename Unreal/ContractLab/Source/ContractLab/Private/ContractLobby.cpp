@@ -76,6 +76,8 @@ void AContractGameMode::LobbyAction(AContractController* PC,uint8 Action){
 }
 
 void AContractGameMode::ReturnToLobby(){
+    ResetDevices();
+    if(auto* ResetState=GetGameState<AContractState>()){ResetState->ArmedSite=-1;ResetState->Deadline=0;}
     auto* GS=GetGameState<AContractState>();
     if(!GS) return;
     CancelServices();
