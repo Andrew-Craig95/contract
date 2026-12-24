@@ -1,0 +1,43 @@
+# Plays the start of a match by script: once on screen with screenshots, and once as a client of a
+# separate dedicated server with added delay. Checks spectating, round changes and what reaches the client.
+[CmdletBinding()]
+param([string]$EngineRoot,[switch]$NoNetwork,[int]$Lag=40,[int]$TimeoutSeconds=110)
+$ErrorActionPreference='Stop'
+$Root=Split-Path -Parent $PSScriptRoot;$Project=Join-Path $Root 'ContractLab.uproject'
+if(!$EngineRoot){
+    $Builds=Get-ItemProperty 'HKCU:\Software\Epic Games\Unreal Engine\Builds' -ErrorAction SilentlyContinue
+    $EngineRoot=@($Builds.'5.9',"$HOME\Epic Games\UE_5.9","$env:ProgramFiles\Epic Games\UE_5.9") |
+        Where-Object {$_ -and (Test-Path (Join-Path $_ 'Engine\Binaries\Win64\UnrealEditor.exe'))} | Select-Object -First 1
+}
+if(!$EngineRoot){throw 'UE 5.9 was not found. Provide -EngineRoot.'}
+$Exe=Join-Path $EngineRoot 'Engine\Binaries\Win64\UnrealEditor.exe'
+$Out=Join-Path $Root "Saved\MatchCheck\$(Get-Date -Format 'yyyyMMdd-HHmmss')";New-Item -ItemType Directory -Force $Out | Out-Null
+$Map='/Game/Operator/Maps/Operator_Arena?Bots=3?Time=25';$Port=7792
+$Common=@("`"$Project`"",'-game','-unattended','-nosplash','-NoVerifyGC')
+function Start-Game($Name,$Extra){Start-Process -FilePath $Exe -ArgumentList ($Common[0],$Extra[0]+$Common[1..9]+$Extra[1..20]+"-abslog=`"$Out\$Name.log`"" | ForEach-Object {$_}) -PassThru}
+$Running=@()
+try{
+    $Solo=Start-Game 'solo' @($Map,'-windowed','-ResX=1600','-ResY=900','-ForceRes','-OperatorDrop',"-OperatorTour=`"$Out`"");$Running+=$Solo
+    $Wait=@($Solo)
+    if(!$NoNetwork){
+        $Running+=Start-Game 'host' @($Map,'-server','-OperatorDrop','-nullrhi','-nosound',"-port=$Port")
+        $Until=(Get-Date).AddSeconds(60)
+        while((Get-Date) -lt $Until -and !(Select-String -LiteralPath "$Out\host.log" -SimpleMatch 'OPERATOR match size' -Quiet -ErrorAction SilentlyContinue)){Start-Sleep -Milliseconds 500}
+        $Client=Start-Game 'client' @("127.0.0.1:$Port",'-nullrhi','-nosound',"-PktLag=$Lag",'-PktLagVariance=15',"-OperatorTour=`"$Out\client`"");$Running+=$Client;$Wait+=$Client
+    }
+    $Until=(Get-Date).AddSeconds($TimeoutSeconds)
+    foreach($P in $Wait){$Left=[int][Math]::Max(1,($Until-(Get-Date)).TotalMilliseconds);if(!$P.WaitForExit($Left)){Write-Warning "Timed out: $($P.Id)"}}
+}finally{foreach($P in $Running){if(!$P.HasExited){Stop-Process -Id $P.Id -Force}}}   # Only what this script started.
+$Bad=0
+foreach($Name in @('solo')+$(if(!$NoNetwork){'client'})){
+    $Lines=Select-String -LiteralPath "$Out\$Name.log" -Pattern 'OPERATOR_CHECK (.*)' | ForEach-Object {$_.Matches[0].Groups[1].Value}
+    Write-Host "== $Name";$Lines | ForEach-Object {Write-Host "  $_"}
+    if(!($Lines -match 'done pass=\d+ fail=0$')){$Bad++}
+}
+foreach($Log in Get-ChildItem $Out -Filter *.log){
+    $E=Select-String -LiteralPath $Log.FullName -Pattern ': Error: |OPERATOR missing|Ensure condition failed|Failed to compile Material|usage flag' | Where-Object {$_.Line -notmatch 'OPERATOR_CHECK'} | Select-Object -First 8
+    if($E){Write-Host "-- $($Log.Name)";$E | ForEach-Object {Write-Host "  $($_.Line)"}}
+}
+Write-Host "Results: $Out"
+if($Bad){Write-Host "FAILED in $Bad run(s)";exit 1}
+Write-Host 'Scripted checks passed. Review the screenshots before relying on them.'

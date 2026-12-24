@@ -1,7 +1,10 @@
 # Operator
 
 A new player character, built beside the existing game rather than inside it. Breach, the
-practice maps and `AContractCharacter` are unchanged. Start it with `PlayOperator.cmd`.
+practice maps and `AContractCharacter` are unchanged.
+
+- `PlayMatch.cmd`: 5v5 takeover rounds against bots. `PlayMatch.cmd 1` is easy, `3` is hard.
+- `PlayOperator.cmd`: the practice range.
 
 First-time setup, or after pulling: `powershell -ExecutionPolicy Bypass -File Tools\SetupOperator.ps1`
 It copies the mannequin and guns from your own UE 5.9 install, so those files stay out of Git.
@@ -17,6 +20,10 @@ It copies the mannequin and guns from your own UE 5.9 install, so those files st
 | Sound | `OperatorAudio` |
 | Tracers, bullet marks, dust, cases | `OperatorFx` |
 | Range, HUD | `OperatorRange` |
+| Rounds, teams, sites, scoring | `OperatorMatch` |
+| Match HUD, spectating | `OperatorMatchView` |
+| Bots, and the map they walk on | `OperatorBot`, `OperatorGrid` |
+| Who each player looks like | `OperatorRoster.h` |
 | Scripted check | `OperatorCheck` |
 
 ## Tuning without a rebuild
@@ -33,12 +40,38 @@ Movement values are on the `UContractMovement` class, shared with the existing g
 eye heights and the jump buffer are on `AOperatorCharacter`. Sound levels are on `UOperatorAudio`.
 
 `SetupOperator.ps1` never replaces tuned assets. To start one group over, pass
-`-Rebuild weapons`, `materials`, `sounds` or `map`.
+`-Rebuild weapons`, `materials`, `sounds`, `map` (the range), `arena` or `roster`.
 
 ## Adding a gun
 
 Duplicate a weapon asset, set its mesh and clips, and add its path to `Loadout` in `OperatorGun.cpp`.
 Its key also needs a binding in `AOperatorCharacter::SetupPlayerInputComponent`.
+
+## The match
+
+Attackers take a site by standing in its ring for 12 seconds. A defender in the ring pauses it, and
+defenders alone push it back. Eliminating the other side also wins. When time runs out the defenders
+win, unless a takeover is under way: that one may finish, but it ends once no attacker is on the site.
+Sides swap after six rounds and seven wins takes it. A 6-6 match goes to overtime pairs, one attack
+each, for up to six rounds. Timings and payouts come from `ContractMatchRules.h`, shared with Breach.
+
+Bots know only what they see, hear or are told by a nearby teammate, plus the takeover warning that
+every player gets. Difficulty is one line per level in `FOperatorSkill::For`.
+
+Match maps need five PlayerStarts tagged `Attack` and five tagged `Defend`, TargetPoints tagged
+`Site_A` and `Site_B`, and bot positions tagged `Post`, `Attack` or `Defend`, `Lane_0` to `Lane_2`
+(A side, mid, B side) and `Depth_0` or `Depth_1`. Bots expect one storey and a floor near height zero.
+
+## Ten different operators
+
+`/Game/Operator/Teams/DA_Roster` holds five looks for each team. Today they're two mannequin bodies
+in five shades. An artist's character drops in there if it is:
+
+- skinned to the UE5 mannequin skeleton (`SK_Mannequin`) with its `HandGrip_R` socket, at the same height
+- built on a material with `Paint Tint` and `LogoTint` colour parameters, if it should take team colours
+- supplied with a separate arms mesh for first person, which is optional
+
+Hit volumes stay the mannequin's for everyone, so no operator is harder to hit.
 
 ## Maps
 
@@ -51,12 +84,17 @@ Set the level's game mode to `OperatorRange`. Tag floors and walls `Step_metal`,
 `Tools\CheckOperator.ps1` drives the range, measures the results and saves screenshots under
 `Saved/OperatorCheck`. It can't tell you how the game feels or sounds.
 
+`Tools\CheckMatch.ps1` plays the start of a match on screen and again as a client of a dedicated
+server. `Tools\SimulateMatch.ps1 -Level 2` plays 48 bot-only rounds in about a minute and reports
+round length, how rounds ended and which side won. Bots show pacing problems, not competitive balance.
+
 ## Not done yet
 
 - No aim-down-sights. The guns are hip-fire accurate when standing still, as in Counter-Strike.
 - No lag compensation. The server traces against where targets are when the shot arrives.
-- Bots, rounds, buying and the other four weapons still use the old character.
-- The range isn't in the packaged build. Its folder isn't listed for cooking yet.
+- No team bank, buying, Org Contracts or Timed Clauses. No grenades, knife, SMG, heavy or marksman rifle.
+- The arena is a grey-box for testing the layout.
+- The range and arena aren't in the packaged build. Their folder isn't listed for cooking yet.
 
 ## Sources
 

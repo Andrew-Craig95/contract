@@ -17,6 +17,13 @@ public:
     bool bHelp=true;
 private:
     void ToggleShooter();
+    /** After death, watch through a living teammate's eyes. */
+    void Watch();
+    void WatchNext();
+    float DiedAt=-1;
+    float TourAt=0;
+    int32 TourStep=-1;
+    void Tour();
     void ResetRange();
     void ToggleHelp(){bHelp=!bHelp;}
     // Scripted check, enabled with -OperatorCheck=<folder>. See Tools/CheckOperator.ps1.
@@ -32,6 +39,8 @@ class CONTRACTLAB_API AOperatorHUD : public AContractHUD {
     GENERATED_BODY()
 public:
     virtual void DrawHUD() override;
+private:
+    void DrawMatch(class AOperatorController* PC,const class AOperatorState* GS,const TFunctionRef<void(const FString&,float,float,float,FLinearColor,float)>& Text);
 };
 /** Practice level with living targets. Place TargetPoints tagged Dummy, plus Strafe, Crouch or Shooter. */
 UCLASS()

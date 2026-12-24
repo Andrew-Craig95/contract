@@ -1,5 +1,6 @@
 #include "OperatorGun.h"
 #include "OperatorAudio.h"
+#include "OperatorBot.h"
 #include "OperatorCharacter.h"
 #include "OperatorFx.h"
 #include "OperatorWeaponData.h"
@@ -59,6 +60,10 @@ void UOperatorGun::Refill(){
     Ammo.SetNum(Weapons.Num());
     for(int32 I=0;I<Weapons.Num();++I)if(Weapons[I])Ammo[I]={Weapons[I]->Magazine,Weapons[I]->Reserve};
     ServerHeat=0;
+}
+void UOperatorGun::Rearm(){
+    if(Slot!=0){Slot=0;OnRep_Slot();}
+    Refill();
 }
 void UOperatorGun::Halt(){
     bTrigger=false;QueuedUntil=-1;PendingKick=FVector2D::ZeroVector;
@@ -146,8 +151,10 @@ void UOperatorGun::ShowShot(const FVector& End,const FVector& Normal,EOperatorSu
     SeenShotAt=Now();++Fired;
     if(GetNetMode()==NM_DedicatedServer)return;
     auto* C=Me();const auto* W=Weapon();if(!C||!W)return;
-    const FVector Muzzle=C->MuzzlePoint(bOwn);
-    C->Audio->Shot(*W,Muzzle,bOwn);C->FlashMuzzle(bOwn);
+    const bool FirstPerson=bOwn||C->IsViewed();
+    const FVector Muzzle=C->MuzzlePoint(FirstPerson);
+    C->Audio->Shot(*W,Muzzle,bOwn);C->FlashMuzzle(FirstPerson);
+    if(FirstPerson&&!bOwn)C->KickView(W->ViewKick);
     if(!bOwn)C->Audio->PassBy(Muzzle,End);
     if(auto* Fx=GetWorld()->GetSubsystem<UOperatorFx>()){
         Fx->Tracer(Muzzle,End);
@@ -182,12 +189,20 @@ void UOperatorGun::ServerFire_Implementation(FVector_NetQuantizeNormal Aim,uint1
     FOperatorShot Shot;Shot.End=bHit?Hit.ImpactPoint:From+Path*Reach;Shot.Normal=Hit.ImpactNormal;
     Shot.Surface=uint8(OperatorSurfaceOf(Hit));Shot.bHit=bHit;
     MulticastShot(Shot);
+    AOperatorBot::Noise(C,6500);
     if(auto* Victim=bHit?Cast<AOperatorCharacter>(Hit.GetActor()):nullptr;Victim&&Victim->IsAlive()){
         const float Zone=AOperatorCharacter::ZoneScale(Hit.BoneName,*W);
         const float Amount=W->DamageAt(Hit.Distance,Zone);
         const FPointDamageEvent Event(Amount,Hit,Path,UDamageType::StaticClass());
         if(Victim->TakeDamage(Amount,Event,C->Controller,C)>0)ClientConfirm(Zone>1.f,!Victim->IsAlive());
     }
+}
+bool UOperatorGun::BotShoot(const FVector& Aim,FVector2D& Kick){
+    const auto* W=Weapon();if(!W||!GetOwner()->HasAuthority())return false;
+    const int32 Before=Fired;const float Was=W->Cool(ServerHeat,Now()-ServerLast);
+    ServerFire_Implementation(FVector_NetQuantizeNormal(Aim),uint16(Acknowledged+1),Slot);
+    Kick=W->Kick(FMath::FloorToInt(Was));
+    return Fired!=Before;
 }
 void UOperatorGun::FireAt(const FVector& Target,bool bHarmless){
     auto* C=Me();const auto* W=Weapon();
@@ -205,7 +220,7 @@ void UOperatorGun::MulticastShot_Implementation(const FOperatorShot& S){
     if(IsOwn())return;   // Already shown when the trigger was pulled.
     ShowShot(S.End,S.Normal,EOperatorSurface(S.Surface),S.bHit,false);
 }
-void UOperatorGun::ClientConfirm_Implementation(bool bHead,bool bKill){if(auto* C=Me())C->OnHitConfirmed(bHead,bKill);}
+void UOperatorGun::ClientConfirm_Implementation(bool bHead,bool bKill){if(auto* C=Me();C&&IsOwn())C->OnHitConfirmed(bHead,bKill);}
 void UOperatorGun::ServerReload_Implementation(){
     const auto* W=Weapon();
     if(!W||!Me()->CanAct()||bReloading||!Ammo.IsValidIndex(Slot)||Ammo[Slot].Loaded>=W->Magazine||Ammo[Slot].Spare<=0)return;

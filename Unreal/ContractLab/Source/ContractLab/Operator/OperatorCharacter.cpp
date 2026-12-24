@@ -1,6 +1,9 @@
 #include "OperatorCharacter.h"
 #include "OperatorAnim.h"
 #include "OperatorAudio.h"
+#include "OperatorBot.h"
+#include "OperatorMatch.h"
+#include "OperatorRoster.h"
 #include "OperatorFx.h"
 #include "OperatorGun.h"
 #include "OperatorWeaponData.h"
@@ -18,6 +21,8 @@
 #include "Engine/SkeletalMeshSocket.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Net/UnrealNetwork.h"
 
@@ -106,6 +111,7 @@ void AOperatorCharacter::BeginPlay(){
         // The first-person copy is only arms. Everything near the eye goes.
         Arms->HideBoneByName(TEXT("neck_01"),PBO_None);
         Arms->HideBoneByName(TEXT("thigh_l"),PBO_None);Arms->HideBoneByName(TEXT("thigh_r"),PBO_None);
+        HitShape=GetMesh()->GetPhysicsAsset();OnRep_Team();
     }else UE_LOG(LogTemp,Error,TEXT("OPERATOR mannequin missing. Run Tools/SetupOperator.ps1"));
     auto* Card=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane"));
     auto* Glow=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Operator/Materials/M_MuzzleFlash.M_MuzzleFlash"));
@@ -120,7 +126,27 @@ void AOperatorCharacter::BeginPlay(){
 }
 void AOperatorCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-    DOREPLIFETIME(AOperatorCharacter,Health);
+    DOREPLIFETIME(AOperatorCharacter,Health);DOREPLIFETIME(AOperatorCharacter,Team);DOREPLIFETIME(AOperatorCharacter,Seat);DOREPLIFETIME(AOperatorCharacter,bFrozen);
+}
+bool AOperatorCharacter::IsViewed() const{
+    if(GetNetMode()==NM_DedicatedServer)return false;
+    const auto* PC=GetWorld()->GetFirstPlayerController();
+    return PC&&PC->IsLocalController()&&PC->GetViewTarget()==this;
+}
+void AOperatorCharacter::OnRep_Team(){
+    if(Team<0||GetNetMode()==NM_DedicatedServer)return;
+    const auto* Roster=LoadObject<UOperatorRoster>(nullptr,TEXT("/Game/Operator/Teams/DA_Roster.DA_Roster"));
+    const auto* Looks=Roster?&(Team==0?Roster->Blue:Roster->Orange):nullptr;
+    if(!Looks||Looks->IsEmpty())return;
+    const FOperatorLook& Look=(*Looks)[Seat%Looks->Num()];
+    for(auto* M:{GetMesh(),Arms.Get()}){
+        // The hit volumes stay the same whoever is worn, so no operator is harder to hit.
+        USkeletalMesh* Worn=M==GetMesh()?Look.Mesh:Look.Arms;
+        if(Worn&&M->GetSkeletalMeshAsset()!=Worn){M->EmptyOverrideMaterials();M->SetSkeletalMesh(Worn);if(HitShape&&M==GetMesh())M->SetPhysicsAsset(HitShape);}
+        for(int32 I=0;I<M->GetNumMaterials();++I)if(auto* Paint=M->CreateDynamicMaterialInstance(I)){
+            Paint->SetVectorParameterValue(TEXT("Paint Tint"),Look.Paint);Paint->SetVectorParameterValue(TEXT("LogoTint"),Look.Accent);
+        }
+    }
 }
 void AOperatorCharacter::OnWeaponChanged(){
     const auto* W=Gun->Weapon();if(!W)return;
@@ -191,6 +217,7 @@ void AOperatorCharacter::Landed(const FHitResult& Hit){
         const bool Own=IsLocallyControlled()&&IsPlayerControlled();
         if(GetNetMode()!=NM_DedicatedServer)Audio->Land(OperatorSurfaceOf(Hit),GetActorLocation()-FVector(0,0,GetCapsuleComponent()->GetScaledCapsuleHalfHeight()),FMath::Clamp(FallSpeed/1200,0.f,1.f),Own);
         if(Own)View.Land(FallSpeed);
+        if(HasAuthority())AOperatorBot::Noise(this,1500);
     }
     FallSpeed=0;
 }
@@ -218,15 +245,18 @@ void AOperatorCharacter::Tick(float Dt){
 }
 void AOperatorCharacter::Footsteps(float Before,float Dt){
     const float Speed=GetVelocity().Size2D();
-    if(GetNetMode()==NM_DedicatedServer||Speed<60)return;
+    if(Speed<60)return;
     // The left foot is highest at 0 and the right at .5, so contacts fall between them.
     auto Passed=[&](float Mark){return Before<=Gait?(Before<Mark&&Gait>=Mark):(Mark>Before||Mark<=Gait);};
     if(!Passed(.3f)&&!Passed(.8f))return;
     FHitResult Floor;if(!FloorBelow(Floor))return;
     const float Run=CastChecked<UOperatorMovement>(GetCharacterMovement())->LoadoutSpeed();
     ++StepsTaken;
+    const bool Quiet=bIsCrouched||Speed<Run*.55f;
+    if(HasAuthority()&&!Quiet)AOperatorBot::Noise(this,1900);
+    if(GetNetMode()==NM_DedicatedServer)return;
     Audio->Step(OperatorSurfaceOf(Floor),GetActorLocation()-FVector(0,0,GetCapsuleComponent()->GetScaledCapsuleHalfHeight()),
-        FMath::Clamp(Speed/Run,0.f,1.f),bIsCrouched||Speed<Run*.55f,IsLocallyControlled()&&IsPlayerControlled());
+        FMath::Clamp(Speed/Run,0.f,1.f),Quiet,IsLocallyControlled()&&IsPlayerControlled());
 }
 void AOperatorCharacter::MoveCamera(float Dt){
     const float Half=GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
@@ -263,14 +293,15 @@ void AOperatorCharacter::Pose(float Dt){
     P.Grip=GripRest;P.Flinch=Flinch;P.FlinchAge=GetWorld()->GetTimeSeconds()-HurtAt;
     if(auto* A=Cast<UOperatorAnim>(GetMesh()->GetAnimInstance()))A->Pose=P;
     const bool Own=IsLocallyControlled()&&IsPlayerControlled();
-    Arms->SetComponentTickEnabled(Own);
-    if(!Own)return;
+    const bool Seen=Own||IsViewed();
+    Arms->SetComponentTickEnabled(Seen);
+    if(!Seen)return;
     P.bFirstPerson=true;
     if(auto* A=Cast<UOperatorAnim>(Arms->GetAnimInstance()))A->Pose=P;
-    if(const auto* PC=Cast<AContractController>(Controller))Camera->SetFieldOfView(PC->Fov);
+    if(const auto* PC=Cast<AContractController>(GetWorld()->GetFirstPlayerController()))Camera->SetFieldOfView(PC->Fov);
     Camera->FirstPersonFieldOfView=GunFov;
     // UOperatorAnim keeps the grip on the component origin with the barrel along +Y.
-    const FTransform Motion=View.Update(GetControlRotation(),PoseSpeed,W->RunSpeed,Gait,!Air,CrouchBlend,GetWorld()->GetTimeSeconds(),Dt);
+    const FTransform Motion=View.Update(Own?GetControlRotation():GetBaseAimRotation(),PoseSpeed,W->RunSpeed,Gait,!Air,CrouchBlend,GetWorld()->GetTimeSeconds(),Dt);
     Arms->SetRelativeTransform(FTransform(FRotator(0,-90,0))*FTransform(W->ViewTurn)*Motion*FTransform(W->ViewOffset));
 }
 
@@ -278,7 +309,7 @@ void AOperatorCharacter::Pose(float Dt){
 FVector AOperatorCharacter::MuzzlePoint(bool bOwn) const{
     if(!bOwn&&BodyGun->DoesSocketExist(Barrel))return BodyGun->GetSocketLocation(Barrel);
     // The gun is drawn with its own field of view. Return the world point that appears at its muzzle.
-    const FTransform Eye(GetControlRotation(),Camera->GetComponentLocation());
+    const FTransform Eye(IsLocallyControlled()?GetControlRotation():GetBaseAimRotation(),Camera->GetComponentLocation());
     FVector Local(70,10,-8);
     if(ArmsGun->DoesSocketExist(Barrel))Local=Eye.InverseTransformPosition(ArmsGun->GetSocketLocation(Barrel));
     const float Widen=FMath::Tan(FMath::DegreesToRadians(Camera->FieldOfView*.5f))/FMath::Tan(FMath::DegreesToRadians(GunFov*.5f));
@@ -310,15 +341,22 @@ float AOperatorCharacter::ZoneScale(FName Bone,const UOperatorWeaponData& W){
 }
 float AOperatorCharacter::TakeDamage(float Amount,const FDamageEvent& Event,AController* From,AActor* Causer){
     if(!HasAuthority()||!IsAlive()||Amount<=0)return 0;
+    auto* Shooter=Cast<AOperatorCharacter>(Causer);
+    if(Shooter&&Shooter!=this&&IsFriend(Shooter))return 0;
     FVector Way=GetActorForwardVector()*-1;FName Bone=TEXT("spine_03");
     if(Event.IsOfType(FPointDamageEvent::ClassID)){const auto& P=static_cast<const FPointDamageEvent&>(Event);Way=P.ShotDirection;Bone=P.HitInfo.BoneName;}
     const float Before=Health;Health=FMath::Max(0.f,Health-Amount);
     MulticastHurt(FVector_NetQuantizeNormal(Way),Bone,!IsAlive());
     ForceNetUpdate();
+    if(auto* Bot=Cast<AOperatorBot>(Controller))Bot->Hurt(Shooter);
+    if(!IsAlive())if(auto* Match=GetWorld()->GetAuthGameMode<AOperatorMatch>()){
+        const FString Where=Bone.ToString();
+        Match->OnDown(this,From,Where.StartsWith(TEXT("head"))||Where.StartsWith(TEXT("neck")));
+    }
     return Before-Health;
 }
 void AOperatorCharacter::MulticastHurt_Implementation(FVector_NetQuantizeNormal Way,FName Bone,bool bKilled){
-    HurtAt=GetWorld()->GetTimeSeconds();
+    HurtAt=GetWorld()->GetTimeSeconds();HurtFrom=FVector(Way);
     const bool Behind=FVector::DotProduct(FVector(Way),GetActorForwardVector())>0;
     Flinch=Flinches.IsValidIndex(3)?Flinches[Behind?3:FMath::RandRange(0,2)].Get():nullptr;
     if(IsLocallyControlled()&&IsPlayerControlled())Audio->Hurt();
@@ -350,6 +388,7 @@ void AOperatorCharacter::Revive(const FTransform& At){
     Body->AttachToComponent(GetCapsuleComponent(),FAttachmentTransformRules::SnapToTargetNotIncludingScale);
     Body->SetRelativeTransform(MeshRest);
     GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+    UnCrouch();
     if(HasAuthority()){SetActorTransform(At,false,nullptr,ETeleportType::ResetPhysics);Health=100;Gun->Refill();ForceNetUpdate();}
     GetCharacterMovement()->SetMovementMode(MOVE_Walking);
     Arms->SetVisibility(true,true);for(auto& C:FlashCards)C->SetVisibility(false);

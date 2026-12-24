@@ -61,7 +61,17 @@ public:
     UPROPERTY(ReplicatedUsing=OnRep_Health,BlueprintReadOnly) float Health=100.f;
 
     bool IsAlive() const{return Health>0;}
-    bool CanAct() const{return IsAlive();}
+    /** -1 outside a match. Teammates can't hurt each other. */
+    UPROPERTY(ReplicatedUsing=OnRep_Team) int8 Team=-1;
+    /** Held in place before a round. Looking around still works. */
+    UPROPERTY(Replicated,BlueprintReadOnly) bool bFrozen=false;
+    /** Which of the team's five operators this is. */
+    UPROPERTY(ReplicatedUsing=OnRep_Team,BlueprintReadOnly) uint8 Seat=0;
+    void SetTeam(int32 To,int32 InSeat){Team=int8(To);Seat=uint8(InSeat);OnRep_Team();}
+    bool IsFriend(const AOperatorCharacter* Other) const{return Other&&Team>=0&&Other->Team==Team;}
+    /** True when the local screen shows this operator's own view, by playing or spectating. */
+    bool IsViewed() const;
+    bool CanAct() const{return IsAlive()&&!bFrozen;}
     bool InputAllowed() const;
     /** Where bullets start, and where the camera sits. */
     FVector Eye() const{return GetActorLocation()+FVector(0,0,EyeOffset);}
@@ -76,6 +86,7 @@ public:
 
     // Read by the HUD.
     float HitAt=-10,HurtAt=-10;
+    FVector HurtFrom=FVector::ZeroVector;   // Direction the last bullet travelled.
     bool bHitHead=false,bHitKill=false;
     float LandPenalty=0;
     float LastTopSpeed=0;
@@ -106,6 +117,8 @@ private:
     void Forward(float V);void Right(float V);void Turn(float V);void Look(float V);
     void JumpPressed();void WalkOn();void WalkOff();void CrouchOn();void CrouchOff();
     void FireOn();void FireOff();void ReloadKey();void Primary();void Sidearm();void Last();
+    UPROPERTY() TObjectPtr<class UPhysicsAsset> HitShape;
     UFUNCTION() void OnRep_Health(float Before);
+    UFUNCTION() void OnRep_Team();
     UFUNCTION(NetMulticast,Unreliable) void MulticastHurt(FVector_NetQuantizeNormal From,FName Bone,bool bKilled);
 };

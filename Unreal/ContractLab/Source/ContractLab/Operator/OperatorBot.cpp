@@ -1,0 +1,275 @@
+#include "OperatorBot.h"
+#include "OperatorAudio.h"
+#include "OperatorCharacter.h"
+#include "OperatorGun.h"
+#include "OperatorMatch.h"
+#include "OperatorWeaponData.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+
+namespace {constexpr float SenseStep=.08f,Memory=7.f;}
+
+FOperatorSkill FOperatorSkill::For(int32 Level){
+    if(Level<=1)return{.52f,8.f,5.5f,.85f,.05f,.55f,.35f};
+    if(Level>=3)return{.21f,15.f,2.2f,.34f,.45f,.24f,.85f};
+    return{.34f,11.f,3.6f,.55f,.2f,.36f,.62f};
+}
+AOperatorBot::AOperatorBot(){bWantsPlayerState=true;PrimaryActorTick.bCanEverTick=true;bSetControlRotationFromPawnOrientation=false;}
+AOperatorCharacter* AOperatorBot::Me() const{return Cast<AOperatorCharacter>(GetPawn());}
+AOperatorMatch* AOperatorBot::Match() const{return GetWorld()->GetAuthGameMode<AOperatorMatch>();}
+void AOperatorBot::UpdateControlRotation(float Dt,bool bUpdatePawn){if(bUpdatePawn&&GetPawn())GetPawn()->FaceRotation(GetControlRotation(),Dt);}
+
+void AOperatorBot::NewRound(bool bInAttack,int32 InSite,int32 InLane,float InPatience,int32 Level){
+    bAttack=bInAttack;Site=InSite;bHome=false;Answered=-1;AnswerAt=0;
+    Skill=FOperatorSkill::For(Level);Lane=InLane;Patience=InPatience;Depth=-1;Taste=FMath::Rand();
+    Target.Reset();Candidate.Reset();Path.Reset();
+    bVisible=bThreat=bPosted=false;Awareness=0;BurstLeft=0;HoldUntil=FireAt=StrafeUntil=RouteAt=LookAt=CrouchUntil=0;
+    AimSpeed=Slip=FVector2D::ZeroVector;StuckAt=GetWorld()->GetTimeSeconds()+1;
+    SenseAt=GetWorld()->GetTimeSeconds()+FMath::FRand()*SenseStep;
+    LastPlace=GetPawn()?GetPawn()->GetActorLocation():FVector::ZeroVector;
+    NextPost();
+}
+void AOperatorBot::NextPost(){
+    bPosted=false;++Depth;
+    if(!Match())return;
+    if(bAttack&&(Depth>1||Match()->Going())){
+        if(Match()->Going()){GoHome(Site);return;}
+        Depth=1;   // Not yet. Try another angle in the same lane.
+    }
+    FTransform Post;if(!Match()->Post(bAttack,Lane,bAttack?Depth:0,Post))return;
+    Goal=FVector2D(Post.GetLocation());PostYaw=Post.Rotator().Yaw;Path.Reset();
+}
+void AOperatorBot::GoHome(int32 To){
+    Site=To;bHome=true;bPosted=false;Path.Reset();RouteAt=0;
+    Goal=Match()->RingSpot(To);
+    PostYaw=FMath::RadiansToDegrees(FMath::Atan2(Goal.Y-Match()->Site(To).Y,Goal.X-Match()->Site(To).X));   // Watch outwards.
+}
+void AOperatorBot::Answer(){
+    // A takeover is announced to everyone, as it is on a player's screen. Each bot reacts in its own time.
+    const int32 Hot=Match()->Alarm();const float Now=GetWorld()->GetTimeSeconds();
+    if(Hot<0){Answered=-1;AnswerAt=0;return;}
+    if(Hot==Answered)return;
+    if(AnswerAt<=0){AnswerAt=Now+FMath::FRandRange(.35f,1.8f);return;}
+    if(Now<AnswerAt)return;
+    Answered=Hot;AnswerAt=0;
+    if(!bHome||Site!=Hot)GoHome(Hot);
+    if(ThreatAge>1.5f)bThreat=false;HoldUntil=0;
+}
+
+// --- Senses ----------------------------------------------------------------------------
+bool AOperatorBot::Sees(const AOperatorCharacter* Other,FVector& Where) const{
+    const auto* C=Me();const FVector Eye=C->Eye();
+    const FCollisionObjectQueryParams Walls(ECC_WorldStatic);
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(OperatorBotSight),false,C);
+    const FName Head(TEXT("head")),Chest(TEXT("spine_03"));
+    for(const FName Bone:{bHead?Head:Chest,bHead?Chest:Head,FName(TEXT("calf_l")),FName(TEXT("calf_r"))}){
+        const FVector P=Other->GetMesh()->GetBoneLocation(Bone)+(Bone==Head?FVector(0,0,6):FVector::ZeroVector);
+        if(!GetWorld()->LineTraceTestByObjectType(Eye,P,Walls,Query)){Where=P;return true;}
+    }
+    return false;
+}
+void AOperatorBot::Sense(float Step){
+    auto* C=Me();const float Now=GetWorld()->GetTimeSeconds();
+    const FVector Look=GetControlRotation().Vector(),Eye=C->Eye();
+    AOperatorCharacter* Best=nullptr;FVector BestAt=FVector::ZeroVector;float BestScore=1e9f,BestRate=0;
+    for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It){
+        auto* O=*It;if(O==C||!O->IsAlive()||C->IsFriend(O))continue;
+        const FVector Way=O->GetActorLocation()-Eye;const float D=Way.Size();
+        const float Angle=FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Way/FMath::Max(D,1.f),Look),-1.,1.)));
+        if(Angle>(O==Target?85.f:62.f)&&D>220)continue;
+        FVector At;if(!Sees(O,At))continue;
+        const float Score=D*(1+Angle/60)*(O==Target?.6f:1.f);
+        if(Score>=BestScore)continue;
+        Best=O;BestAt=At;BestScore=Score;
+        // Centre of view, close and moving is noticed first.
+        BestRate=(Angle<18?1.25f:.7f)*FMath::Clamp(1.35f-D/5500,.55f,1.35f)*(O->GetVelocity().Size2D()>200?1.15f:.9f)*(bThreat?1.4f:1.f);
+    }
+    if(Best!=Candidate.Get()){Candidate=Best;Awareness=0;}
+    if(Best){
+        Awareness+=Step*BestRate;Spot=BestAt;
+        if(Target.Get()!=Best&&Awareness>=Skill.Notice){
+            const float Flick=FMath::Abs(FRotator::NormalizeAxis((BestAt-Eye).Rotation().Yaw-GetControlRotation().Yaw));
+            const float A=FMath::FRandRange(0.f,2*PI),Off=Skill.Miss*FMath::FRandRange(.55f,1.25f)*(.7f+Flick/50);
+            Slip=FVector2D(FMath::Cos(A),FMath::Sin(A)*.6f)*Off;
+            Target=Best;bHead=FMath::FRand()<Skill.HeadShare;BurstLeft=0;FireAt=Now+FMath::FRandRange(.02f,.09f);StrafeUntil=0;
+            if(Match())Match()->OnContact();
+        }
+    }
+    const bool Was=bVisible;bVisible=Best&&Target.Get()==Best;
+    if(bVisible){
+        bThreat=true;Threat=Target->GetActorLocation();ThreatAge=0;
+        if(Now>HeardCall){   // Call it out to anyone close.
+            HeardCall=Now+1.2f;
+            for(TActorIterator<AOperatorBot> It(GetWorld());It;++It)if(*It!=this&&It->Me()&&C->IsFriend(It->Me())&&FVector::Dist(It->Me()->GetActorLocation(),C->GetActorLocation())<1900)It->Hear(Threat,220);
+        }
+    }else if(Was){
+        Target.Reset();
+        // Hold the angle or go after them. Doing one every time would be easy to read.
+        HoldUntil=Now+(FMath::FRand()<(bAttack?.65f:.9f)||C->Health<45?FMath::FRandRange(1.5f,5.f)*Patience:FMath::FRandRange(.1f,.4f));
+        Path.Reset();RouteAt=LookAt=0;
+    }
+}
+void AOperatorBot::Hear(const FVector& At,float Doubt){
+    if(bVisible||!Me()||!Me()->IsAlive()||(bThreat&&ThreatAge<.8f&&Doubt>100))return;
+    const bool Fresh=!bThreat||ThreatAge>3;
+    Threat=At+FVector(FMath::FRandRange(-Doubt,Doubt),FMath::FRandRange(-Doubt,Doubt),0);
+    bThreat=true;ThreatAge=0;
+    if(Fresh){
+        LookAt=GetWorld()->GetTimeSeconds()+FMath::FRandRange(.12f,.3f);
+        HoldUntil=GetWorld()->GetTimeSeconds()+(FMath::FRand()<(bAttack?.6f:.92f)?FMath::FRandRange(1.5f,5.f)*Patience:0.f);Path.Reset();
+    }
+}
+void AOperatorBot::Hurt(AOperatorCharacter* By){if(By&&!bVisible){ThreatAge=99;Hear(By->GetActorLocation(),60);HoldUntil=0;}}
+void AOperatorBot::Noise(const AOperatorCharacter* Who,float Radius){
+    for(TActorIterator<AOperatorBot> It(Who->GetWorld());It;++It){
+        const auto* C=It->Me();if(!C||C==Who||!C->IsAlive()||C->IsFriend(Who))continue;
+        const float D=FVector::Dist(C->GetActorLocation(),Who->GetActorLocation());if(D>Radius)continue;
+        const bool Wall=Who->GetWorld()->LineTraceTestByObjectType(C->Eye(),Who->GetActorLocation(),FCollisionObjectQueryParams(ECC_WorldStatic));
+        if(D<Radius*(Wall?.62f:1.f))It->Hear(Who->GetActorLocation(),40+D*.09f);
+    }
+}
+
+// --- Acting ----------------------------------------------------------------------------
+void AOperatorBot::Tick(float Dt){
+    Super::Tick(Dt);
+    auto* C=Me();if(!C||!C->CanAct()||!Match())return;
+    const float Now=GetWorld()->GetTimeSeconds();
+    ThreatAge+=Dt;if(ThreatAge>Memory)bThreat=false;
+    if(Now>=SenseAt){SenseAt=Now+SenseStep;Sense(SenseStep);}
+    if(Target.IsValid()&&!Target->IsAlive()){Target.Reset();bVisible=bThreat=false;HoldUntil=Now+FMath::FRandRange(.3f,1.1f);}
+    FVector Travel=FVector::ZeroVector;
+    if(bVisible&&Target.IsValid())Engage(Dt,Travel);else Roam(Dt,Travel);
+    if(!Travel.IsNearlyZero()){
+        for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(*It!=C&&It->IsAlive()){
+            const FVector Gap=C->GetActorLocation()-It->GetActorLocation();
+            if(Gap.Size2D()<110)Travel+=Gap.GetSafeNormal2D()*.55f;
+        }
+        C->AddMovementInput(Travel.GetSafeNormal2D());
+    }
+    const bool Low=Now<CrouchUntil;if(Low!=C->bIsCrouched){if(Low)C->Crouch();else C->UnCrouch();}
+    // Wanted to move but didn't: throw the route away and step aside.
+    if(Travel.IsNearlyZero()){StuckAt=Now+.7f;LastPlace=C->GetActorLocation();}
+    else if(Now>=StuckAt){
+        if(FVector::Dist2D(LastPlace,C->GetActorLocation())<35){
+            StuckSeconds+=.7f;UE_LOG(LogTemp,Verbose,TEXT("OPERATOR stuck at %s"),*LastPlace.ToCompactString());
+            Path.Reset();Taste=FMath::Rand();RouteAt=0;StrafeWay=-StrafeWay;}
+        StuckAt=Now+.7f;LastPlace=C->GetActorLocation();
+    }
+}
+void AOperatorBot::Steer(const FVector& At,float Quick,float Dt){
+    const auto* C=Me();const FRotator Now=GetControlRotation(),Want=(At-C->Eye()).Rotation();
+    const FVector2D Off(FRotator::NormalizeAxis(Want.Yaw+Slip.X-Now.Yaw),FRotator::NormalizeAxis(Want.Pitch+Slip.Y-Now.Pitch));
+    // A critically damped hand: quick over a large angle, no snapping, no overshoot past what Slip adds.
+    AimSpeed+=(Off*Quick*Quick-AimSpeed*2*Quick)*FMath::Min(Dt,.033f);
+    AimSpeed=AimSpeed.ClampAxes(-620.f,620.f);
+    SetControlRotation(FRotator(FMath::Clamp(FRotator::NormalizeAxis(Now.Pitch)+AimSpeed.Y*Dt,-80.,80.),Now.Yaw+AimSpeed.X*Dt,0));
+}
+void AOperatorBot::Halt(FVector& Travel) const{
+    const FVector V=Me()->GetVelocity();Travel=V.Size2D()>90?-V.GetSafeNormal2D():FVector::ZeroVector;
+}
+void AOperatorBot::Engage(float Dt,FVector& Travel){
+    auto* C=Me();auto* G=C->Gun.Get();const auto* W=G->Weapon();if(!W)return;
+    const float Now=GetWorld()->GetTimeSeconds();
+    const FVector Eye=C->Eye();const float D=FVector::Dist(Eye,Spot);
+    Slip*=FMath::Exp(-Dt/Skill.Settle);
+    // Spot is refreshed a few times a second. Carry it along with the target in between.
+    Spot+=Target->GetVelocity()*Dt;
+    Steer(Spot+(Target->GetVelocity()-C->GetVelocity())*(1.5f/Skill.Hand),Skill.Hand,Dt);
+    C->DoWalk(false);
+    if(G->Loaded()<=0&&!G->IsReloading()){
+        if(W->Grip==EOperatorGrip::Rifle)G->Swap(1);else G->Reload();
+    }
+    const FVector Side=FRotationMatrix(FRotator(0,GetControlRotation().Yaw,0)).GetUnitAxis(EAxis::Y);
+    const bool Busy=G->IsReloading()||G->EquipAge()<W->EquipTime;
+    if(Busy||Now<StrafeUntil){
+        const FVector2D Here(C->GetActorLocation());
+        if(!Match()->Grid.Clear(Here,Here+FVector2D(Side)*StrafeWay*95))StrafeWay=-StrafeWay;
+        Travel=Side*StrafeWay;
+    }else Halt(Travel);
+    if(Busy||Now<FireAt)return;
+    const bool Steady=C->GetVelocity().Size2D()<(D<650?360.f:85.f);
+    const FVector Aim=GetControlRotation().Vector();
+    const float Miss=FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Aim,(Spot-Eye).GetSafeNormal()),-1.,1.)));
+    if(!Steady||Miss>FMath::Max(.5f,FMath::RadiansToDegrees(FMath::Atan(26/D))*1.5f))return;
+    FHitResult Hit;const FCollisionQueryParams Query(SCENE_QUERY_STAT(OperatorBotFire),true,C);
+    if(GetWorld()->LineTraceSingleByChannel(Hit,Eye,Eye+Aim*D,ECC_Visibility,Query)&&C->IsFriend(Cast<AOperatorCharacter>(Hit.GetActor()))){StrafeUntil=Now+.3f;return;}
+    if(BurstLeft<=0)BurstLeft=!W->bAutomatic?FMath::RandRange(2,4):D<900?FMath::RandRange(5,10):D<2200?FMath::RandRange(3,5):FMath::RandRange(1,3);
+    FVector2D Kick;
+    if(!G->BotShoot(Aim,Kick))return;
+    FRotator R=GetControlRotation();R.Yaw+=Kick.X*(1-Skill.Recoil);R.Pitch+=Kick.Y*(1-Skill.Recoil);SetControlRotation(R);
+    if(--BurstLeft>0)FireAt=FMath::Max(FireAt,Now-Dt)+W->Interval()+(W->bAutomatic?0:FMath::FRandRange(.03f,.12f));
+    else{
+        const float Rest=Skill.Pause*FMath::FRandRange(.7f,1.4f);FireAt=Now+Rest;
+        if(FMath::FRand()<.75f){StrafeUntil=FireAt-.13f;StrafeWay=FMath::RandBool()?1:-1;}
+        else if(D>1300&&FMath::FRand()<.4f)CrouchUntil=Now+FMath::FRandRange(.8f,1.6f);
+    }
+}
+FVector AOperatorBot::Corner(const FVector2D& Toward) const{
+    // Look where they would first come into view, not at the wall in front of them.
+    const auto* C=Me();const FVector2D Here(C->GetActorLocation());const float Z=C->Eye().Z-12;
+    TArray<FVector2D> Line;auto& Grid=Match()->Grid;
+    if(Grid.Clear(Here,Toward)||!Grid.Route(Here,Toward,Taste,Line))return FVector(Toward,Z);
+    int32 Last=0;while(Last+1<Line.Num()&&Grid.Clear(Line[0],Line[Last+1]))++Last;
+    if(Last+1>=Line.Num())return FVector(Toward,Z);
+    return FVector(Line[Last]+(Line[Last+1]-Line[Last]).GetSafeNormal()*120,Z);
+}
+bool AOperatorBot::Follow(const FVector2D& To,FVector& Travel){
+    const FVector2D Here(Me()->GetActorLocation());const float Now=GetWorld()->GetTimeSeconds();
+    if(Path.IsEmpty()&&Now>=RouteAt){RouteAt=Now+.4f;PathAt=0;Match()->Grid.Route(Here,To,Taste,Path);}
+    while(PathAt<Path.Num()&&FVector2D::Distance(Here,Path[PathAt])<55)++PathAt;
+    if(PathAt>=Path.Num()){const bool Done=!Path.IsEmpty();Path.Reset();return Done;}
+    // Cut to a later corner as soon as the way is open.
+    if(PathAt+1<Path.Num()&&Match()->Grid.Clear(Here,Path[PathAt+1]))++PathAt;
+    Travel=FVector(Path[PathAt]-Here,0).GetSafeNormal();
+    return false;
+}
+void AOperatorBot::Roam(float Dt,FVector& Travel){
+    auto* C=Me();auto* G=C->Gun.Get();const auto* W=G->Weapon();if(!W)return;
+    const float Now=GetWorld()->GetTimeSeconds();
+    Slip*=FMath::Exp(-Dt*3);
+    if(!G->IsReloading()&&(ThreatAge>1.1f||G->Loaded()<=0)){
+        if(W->Grip==EOperatorGrip::Pistol)G->Swap(0);
+        else if(G->Loaded()<W->Magazine*.4f)G->Reload();
+    }
+    Answer();
+    const float Rush=bAttack?Match()->Rush():1;   // Only attackers are hurried by the clock.
+    // Someone standing on the site has a reason to stay there. Everyone else may give chase.
+    const bool OnSite=bHome&&FVector2D::Distance(FVector2D(C->GetActorLocation()),FVector2D(Match()->Site(Site)))<AOperatorMatch::SiteRadius*.9f;
+    if(bThreat&&!OnSite&&ThreatAge>1.2f&&(Answered>=0||(bAttack&&Match()->Going())))bThreat=false;
+    // Defenders guard ground. A sound far from their post isn't worth leaving it for.
+    if(bThreat&&!bAttack&&Now>=HoldUntil&&FVector::Dist2D(Threat,C->GetActorLocation())>900){bThreat=false;bPosted=false;Path.Reset();RouteAt=0;}
+    // Time to go: stop holding ground, wherever this one is.
+    if(bAttack&&!bHome&&!bThreat&&Match()->Going())GoHome(Site);
+    const bool Waiting=OnSite||(Now<HoldUntil&&(Rush>.05f||bThreat));
+    if(bThreat){
+        C->DoWalk(!Waiting&&Rush>.2f&&Patience>1.05f&&FVector::Dist2D(Threat,C->GetActorLocation())<1300);
+        if(Waiting)Halt(Travel);
+        else if(Follow(FVector2D(Threat),Travel)||FVector::Dist2D(Threat,C->GetActorLocation())<170){bThreat=false;Path.Reset();}
+        if(Now>=LookAt){LookAt=Now+.25f;LookPoint=Corner(FVector2D(Threat));}
+        Steer(LookPoint,Skill.Hand*.75f,Dt);
+        return;
+    }
+    C->DoWalk(false);
+    if(bPosted){
+        if(!Waiting){NextPost();return;}
+        Halt(Travel);
+        const float Sweep=FMath::Sin(Now*.7f+Taste%7)*11;
+        Steer(C->Eye()+FRotator(0,PostYaw+Sweep,0).Vector()*1000,Skill.Hand*.45f,Dt);
+        return;
+    }
+    if(Follow(Goal,Travel)||FVector2D::Distance(Goal,FVector2D(C->GetActorLocation()))<70){
+        bPosted=true;Path.Reset();
+        HoldUntil=Now+(bAttack?FMath::FRandRange(.4f,4.5f)*(Depth==0?.25f:1.f)*Rush:FMath::FRandRange(9.f,22.f))*Patience;
+        if(FMath::FRand()<.25f)CrouchUntil=FMath::Min(HoldUntil,Now+5);
+    }
+    if(Now>=LookAt){
+        LookAt=Now+.2f;
+        const FVector2D Here(C->GetActorLocation());
+        FVector2D Ahead=PathAt<Path.Num()?Path[PathAt]:Goal;
+        // Close to a corner, look along the next stretch so the gun is already up when it opens.
+        if(PathAt+1<Path.Num()&&FVector2D::Distance(Here,Ahead)<420)Ahead+=(Path[PathAt+1]-Ahead).GetSafeNormal()*260;
+        LookPoint=C->Eye()+FVector(Ahead-Here,0).GetSafeNormal()*900;LookPoint.Z=C->Eye().Z-14;
+    }
+    Steer(LookPoint,Skill.Hand*.5f,Dt);
+}

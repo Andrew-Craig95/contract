@@ -61,6 +61,10 @@ public:
 
     /** Fires toward a point without needing a player. Used by range dummies. Server only. */
     void FireAt(const FVector& Target,bool bHarmless);
+    /** One round for a computer player, through the same server rules as a person's. */
+    bool BotShoot(const FVector& Aim,FVector2D& Kick);
+    /** Back to the first weapon with full ammunition. Server only. */
+    void Rearm();
 private:
     UPROPERTY() TArray<TObjectPtr<UOperatorWeaponData>> Weapons;
     UPROPERTY(ReplicatedUsing=OnRep_Slot) uint8 Slot=0;
