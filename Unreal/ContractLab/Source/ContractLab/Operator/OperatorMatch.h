@@ -70,6 +70,8 @@ struct FOperatorPlan {
     UPROPERTY() bool bJammed=false;
     UPROPERTY() int32 Bank=0;
     UPROPERTY() TObjectPtr<AOperatorCharacter> Vip;
+    UPROPERTY() TArray<FVector_NetQuantize> Spotted;    // Where the other team stood at SpottedAt.
+    UPROPERTY() float SpottedAt=-100;
 };
 UCLASS()
 class CONTRACTLAB_API AOperatorPlayer : public APlayerState {
@@ -133,7 +135,7 @@ public:
     float Rush() const{return FMath::Clamp((RoundTime-LiveFor()-20)/25,0.f,1.f);}
     /** A particular errand for this bot, such as carrying the trophy. */
     bool Errand(const AOperatorBot* Bot,FVector& Where,bool& bUse) const;
-    bool IsQuiet() const;
+    bool IsQuiet(int32 Site) const;
     static FVector Feet(const AOperatorCharacter* C);
 private:
     int32 Size=5,Level=2,SimRounds=0,ForceJob=-1,ForceSetup=-1;
@@ -152,7 +154,7 @@ private:
     int32 BotName=0;
 
     // This round's contracts. Side 0 attacks, 1 defends.
-    int32 Offer[2][4],Rested[2][4],Job[2]={0,0},Target=0;
+    uint8 Offer[2][4];int32 Rested[2][4];uint8 Job[2]={0,0};int32 Target=0;
     int32 Bank[2],Losses[2];                    // By team.
     float Capture[2]={0,0},NoiseAt=-10,PingAt=0,BlastAt=0,DropAt=0,PushUntil=0,LoudUntil[2]={0,0};
     bool bVipDown=false,bIntel=false,bRacket[2]={false,false};
@@ -160,11 +162,13 @@ private:
     struct FHands{EOperatorUse What=EOperatorUse::None;float Since=0;};
     TMap<TWeakObjectPtr<AOperatorCharacter>,FHands> Hands;
     // For the simulation report.
-    int32 AttackWins=0,Takeovers=0,Played[12]={},Done[12]={},Won[12]={},SetupPlayed[12]={},SetupWon[12]={},Opened=0;
+    int32 AttackWins=0,Takeovers=0,Opened=0,Denied=0;
     TArray<float> Lengths,Contacts;
 
     AOperatorState* State() const;
-    const FOperatorJob& Goal() const{return OperatorContracts::Job(0,Job[0]);}
+    const FOperatorGoal& Goal(int32 Site) const{return OperatorContracts::GoalAt(0,Job[0],Site);}
+    bool Wants(EOperatorWork Work) const{return Goal(0).Work==Work||Goal(1).Work==Work;}
+    bool WantsVip() const{return (Goal(0).Flags|Goal(1).Flags)&OperatorHold::Vip;}
     float LiveFor() const;
     void SetPhase(EOperatorPhase To,float For);
     void FillTeams();
@@ -173,16 +177,17 @@ private:
     void MakeOffers();
     void Lock();
     void GoLive();
-    void EndRound(int32 Winner,const FString& Why,bool bGoal=false);
+    void EndRound(int32 Winner,const FString& Why,int32 AtSite=-1);
     void Alive(int32 (&Count)[2]) const;
     void TickGoal(float Step);
     void TickHands(float Step);
     void TickSides();
     void Use(AOperatorCharacter* C,EOperatorUse What);
     EOperatorUse CanUse(const AOperatorCharacter* C) const;
-    static float UseTime(EOperatorUse What);
+    float UseTime(EOperatorUse What,int32 Near) const;
     int32 SideOf(int32 Team) const;
-    bool Allows(int32 Site) const{return Goal().Site<0||Goal().Site==Site;}
+    /** Attackers may change their minds. Bots do it on what their team has learned. */
+    void Rethink();
     void Reveal(int32 ToSide);
     template<class T> void EachPlayer(T&& Do) const;
     void Tell(int32 Team,const FString& Text) const;

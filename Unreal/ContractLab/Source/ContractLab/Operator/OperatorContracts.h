@@ -5,32 +5,35 @@
 
 /** What the use key does right now. */
 UENUM()
-enum class EOperatorUse : uint8 { None, TakeTrophy, PlantBomb, Defuse, OpenStash, OpenDrop, TakeGun };
+enum class EOperatorUse : uint8 { None, TakeTrophy, PlantBomb, Defuse, OpenStash, OpenDrop, TakeGun, Deny };
 
 /**
  * The contract people and what they offer. Everything here is plain data: to add a person, a job
- * or a site layout, add a line to the tables in OperatorContracts.cpp.
+ * or a site layout, add a line to the tables in OperatorContracts.cpp. A person can know any number of jobs.
+ *
+ * Every offer covers both sites. Attackers get an easy and a hard goal, defenders a strong and a weak
+ * site. Which side is which is drawn when the offer is made.
  */
 enum class EOperatorWork : uint8 {
-    Setup,    // Defence: decides what sites A and B look like.
+    Setup,    // Defence: what the site looks like.
     Carry,    // Take the trophy and bring it to the exit.
     Plant,    // Plant the bomb and guard it until it goes off.
-    Hold      // Stay on a site until the bar fills. The flags below change what counts.
+    Hold      // Stay on the site until the bar fills. The flags below change what counts.
 };
-namespace OperatorHold {constexpr uint8 Vip=1,Quiet=2,Clear=4,Both=8;}
+namespace OperatorHold {constexpr uint8 Vip=1,Quiet=2,Clear=4;}
 
-struct FOperatorJob {
-    const TCHAR* Name;
+struct FOperatorGoal {
+    EOperatorWork Work;
     const TCHAR* Brief;
     int32 Pay;                          // To the team bank when it comes off.
-    EOperatorWork Work=EOperatorWork::Setup;
-    int8 Site=-1;                       // 0 A, 1 B, -1 either.
-    float Seconds=0;                    // Hold time, or the bomb's fuse.
+    float Seconds=0;                    // Hold time, the bomb's fuse, or how long the trophy takes to lift.
     uint8 Flags=0;
     bool bNearExit=false;               // Hand over at mid instead of at base.
-    int8 Layout[2]={0,0};               // Setups only: the layout at A and at B.
+    int8 Layout=0;
 };
-struct FOperatorBroker {const TCHAR* Name;const TCHAR* Trade;FOperatorJob Jobs[3];};
+/** Goal 0 is the easy one or the strong site, goal 1 the hard one or the weak site. */
+struct FOperatorJob {const TCHAR* Name;FOperatorGoal Goals[2];};
+struct FOperatorBroker {const TCHAR* Name;const TCHAR* Trade;TArray<FOperatorJob> Jobs;};
 
 /** Things a team can buy with its bank before a round. */
 struct FOperatorService {const TCHAR* Name;const TCHAR* Brief;int32 Price;};
@@ -49,12 +52,18 @@ struct FOperatorLayout {
     TArray<FOperatorPlace> Posts;       // Where defenders like to stand.
 };
 namespace OperatorContracts {
-    constexpr int32 Brokers=4,Jobs=12,Services=3;
+    constexpr int32 Brokers=4,Services=3;
     constexpr uint8 None=255;
     enum EService : uint8 {Wiretap,Racket,Jammer};
     /** Side 0 is attack, 1 defence. */
     CONTRACTLAB_API const FOperatorBroker& Broker(int32 Side,int32 I);
-    inline const FOperatorJob& Job(int32 Side,int32 I){return Broker(Side,I/3).Jobs[I%3];}
+    /** An offer in one byte: three bits job, two bits person, and bit 5 set when goal 0 is at site B. */
+    inline uint8 Offer(int32 Person,int32 Job,bool bSwap){return uint8(Job|Person<<3|(bSwap?32:0));}
+    inline int32 Person(uint8 O){return O>>3&3;}
+    inline const FOperatorJob& Job(int32 Side,uint8 O){const auto& J=Broker(Side,Person(O)).Jobs;return J[FMath::Min<int32>(O&7,J.Num()-1)];}
+    /** Which of the two goals is at this site. */
+    inline int32 GoalIndex(uint8 O,int32 Site){return (O>>5&1)^(Site&1);}
+    inline const FOperatorGoal& GoalAt(int32 Side,uint8 O,int32 Site){return Job(Side,O).Goals[GoalIndex(O,Site)];}
     CONTRACTLAB_API const FOperatorService& Service(int32 I);
     CONTRACTLAB_API const TArray<FOperatorLayout>& Layouts();
     /** Site space to world. Site B is site A mirrored. */

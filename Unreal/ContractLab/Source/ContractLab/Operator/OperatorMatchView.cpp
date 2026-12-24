@@ -54,7 +54,7 @@ void AOperatorController::Tour(){
     switch(Step){
     case 0:ServerVote(1);Go(1.2f);break;
     case 1:{
-        const auto* PS=GetPlayerState<AOperatorPlayer>();const auto& P=PS->Plan;static const float Until=Now+3;if(P.Mine!=1&&Now<Until)break;int32 Offers=0;for(int32 I=0;I<4;++I)Offers+=P.Offers[I]!=OperatorContracts::None&&P.Offers[I]/3==I;
+        const auto* PS=GetPlayerState<AOperatorPlayer>();const auto& P=PS->Plan;static const float Until=Now+3;if(P.Mine!=1&&Now<Until)break;int32 Offers=0;for(int32 I=0;I<4;++I)Offers+=P.Offers[I]!=OperatorContracts::None&&OperatorContracts::Person(P.Offers[I])==I;
         Check(TEXT("one offer from each person"),Offers==4);Check(TEXT("vote counted"),P.Mine==1&&P.Votes[1]==1);
         ServerBuy(OperatorContracts::Jammer);Snap(TEXT("01-planning"),.6f);break;}
     case 2:if(GS->Phase==EOperatorPhase::Live){const auto& P=GetPlayerState<AOperatorPlayer>()->Plan;

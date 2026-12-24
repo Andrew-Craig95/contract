@@ -54,9 +54,15 @@ Its key also needs a binding in `AOperatorCharacter::SetupPlayerInputComponent`.
 
 ## The match
 
-Before each round both teams vote on a contract (keys 1 to 4). Each contract person knows three jobs and
-offers one of them. Whoever is hired has just paid out, so they sit out the next round. Defenders hire
-someone to build the sites, which picks a layout for A and one for B out of ten. Attackers hire someone for a goal:
+Before each round both teams vote on a contract (keys 1 to 4), on the same kind of card. Each contract person
+knows a few jobs and offers one of them. Whoever is hired has just paid out, so they sit out the next round.
+Every offer covers both sites:
+
+- **Defenders** get one strong site and one weak one.
+- **Attackers** get one easy goal and one hard one that pays about twice as much. Finishing either wins. They never
+  commit to one; they can change their minds all round.
+
+Which site gets which is drawn at random with the offer. The goals are:
 
 - **Steal the trophy** and carry it out. It slows you to 60% and stops you jumping. `G` drops your gun, which
   gives you full movement back but leaves you unarmed; `G` again puts the trophy down. Its place shows on the
@@ -69,9 +75,10 @@ Eliminating the other side also wins, but pays attackers far less than finishing
 out the defenders win, unless a goal is under way. Hold `E` to use things.
 
 Neither side knows the other's contract at first. After ten seconds a terminal starts dinging near each site.
-The one near B tells attackers what A looks like, and the other way round. Either one tells defenders what the
-attackers want. Later a drop with a flare lands around mid and is worth $900. Attackers also learn a layout by
-getting close to it. The team bank buys a wiretap (their contract after ten seconds), a racket (blasts that hide
+These side objectives give intel and nothing else. The terminal near B tells attackers what A looks like, and the
+other way round. Later a drop with a flare lands around mid and marks every defender on their radar once.
+Defenders can't use either, but holding `E` for five seconds destroys it for good. Attackers also learn a layout by
+getting close to it. The team bankgetting close to it. The team bank buys a wiretap (their contract after ten seconds), a racket (blasts that hide
 footsteps and shots) or a jammer (no radar for them) with keys 5 to 7.
 
 To add a person, job, layout or service, add a line to the tables in `OperatorContracts.cpp`. The voting screen

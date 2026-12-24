@@ -144,8 +144,9 @@ void AOperatorBot::Tick(float Dt){
     if(bVisible&&Target.IsValid()&&!C->bUnarmed){C->SetUsing(false);Engage(Dt,Travel);}
     else{
         Roam(Dt,Travel);C->SetUsing(bErrand&&bUse);
-        if(bAttack&&Match()->IsQuiet()&&FVector::Dist2D(C->GetActorLocation(),Match()->Site(Site))<Match()->Radius(Site)+260)C->DoWalk(true);
+        if(bAttack&&Match()->IsQuiet(Site)&&FVector::Dist2D(C->GetActorLocation(),Match()->Site(Site))<Match()->Radius(Site)+260)C->DoWalk(true);
     }
+    if(Now<EscapeUntil&&!Travel.IsNearlyZero())Travel=Escape;
     if(!Travel.IsNearlyZero()){
         for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(*It!=C&&It->IsAlive()){
             const FVector Gap=C->GetActorLocation()-It->GetActorLocation();
@@ -158,8 +159,10 @@ void AOperatorBot::Tick(float Dt){
     if(Travel.IsNearlyZero()){StuckAt=Now+.7f;LastPlace=C->GetActorLocation();}
     else if(Now>=StuckAt){
         if(FVector::Dist2D(LastPlace,C->GetActorLocation())<35){
-            StuckSeconds+=.7f;UE_LOG(LogTemp,Verbose,TEXT("OPERATOR stuck at %s"),*LastPlace.ToCompactString());
-            Path.Reset();Taste=FMath::Rand();RouteAt=0;StrafeWay=-StrafeWay;}
+            StuckSeconds+=.7f;UE_LOG(LogTemp,Verbose,TEXT("OPERATOR stuck at %s %s attack=%d errand=%d use=%d to=%s"),*LastPlace.ToCompactString(),*GetPlayerState<AOperatorPlayer>()->GetPlayerName(),bAttack,bErrand,bUse,Path.IsEmpty()?TEXT("none"):*Path.Last().ToCompactString());
+            Path.Reset();Taste=FMath::Rand();RouteAt=0;StrafeWay=-StrafeWay;
+            if(++StuckRow>1){EscapeUntil=Now+.6f;Escape=FRotator(0,GetControlRotation().Yaw+70*StuckRow+FMath::FRandRange(-30.f,30.f),0).Vector();}
+        }else StuckRow=0;
         StuckAt=Now+.7f;LastPlace=C->GetActorLocation();
     }
 }

@@ -10,43 +10,54 @@ namespace H=OperatorHold;
 // Layout numbers, in the order of Layouts() below.
 enum {Open,Tower,Catwalk,Keyhole,Bunker,Maze,Crossfire,Stage,Stacks,Trench};
 
-static const FOperatorBroker Attack[Brokers]={
-    {TEXT("Magpie"),TEXT("Thief"),{
-        {TEXT("The Cup"),TEXT("Take the trophy from A and carry it back to your base"),6000,Carry,0},
-        {TEXT("Either Cup"),TEXT("Take the trophy from A or B and carry it back to your base"),4500,Carry,-1},
-        {TEXT("Quick Fingers"),TEXT("Take the trophy from B and hand it over at mid"),3500,Carry,1,0,0,true}}},
-    {TEXT("Fuse"),TEXT("Demolition"),{
-        {TEXT("Blow the Vault"),TEXT("Plant the bomb at B and guard it for 35 seconds"),3000,Plant,1,35},
-        {TEXT("Dealer's Choice"),TEXT("Plant the bomb at A or B and guard it for 40 seconds"),2500,Plant,-1,40},
-        {TEXT("Slow Burn"),TEXT("Plant the bomb at A and guard it for 55 seconds"),4500,Plant,0,55}}},
-    {TEXT("Madame Voss"),TEXT("Fixer"),{
-        {TEXT("House Call"),TEXT("Bring your VIP to A and keep them there for 7 seconds"),4000,Hold,0,7,H::Vip},
-        {TEXT("Special Delivery"),TEXT("Bring your VIP to B and keep them there for 7 seconds"),4000,Hold,1,7,H::Vip},
-        {TEXT("Grand Tour"),TEXT("Bring your VIP to both sites for 5 seconds each"),6500,Hold,-1,5,H::Vip|H::Both}}},
-    {TEXT("The Landlord"),TEXT("Property"),{
-        {TEXT("Not a Sound"),TEXT("Hold A for 10 seconds. A shot or a running step starts it over"),5000,Hold,0,10,H::Quiet},
-        {TEXT("Clear the Floor"),TEXT("Keep every defender away from B for 10 seconds in total"),3500,Hold,1,10,H::Clear},
-        {TEXT("Takeover"),TEXT("Hold A or B for 12 seconds"),3000,Hold,-1,12}}}};
+static const TArray<FOperatorBroker>& Attack(){
+    auto Take=[](const TCHAR* Brief,int32 Pay,float Lift,bool bNear){return FOperatorGoal{Carry,Brief,Pay,Lift,0,bNear};};
+    auto Bomb=[](const TCHAR* Brief,int32 Pay,float Fuse){return FOperatorGoal{Plant,Brief,Pay,Fuse};};
+    auto Stay=[](const TCHAR* Brief,int32 Pay,float For,uint8 Flags=0){return FOperatorGoal{Hold,Brief,Pay,For,Flags};};
+    static const TArray<FOperatorBroker> All={
+        {TEXT("Magpie"),TEXT("Thief"),{
+            {TEXT("Silverware"),{Take(TEXT("Carry the trophy to mid"),3000,1.5f,true),Take(TEXT("Carry the trophy to your base"),6000,1.5f,false)}},
+            {TEXT("Bolted Down"),{Take(TEXT("Carry the trophy to mid"),2500,1.5f,true),Take(TEXT("Spend 5 seconds lifting the trophy, then carry it to your base"),7000,5,false)}},
+            {TEXT("Smash and Grab"),{Stay(TEXT("Hold the ring for 8 seconds"),2500,8),Take(TEXT("Carry the trophy to your base"),6000,1.5f,false)}}}},
+        {TEXT("Fuse"),TEXT("Demolition"),{
+            {TEXT("Short and Long"),{Bomb(TEXT("Plant the bomb and guard it for 30 seconds"),2500,30),Bomb(TEXT("Plant the bomb and guard it for 55 seconds"),5500,55)}},
+            {TEXT("Loud and Quiet"),{Bomb(TEXT("Plant the bomb and guard it for 35 seconds"),3000,35),Stay(TEXT("Hold the ring for 10 seconds. A shot or a running step starts it over"),6000,10,H::Quiet)}},
+            {TEXT("Slow Burn"),{Stay(TEXT("Hold the ring for 8 seconds"),2500,8),Bomb(TEXT("Plant the bomb and guard it for 50 seconds"),5000,50)}}}},
+        {TEXT("Madame Voss"),TEXT("Fixer"),{
+            {TEXT("House Call"),{Stay(TEXT("Keep your VIP in the ring for 5 seconds"),3000,5,H::Vip),Stay(TEXT("Keep your VIP in the ring for 12 seconds"),6500,12,H::Vip)}},
+            {TEXT("Discretion"),{Stay(TEXT("Keep your VIP in the ring for 6 seconds"),3000,6,H::Vip),Stay(TEXT("Keep your VIP in the ring for 7 seconds without a shot or a running step"),7000,7,H::Vip|H::Quiet)}},
+            {TEXT("Insurance"),{Stay(TEXT("Hold the ring for 8 seconds"),2500,8),Stay(TEXT("Keep your VIP in the ring for 8 seconds"),5500,8,H::Vip)}}}},
+        {TEXT("The Landlord"),TEXT("Property"),{
+            {TEXT("Not a Sound"),{Stay(TEXT("Hold the ring for 8 seconds"),2500,8),Stay(TEXT("Hold the ring for 10 seconds. A shot or a running step starts it over"),6000,10,H::Quiet)}},
+            {TEXT("Clear the Floor"),{Stay(TEXT("Hold the ring for 10 seconds"),3000,10),Stay(TEXT("Keep every defender off the whole site for 12 seconds in total"),5500,12,H::Clear)}},
+            {TEXT("Eviction"),{Stay(TEXT("Keep every defender off the whole site for 7 seconds in total"),3000,7,H::Clear),Stay(TEXT("Hold the ring for 18 seconds"),6500,18)}}}}};
+    return All;
+}
+static const TArray<FOperatorBroker>& Defence(){
+    // The weaker the weak site, the better the pay.
+    auto Pair=[](const TCHAR* Name,int32 Pay,int8 Strong,const TCHAR* StrongBrief,int8 Weak,const TCHAR* WeakBrief){
+        return FOperatorJob{Name,{{Setup,StrongBrief,Pay,0,0,false,Strong},{Setup,WeakBrief,Pay,0,0,false,Weak}}};};
+    static const TArray<FOperatorBroker> All={
+        {TEXT("Ines"),TEXT("Architect"),{
+            Pair(TEXT("High Ground"),2500,Tower,TEXT("A tower with cover on top"),Stage,TEXT("The goal stands raised, in plain view")),
+            Pair(TEXT("Gantry"),2500,Tower,TEXT("A tower with cover on top"),Catwalk,TEXT("High walkways with little cover")),
+            Pair(TEXT("Top Heavy"),3000,Stacks,TEXT("Tall stacks all around the ring"),Stage,TEXT("The goal stands raised, in plain view"))}},
+        {TEXT("Brick"),TEXT("Mason"),{
+            Pair(TEXT("One Way In"),2500,Keyhole,TEXT("A single way in from the attackers' side"),Trench,TEXT("Only low walls to crouch behind")),
+            Pair(TEXT("Strongroom"),3500,Bunker,TEXT("Walls around the ring, four gaps"),Open,TEXT("Almost nothing to hide behind")),
+            Pair(TEXT("Dig In"),2500,Bunker,TEXT("Walls around the ring, four gaps"),Trench,TEXT("Only low walls to crouch behind"))}},
+        {TEXT("Mirage"),TEXT("Stage magician"),{
+            Pair(TEXT("Labyrinth"),2500,Maze,TEXT("A maze of tall screens"),Stage,TEXT("The goal stands raised, in plain view")),
+            Pair(TEXT("Shell Game"),3500,Maze,TEXT("A maze of tall screens"),Open,TEXT("Almost nothing to hide behind")),
+            Pair(TEXT("Freight Yard"),2500,Stacks,TEXT("Tall stacks all around the ring"),Crossfire,TEXT("Open ring, two covered pockets"))}},
+        {TEXT("Longshot"),TEXT("Retired marksman"),{
+            Pair(TEXT("Crossfire"),2500,Keyhole,TEXT("A single way in from the attackers' side"),Crossfire,TEXT("Open ring, two covered pockets")),
+            Pair(TEXT("Long Lines"),3500,Tower,TEXT("A tower with cover on top"),Open,TEXT("Almost nothing to hide behind")),
+            Pair(TEXT("Sightlines"),2500,Stacks,TEXT("Tall stacks all around the ring"),Trench,TEXT("Only low walls to crouch behind"))}}};
+    return All;
+}
 
-static const FOperatorBroker Defence[Brokers]={
-    {TEXT("Ines"),TEXT("Architect"),{
-        {TEXT("High Ground"),TEXT("A tower over A, walkways over B"),2500,Setup,-1,0,0,false,{Tower,Catwalk}},
-        {TEXT("Centre Stage"),TEXT("Both objectives raised on a stage"),3000,Setup,-1,0,0,false,{Stage,Stage}},
-        {TEXT("Gantry"),TEXT("Walkways over A, a tower over B"),2500,Setup,-1,0,0,false,{Catwalk,Tower}}}},
-    {TEXT("Brick"),TEXT("Mason"),{
-        {TEXT("One Way In"),TEXT("A single way into A from the attackers' side, a bunker at B"),2000,Setup,-1,0,0,false,{Keyhole,Bunker}},
-        {TEXT("Strongroom"),TEXT("A bunker at A, a single way into B from the attackers' side"),2000,Setup,-1,0,0,false,{Bunker,Keyhole}},
-        {TEXT("Dig In"),TEXT("Low trenches at A, a bunker at B"),2500,Setup,-1,0,0,false,{Trench,Bunker}}}},
-    {TEXT("Mirage"),TEXT("Stage magician"),{
-        {TEXT("Labyrinth"),TEXT("A maze of screens at A, tall stacks at B"),2500,Setup,-1,0,0,false,{Maze,Stacks}},
-        {TEXT("Freight Yard"),TEXT("Tall stacks at A, a maze of screens at B"),2500,Setup,-1,0,0,false,{Stacks,Maze}},
-        {TEXT("Shell Game"),TEXT("A maze at A, almost nothing at B"),3000,Setup,-1,0,0,false,{Maze,Open}}}},
-    {TEXT("Longshot"),TEXT("Retired marksman"),{
-        {TEXT("Crossfire"),TEXT("Two pockets covering A, open ground at B"),3000,Setup,-1,0,0,false,{Crossfire,Open}},
-        {TEXT("Open Ground"),TEXT("Open ground at A, two pockets covering B"),3000,Setup,-1,0,0,false,{Open,Crossfire}},
-        {TEXT("Long Lines"),TEXT("Low trenches at both sites and clear views across them"),3000,Setup,-1,0,0,false,{Trench,Trench}}}}};
-
-const FOperatorBroker& Broker(int32 Side,int32 I){return (Side?Defence:Attack)[FMath::Clamp(I,0,Brokers-1)];}
+const FOperatorBroker& Broker(int32 Side,int32 I){return (Side?Defence():Attack())[FMath::Clamp(I,0,Brokers-1)];}
 const FOperatorService& Service(int32 I){
     static const FOperatorService All[Services]={
         {TEXT("Wiretap"),TEXT("Learn the other team's contract 10 seconds into the round"),1500},

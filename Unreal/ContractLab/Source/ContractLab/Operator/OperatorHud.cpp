@@ -24,10 +24,10 @@ bool Hot(const AOperatorController* PC,const AOperatorState* GS,int32 I){
     return (GS->Taking[I]==1||GS->Taking[I]==2)&&GS->Capture[I]>0;
 }
 FLinearColor SiteInk(const AOperatorController* PC,const AOperatorState* GS,int32 I){return !Hot(PC,GS,I)?FPen::Ink():GS->FuseSite!=I&&GS->Taking[I]==2?FPen::Alert():FPen::Team(GS->Attack);}
-/** False when the contract has nothing to do with this site. */
-bool Wanted(const AOperatorController* PC,const AOperatorState* GS,int32 I){
-    const auto* P=PlanOf(PC);if(!P)return true;const uint8 J=Attacks(PC,GS)?P->Job:P->Seen;
-    return J==OperatorContracts::None||OperatorContracts::Job(0,J).Site<0||OperatorContracts::Job(0,J).Site==I;
+/** What this player's own contract calls the site: easy or hard, strong or weak. */
+const TCHAR* Tag(const AOperatorController* PC,const AOperatorState* GS,int32 I){
+    const auto* P=PlanOf(PC);if(!P||P->Job==OperatorContracts::None)return TEXT("");
+    const bool Second=OperatorContracts::GoalIndex(P->Job,I)==1;return Attacks(PC,GS)?(Second?TEXT("HARD"):TEXT("EASY")):Second?TEXT("WEAK"):TEXT("STRONG");
 }
 }
 
@@ -151,7 +151,7 @@ void AOperatorHUD::DrawWorldMarks(const FPen& Pen,const AOperatorController* PC,
     for(int32 I=0;I<2;++I){
         const FVector At=FVector(GS->SiteAt[I])+FVector(0,0,190);FVector P=Project(At);
         const bool Loud=Hot(PC,GS,I);
-        if(const auto* Known=PlanOf(PC);Known&&Attacks(PC,GS)&&Known->Job!=OperatorContracts::None&&OperatorContracts::Job(0,Known->Job).Work==EOperatorWork::Carry&&GS->Phase==EOperatorPhase::Live&&Wanted(PC,GS,I))continue;   // The trophy has its own marker.
+        if(const auto* Known=PlanOf(PC);Known&&Attacks(PC,GS)&&Known->Job!=OperatorContracts::None&&OperatorContracts::GoalAt(0,Known->Job,I).Work==EOperatorWork::Carry&&GS->Loose<0&&GS->Phase==EOperatorPhase::Live)continue;   // The trophy has its own marker.
         const FLinearColor Tint=SiteInk(PC,GS,I);
         FVector2D Q(P.X/Pen.S,P.Y/Pen.S);const bool Off=P.Z<=0||Q.X<60||Q.X>Pen.W-60||Q.Y<190||Q.Y>Pen.H-170;
         if(Off){
@@ -160,10 +160,10 @@ void AOperatorHUD::DrawWorldMarks(const FPen& Pen,const AOperatorController* PC,
             Q=Mid+FVector2D(FMath::Clamp(FMath::Sin(Yaw)*Pen.W*.5f,-Pen.W/2+80,Pen.W/2-80),FMath::Clamp(-FMath::Cos(Yaw)*330.f,-320.f,320.f));
         }
         // Step aside when the player is aiming through it.
-        const float A=(Loud?1.f:Wanted(PC,GS,I)?.85f:.3f)*(FVector2D::Distance(Q,Mid)<110?.3f:1.f);
+        const float A=(Loud?1.f:.85f)*(FVector2D::Distance(Q,Mid)<110?.3f:1.f);
         Pen.Diamond(Q.X,Q.Y,25,Fade(FPen::Plate(.8f),A));Pen.Diamond(Q.X,Q.Y,21,Fade(Loud?Tint:FLinearColor(.16f,.19f,.22f),A*.9f));
         Pen.Text(I?TEXT("B"):TEXT("A"),Q.X,Q.Y-17,32,Fade(FPen::Ink(),A),.5f);
-        Pen.Text(FString::Printf(TEXT("%.0f m"),FVector::Dist2D(From,At)/100),Q.X,Q.Y+24,20,Fade(FPen::Ink(),A*.85f),.5f);
+        Pen.Text(FString::Printf(TEXT("%s  %.0f m"),Tag(PC,GS,I),FVector::Dist2D(From,At)/100),Q.X,Q.Y+24,20,Fade(FPen::Ink(),A*.85f),.5f);
     }
     for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It){
         if(It->Team!=Mine||Mine<0||!It->IsAlive()||*It==PC->GetViewTarget()||*It==PC->GetPawn())continue;
@@ -209,9 +209,11 @@ void AOperatorHUD::DrawRadar(const FPen& Pen,const AOperatorController* PC,const
             const bool Up=Q.Kind==FOperatorPiece::Deck||Q.Kind==FOperatorPiece::Ramp;
             Pen.Box(FMath::Min(A.X,B.X),FMath::Min(A.Y,B.Y),FMath::Max(2.,FMath::Abs(A.X-B.X)),FMath::Max(2.,FMath::Abs(A.Y-B.Y)),Up?FLinearColor(.24f,.62f,.86f,.55f):FLinearColor(.50f,.57f,.62f,Q.Z1>200?.8f:.42f));
         }
-        Pen.Diamond(P.X,P.Y,330*Scale*1.15f,Fade(SiteInk(PC,GS,I),Hot(PC,GS,I)?.75f:.16f));Pen.Text(I?TEXT("B"):TEXT("A"),P.X,P.Y-15,28,Fade(FPen::Ink(),Wanted(PC,GS,I)?1.f:.45f),.5f);
+        Pen.Diamond(P.X,P.Y,330*Scale*1.15f,Fade(SiteInk(PC,GS,I),Hot(PC,GS,I)?.75f:.16f));Pen.Text(I?TEXT("B"):TEXT("A"),P.X,P.Y-15,28,FPen::Ink(),.5f);
         if(Mind&&GS->bLocked&&!Known)Pen.Text(TEXT("unknown"),P.X,P.Y+11,17,FPen::Soft(),.5f,false);
     }
+    if(Mind&&GS->Phase==EOperatorPhase::Live)if(const float Age=float(GS->GetServerWorldTimeSeconds())-Mind->SpottedAt;Age<8)
+        for(const auto& At:Mind->Spotted){const FVector2D E=Spot(FVector2D(At));Pen.Diamond(E.X,E.Y,8,Fade(FLinearColor(0,0,0),1-Age/10));Pen.Diamond(E.X,E.Y,6,Fade(FPen::Team(1-Mine),1-Age/10));}
     if(GS->Loose>=0&&GS->Phase==EOperatorPhase::Live){
         const FVector2D G=Spot(FVector2D(GS->Tracked));Pen.Diamond(G.X,G.Y,9,FLinearColor(0,0,0,.8f));Pen.Diamond(G.X,G.Y,7,FLinearColor(1.f,.78f,.25f));
         if(Attacks(PC,GS)){const FVector2D E=Spot(FVector2D(GS->Exit));Pen.Frame(E.X-9,E.Y-9,18,18,FLinearColor(.42f,.92f,.52f),3);}
@@ -250,7 +252,8 @@ void AOperatorHUD::DrawMessages(const FPen& Pen,const AOperatorController* PC,co
         if(Mine<0)break;
         Tint=FPen::Team(Mine);Big=Mine==GS->Attack?TEXT("ATTACK"):TEXT("DEFEND");
         if(const auto* P=PlanOf(PC);P&&P->Job!=OperatorContracts::None){
-            const auto& J=OperatorContracts::Job(Mine==GS->Attack?0:1,P->Job);Big=FString(J.Name).ToUpper();Small=J.Brief;
+            const auto& J=OperatorContracts::Job(Mine==GS->Attack?0:1,P->Job);Big=FString(J.Name).ToUpper();
+            Small=FString::Printf(TEXT("A is %s, B is %s"),*FString(Tag(PC,GS,0)).ToLower(),*FString(Tag(PC,GS,1)).ToLower());
             if(P->Vip&&P->Vip==PC->GetPawn())Small+=TEXT(".  You are the VIP");
             for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)if(It->Kind==AOperatorItem::Bomb&&It->Carrier&&It->Carrier==PC->GetPawn())Small+=TEXT(".  You carry the bomb");
         }

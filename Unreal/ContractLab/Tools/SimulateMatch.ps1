@@ -19,8 +19,8 @@ $A=@($Data | Where-Object {$_.Win -eq $_.Attack}).Count;$B=@($Data | Where-Objec
 "level $Level rounds $N of $($Games*$Rounds)  attackers won $([Math]::Round(100*$A/$N))%  blue won $([Math]::Round(100*$B/$N))%"
 "round length: median $($Len[[int]($N/2)])  range $($Len[0])-$($Len[-1])   first contact: median $($Con[[int]($Con.Count/2)])"
 $Data | Group-Object Why | Sort-Object Count -Descending | ForEach-Object {"  $($_.Count)  $($_.Name)"}
-'contract: rounds, attackers won, contract done'
-$Data | Group-Object Job | Sort-Object Name | ForEach-Object {"  {0,-18} {1,3} {2,4}% {3,4}%" -f $_.Name,$_.Count,[int](100*@($_.Group | Where-Object {$_.Win -eq $_.Attack}).Count/$_.Count),[int](100*@($_.Group | Where-Object Goal).Count/$_.Count)}
+'contract: rounds, attackers won, easy goal done, hard goal done'
+$Data | Group-Object Job | Sort-Object Name | ForEach-Object {"  {0,-18} {1,3} {2,4}% {3,4}% {4,4}%" -f $_.Name,$_.Count,[int](100*@($_.Group | Where-Object {$_.Win -eq $_.Attack}).Count/$_.Count),[int](100*@($_.Group | Where-Object {$_.Goal -eq 1}).Count/$_.Count),[int](100*@($_.Group | Where-Object {$_.Goal -eq 2}).Count/$_.Count)}
 'setup: rounds, defenders won'
 $Data | Group-Object Setup | Sort-Object Name | ForEach-Object {"  {0,-18} {1,3} {2,4}%" -f $_.Name,$_.Count,[int](100*@($_.Group | Where-Object {$_.Win -ne $_.Attack}).Count/$_.Count)}
 Get-ChildItem $Out -Filter *.log | Select-String 'OPERATOR_SIM (.*)$' | ForEach-Object {$_.Matches[0].Groups[1].Value}

@@ -41,7 +41,7 @@ public:
 private:
     FOperatorSkill Skill=FOperatorSkill::For(2);
     bool bAttack=false,bHome=false;
-    int32 Site=0,Answered=-1,Lane=0,Depth=0,BurstLeft=0,StrafeWay=1,PathAt=0;
+    int32 Site=0,Answered=-1,Lane=0,Depth=0,BurstLeft=0,StrafeWay=1,PathAt=0,StuckRow=0;
     uint32 Taste=0;
     float Patience=1,SenseAt=0,Awareness=0,FireAt=0,StrafeUntil=0,HoldUntil=0,ThreatAge=99,RouteAt=0,LookAt=0,StuckAt=0,CrouchUntil=0,HeardCall=0,AnswerAt=0;
     bool bVisible=false,bHead=false,bThreat=false,bPosted=false;
@@ -53,6 +53,8 @@ private:
     float ErrandAt=0;
     float PostYaw=0;
     TArray<FVector> Path;
+    FVector Escape=FVector::ZeroVector;   // A way out after getting stuck several times running.
+    float EscapeUntil=0;
 
     AOperatorCharacter* Me() const;
     AOperatorMatch* Match() const;
