@@ -11,6 +11,26 @@ int main(){
     assert(Spread(rifle,0,false,10)>Spread(rifle,0,false,0));
     assert(Damage(rifle,true,100)>100 && Damage(rifle,false,100)<100);
     assert(Damage(smg,false,7000)<Damage(smg,false,1000));
-    assert(std::abs(Yaw(rifle,5))<=rifle.kickYaw);
+    assert(std::abs(Yaw(Type::Rifle,5))<=rifle.kickYaw);
+    assert(Yaw(Type::Rifle,1)==0 && Yaw(Type::Rifle,6)<0 && Yaw(Type::Rifle,13)>0);
+    assert(Yaw(Type::HeavyRifle,5)>0 && Yaw(Type::SMG,8)<0);
+    assert(Pitch(Type::Rifle,6)>Pitch(Type::Rifle,16));
+    for(auto s:{smg,rifle,Get(Type::HeavyRifle)})for(int fps:{30,60,90,144,165,240,360}){
+        float due=0,server=0;
+        int shots=0;
+        for(int frame=0;frame<fps*8;++frame){
+            float t=float(frame)/fps;
+            if(t<due)continue;
+            float arrival=std::ceil(t*64)/64;
+            assert(CanFire(arrival,server,shots>0));
+            server=NextShot(arrival,server,Interval(s),shots>0);
+            due=NextShot(t,due,Interval(s),shots>0);
+            assert(due>t && server>arrival);
+            ++shots;
+        }
+        assert(std::abs(shots-8/Interval(s))<=1.01f);
+    }
+    assert(!CanFire(.05f,.10f,true));
+    assert(NextShot(2,.1f,.1f,true)>2.06f);
     std::cout<<"WEAPON: cadence, spread, airborne penalty, head damage, falloff and recoil checks passed\n";
 }

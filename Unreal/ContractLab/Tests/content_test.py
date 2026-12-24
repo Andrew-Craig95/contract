@@ -22,3 +22,22 @@ for cue in ('S_Pistol','S_SMG','S_Rifle','S_Reload','S_Hit','S_Grenade','S_Pin')
     with wave.open(str(art/'AudioV2'/(cue+'.wav'))) as w:
         assert w.getnchannels()==1 and w.getframerate()==48000 and w.getnframes()>1000
 print(f'CONTENT: {len(names)} unique FBX parts validated, seven PCM audio sources validated')
+
+import sys
+sys.path.insert(0,str(root/'Tools'))
+from step_surfaces import family,FAMILIES
+from visual_kit import velocity_art
+assert FAMILIES==("stone","metal","wood","cobble")
+for material,sound in (('SatinSteel','metal'),('Floor','stone'),('CrateWood','wood'),('Pavers','cobble'),('Unknown','stone')):
+    assert family(material)==sound
+for surface in FAMILIES:
+    for variant in range(1,5):
+        path=root.parents[1]/'assets'/'sounds'/'steps'/f'{surface}{variant}.wav'
+        with wave.open(str(path)) as w:
+            assert w.getnchannels()==1 and w.getnframes()>1000,path
+boxes=velocity_art()[0]
+platforms=[b for b in boxes if b['name'].startswith('Jump Platform')]
+assert len(platforms)==6 and all(family(b['material'])=='metal' for b in platforms)
+assert family(next(b for b in boxes if b['name']=='Foundation')['material'])=='stone'
+assert any(b['at']==(2990,-200,55) and b['size']==(850,1000,110) for b in platforms)
+print("FOOTSTEPS: 16 mono sources, four surface groups and practice platform tags checked")

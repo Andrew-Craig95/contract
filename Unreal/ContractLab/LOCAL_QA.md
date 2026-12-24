@@ -16,8 +16,19 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tools\VerifyLocal.ps1
 
 - A report.json records the stage, finished checks, revision, source version and error, including when a stage fails. The per-game timeout defaults to 360 seconds. Cold shader builds can take longer. Use -TimeoutSeconds 900 if necessary. Build, import and Unreal automation have their own lifetimes.
 - Check build.log, import.log, automation.log, the copied Unreal test index and Saved/Logs/ContractChecks.log. Subsequent runs regenerate the Unreal automation report, while each run keeps a separate copy of its index.
-- Menu and practice use the renderer. A non-shipping controller driven by an explicit run ID cycles actual equipment, checks the viewmodel path, taps fire, verifies one deducted round, and moves forward one metre. It records menu, pistol, smg, rifle, heavy, marksman, knife and after-shot PNGs.
-- The rendered Takeover host and a headless client enter preparation and live play. Check host.log and client.log for replicated phases, local SMG and remote Intel spending. The host captures buy.png and live.png.
-- The script checks PNG readability and some colour variation. Readable images can still be wrong. Inspect all ten before reporting visual results. The script deliberately leaves review pending. No desktop recording, background watcher or remote shell is installed. Launching a local project task does not attach a cloud chat to the PC.
+- Menu and practice use the renderer. A non-shipping controller driven by an explicit run ID cycles actual equipment, checks the viewmodel path, fires at a spawned practice target, checks damage and one deducted round, moves one metre, checks the reload and reserve, then throws smoke and checks detonation. It records menu, pistol, smg, rifle, heavy, marksman, knife, after-shot, reload and smoke PNGs.
+- The rendered Takeover host and a headless client ready up through the ordinary lobby actions. The host starts a duel, then both enter preparation and live play. Check host.log and client.log for replicated phases, local SMG and remote Intel spending. The host captures lobby.png, buy.png and live.png.
+- The script checks PNG readability and some colour variation. Readable images can still be wrong. Inspect all thirteen before reporting visual results. The script deliberately leaves review pending. No desktop recording, background watcher or remote shell is installed. Launching a local project task does not attach a cloud chat to the PC.
 
 If the test stops, inspect the reported stage and the last relevant log entries. Reproduce gameplay bugs with a targeted additional test when possible. Audio is disabled in the scripted run. Full ten-player behaviour, game feel, latency and pointer interaction require separate tests.
+
+## Optional larger loopback check
+
+After generating content, run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tools\SmokePrivate.ps1 -CrewSize 2` for four processes. The default is one player per side. Size five launches ten separate Unreal processes and can exceed available memory. The check waits for the requested roster, host start, both captains' bank changes and every client reaching live. It does not simulate combat or certify a complete match.
+
+## Manual acceptance
+
+- Make a player unready and check that nobody can start. Change sides, try an uneven roster, then restore balance. Fill both crews and exchange two players. Verify both must ready again.
+- Join during procurement. Check that the newcomer waits for the next round and cannot spend. Finish a match and confirm it returns to the lobby.
+- Check for metal steps on the practice platforms, stone on the runway, quieter walking, audible landings and no invented metal steps on concrete.
+- Test a short rifle burst, a sustained spray and a reload after one shot. Check reticle, hand alignment and damage on a second player under real latency.

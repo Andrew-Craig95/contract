@@ -20,6 +20,7 @@ private:
     void Right(const FString& Value,float X,float Y,float Scale,FLinearColor C);
     void Center(const FString& Value,float X,float Y,float Scale,FLinearColor C);
     void DrawSettings(float W,float H);
+    void DrawLobby(float W,float H);
     void DrawPrep(float W,float H);
     void DrawScoreboard(float W,float H);
     void DrawFlashOverlay(float W,float H);

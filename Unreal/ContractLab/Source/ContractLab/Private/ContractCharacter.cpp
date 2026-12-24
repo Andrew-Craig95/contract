@@ -108,6 +108,8 @@ UStaticMeshComponent* AContractCharacter::Part(const FName Name,const FVector& L
 }
 void AContractCharacter::BeginPlay() {
     Super::BeginPlay();
+    bTrialMap=GetNetMode()==NM_Standalone&&GetWorld()->GetMapName().Contains(TEXT("MovementLab"));
+
     UStaticMesh* Cube=Art<UStaticMesh>(TEXT("/Engine/BasicShapes/Cube.Cube"));
     UStaticMesh* Sphere=Art<UStaticMesh>(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
     const TCHAR* Segments[]={TEXT("Torso"),TEXT("Head"),TEXT("UpperArm"),TEXT("UpperArm"),TEXT("Thigh"),TEXT("Thigh"),TEXT("Pelvis"),TEXT("ForeArm"),TEXT("ForeArm"),TEXT("Shin"),TEXT("Shin")};
@@ -141,7 +143,8 @@ void AContractCharacter::BeginPlay() {
         return S?S:Art<USoundBase>(TEXT("/Game/ContractArt/Audio/")+N+TEXT(".")+N);
     };
     for(int I=0;I<ContractMatch::WeaponCount;++I)ShotSounds.Add(Cue(FString::Printf(TEXT("S_%s"),Names[I])));
-    for(int I=0;I<4;++I)StepSounds.Add(Cue(FString::Printf(TEXT("S_Step%d"),I)));
+    for(int Surface=0;Surface<4;++Surface)for(int I=0;I<4;++I)
+        StepSounds.Add(Cue(FString::Printf(TEXT("S_Foot%d_%d"),Surface,I)));
     ReloadSound=Cue(TEXT("S_Reload"));HitSound=Cue(TEXT("S_Hit"));
     MagOutSound=Cue(TEXT("S_MagOut"));BoltSound=Cue(TEXT("S_Bolt"));PinSound=Cue(TEXT("S_Pin"));
     ViewThrow->SetStaticMesh(Art<UStaticMesh>(TEXT("/Game/ContractArtV2/Weapons/SM_GrenadeBody.SM_GrenadeBody")));
@@ -239,7 +242,7 @@ void AContractCharacter::RefreshBody(bool bCrouched){
 }
 void AContractCharacter::OnStartCrouch(float A,float B){Super::OnStartCrouch(A,B);RefreshBody(true);}
 void AContractCharacter::OnEndCrouch(float A,float B){Super::OnEndCrouch(A,B);RefreshBody(false);}
-void AContractCharacter::OnRep_Weapon(){bLocalScope=false;RefreshModels();PredictedAmmo=Spec(WeaponIndex).magazine;LastObservedAmmo=-1;LocalBurst=0;NextLocalShot=GetWorld()->GetTimeSeconds()+.2f;}
+void AContractCharacter::OnRep_Weapon(){bLocalScope=false;RefreshModels();PredictedAmmo=Ammo;LastObservedAmmo=Ammo;bLocalDry=false;LocalBurst=0;NextLocalShot=GetWorld()->GetTimeSeconds()+.28f;}
 void AContractCharacter::SetSpectatorView(bool Hide){
     // Local rendering only. Never changes the query hitboxes or replicated state.
     for(int I=0;I<BodyParts.Num();++I)BodyParts[I]->SetVisibility(!Hide&&IsAlive()&&(bDetailedOperator||I<6));
@@ -376,7 +379,9 @@ void AContractCharacter::ResetForPractice(){
             if(Controller)Controller->SetControlRotation(Start->GetActorRotation());
         }
     }
-    PeakSpeed=0;HopCount=0;ForceNetUpdate();
+    Trial.Reset();PeakSpeed=0;HopCount=0;ConfirmedHits=0;FallSpeed=StepDistance=0;
+    LocalBurst=ServerBurst=0;LocalKick=0;bTrigger=false;bLocalDry=false;
+    NextLocalShot=NextServerShot=0;JumpBufferedUntil=-1.f;ForceNetUpdate();
 }
 void AContractCharacter::Tick(float Dt){
     Super::Tick(Dt);
@@ -397,6 +402,10 @@ void AContractCharacter::Tick(float Dt){
     if(IsLocallyControlled()){
         if(bFrozen)bLocalScope=false;
         if(auto* PC=Cast<AContractController>(Controller)){View->SetFieldOfView(FMath::FInterpTo(View->FieldOfView,IsLocalScoped()?40.f:PC->Fov,Dt,20.f));if(PC->bSettingsOpen)bTrigger=false;}
+        if(bTrialMap){
+            const FVector Pos=GetActorLocation();
+            Trial.Sample(Pos.X,Pos.Y,Pos.Z-GetCapsuleComponent()->GetScaledCapsuleHalfHeight(),Ground,Now);
+        }
         PeakSpeed=FMath::Max(PeakSpeed,Speed);
         if(!Ground&&bLastGround)++HopCount;
         bLastGround=Ground;
@@ -423,20 +432,33 @@ void AContractCharacter::Tick(float Dt){
         ViewWeapon->SetRelativeLocation(FMath::VInterpTo(ViewWeapon->GetRelativeLocation(),ViewRest+Offset,Dt,25.f));
         ViewWeapon->SetRelativeRotation(FRotator(LocalKick*(WeaponIndex==ContractMatch::Knife?-10.f:1.1f)-19.f*Tilt,WeaponIndex==ContractMatch::Knife?LocalKick*21.f:0.f,FMath::Sin(ViewBob*.5f)*BobScale*.6f));
     }
-    // Both local and replicated pawns emit location-based footsteps. Quiet walk/crouch
-    // trades speed for less audible information; no fake UI wall markers.
-    if(Ground&&Speed>45.f&&CanAct()){
-        StepDistance+=Speed*Dt;
-        const float Stride=bIsCrouched?175.f:Speed<220?125.f:170.f;
-        if(StepDistance>Stride){
-            StepDistance=0;
-            if(StepSounds.IsValidIndex(StepIndex%4)&&StepSounds[StepIndex%4]){
-                const float Volume=bIsCrouched?.11f:Speed<225?.18f:.63f;
-                UGameplayStatics::PlaySoundAtLocation(this,StepSounds[StepIndex%4],GetActorLocation()-FVector(0,0,GetCapsuleComponent()->GetScaledCapsuleHalfHeight()),Volume*AudioGain(),.94f+(StepIndex%3)*.06f,0.f,SpatialAudio);
-            }
-            ++StepIndex;
-        }
-    }else StepDistance=0;
+    // Use the floor the movement solver actually hit, including on remote pawns.
+    // An idle character never makes a "landing" sound on spawn or during prep.
+    if(GetNetMode()==NM_DedicatedServer||!CanAct()){StepDistance=FallSpeed=0;return;}
+    if(!Ground){FallSpeed=FMath::Max(FallSpeed,-float(GetVelocity().Z));StepDistance=0;return;}
+    const bool Landing=FallSpeed>245.f;
+    const float LandingGain=FMath::Clamp(FallSpeed/520.f,.45f,1.f);
+    FallSpeed=0;
+    if(Speed<45.f)StepDistance=0;
+    else StepDistance+=Speed*Dt;
+    const bool Quiet=Speed<.55f*WeaponRunSpeed();
+    const float Stride=bIsCrouched?175.f:Quiet?125.f:170.f;
+    if(!Landing&&StepDistance<Stride)return;
+    StepDistance=Landing?0.f:FMath::Fmod(StepDistance,Stride);
+    const auto& Floor=GetCharacterMovement()->CurrentFloor.HitResult;
+    const auto* Underfoot=Floor.GetActor();
+    int Surface=0;
+    if(Underfoot){
+        if(Underfoot->ActorHasTag(TEXT("Step_metal")))Surface=1;
+        else if(Underfoot->ActorHasTag(TEXT("Step_wood")))Surface=2;
+        else if(Underfoot->ActorHasTag(TEXT("Step_cobble")))Surface=3;
+    }
+    const int Variant=(StepIndex++%4);
+    const int Index=Surface*4+Variant;
+    if(!StepSounds.IsValidIndex(Index)||!StepSounds[Index])return;
+    const float Gain=Landing?LandingGain:bIsCrouched?.11f:Quiet?.18f:.63f;
+    const FVector Feet=GetActorLocation()-FVector(0,0,GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+    UGameplayStatics::PlaySoundAtLocation(this,StepSounds[Index],Feet,Gain*AudioGain(),Landing?.85f:.96f+Variant*.03f,0.f,SpatialAudio);
 }
 void AContractCharacter::LocalFire(){
     if(!CanAct()||bReloading||!Controller||bLocalDry||!LocalInputAllowed()||UtilityAnim>0)return;
@@ -444,8 +466,8 @@ void AContractCharacter::LocalFire(){
     const auto S=Spec(WeaponIndex);
     if(Now<NextLocalShot)return;
     if(WeaponIndex!=ContractMatch::Knife&&PredictedAmmo<=0){bLocalDry=true;return;}
-    NextLocalShot=Now+ContractWeapon::Interval(S);
     if(Now-LastLocalShot>.23f)LocalBurst=0;
+    NextLocalShot=ContractWeapon::NextShot(Now,NextLocalShot,ContractWeapon::Interval(S),S.automatic&&LocalBurst>0);
     LastLocalShot=Now;++LocalBurst;
     if(WeaponIndex!=ContractMatch::Knife)--PredictedAmmo;
     const FVector Aim=Controller->GetControlRotation().Vector();
@@ -455,8 +477,8 @@ void AContractCharacter::LocalFire(){
     LocalKick=FMath::Min(3.f,LocalKick+(WeaponIndex==ContractMatch::Knife?2.6f:.85f));ShotFade=.035f;
     if(auto* PC=Cast<APlayerController>(Controller)){
         FRotator R=PC->GetControlRotation();
-        R.Pitch=FMath::Clamp(FRotator::NormalizeAxis(R.Pitch)+S.kickPitch*(1.f+FMath::Min(LocalBurst,12)*.037f),-85.f,85.f);
-        R.Yaw+=ContractWeapon::Yaw(S,LocalBurst);
+        R.Pitch=FMath::Clamp(FRotator::NormalizeAxis(R.Pitch)+ContractWeapon::Pitch(static_cast<ContractWeapon::Type>(WeaponIndex),LocalBurst),-85.f,85.f);
+        R.Yaw+=ContractWeapon::Yaw(static_cast<ContractWeapon::Type>(WeaponIndex),LocalBurst);
         PC->SetControlRotation(R);
     }
 }
@@ -470,11 +492,12 @@ void AContractCharacter::ServerFire_Implementation(FVector_NetQuantizeNormal Aim
     if(!CanAct()||!Controller||bReloading||(WeaponIndex!=ContractMatch::Knife&&Ammo<=0))return;
     const float Now=GetWorld()->GetTimeSeconds();
     const auto S=Spec(WeaponIndex);
-    if(Now+.003f<NextServerShot)return;
+    const bool Continuing=ServerBurst>0&&Now-LastServerShot<=.23f;
+    if(!ContractWeapon::CanFire(Now,NextServerShot,Continuing))return;
     const FVector Trusted=Controller->GetControlRotation().Vector();
     const FVector Direction=FVector(Aim).GetSafeNormal();
     if(Direction.IsNearlyZero()||FVector::DotProduct(Trusted,Direction)<.94f)return;
-    NextServerShot=Now+ContractWeapon::Interval(S)*.93f;
+    NextServerShot=ContractWeapon::NextShot(Now,NextServerShot,ContractWeapon::Interval(S),Continuing);
     if(Now-LastServerShot>.23f)ServerBurst=0;
     LastServerShot=Now;
     if(WeaponIndex!=ContractMatch::Knife)--Ammo;

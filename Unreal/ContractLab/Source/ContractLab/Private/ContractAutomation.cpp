@@ -3,6 +3,7 @@
 #include "ContractMoveMath.h"
 #include "ContractWeaponMath.h"
 #include "ContractMatchRules.h"
+#include "ContractLobby.h"
 #include "ContractCombatRules.h"
 #include "ContractSite.h"
 #include "Engine/Level.h"
@@ -41,6 +42,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FContractMatchTest,"ContractLab.Match.Authority
     EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FContractMatchTest::RunTest(const FString& Parameters){
     using namespace ContractMatch;
+    ContractLobby::Room Room;
+    Room.Add(0,true);Room.Add(1,false);
+    TestFalse(TEXT("Host waits for remote player"),Room.CanStart(true,true));
+    Room.ready[1]=1;
+    TestFalse(TEXT("Only host can start"),Room.CanStart(true,false));
+    TestTrue(TEXT("Ready duel can start"),Room.CanStart(true,true));
     Ledger Bank;Bank.Reset(5);TestEqual(TEXT("Start bank"),Bank.bank,7250);
     TestTrue(TEXT("Rifle purchased"),Bank.Change(0,WeaponPrice(2)));
     TestTrue(TEXT("Merc reserved"),Bank.ChooseOrg(1));const int Before=Bank.bank;Bank.Lock();
@@ -104,6 +111,11 @@ bool FContractContentTest::RunTest(const FString& Parameters){
     }
     for(const TCHAR* Name:{TEXT("pistol"),TEXT("smg"),TEXT("m4"),TEXT("ak"),TEXT("sniper"),TEXT("knife")}){
         const FString Path=FString::Printf(TEXT("/Game/ContractKit/HUD/T_%s.T_%s"),Name,Name);TestNotNull(*Path,LoadObject<UTexture2D>(nullptr,*Path));
+    }
+    for(int I=0;I<4;++I)for(int J=0;J<4;++J){
+        const FString CueName=FString::Printf(TEXT("S_Foot%d_%d"),I,J);
+        const FString Path=FString::Printf(TEXT("/Game/ContractArtV2/Audio/%s.%s"),*CueName,*CueName);
+        TestNotNull(*Path,LoadObject<USoundWave>(nullptr,*Path));
     }
     for(const TCHAR* Cue:{TEXT("S_Reload"),TEXT("S_Hit"),TEXT("S_MagOut"),TEXT("S_Bolt"),TEXT("S_HeavyRifle"),TEXT("S_Marksman"),TEXT("S_Knife"),TEXT("S_Grenade"),TEXT("S_Pin")}){
         const FString Path=FString::Printf(TEXT("/Game/ContractArtV2/Audio/%s.%s"),Cue,Cue);

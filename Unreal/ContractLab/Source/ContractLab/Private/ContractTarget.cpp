@@ -28,7 +28,7 @@ void AContractTarget::BeginPlay(){
     Super::BeginPlay();Origin=GetActorLocation();
     Torso->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")));
     Head->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere")));
-    auto* M=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/ContractArt/Materials/M_Target.M_Target"),nullptr,LOAD_NoWarn|LOAD_Quiet);
+    auto* M=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/ContractArtV2/Materials/M_Target.M_Target"),nullptr,LOAD_NoWarn|LOAD_Quiet);
     if(M){Torso->SetMaterial(0,M);Head->SetMaterial(0,M);}
 }
 void AContractTarget::Tick(float Dt){

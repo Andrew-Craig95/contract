@@ -4,6 +4,7 @@
 #include "Engine/NetSerialization.h"
 #include "ContractWeaponMath.h"
 #include "ContractMatchRules.h"
+#include "ContractTrial.h"
 #include "ContractCharacter.generated.h"
 class UCameraComponent;
 class UStaticMeshComponent;
@@ -48,12 +49,15 @@ public:
     void RequestLoadout(uint8 Weapon){Select(Weapon);}
     void RequestArmour(){ArmourPress();}
     void RequestUtility(uint8 Id){UtilityPress(Id);}
+    void TestReload(){ReloadPress();}
     void TestTriggerTap(){FirePress();FireRelease();}
     float WeaponRunSpeed() const{return ContractMatch::Speed(WeaponIndex);}
     UPROPERTY(Replicated,BlueprintReadOnly) bool bFrozen=false;
     UPROPERTY(ReplicatedUsing=OnRep_Team,BlueprintReadOnly) int32 Team=0;
     UPROPERTY(Replicated,BlueprintReadOnly) int32 ConfirmedHits=0;
     UPROPERTY(Replicated,BlueprintReadOnly) int32 ConfirmedKills=0;
+    ContractTrial::Timer Trial;
+    bool bTrialMap=false;
     UPROPERTY(BlueprintReadOnly) float PeakSpeed=0.f;
     UPROPERTY(BlueprintReadOnly) int32 HopCount=0;
     UPROPERTY(BlueprintReadOnly) float LocalKick=0.f;
@@ -94,7 +98,7 @@ private:
     UPROPERTY() TObjectPtr<USoundBase> ReloadSound;
     UPROPERTY() TObjectPtr<USoundBase> HitSound;
     FVector ViewRest=FVector(23.f,15.f,-14.f);
-    float NextLocalShot=0.f,NextServerShot=0.f,ShotFade=0.f,StepDistance=0.f,ViewBob=0.f;
+    float NextLocalShot=0.f,NextServerShot=0.f,ShotFade=0.f,StepDistance=0.f,FallSpeed=0.f,ViewBob=0.f;
     float LastLocalShot=-100.f,LastServerShot=-100.f,JumpBufferedUntil=-1.f;
     int32 LocalBurst=0,ServerBurst=0,PredictedAmmo=25,LastObservedAmmo=25,StepIndex=0,LastHopFrame=-1;
     bool bTrigger=false,bJumpHeld=false,bLocalDry=false, bLastGround=false;

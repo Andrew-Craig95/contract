@@ -5,6 +5,7 @@
 #include "../Source/ContractLab/Public/ContractCombatRules.h"
 using namespace ContractMatch;
 int main(){
+ Ledger solo;solo.Reset(1);solo.bank=3000;assert(!solo.ChooseOrg(1)&&solo.bank==3000);assert(solo.ChooseOrg(2));
  Ledger team;team.Reset(5);assert(team.bank==7250);
  assert(team.Change(0,WeaponPrice(2)));assert(team.bank==5650);
  assert(team.Change(0,WeaponPrice(1)));assert(team.bank==4800);

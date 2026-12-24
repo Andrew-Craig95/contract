@@ -1,6 +1,12 @@
-# Contract alpha 0.4 — Takeover
+# Contract alpha 0.5 — Takeover
 
 An original Unreal Engine 5.9 competitive tactical shooter, designed around a shared crew economy and prepaid Org contracts. This version changes the former movement sandbox into a complete first-pass match loop, with a standalone menu, practice and private 5v5 deployment. No commercial assets newly purchased. **This is a source alpha, not a finished release.** The owner previously compiled/tested the earlier Unreal foundation; this larger update has not been compiled or played in Unreal in the development workspace because UE 5.9 is not installed there. The tests actually completed outside the engine are listed below.
+
+## 0.5 source candidate
+
+Start with [local verification](LOCAL_QA.md) before sharing this revision. Regenerate content to import the 16 surface sounds. Existing custom levels are untouched. See [playtest controls](PLAYTEST.md) for the ready room, rematches and two solo movement trials. The automatic weapons have individual recoil patterns and frame timing corrections. The crew economy is unchanged apart from disabling the unusable Sixth Man contract in duels.
+
+For engine-independent tests, run `python Tests/run_portable.py` with Python 3 and a C++17 compiler. These tests cannot verify a Windows build, audio, rendering or network play.
 
 ## Windows — build and launch
 
@@ -27,9 +33,9 @@ This script runs the native compile, content import, UE automation, optional two
 ## Current playable scope (implemented in source)
 
 - Native standalone practice/host/join menu, private listen matches up to 10 human players, persistent player settings, scoreboard, first-person teammate spectating, feedback and round HUD.
-- Five buyable firearm choices plus melee knife, independent magazines/arm components, reload phases, model-based trace hit detection, scope on expensive marksman rifle, weight-dependent run/walk/crouch/air movement. Primary ammunition retained when swapping to sidearm/knife and back. Initial V2 motor retained, with 128Hz max motor substeps and manual scroll/space hops; no stamina/sprinting. No measured in-engine FPS guarantee.
+- Free pistol and four buyable firearms plus melee knife, independent magazines/arm components, reload phases, model-based trace hit detection, scope on expensive marksman rifle, weight-dependent run/walk/crouch/air movement. Primary ammunition retained when swapping to sidearm/knife and back. Initial V2 motor retained, with 128Hz max motor substeps and manual scroll/space hops; no stamina/sprinting. No measured in-engine FPS guarantee.
 - Shared bank, planning-only purchases/refunds, capped comeback payout, armour and flash/HE/smoke grenades. Auth gameplay and grenades on server. No cash pickups/ATMs, no kit retention between rounds. Unspent credits persist until halftime/match reset.
-- Two clearly marked takeover areas in a map version you can edit. Attack/defence role, 12s shared uncontested progress, contest/purge/decay, timeout/overtime, elimination, round results, six-round halftime, first to 7 / 12-round cap, automatic rematch.
+- Two clearly marked takeover areas in a map version you can edit. Attack/defence role, 12s shared uncontested progress, contest/purge/decay, timeout/overtime, elimination, round results, six-round halftime, first to 7 / 12-round cap, return to the ready room.
 - One prepaid Org service per crew: Vanguard Sixth Man, Spectre Intel Sweep, Grid Blackout. Captains reserve one service before live start; strict sunk cost; no mid-round buying. Sixth Man is limited to one eligible replacement, intel gives warned snapshot counts near the objectives, blackout dims tagged local point lights. No unsolicited/random global disruptions.
 
 [PLAYTEST.md](PLAYTEST.md) is the complete controls and match rules, values and what to test. [ORG_DIRECTION.md](ORG_DIRECTION.md) records the design decisions and unresolved trade-offs.

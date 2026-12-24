@@ -5,6 +5,7 @@ import unreal as u
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 REPO=ROOT.parents[1]
 sys.path.insert(0,str(ROOT/"Tools"))
+from step_surfaces import family,FAMILIES
 from layouts_v2 import MAPS_V2,TAKEOVER_SITES
 from visual_kit import SURFACES,PROPS,ICONS,depot_art,velocity_art
 MAPS_V2=dict(MAPS_V2,Takeover_Depot_Art=depot_art,MovementLab_Art=velocity_art)
@@ -261,8 +262,12 @@ for f in sorted(GEN.glob("SM_*.fbx")):
 for f in (ROOT/"ArtSource"/"AudioV2").glob("S_*.wav"):
     import_one(f,f"{ART}/Audio",f.stem,u.SoundWave)
 old=REPO/"assets/sounds"
-for name,file in {"S_MagOut":"mag_out.wav","S_Bolt":"bolt.wav","S_Marksman":"v18_shot_sniper.wav","S_HeavyRifle":"v18_shot_heavy.wav","S_Knife":"thump.wav","S_Notify":"beep.wav","S_Step0":"steps/stone1.wav","S_Step1":"steps/stone2.wav","S_Step2":"steps/stone3.wav","S_Step3":"steps/metal1.wav"}.items():
+for name,file in {"S_MagOut":"mag_out.wav","S_Bolt":"bolt.wav","S_Marksman":"v18_shot_sniper.wav","S_HeavyRifle":"v18_shot_heavy.wav","S_Knife":"thump.wav","S_Notify":"beep.wav"}.items():
     import_one(old/file,f"{ART}/Audio",name,u.SoundWave)
+
+for index,surface in enumerate(FAMILIES):
+    for variation in range(4):
+        import_one(old/"steps"/f"{surface}{variation+1}.wav",f"{ART}/Audio",f"S_Foot{index}_{variation}",u.SoundWave)
 
 # Licensed PBR props are optional scenery well beyond the combat boundaries.
 props={}
@@ -308,7 +313,9 @@ def box_actor(b,use_kit=False):
     a.static_mesh_component.set_static_mesh(CUBE)
     a.set_actor_scale3d(vec([x/100 for x in b["size"]]))
     a.static_mesh_component.set_material(0,kitmat.get(b["material"],mat.get(b["material"])) if use_kit else mat[b["material"]])
-    if b["solid"]:a.static_mesh_component.set_collision_profile_name("BlockAll")
+    if b["solid"]:
+        a.static_mesh_component.set_collision_profile_name("BlockAll")
+        a.set_editor_property("tags",[u.Name("Step_"+family(b["material"]))])
     else:
         a.static_mesh_component.set_collision_enabled(u.CollisionEnabled.NO_COLLISION)
         a.static_mesh_component.set_editor_property("cast_shadow",False)

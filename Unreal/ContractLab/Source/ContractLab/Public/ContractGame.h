@@ -50,6 +50,9 @@ UCLASS()
 class CONTRACTLAB_API AContractPlayerState : public APlayerState {
     GENERATED_BODY()
 public:
+    UPROPERTY(Replicated,BlueprintReadOnly) bool bLobbyReady=false;
+    UPROPERTY(Replicated,BlueprintReadOnly) bool bWantsSwap=false;
+    UPROPERTY(Replicated,BlueprintReadOnly) bool bRoomHost=false;
     UPROPERTY(Replicated,BlueprintReadOnly) int32 Team=0;
     UPROPERTY(Replicated,BlueprintReadOnly) uint8 PreferredWeapon=0;
     UPROPERTY(Replicated,BlueprintReadOnly) int32 Kills=0;
@@ -93,6 +96,10 @@ public:
     AContractCharacter* SpectatingPawn() const;
     UFUNCTION(Client,Reliable) void ClientFeedback(const FString& Text);
     UFUNCTION(Client,Reliable) void ClientFlash(float Strength,float Duration);
+    void ToggleReady();
+    void SwitchCrew();
+    void StartPrivate();
+    UFUNCTION(Server,Reliable) void ServerLobby(uint8 Action);
     UFUNCTION(Server,Reliable) void ServerOrg(uint8 Choice);
     UFUNCTION(Server,Reliable) void ServerActivateOrg();
 private:
@@ -105,7 +112,8 @@ private:
     FString ValidationDir;
     int32 ValidationStep=0;
     float ValidationNext=0.f;
-    int32 ValidationAmmo=0;
+    int32 ValidationAmmo=0,ValidationReserve=0;
+    TWeakObjectPtr<class AContractTarget> ValidationTarget;
     FVector ValidationStart=FVector::ZeroVector;
     void TickValidation();
     int32 SmokeRound=-1;
@@ -130,6 +138,7 @@ public:
     bool BuyWeapon(AContractCharacter* P,uint8 Id);
     bool BuyArmour(AContractCharacter* P);
     bool BuyGrenade(AContractCharacter* P,uint8 Id);
+    void LobbyAction(AContractController* PC,uint8 Action);
     void ChooseOrg(AContractController* PC,uint8 Id);
     void ActivateOrg(AContractController* PC);
 private:
@@ -142,6 +151,7 @@ private:
     ContractMatch::Site Progress[2];
     UPROPERTY() TArray<TObjectPtr<AContractSite>> Sites;
     void UpdateClock();void TickSites();
+    void ReturnToLobby();
     void StartMatch();void StartRound();void EndRound(int32 Winner,const FString& Reason);
     void CountAlive();void CountRoster(int32 (&Counts)[2]) const;
     void SyncTeams();void SetPlayersFrozen(bool bFrozen);

@@ -1,4 +1,4 @@
-# Contract 0.4 — make your own competitive map
+# Contract 0.5 — make your own competitive map
 
 **The native game mode, weapon/character logic, contracts, and HUD are separate from the map.** You can build a new level entirely in Unreal Editor without editing C++ or Python. This release is an art kit and workflow, not a claim that the sample map is finished production art.
 
@@ -101,3 +101,7 @@ Useful Epic docs:
 - [Fab access and downloads](https://dev.epicgames.com/documentation/en-us/fab/purchasing-and-downloading-assets-in-fab)
 
 Engine compilation, shader output, import compatibility, input behaviour and frame time still need UE 5.9 validation on the owner's PC. The tests run here check source assets, layout geometry and pure gameplay logic, not the visual result in Unreal.
+
+## Footsteps on custom maps
+
+In the Details panel, add one **Actor Tag** to each walkable floor mesh. Use `Step_metal` for catwalks, `Step_wood` for timber, `Step_cobble` for paving or `Step_stone` for concrete. Untagged floors default to stone. Use separate actors for surfaces that need different sounds. Changing a mesh material alone does not update its tag. Keep decorative trim collision disabled where it should not affect footsteps.

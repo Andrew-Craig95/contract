@@ -8,6 +8,7 @@ constexpr int PrepSeconds=18, LiveSeconds=95, SettlementSeconds=6, MatchEndSecon
 constexpr int WeaponCount=6, Knife=5, PrimaryMax=4, ArmourPrice=400;
 constexpr int WeaponPrice(int id){return id==1?850:id==2?1600:id==3?1700:id==4?2300:0;}
 constexpr int GrenadePrice(int id){return id==0?250:id==1?350:id==2?350:0;}
+constexpr bool CanHire(int id,int roster){return id>=0 && id<=3 && (id!=1 || roster>=2);}
 constexpr int OrgPrice(int id,int players){
     int p=players<1?1:players>5?5:players;
     return id==1?1400+400*p:id==2?500+200*p:id==3?750+250*p:0;
@@ -27,7 +28,7 @@ struct Ledger {
         bank=std::min(BankCap(roster),bank-delta);return true;
     }
     bool ChooseOrg(int choice){
-        if(choice<0||choice>3||locked)return false;
+        if(!CanHire(choice,roster)||locked)return false;
         const int price=OrgPrice(choice,roster);if(!Change(orgCost,price))return false;
         org=choice;orgCost=price;return true;
     }

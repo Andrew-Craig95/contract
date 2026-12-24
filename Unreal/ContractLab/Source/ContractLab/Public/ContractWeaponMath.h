@@ -28,8 +28,30 @@ inline float Damage(const Spec& s,bool head,float distanceCm) {
     const float drop=1.f-range*(s.rpm>700.f?.55f:.24f);
     return s.baseDamage*drop*(head?3.5f:1.f);
 }
-inline float Yaw(const Spec& s,int burst){
-    constexpr float Pattern[]={0.f,.3f,-.4f,.6f,.9f,-.7f,-.9f,.5f,.85f,-.8f};
-    return s.kickYaw*Pattern[std::max(0,burst)%10];
+// Carry ordinary frame rounding forward. A pause never accumulates spare shots.
+inline float NextShot(float now,float due,float interval,bool continuing){
+    const float late=continuing?std::clamp(now-due,-.032f,.035f):0.f;
+    return now+interval-late;
+}
+inline bool CanFire(float now,float due,bool continuing){
+    return now+(continuing?.032f:.0001f)>=due;
+}
+inline float Yaw(Type type,int shot){
+    // One-based shot numbers. The opening rifle burst climbs almost vertically,
+    // then sweeps left, right and left through the rest of the magazine.
+    constexpr float Rifle[]={0,.04f,-.08f,-.21f,-.55f,-.94f,-.79f,-.62f,-.25f,.16f,
+        .48f,.75f,.92f,.86f,.62f,.51f,.31f,-.14f,-.52f,-.83f,-1,-.66f,-.28f,.19f,.41f};
+    constexpr float Heavy[]={.16f,.37f,.68f,1,.73f,.34f,-.22f,-.74f,-.99f,-.8f,-.51f,-.19f};
+    constexpr float Smg[]={-.04f,.12f,.29f,.6f,.76f,.3f,-.37f,-.75f,-.85f,-.51f,.13f,.43f,.09f,-.21f,-.46f};
+    const int n=std::max(0,shot-1);
+    const float weight=type==Type::Rifle?Rifle[n%25]:type==Type::HeavyRifle?Heavy[n%12]:
+        type==Type::SMG?Smg[n%15]:type==Type::Pistol?(n%2?-.3f:.3f):0.f;
+    return weight*Get(type).kickYaw;
+}
+inline float Pitch(Type type,int shot){
+    const float kick=Get(type).kickPitch;
+    if(type==Type::Rifle)return kick*(shot<=3?.8f:shot<=8?1.23f:.68f);
+    if(type==Type::HeavyRifle)return kick*(shot<=5?1.12f:.84f);
+    return kick;
 }
 }

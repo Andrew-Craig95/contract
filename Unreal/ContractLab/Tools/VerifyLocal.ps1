@@ -91,7 +91,7 @@ try {
     $Report['commit']=(& git -C $Root rev-parse HEAD | Select-Object -First 1)
     $Report['worktree']=@(& git -C $Root status --short -- . ../../assets)
     $Report['version']=(Get-Content -LiteralPath (Join-Path $Root 'Config\DefaultGame.ini') | Where-Object {$_ -match '^ProjectVersion='} | Select-Object -First 1)
-    $Art=$Report['version'] -match '^ProjectVersion=0\.4\.'
+    $Art=Test-Path -LiteralPath (Join-Path $PSScriptRoot 'visual_kit.py')
     $PracticeMap=if($Art){'MovementLab_Art'}else{'MovementLab_Industry'}
     $MatchMap=if($Art){'Takeover_Depot_Art'}else{'Takeover_Depot'}
     Set-Stage 'build'
@@ -124,7 +124,8 @@ try {
     $Solo=Start-TestGame 'practice' "/Game/Maps/$PracticeMap" @("-ContractCapture=$Run")
     Wait-ForGame @($Solo) {
         (Test-Log 'practice' 'CONTRACT_QA shot=1 moved=100') -and
-        (Test-Pictures @('pistol','smg','rifle','heavy','marksman','knife','after-shot'))
+        (Test-Log 'practice' 'CONTRACT_QA target=hit reload=verified smoke=detonated') -and
+        (Test-Pictures @('pistol','smg','rifle','heavy','marksman','knife','after-shot','reload','smoke'))
     }
     Stop-TestGame $Solo
     Set-Stage 'host'
@@ -133,13 +134,16 @@ try {
     Set-Stage 'replicated-match'
     $Client=Start-TestGame 'client' "127.0.0.1:$Port" @('-nullrhi','-ContractSmoke')
     Wait-ForGame @($Server,$Client) {
+        (Test-Log 'host' 'CONTRACT_NET ready team=0 value=1') -and
+        (Test-Log 'host' 'CONTRACT_NET ready team=1 value=1') -and
+        (Test-Log 'host' 'CONTRACT_NET lobby_start blue=1 orange=1') -and
         (Test-Log 'client' 'CONTRACT_NET phase=2') -and (Test-Log 'client' 'CONTRACT_NET phase=3') -and
         (Test-Log 'host' 'CONTRACT_NET purchase team=0 weapon=1 bank=600\b') -and
-        (Test-Log 'host' 'CONTRACT_NET org team=1 choice=2 bank=750\b') -and (Test-Pictures @('buy','live'))
+        (Test-Log 'host' 'CONTRACT_NET org team=1 choice=2 bank=750\b') -and (Test-Pictures @('lobby','buy','live'))
     }
     Set-Stage 'visual-review'
     $Report['result']='automated checks passed; visual review pending'
-    Write-Host 'Open the ten PNGs and review the actual frames before sign-off.'
+    Write-Host 'Open the thirteen PNGs and review the actual frames before sign-off.'
 } catch {
     $Report['result']='failed'
     $Report['error']=$_.Exception.Message

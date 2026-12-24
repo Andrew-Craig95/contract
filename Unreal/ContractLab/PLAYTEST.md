@@ -1,15 +1,27 @@
-# Contract — private playtest alpha 0.4
+# Contract — private playtest alpha 0.5
 
 Contract is a round-based tactical shooter for two crews, up to five players each. Fight to take either terminal site, defend both sites, or eliminate the opposition. Crew credits persist across rounds: buy guns/armour/utility together, or prepay a service from an Org. A purchased service expires after the round even if unused.
 
 ## Launch
 
 - In a Windows package, start `ContractLab.exe` from the packaged Windows directory. Keep the entire folder together; do not distribute just the exe.
-- On the main menu, choose **Practice** for unlimited grenades, target drills, movement and weapons; **Host Private Takeover** to open a listen-server game; **Join Match** with the host's reachable private LAN/VPN IP and port (default UDP 7777). The server starts once both crews contain a player, with ten-player maximum. It does not require ten people to start testing.
+- On the main menu, choose **Practice** for unlimited grenades, target drills, movement and weapons; **Host Private Takeover** to open a listen-server game; **Join Match** with the host's reachable private LAN/VPN IP and port (default UDP 7777). The room waits for the host. Both crews must have the same size, from one to five per side.
 - Use the same build on every machine. For remote friends, use a trusted private network/VPN and permit the game's private-network traffic on the host as needed. No automatic internet relay, public matchmaking, anti-cheat or dedicated server distribution in this alpha. UE source testers can run `Tools\RunPrivate.ps1` from the project directory.
 - F10 opens settings (sensitivity, inversion, FOV, crosshair, volume, FPS cap and display mode); F11 toggles borderless fullscreen/windowed while in game. The settings screen also returns to the main menu. Returning to the main menu on the listen host closes that match for the clients.
 
 During planning, click a weapon, utility item or (captains only) Org service on the procurement screen, or use the original keyboard keys. The cursor should automatically disappear when combat starts.
+
+## Private room
+
+Press **U** or click Switch crew to change sides. If the other crew is full, request a swap. An opponent can press U to accept, or press U again yourself to cancel. Both players must ready up again after a swap.
+
+Everyone, including the host, presses **Y** to ready up. Press Y again to withdraw. When the crews are equal and everyone is ready, the host presses **Enter** or clicks Start match. Wait for all invited players before starting. The opening bank is calculated at that point. Players joining during procurement or combat sit out until the next round. An empty crew returns the room to the lobby.
+
+In a duel, try the SMG or save for a rifle next round. Sixth Man requires a living teammate and is disabled in 1v1. Practice lets you try every weapon immediately.
+
+## Movement trials
+
+In Practice, start behind the -35 m mark and run forward through the marked runway to +35 m. For the jump trial, start behind the steps in the middle lane and land on the sixth platform. A fall into a gap or leaving the lane invalidates the run. **T** returns you to spawn and keeps the best time per lane for this session. Compare the same weapon across runs.
 
 ## Controls
 
@@ -21,7 +33,7 @@ During planning, click a weapon, utility item or (captains only) Org service on 
 | G / H / J | Unlimited flash / HE / smoke practice | Buy/refund one of each | Throw purchased flash / HE / smoke |
 | F1–F4 | — | Captain selects none / Sixth Man / Intel / Blackout | — |
 | F | — | — | Captain triggers prepaid Intel or Blackout; Merc deploys automatically |
-| WASD and mouse | Move and aim | Aim freely | Move and aim |
+| WASD and mouse | Move and aim | Buy with cursor | Move and aim |
 | Space or wheel | Manual jump / bunnyhop | Frozen | Manual jump / bunnyhop |
 | Shift / Ctrl | Quiet walk / crouch | — | Quiet walk / crouch |
 | LMB / R | Fire or knife swing / reload | — | Fire or knife swing / reload |
@@ -34,7 +46,7 @@ During planning, click a weapon, utility item or (captains only) Org service on 
 
 1. **Planning**: everybody has a free pistol and knife. Buy one primary from the crew bank, armour and up to one grenade of each type. Change purchases or return items until planning ends. The first connected regular crew member (lowest PlayerId) is captain and selects a single service in planning. The whole crew sees its bank and purchased service. No reactive purchases during combat.
 2. **Takeover**: Blue attacks first; defenders have the eastern starts. Attack either A (Freight) or B (Control). An attacker must be inside the marked area with a clear line to its centre. Twelve cumulative uncontested seconds at either site win the round; enemy presence pauses progress, defenders alone purge it, and abandoned progress decays. Kill the other crew to win instead. Defenders win if 95 seconds expire; a live takeover can enter up to 10 seconds of overtime, ending if attackers leave both active sites.
-3. **Settlement**: all crews receive income, with higher income for consecutive losses to allow comebacks. Unspent funds carry over, minus purchases, with a cap. No kill cash and no cash pickups. First to seven rounds wins; switch sides and reset banks after six. A 6–6 regulation match is a draw. Results automatically rematch after 18 seconds.
+3. **Settlement**: all crews receive income, with higher income for consecutive losses to allow comebacks. Unspent funds carry over, minus purchases, with a cap. No kill cash and no cash pickups. First to seven rounds wins; switch sides and reset banks after six. A 6–6 regulation match is a draw. Results return to the lobby after 18 seconds. Ready up again for a rematch.
 
 ### Prices / prototype tuning (credits, full 5-player crew)
 
