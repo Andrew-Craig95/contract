@@ -15,7 +15,7 @@ class APointLight;
 class ACameraActor;
 class SWidget;
 class SEditableTextBox;
-struct FContractFeedItem { FString By,Target; int32 Team; uint8 Weapon; bool Head; float At; };
+struct FContractFeedItem { FString By,Target; int32 Team; uint8 Weapon; bool Head; double At; };
 UENUM(BlueprintType)
 enum class EContractPhase : uint8 { Practice, Waiting, Prep, Live, Settlement, MatchOver };
 UCLASS()
