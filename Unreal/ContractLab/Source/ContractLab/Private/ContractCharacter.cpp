@@ -297,8 +297,8 @@ void AContractCharacter::MoveForward(float V){if(CanAct()&&Controller&&LocalInpu
 void AContractCharacter::MoveRight(float V){if(CanAct()&&Controller&&LocalInputAllowed())AddMovementInput(FRotationMatrix(FRotator(0,Controller->GetControlRotation().Yaw,0)).GetUnitAxis(EAxis::Y),V);}
 bool AContractCharacter::LocalInputAllowed() const{const auto* PC=Cast<AContractController>(Controller);return !PC||!PC->bSettingsOpen;}
 float AContractCharacter::AudioGain() const{const auto* PC=Cast<AContractController>(UGameplayStatics::GetPlayerController(this,0));return PC?PC->Volume:1.f;}
-void AContractCharacter::Turn(float V){if(!LocalInputAllowed())return;const auto* PC=Cast<AContractController>(Controller);AddControllerYawInput(V*(PC?PC->Sensitivity:MouseSensitivity)*(IsLocalScoped()?.43f:1.f));}
-void AContractCharacter::Look(float V){if(!LocalInputAllowed())return;const auto* PC=Cast<AContractController>(Controller);AddControllerPitchInput(V*(PC?PC->Sensitivity:MouseSensitivity)*(PC&&PC->bInvertY?-1.f:1.f)*(IsLocalScoped()?.43f:1.f));}
+void AContractCharacter::Turn(float V){if(!LocalInputAllowed())return;const auto* PC=Cast<AContractController>(Controller);if(PC&&PC->IsBuyCursor())return;AddControllerYawInput(V*(PC?PC->Sensitivity:MouseSensitivity)*(IsLocalScoped()?.43f:1.f));}
+void AContractCharacter::Look(float V){if(!LocalInputAllowed())return;const auto* PC=Cast<AContractController>(Controller);if(PC&&PC->IsBuyCursor())return;AddControllerPitchInput(V*(PC?PC->Sensitivity:MouseSensitivity)*(PC&&PC->bInvertY?-1.f:1.f)*(IsLocalScoped()?.43f:1.f));}
 void AContractCharacter::JumpPress(){
     if(!CanAct()||!LocalInputAllowed())return;
     // One press or scroll detent queues only one jump; held space never auto-hops.
@@ -314,7 +314,7 @@ void AContractCharacter::Landed(const FHitResult& Hit){
     Super::Landed(Hit);
     // The local Tick consumes the buffered input after CMC enters walking.
 }
-void AContractCharacter::FirePress(){if(!LocalInputAllowed())return;bTrigger=true;bLocalDry=false;LocalFire();if(!Spec(WeaponIndex).automatic)bTrigger=false;}
+void AContractCharacter::FirePress(){if(!CanAct()||!LocalInputAllowed())return;if(auto* PC=Cast<AContractController>(Controller);PC&&PC->IsBuyCursor())return;bTrigger=true;bLocalDry=false;LocalFire();if(!Spec(WeaponIndex).automatic)bTrigger=false;}
 void AContractCharacter::FireRelease(){bTrigger=false;}
 void AContractCharacter::SelectPistol(){Select(0);}
 void AContractCharacter::SelectSMG(){Select(1);}

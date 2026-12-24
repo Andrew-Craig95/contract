@@ -2,6 +2,7 @@
 param(
     [ValidateSet("Host","Join","Practice","Menu")][string]$Mode="Menu",
     [string]$HostAddress="127.0.0.1",
+    [ValidatePattern("^/Game/(Maps|UserMaps)/[A-Za-z0-9_/]+$")][string]$Map="/Game/Maps/Takeover_Depot_Art",
     [int]$Port=7777,
     [string]$EngineRoot="C:\Program Files\Epic Games\UE_5.9"
 )
@@ -13,11 +14,14 @@ if(!(Test-Path (Join-Path $EngineRoot "Engine\Binaries\Win64\UnrealEditor.exe"))
 }
 $Editor=Join-Path $EngineRoot "Engine\Binaries\Win64\UnrealEditor.exe"
 if(!(Test-Path $Editor)){throw "Set -EngineRoot to your UE 5.9 installation"}
-if(!(Test-Path (Join-Path (Split-Path -Parent $PSScriptRoot) "Content\Maps\Takeover_Depot.umap"))){throw "Run SetupLab.ps1 first"}
+if($Mode -eq "Host"){
+    $MapFile=Join-Path (Split-Path -Parent $PSScriptRoot) ("Content"+$Map.Substring(5)+".umap")
+    if(!(Test-Path $MapFile)){throw "Map not found $Map. Run SetupLab.ps1 and save your custom map first."}
+}
 switch($Mode){
-    "Host" {$Destination="/Game/Maps/Takeover_Depot?listen"}
+    "Host" {$Destination="${Map}?listen"}
     "Join" {$Destination="${HostAddress}:${Port}"}
-    "Practice" {$Destination="/Game/Maps/MovementLab_Industry"}
+    "Practice" {$Destination="/Game/Maps/MovementLab_Art"}
     default {$Destination="/Game/Maps/Contract_Menu"}
 }
 & $Editor $Project $Destination -game "-port=$Port" -ResX=1600 -ResY=900 -windowed -log

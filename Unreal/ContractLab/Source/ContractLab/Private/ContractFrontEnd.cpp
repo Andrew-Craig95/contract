@@ -14,7 +14,7 @@
 #include "Styling/CoreStyle.h"
 void AContractController::ShowFrontEnd(){
     if(!GEngine||!GEngine->GameViewport||FrontEndWidget.IsValid())return;
-    const FLinearColor Ground(.017f,.031f,.038f,1),Panel(.047f,.075f,.085f,1),Ice(.40f,.78f,.88f,1),Muted(.65f,.72f,.75f,1),Gold(.88f,.66f,.31f,1);
+    const FLinearColor Ground(.019f,.028f,.036f,1),Panel(.033f,.049f,.060f,1),Ice(.28f,.79f,.95f,1),Muted(.68f,.75f,.78f,1),Gold(.98f,.79f,.40f,1);
     const auto TitleFont=FCoreStyle::GetDefaultFontStyle(TEXT("Bold"),54);
     const auto BodyFont=FCoreStyle::GetDefaultFontStyle(TEXT("Regular"),17);
     const auto SmallFont=FCoreStyle::GetDefaultFontStyle(TEXT("Regular"),14);
@@ -24,16 +24,18 @@ void AContractController::ShowFrontEnd(){
     FrontEndWidget=SNew(SOverlay)
     +SOverlay::Slot()[SNew(SBorder).BorderImage(Brush).BorderBackgroundColor(Ground)]
     +SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(FMargin(55,44))[
-        SNew(STextBlock).Text(FText::FromString(TEXT("CONTRACT"))).Font(TitleFont).ColorAndOpacity(Ice)
+        SNew(SVerticalBox)
+        +SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(FText::FromString(TEXT("CONTRACT"))).Font(TitleFont).ColorAndOpacity(FLinearColor::White)]
+        +SVerticalBox::Slot().AutoHeight().Padding(0,7,0,0)[SNew(STextBlock).Text(FText::FromString(TEXT("TAKEOVER  /  PRIVATE MATCH"))).Font(BodyFont).ColorAndOpacity(Ice)]
     ]
     +SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[
         SNew(SBox).WidthOverride(520)[
             SNew(SBorder).BorderImage(Brush).BorderBackgroundColor(Panel).Padding(28)[
                 SNew(SVerticalBox)
-                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,6)[SNew(STextBlock).Text(FText::FromString(TEXT("PRIVATE DEPLOYMENT"))).Font(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"),24)).ColorAndOpacity(Gold)]
-                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,18)[SNew(STextBlock).Text(FText::FromString(TEXT("5v5 / TAKEOVER / SHARED ECONOMY"))).Font(SmallFont).ColorAndOpacity(Muted)]
-                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,7)[SNew(SButton).ContentPadding(FMargin(14,13)).Text(FText::FromString(TEXT("PRACTICE — movement, weapons and utility"))).OnClicked_Lambda([Go](){return Go(TEXT("/Game/Maps/MovementLab_Industry"),TEXT(""));})]
-                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,18)[SNew(SButton).ContentPadding(FMargin(14,13)).Text(FText::FromString(TEXT("HOST PRIVATE TAKEOVER — up to 10 players"))).OnClicked_Lambda([Go](){return Go(TEXT("/Game/Maps/Takeover_Depot"),TEXT("listen"));})]
+                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,6)[SNew(STextBlock).Text(FText::FromString(TEXT("DEPLOY"))).Font(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"),24)).ColorAndOpacity(Gold)]
+                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,18)[SNew(STextBlock).Text(FText::FromString(TEXT("Plan together. Commit resources. Take the site."))).Font(SmallFont).ColorAndOpacity(Muted)]
+                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,7)[SNew(SButton).ContentPadding(FMargin(14,13)).Text(FText::FromString(TEXT("PRACTICE   /   MOVEMENT & WEAPONS"))).OnClicked_Lambda([Go](){return Go(TEXT("/Game/Maps/MovementLab_Art"),TEXT(""));})]
+                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,18)[SNew(SButton).ContentPadding(FMargin(14,13)).Text(FText::FromString(TEXT("HOST TAKEOVER   /   UP TO 10 PLAYERS"))).OnClicked_Lambda([Go](){return Go(TEXT("/Game/Maps/Takeover_Depot_Art"),TEXT("listen"));})]
                 +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,5)[SNew(STextBlock).Text(FText::FromString(TEXT("HOST ADDRESS / PORT"))).Font(SmallFont).ColorAndOpacity(Muted)]
                 +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,8)[SAssignNew(JoinAddress,SEditableTextBox).Text(FText::FromString(TEXT("127.0.0.1:7777"))).Font(BodyFont)]
                 +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,7)[SNew(SButton).ContentPadding(FMargin(14,13)).Text(FText::FromString(TEXT("JOIN MATCH"))).OnClicked_Lambda([Weak](){

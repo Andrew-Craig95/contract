@@ -7,6 +7,9 @@
 #include "ContractSite.h"
 #include "Engine/Level.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
+#include "Materials/MaterialInterface.h"
+#include "GameFramework/PlayerStart.h"
 #include "Engine/World.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "Sound/SoundWave.h"
@@ -84,10 +87,23 @@ bool FContractContentTest::RunTest(const FString& Parameters){
             if(TestNotNull(TEXT("Operator has physics body setup"),Mesh->GetBodySetup()))TestTrue(TEXT("Operator exact complex collision configured"),Mesh->GetBodySetup()->CollisionTraceFlag!=CTF_UseSimpleAsComplex);
         }else AddError(FString(TEXT("Missing "))+Path);
     }
-    for(const TCHAR* Name:{TEXT("MovementLab_Industry"),TEXT("Skirmish_Industry"),TEXT("Takeover_Depot"),TEXT("Contract_Menu")}){
+    for(const TCHAR* Name:{TEXT("MovementLab_Industry"),TEXT("Skirmish_Industry"),TEXT("Takeover_Depot"),TEXT("Contract_Menu"),TEXT("Takeover_Depot_Art"),TEXT("MovementLab_Art")}){
         const FString Path=FString::Printf(TEXT("/Game/Maps/%s.%s"),Name,Name);
         auto* World=LoadObject<UWorld>(nullptr,*Path);TestNotNull(*Path,World);
-        if(World&&World->PersistentLevel&&FCString::Strcmp(Name,TEXT("Takeover_Depot"))==0){bool HasA=false,HasB=false;for(AActor* A:World->PersistentLevel->Actors)if(auto* S=Cast<AContractSite>(A)){HasA|=S->SiteIndex==0;HasB|=S->SiteIndex==1;}TestTrue(TEXT("Takeover map has both objective actors"),HasA&&HasB);}
+        if(World&&World->PersistentLevel&&FString(Name).StartsWith(TEXT("Takeover"))){int32 ACount=0,BCount=0,Blue=0,Orange=0;for(AActor* A:World->PersistentLevel->Actors){
+            if(auto* S=Cast<AContractSite>(A)){ACount+=S->SiteIndex==0;BCount+=S->SiteIndex==1;}
+            if(auto* Start=Cast<APlayerStart>(A)){Blue+=Start->PlayerStartTag==TEXT("Blue");Orange+=Start->PlayerStartTag==TEXT("Orange");}
+        }TestTrue(TEXT("Takeover map has exactly two sites and five starts per side"),ACount==1&&BCount==1&&Blue==5&&Orange==5);}
+    }
+    for(const TCHAR* Name:{TEXT("Concrete"),TEXT("Floor"),TEXT("Brick"),TEXT("RedBrick"),TEXT("Steel"),TEXT("Asphalt"),TEXT("Corrugated"),TEXT("Roof"),TEXT("Container"),TEXT("Plaster"),TEXT("Sandstone"),TEXT("YellowPlaster"),TEXT("Wood"),TEXT("Pavers"),TEXT("Tiles"),TEXT("CastConcrete"),TEXT("Terrazzo"),TEXT("HonedStone"),TEXT("SatinSteel"),TEXT("CrateWood")}){
+        const FString Path=FString::Printf(TEXT("/Game/ContractKit/Materials/M_%s.M_%s"),Name,Name);TestNotNull(*Path,LoadObject<UMaterialInterface>(nullptr,*Path));
+        for(const TCHAR* Channel:{TEXT("color"),TEXT("normal"),TEXT("rough")}){
+            const FString N=FString::Printf(TEXT("T_%s_%s"),Name,Channel),TP=TEXT("/Game/ContractKit/Textures/")+N+TEXT(".")+N;
+            TestNotNull(*TP,LoadObject<UTexture2D>(nullptr,*TP));
+        }
+    }
+    for(const TCHAR* Name:{TEXT("pistol"),TEXT("smg"),TEXT("m4"),TEXT("ak"),TEXT("sniper"),TEXT("knife")}){
+        const FString Path=FString::Printf(TEXT("/Game/ContractKit/HUD/T_%s.T_%s"),Name,Name);TestNotNull(*Path,LoadObject<UTexture2D>(nullptr,*Path));
     }
     for(const TCHAR* Cue:{TEXT("S_Reload"),TEXT("S_Hit"),TEXT("S_MagOut"),TEXT("S_Bolt"),TEXT("S_HeavyRifle"),TEXT("S_Marksman"),TEXT("S_Knife"),TEXT("S_Grenade"),TEXT("S_Pin")}){
         const FString Path=FString::Printf(TEXT("/Game/ContractArtV2/Audio/%s.%s"),Cue,Cue);

@@ -10,7 +10,7 @@ if(!(Test-Path (Join-Path $EngineRoot "Engine\Binaries\Win64\UnrealEditor.exe"))
 }
 $Editor=Join-Path $EngineRoot "Engine\Binaries\Win64\UnrealEditor.exe"
 if(!(Test-Path $Editor)){throw "Set -EngineRoot to your UE installation"}
-if(!(Test-Path (Join-Path $Root "Content\Maps\Takeover_Depot.umap"))){throw "Run SetupLab first"}
+if(!(Test-Path (Join-Path $Root "Content\Maps\Takeover_Depot_Art.umap"))){throw "Run SetupLab first"}
 if(Get-NetUDPEndpoint -LocalPort $Port -ErrorAction SilentlyContinue){throw "UDP $Port is already in use; choose a different -Port"}
 $Dir=Join-Path $Root ("Saved\Smoke-"+(Get-Date -Format "yyyyMMdd-HHmmss"))
 New-Item -ItemType Directory -Force $Dir | Out-Null
@@ -19,7 +19,7 @@ $HostProc=$null;$ClientProc=$null
 function HasLog($Path,$Pattern){(Test-Path $Path) -and [bool](Select-String -Path $Path -Pattern $Pattern -Quiet -ErrorAction SilentlyContinue)}
 try {
     $Common=@(('"'+$Project+'"'),'-game','-nullrhi','-nosound','-unattended','-NoSplash','-ContractSmoke')
-    $HostProc=Start-Process $Editor -ArgumentList ($Common+@('/Game/Maps/Takeover_Depot?listen',"-port=$Port",('-abslog="'+$HostLog+'"'))) -PassThru
+    $HostProc=Start-Process $Editor -ArgumentList ($Common+@('/Game/Maps/Takeover_Depot_Art?listen',"-port=$Port",('-abslog="'+$HostLog+'"'))) -PassThru
     $Until=(Get-Date).AddSeconds($TimeoutSeconds)
     while(!(HasLog $HostLog 'CONTRACT_NET phase=1')){
         if($HostProc.HasExited){throw "Host process exited early. See $HostLog"}

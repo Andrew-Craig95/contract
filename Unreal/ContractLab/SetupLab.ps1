@@ -6,7 +6,8 @@ param(
     [switch]$SkipBuild,
     [switch]$SkipContent,
     [switch]$NoLaunch,
-    [switch]$EditMap
+    [switch]$EditMap,
+    [ValidatePattern("^/Game/(Maps|UserMaps)/[A-Za-z0-9_/]+$")][string]$Map="/Game/Maps/Takeover_Depot_Art"
 )
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -31,20 +32,30 @@ if (!$SkipBuild) {
 }
 if (!$SkipContent) {
     Write-Host "Generating editable maps, importing weapon/operator meshes, materials and sound..."
+    # Require a fresh completed import log; the editor may exit zero after a Python error.
+    $LogDir=Join-Path $Root "Saved\Logs"
+    New-Item -Force -ItemType Directory $LogDir | Out-Null
+    $ImportLog=Join-Path $LogDir "ContractArtSetup.log"
+    if(Test-Path $ImportLog){Remove-Item $ImportLog -Force}
     # Use known engine map until the first import creates the project maps.
-    $Arguments = @(('"' + $Project + '"'),'/Engine/Maps/Entry',('-ExecutePythonScript="' + $Generator + '"'),'-NoSplash','-unattended','-log')
+    $Arguments = @(('"' + $Project + '"'),'/Engine/Maps/Entry',('-ExecutePythonScript="' + $Generator + '"'),'-NoSplash','-unattended','-log',('-abslog="'+$ImportLog+'"'))
     $proc = Start-Process -FilePath $Editor -ArgumentList $Arguments -Wait -PassThru
     if ($proc.ExitCode -ne 0) { throw "Unreal Editor exited with code $($proc.ExitCode). See Saved\Logs\ContractLab.log." }
-    foreach($Map in @("MovementLab_Industry","Skirmish_Industry","Takeover_Depot","Contract_Menu")) {
-        if (!(Test-Path (Join-Path $Root "Content\Maps\$Map.umap"))) {
-            throw "Map $Map was not generated. See Saved\Logs\ContractLab.log (Python import errors)."
+    if(!(Test-Path $ImportLog) -or !(Select-String -Path $ImportLog -Pattern "SETUP COMPLETE - Contract art kit and Depot Art ready" -Quiet)){
+        throw "Art import did not report completion. See $ImportLog; resolve the first Python/material error."
+    }
+    foreach($RequiredMap in @("MovementLab_Industry","Skirmish_Industry","Takeover_Depot","Contract_Menu","Takeover_Depot_Art","MovementLab_Art")) {
+        if (!(Test-Path (Join-Path $Root "Content\Maps\$RequiredMap.umap"))) {
+            throw "Map $RequiredMap was not generated. See Saved\Logs\ContractLab.log (Python import errors)."
         }
     }
 }
 if (!$NoLaunch) {
     if ($EditMap) {
-        Write-Host "Opening editable Takeover_Depot map."
-        Start-Process -FilePath $Editor -ArgumentList @(('"' + $Project + '"'),'/Game/Maps/Takeover_Depot')
+        $MapFile=Join-Path $Root ("Content"+$Map.Substring(5)+".umap")
+        if(!(Test-Path $MapFile)){throw "Map not found: $Map. Duplicate the example in Unreal first."}
+        Write-Host "Opening editable map $Map."
+        Start-Process -FilePath $Editor -ArgumentList @(('"' + $Project + '"'),$Map)
     } else {
         Write-Host "Launching Contract main menu in standalone mode."
         Start-Process -FilePath $Editor -ArgumentList @(('"' + $Project + '"'),'/Game/Maps/Contract_Menu','-game','-ResX=1600','-ResY=900','-windowed','-log')

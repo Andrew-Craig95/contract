@@ -1,4 +1,4 @@
-# Contract — private playtest alpha 0.3
+# Contract — private playtest alpha 0.4
 
 Contract is a round-based tactical shooter for two crews, up to five players each. Fight to take either terminal site, defend both sites, or eliminate the opposition. Crew credits persist across rounds: buy guns/armour/utility together, or prepay a service from an Org. A purchased service expires after the round even if unused.
 
@@ -8,6 +8,8 @@ Contract is a round-based tactical shooter for two crews, up to five players eac
 - On the main menu, choose **Practice** for unlimited grenades, target drills, movement and weapons; **Host Private Takeover** to open a listen-server game; **Join Match** with the host's reachable private LAN/VPN IP and port (default UDP 7777). The server starts once both crews contain a player, with ten-player maximum. It does not require ten people to start testing.
 - Use the same build on every machine. For remote friends, use a trusted private network/VPN and permit the game's private-network traffic on the host as needed. No automatic internet relay, public matchmaking, anti-cheat or dedicated server distribution in this alpha. UE source testers can run `Tools\RunPrivate.ps1` from the project directory.
 - F10 opens settings (sensitivity, inversion, FOV, crosshair, volume, FPS cap and display mode); F11 toggles borderless fullscreen/windowed while in game. The settings screen also returns to the main menu. Returning to the main menu on the listen host closes that match for the clients.
+
+During planning, click a weapon, utility item or (captains only) Org service on the procurement screen, or use the original keyboard keys. The cursor should automatically disappear when combat starts.
 
 ## Controls
 

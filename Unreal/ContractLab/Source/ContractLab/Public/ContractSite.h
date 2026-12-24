@@ -4,6 +4,7 @@
 #include "ContractSite.generated.h"
 class UStaticMeshComponent;
 class UTextRenderComponent;
+class UInstancedStaticMeshComponent;
 UCLASS()
 class CONTRACTLAB_API AContractSite : public AActor {
     GENERATED_BODY()
@@ -14,5 +15,9 @@ public:
     UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Ring;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Terminal;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UTextRenderComponent> Sign;
+    UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> RingMarks;
+    virtual void OnConstruction(const FTransform& Transform) override;
     virtual void BeginPlay() override;
+private:
+    void RefreshMarker();
 };

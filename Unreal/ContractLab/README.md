@@ -1,4 +1,4 @@
-# Contract alpha 0.3 — Takeover
+# Contract alpha 0.4 — Takeover
 
 An original Unreal Engine 5.9 competitive tactical shooter, designed around a shared crew economy and prepaid Org contracts. This version changes the former movement sandbox into a complete first-pass match loop, with a standalone menu, practice and private 5v5 deployment. No commercial assets newly purchased. **This is a source alpha, not a finished release.** The owner previously compiled/tested the earlier Unreal foundation; this larger update has not been compiled or played in Unreal in the development workspace because UE 5.9 is not installed there. The tests actually completed outside the engine are listed below.
 
@@ -34,9 +34,11 @@ This script runs the native compile, content import, UE automation, optional two
 
 [PLAYTEST.md](PLAYTEST.md) is the complete controls and match rules, values and what to test. [ORG_DIRECTION.md](ORG_DIRECTION.md) records the design decisions and unresolved trade-offs.
 
-## Map design
+## Map design and visual kit — 0.4
 
-The owner can replace `Takeover_Depot` freely in UE. Place five `PlayerStart` actors each tagged `Blue` (physical attacker-side starts) and `Orange` (physical defender-side starts). Teams change roles at halftime, not tag names. Place exactly two native `ContractSite` actors, `SiteIndex` 0 and 1, on navigable floor with the site centre visible within the capture radius; the project discovers those actors at match startup. A site has a visibly marked nonblocking capture area. Tagged movable PointLights (`ContractCircuit`) respond to blackout. The other lights/sky stay active. If you recreate a map, name it with `Takeover` in its package name or configure the mode explicitly in C++ later. Avoid editing generated asset source names. Content is ignored by default because it is regenerated; commit your deliberate hand-edited `.umap` files or track them with Git LFS. Map geometry tests only establish basic 2D clearance, not good fight timing.
+See [MAP_DESIGN.md](MAP_DESIGN.md) for the hands-on Unreal map authoring guide, a safe user-map folder, material/prop palette, original map layout goals and how to host/package a custom map. Run SetupLab with `-EditMap` to open the new `Takeover_Depot_Art` example. Both old maps and new example maps exist; the default Host and Practice buttons now select the new artwork variants. The importer never rewrites existing editable maps.
+
+Version 0.4 includes 20 world-aligned PBR surface sets and versioned UV micro-detail on operator/weapon materials, six weapon HUD icons, a scalable peripheral match HUD, clickable procurement using the existing authoritative rules, and a curated importer for 19 licensed prop sources. The existing geometry and map mechanics remain intact; no expensive Lumen or motion blur is enabled. Actual materials, prop import and performance still require Unreal testing.
 
 ## Verification
 

@@ -2,6 +2,7 @@ import math,sys,pathlib,collections
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"Tools"))
 from layouts import MAPS
 from layouts_v2 import MAPS_V2,TAKEOVER_SITES
+from visual_kit import depot_art,velocity_art
 def blocked(b,x,y,rad=34,z=94):
     if not b["solid"]:return False
     bx,by,bz=b["at"];w,d,h=b["size"]
@@ -16,7 +17,7 @@ def reach(boxes,start):
             if any(blocked(b,nx,ny) for b in boxes):continue
             seen.add((nx,ny));q.append((nx,ny))
     return seen
-for name,m in {**MAPS,**MAPS_V2}.items():
+for name,m in {**MAPS,**MAPS_V2,"Takeover_Depot_Art":depot_art,"MovementLab_Art":velocity_art}.items():
     boxes,starts,targets,*_=m()
     for s in starts:
         x,y,z=s["at"]

@@ -79,6 +79,8 @@ public:
     float FlashEnd=-1.f,FlashDuration=0.f,FlashStrength=0.f;
     FString Feedback;
     float FeedbackEnd=0.f;
+    bool IsBuyCursor() const{return bBuyCursor;}
+    void RefreshCursorMode();
     void ToggleSettings();
     void ToggleFullscreen();
     void CycleFPSLimit();
@@ -98,6 +100,7 @@ private:
     TSharedPtr<SWidget> FrontEndWidget;
     TSharedPtr<SEditableTextBox> JoinAddress;
     FString MenuError;
+    bool bBuyCursor=false;
     // Opt-in local validation. Inactive during normal games.
     FString ValidationDir;
     int32 ValidationStep=0;

@@ -3,7 +3,12 @@
 /Intermediate/
 /Saved/
 /.vs/
-/Content/
+# Generated assets are reproducible; hand-authored maps/art can be versioned.
+/Content/*
+!/Content/UserMaps/
+!/Content/UserMaps/**
+!/Content/UserArt/
+!/Content/UserArt/**
 /*.sln
 /*.VC.db
 /*.xcodeproj

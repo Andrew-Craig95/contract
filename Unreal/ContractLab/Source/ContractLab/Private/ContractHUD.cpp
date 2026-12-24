@@ -4,103 +4,155 @@
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/GameUserSettings.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/CharacterMovementComponent.h"
-void AContractHUD::Label(const FString& V,float X,float Y,float Scale,FLinearColor C){
-    DrawText(V,C,X,Y,GEngine->GetSmallFont(),Scale,false);
-}
-void AContractHUD::Rect(float X,float Y,float W,float H,FLinearColor C){DrawRect(C,X,Y,W,H);}
 namespace {
-const FLinearColor Ink(.025f,.04f,.052f,.92f),Ice(.35f,.78f,.93f),Orange(1.f,.54f,.25f),Muted(.66f,.72f,.76f),Gold(.98f,.76f,.34f),White(.91f,.94f,.94f);
-const TCHAR* OrgName(int Id){switch(Id){case 1:return TEXT("VANGUARD / SIXTH MAN");case 2:return TEXT("SPECTRE / INTEL SWEEP");case 3:return TEXT("GRID / BLACKOUT");default:return TEXT("NONE / SAVE FUNDS");}}
-const TCHAR* SiteStatus(int Id){switch(Id){case 1:return TEXT("TAKING");case 2:return TEXT("CONTESTED");case 3:return TEXT("PURGING");default:return TEXT("CLEAR");}}
+const FLinearColor Ink(.019f,.028f,.036f,.93f),PanelFill(.033f,.049f,.060f,.96f),Edge(.13f,.20f,.24f,.88f),
+    Ice(.28f,.79f,.95f),Orange(1.f,.55f,.29f),Muted(.68f,.75f,.78f),Gold(.98f,.79f,.40f),White(.94f,.97f,.97f),Danger(.95f,.30f,.24f);
+FLinearColor TeamColor(int Team){return Team==1?Orange:Ice;}
+const TCHAR* OrgName(int Id){switch(Id){case 1:return TEXT("Vanguard");case 2:return TEXT("Spectre");case 3:return TEXT("Grid");default:return TEXT("No service");}}
+const TCHAR* SiteStatus(int Id){switch(Id){case 1:return TEXT("CAPTURING");case 2:return TEXT("CONTESTED");case 3:return TEXT("PURGING");default:return TEXT("CLEAR");}}
+const TCHAR* GunName(int Id){switch(Id){case 1:return TEXT("SMG");case 2:return TEXT("ASSAULT RIFLE");case 3:return TEXT("HEAVY RIFLE");case 4:return TEXT("MARKSMAN");case 5:return TEXT("KNIFE");default:return TEXT("SERVICE PISTOL");}}
+}
+void AContractHUD::BeginPlay(){
+    Super::BeginPlay();
+    for(const TCHAR* Id:{TEXT("pistol"),TEXT("smg"),TEXT("m4"),TEXT("ak"),TEXT("sniper"),TEXT("knife")}){
+        const FString Name=FString::Printf(TEXT("/Game/ContractKit/HUD/T_%s.T_%s"),Id,Id);
+        WeaponIcons.Add(LoadObject<UTexture2D>(nullptr,*Name));
+    }
+}
+void AContractHUD::Label(const FString& V,float X,float Y,float Scale,FLinearColor C){
+    DrawText(V,C,X*LayoutScale,Y*LayoutScale,GEngine->GetSmallFont(),Scale*LayoutScale,false);
+}
+void AContractHUD::Rect(float X,float Y,float W,float H,FLinearColor C){if(W>0&&H>0)DrawRect(C,X*LayoutScale,Y*LayoutScale,W*LayoutScale,H*LayoutScale);}
+void AContractHUD::Line(float X1,float Y1,float X2,float Y2,FLinearColor C,float Thickness){DrawLine(X1*LayoutScale,Y1*LayoutScale,X2*LayoutScale,Y2*LayoutScale,C,Thickness*LayoutScale);}
+void AContractHUD::Hit(float X,float Y,float W,float H,FName Name){AddHitBox(FVector2D(X*LayoutScale,Y*LayoutScale),FVector2D(W*LayoutScale,H*LayoutScale),Name,true);}
+void AContractHUD::Right(const FString& V,float X,float Y,float Scale,FLinearColor C){
+    float TW=0,TH=0;GetTextSize(V,TW,TH,GEngine->GetSmallFont(),Scale*LayoutScale);Label(V,X-TW/LayoutScale,Y,Scale,C);
+}
+void AContractHUD::Center(const FString& V,float X,float Y,float Scale,FLinearColor C){
+    float TW=0,TH=0;GetTextSize(V,TW,TH,GEngine->GetSmallFont(),Scale*LayoutScale);Label(V,X-TW/(2*LayoutScale),Y,Scale,C);
+}
+void AContractHUD::Panel(float X,float Y,float W,float H,FLinearColor Accent){
+    Rect(X,Y,W,H,Ink);Rect(X,Y,W,1,Edge);Rect(X,Y,3,H,Accent);
+}
+void AContractHUD::Icon(int32 Id,float X,float Y,float W,float H,FLinearColor Tint){
+    if(!WeaponIcons.IsValidIndex(Id)||!WeaponIcons[Id])return;UTexture2D* T=WeaponIcons[Id].Get();
+    const float S=FMath::Min(W/FMath::Max(1,T->GetSizeX()),H/FMath::Max(1,T->GetSizeY()));const float TW=T->GetSizeX()*S,TH=T->GetSizeY()*S;
+    DrawTexture(T,(X+(W-TW)/2)*LayoutScale,(Y+(H-TH)/2)*LayoutScale,TW*LayoutScale,TH*LayoutScale,0,0,1,1,Tint,BLEND_Translucent,1.f,false,0.f,FVector2D::ZeroVector);
 }
 void AContractHUD::DrawHUD(){
     Super::DrawHUD();if(!Canvas||!PlayerOwner||GetWorld()->GetMapName().Contains(TEXT("Contract_Menu")))return;
-    const float W=Canvas->ClipX,H=Canvas->ClipY,MX=W*.5f,MY=H*.5f;
+    LayoutScale=FMath::Max(.1f,FMath::Min(Canvas->ClipX/1600.f,Canvas->ClipY/900.f));
+    const float W=Canvas->ClipX/LayoutScale,H=Canvas->ClipY/LayoutScale,MX=W*.5f,MY=H*.5f;
     auto* PC=Cast<AContractController>(PlayerOwner);auto* P=Cast<AContractCharacter>(PlayerOwner->GetPawn());
     auto* GS=GetWorld()->GetGameState<AContractState>();auto* PS=PlayerOwner->GetPlayerState<AContractPlayerState>();
-    const bool Match=GS&&GS->Phase!=EContractPhase::Practice;
-    const bool Attack=PS&&GS&&PS->Team==GS->AttackTeam;
+    const bool Match=GS&&GS->Phase!=EContractPhase::Practice,Attack=PS&&GS&&PS->Team==GS->AttackTeam;
+    const auto Crew=TeamColor(PS?PS->Team:0);
     if(PC&&PC->bSettingsOpen){DrawSettings(W,H);DrawFlashOverlay(W,H);return;}
-    const float Window=FMath::Min(W,H)*.65f;
-    if(P&&P->IsAlive()&&P->IsLocalScoped()){
+    const bool Scoped=P&&P->IsAlive()&&P->IsLocalScoped();const float Window=FMath::Min(W,H)*.65f;
+    if(Scoped){
         Rect(0,0,(W-Window)/2,H,FLinearColor::Black);Rect((W+Window)/2,0,(W-Window)/2,H,FLinearColor::Black);
         Rect((W-Window)/2,0,Window,(H-Window)/2,FLinearColor::Black);Rect((W-Window)/2,(H+Window)/2,Window,(H-Window)/2,FLinearColor::Black);
     }
-    Label(FString::Printf(TEXT("%.0f FPS   F10 SETTINGS"),1.f/FMath::Max(GetWorld()->GetDeltaSeconds(),.001f)),W-234,15,.91f,Muted);
-    if(GS){
-        FString Phase=TEXT("MOVEMENT LAB");
-        switch(GS->Phase){
-        case EContractPhase::Waiting:Phase=TEXT("WAITING FOR OPPONENTS");break;
-        case EContractPhase::Prep:Phase=TEXT("PROCUREMENT / PLAN");break;
-        case EContractPhase::Live:Phase=GS->bTakeover?(Attack?TEXT("ATTACK / TAKE A SITE"):TEXT("DEFEND / HOLD BOTH SITES")):TEXT("ELIMINATION");break;
-        case EContractPhase::Settlement:Phase=GS->Result<0?TEXT("DRAW"):GS->Result==0?TEXT("BLUE WINS"):TEXT("ORANGE WINS");break;
-        case EContractPhase::MatchOver:Phase=GS->Result<0?TEXT("MATCH DRAW"):GS->Result==0?TEXT("BLUE WINS MATCH"):TEXT("ORANGE WINS MATCH");break;
-        default:break;}
-        Rect(MX-191,10,382,76,Ink);Rect(MX-191,10,382,3,PS&&PS->Team==1?Orange:Ice);Label(Phase,MX-176,20,1.08f,White);
-        if(Match){
-            Label(FString::Printf(TEXT("%d   [%d]"),GS->BlueScore,GS->BlueAlive),MX-172,45,1.48f,Ice);
-            Label(FString::Printf(TEXT("%02d:%02d"),GS->Seconds/60,GS->Seconds%60),MX-31,43,1.55f,GS->bOvertime?Gold:White);
-            Label(FString::Printf(TEXT("[%d]   %d"),GS->OrangeAlive,GS->OrangeScore),MX+91,45,1.48f,Orange);
-            Label(FString::Printf(TEXT("ROUND %d / 12"),GS->Round),MX-49,67,.8f,Muted);
-        }else Label(TEXT("1–5 WEAPONS   6 KNIFE   G/H/J UTILITY"),MX-177,49,.93f,Muted);
+    Right(FString::Printf(TEXT("%.0f FPS   |   F10 SETTINGS"),1.f/FMath::Max(GetWorld()->GetDeltaSeconds(),.001f)),W-24,18,.88f,Muted);
+    if(Match){
+        const TCHAR* Phase=GS->Phase==EContractPhase::Waiting?TEXT("WAITING FOR CREWS"):GS->Phase==EContractPhase::Prep?TEXT("PROCUREMENT"):GS->Phase==EContractPhase::Settlement?TEXT("ROUND COMPLETE"):GS->Phase==EContractPhase::MatchOver?TEXT("MATCH COMPLETE"):GS->bTakeover?(Attack?TEXT("ATTACK"):TEXT("DEFEND")):TEXT("ELIMINATION");
+        const float X=MX-239;
+        Rect(X,16,478,81,Ink);Rect(X,16,173,3,Ice);Rect(X+305,16,173,3,Orange);
+        Label(TEXT("BLUE"),X+14,24,.92f,Ice);Right(TEXT("ORANGE"),X+464,24,.92f,Orange);
+        Center(FString::FromInt(GS->BlueScore),MX-128,39,2.55f,White);
+        Center(FString::Printf(TEXT("%02d:%02d"),GS->Seconds/60,GS->Seconds%60),MX,33,2.35f,GS->Seconds<=10&&GS->Phase==EContractPhase::Live?Danger:White);
+        Center(FString::FromInt(GS->OrangeScore),MX+128,39,2.55f,White);
+        Center(FString::Printf(TEXT("%s  /  ROUND %02d"),GS->bOvertime?TEXT("OVERTIME"):Phase,GS->Round),MX,77,.9f,GS->bOvertime?Gold:Muted);
+        for(int I=0;I<5;++I){Rect(X+14+I*19,75,14,8,I<GS->BlueAlive?Ice:Edge);Rect(X+369+I*19,75,14,8,I<GS->OrangeAlive?Orange:Edge);}
         if(GS->bTakeover&&GS->Phase==EContractPhase::Live){
             const int Values[]={GS->ProgressA,GS->ProgressB},States[]={GS->StatusA,GS->StatusB};const FVector Places[]={GS->SiteA,GS->SiteB};
-            for(int I=0;I<2;++I){
-                const float X=MX-191+I*195;Rect(X,94,187,46,Ink);
-                Label(FString::Printf(TEXT("%s   %s   %d%%"),I==0?TEXT("A"):TEXT("B"),SiteStatus(States[I]),Values[I]),X+8,100,.89f,White);
-                Rect(X+8,126,171,5,FLinearColor(.17f,.24f,.27f));Rect(X+8,126,171*Values[I]/100.f,5,States[I]==2?Gold:Ice);
-                if(P&&P->IsAlive()){
-                    FVector2D Screen;if(PlayerOwner->ProjectWorldLocationToScreen(Places[I]+FVector(0,0,100),Screen,true)&&Screen.X>45&&Screen.X<W-100&&Screen.Y>150&&Screen.Y<H-120){
-                        Rect(Screen.X-29,Screen.Y-17,58,32,FLinearColor(.02f,.03f,.04f,.72f));Label(FString::Printf(TEXT("%s %dm"),I==0?TEXT("A"):TEXT("B"),FMath::RoundToInt(FVector::Distance(P->GetActorLocation(),Places[I])/100.f)),Screen.X-23,Screen.Y-10,.95f,Gold);
+            for(int I=0;I<2;++I){const float SX=MX-239+I*242;const auto C=States[I]==2?Gold:States[I]==3?Orange:Crew;
+                Panel(SX,105,236,42,C);Label(I==0?TEXT("A"):TEXT("B"),SX+12,111,1.5f,White);
+                Label(SiteStatus(States[I]),SX+49,110,.9f,Muted);Right(FString::Printf(TEXT("%d%%"),Values[I]),SX+224,109,1.08f,White);
+                Rect(SX+49,134,175,4,Edge);Rect(SX+49,134,175*FMath::Clamp(Values[I],0,100)/100.f,4,C);
+                if(P&&P->IsAlive()&&!Scoped){FVector2D Screen;
+                    if(PlayerOwner->ProjectWorldLocationToScreen(Places[I]+FVector(0,0,100),Screen,true)){
+                        Screen/=LayoutScale;
+                        if(Screen.X>75&&Screen.X<W-75&&Screen.Y>180&&Screen.Y<H-150){
+                            Rect(Screen.X-32,Screen.Y-15,64,30,Ink);Center(I==0?TEXT("A"):TEXT("B"),Screen.X-17,Screen.Y-11,1.3f,C);
+                            Right(FString::Printf(TEXT("%dm"),FMath::RoundToInt(FVector::Distance(P->GetActorLocation(),Places[I])/100.f)),Screen.X+27,Screen.Y-7,.92f,White);
+                        }
                     }
                 }
             }
         }
-        if(GS->NoticeSeconds>0&&!GS->Notice.IsEmpty()){Rect(MX-220,148,440,27,Ink);Label(GS->Notice,MX-210,153,.95f,Gold);}
-        if(GS->Phase==EContractPhase::Waiting){Rect(MX-210,MY-55,420,110,Ink);Label(TEXT("PRIVATE MATCH / WAITING"),MX-190,MY-42,1.4f,White);Label(TEXT("Join from a second client to start. Up to 5v5."),MX-190,MY+3,1.0f,Muted);}
+        if(GS->NoticeSeconds>0&&!GS->Notice.IsEmpty()){Panel(MX-232,158,464,30,Gold);Center(GS->Notice,MX,165,1.f,Gold);}
+        if(GS->Phase==EContractPhase::Waiting){
+            Panel(MX-225,MY-49,450,98,Crew);Center(TEXT("WAITING FOR OPPONENTS"),MX,MY-37,1.55f,White);
+            Center(TEXT("A second player is needed to start the match."),MX,MY+2,1.05f,Muted);
+        }
         if(GS->Phase==EContractPhase::Prep){DrawPrep(W,H);if(PC&&PC->bScoreboard)DrawScoreboard(W,H);DrawFlashOverlay(W,H);return;}
         if(GS->Phase==EContractPhase::Settlement||GS->Phase==EContractPhase::MatchOver){
-            Rect(MX-216,MY-58,432,116,Ink);Label(Phase,MX-193,MY-44,1.55f,GS->Result==1?Orange:Ice);
-            Label(GS->ResultReason,MX-193,MY-10,1.03f,White);
-            if(PS)Label(FString::Printf(TEXT("CREW PAYOUT +%d   BANK %d"),PS->LastAward,PS->Bank),MX-193,MY+18,1.05f,Gold);
+            const auto C=GS->Result<0?Muted:TeamColor(GS->Result);Panel(MX-245,MY-65,490,130,C);
+            FString Result=GS->Result<0?TEXT("DRAW"):GS->Result==0?TEXT("BLUE WINS"):TEXT("ORANGE WINS");
+            if(GS->Phase==EContractPhase::MatchOver)Result+=TEXT(" MATCH");
+            Center(Result,MX,MY-48,2.1f,C);Center(GS->ResultReason,MX,MY-5,1.14f,White);
+            if(PS)Center(FString::Printf(TEXT("+%d CREW CREDIT  /  %d BANK"),PS->LastAward,PS->Bank),MX,MY+29,1.15f,Gold);
             if(GS->Phase==EContractPhase::MatchOver){DrawScoreboard(W,H);DrawFlashOverlay(W,H);return;}
         }
     }
     if(PS&&Match){
-        Rect(23,15,262,88,Ink);Label(FString::Printf(TEXT("%s CREW BANK"),PS->Team==0?TEXT("BLUE"):TEXT("ORANGE")),34,23,.98f,PS->Team==0?Ice:Orange);
-        Label(FString::Printf(TEXT("%d CREDITS"),PS->Bank),34,43,1.5f,Gold);Label(OrgName(PS->Org),34,71,.84f,Muted);
-        if(PS->Org>0)Label(PS->bOrgUsed?TEXT("USED"):PS->Org==1?TEXT("RESERVED"):PS->bCaptain?TEXT("F: ACTIVATE"):TEXT("CAPTAIN ACTIVATES"),190,71,.8f,PS->bOrgUsed?Muted:Gold);
-        if(PS->IntelSeconds>0){Rect(23,110,262,58,Ink);Label(TEXT("RECON SNAPSHOT"),34,117,.95f,Gold);Label(FString::Printf(TEXT("A vicinity %d   B vicinity %d"),PS->IntelA,PS->IntelB),34,142,1.f,White);}
+        Panel(24,20,258,77,Crew);Label(TEXT("CREW BANK"),38,27,.95f,Muted);
+        Label(FString::Printf(TEXT("%d CR"),PS->Bank),38,43,2.2f,Gold);
+        if(PS->Org>0){
+            Panel(24,106,258,72,Gold);Label(FString::Printf(TEXT("CONTRACT  /  %s"),OrgName(PS->Org)),38,115,1.08f,White);
+            Label(PS->bOrgUsed?TEXT("USED THIS ROUND"):PS->Org==1?TEXT("REPLACEMENT RESERVED"):PS->bCaptain?TEXT("F  ACTIVATE SERVICE"):TEXT("CAPTAIN ACTIVATES"),38,141,.97f,Gold);
+        }
+        if(PS->IntelSeconds>0){Panel(24,186,258,52,Gold);Label(TEXT("INTEL SNAPSHOT"),38,193,.9f,Gold);Label(FString::Printf(TEXT("A  %d   /   B  %d"),PS->IntelA,PS->IntelB),38,213,1.05f,White);}
     }
-    if(PC&&!PC->Feedback.IsEmpty()&&PC->FeedbackEnd>GetWorld()->GetTimeSeconds()){Rect(MX-200,H-155,400,29,Ink);Label(PC->Feedback,MX-190,H-148,.95f,Gold);}
+    if(PC&&!PC->Feedback.IsEmpty()&&PC->FeedbackEnd>GetWorld()->GetTimeSeconds()){Rect(MX-210,H-135,420,28,Ink);Center(PC->Feedback,MX,H-129,.98f,Gold);}
     if(!P||!P->IsAlive()){
-        if(Match&&GS->Phase==EContractPhase::Live){Rect(MX-200,H-96,400,72,Ink);Label(TEXT("ELIMINATED / CREW POV"),MX-185,H-86,1.1f,Orange);if(PC)Label(PC->SpectatingName()+TEXT("   |   E cycle teammate"),MX-185,H-56,1.f,White);}
+        if(Match&&GS->Phase==EContractPhase::Live){Panel(MX-210,H-102,420,78,Crew);Center(TEXT("SPECTATING"),MX,H-94,.98f,Muted);if(PC)Center(PC->SpectatingName()+TEXT("    |    E NEXT"),MX,H-69,1.45f,White);}
         if(PC&&PC->bScoreboard)DrawScoreboard(W,H);DrawFlashOverlay(W,H);return;
     }
-    Rect(24,H-94,270,70,Ink);Label(FString::Printf(TEXT("%03d HP    %02d ARMOUR"),FMath::CeilToInt(P->Health),P->Armour),36,H-85,1.35f,White);
-    Rect(36,H-49,244,5,Muted*.4f);Rect(36,H-49,244*P->Health/100.f,5,P->Team==0?Ice:Orange);
-    Rect(W-278,H-106,254,82,Ink);Label(P->WeaponLabel().ToUpper(),W-264,H-97,1.04f,Muted);
-    if(P->WeaponIndex==ContractMatch::Knife)Label(TEXT("MELEE"),W-264,H-75,1.4f,White);
-    else Label(FString::Printf(TEXT("%02d / %02d"),P->Ammo,P->Reserve),W-264,H-77,1.75f,White);
-    Label(Match?FString::Printf(TEXT("G %d FLASH   H %d HE   J %d SMOKE"),P->FlashCount,P->HECount,P->SmokeCount):FString(TEXT("G FLASH  H HE  J SMOKE / UNLIMITED")),W-264,H-45,.84f,Gold);
-    if(P->bReloading)Label(TEXT("RELOADING"),MX-40,MY+44,1.f,Muted);
-    if(P->IsLocalScoped()){
-        // Simple optic mask: no free wider view while zoomed, central precision reticle.
-        DrawLine(MX-Window*.5f,MY,MX-5,MY,FLinearColor(.02f,.02f,.02f),1.2f);DrawLine(MX+5,MY,MX+Window*.5f,MY,FLinearColor(.02f,.02f,.02f),1.2f);
-        DrawLine(MX,MY-Window*.5f,MX,MY-5,FLinearColor(.02f,.02f,.02f),1.2f);DrawLine(MX,MY+5,MX,MY+Window*.5f,FLinearColor(.02f,.02f,.02f),1.2f);
-        Rect(MX-1,MY-1,2,2,Gold);if(PC&&PC->bScoreboard)DrawScoreboard(W,H);DrawFlashOverlay(W,H);return;
+    // Peripheral information group: large numerals, compact labels, one icon.
+    const float BY=H-112;Panel(24,BY,270,88,P->Health<=25?Danger:Crew);
+    Label(TEXT("HEALTH"),40,BY+8,.91f,Muted);Label(TEXT("ARMOUR"),180,BY+8,.91f,Muted);
+    Label(FString::FromInt(FMath::CeilToInt(P->Health)),40,BY+23,3.f,P->Health<=25?Danger:White);
+    Label(FString::FromInt(P->Armour),180,BY+29,2.0f,White);
+    Rect(40,BY+72,238,4,Edge);Rect(40,BY+72,238*FMath::Clamp(P->Health/100.f,0.f,1.f),4,P->Health<=25?Danger:Crew);
+    const float AX=W-336;Panel(AX,BY,312,88,Crew);
+    Icon(P->WeaponIndex,AX+13,BY+18,138,40,Muted);
+    Right(GunName(P->WeaponIndex),W-38,BY+7,.93f,Muted);
+    if(P->WeaponIndex==ContractMatch::Knife)Right(TEXT("MELEE"),W-38,BY+30,1.9f,White);
+    else{Right(FString::Printf(TEXT("%02d"),P->Ammo),W-93,BY+24,2.8f,P->Ammo<=3?Danger:White);Right(FString::Printf(TEXT("/ %02d"),P->Reserve),W-38,BY+39,1.35f,Muted);}
+    if(P->bReloading)Center(TEXT("RELOADING"),MX,MY+48,1.05f,Gold);
+    const int Counts[]={P->FlashCount,P->HECount,P->SmokeCount};
+    const TCHAR* Keys[]={TEXT("G"),TEXT("H"),TEXT("J")};const TCHAR* Names[]={TEXT("FLASH"),TEXT("HE"),TEXT("SMOKE")};
+    for(int I=0;I<3;++I){const float X=AX+I*105;const bool Has=!Match||Counts[I]>0;
+        Rect(X,BY-35,102,29,Has?PanelFill:Ink);Label(Keys[I],X+7,BY-29,1.03f,Has?Gold:Muted);
+        Label(Names[I],X+27,BY-28,.88f,Has?White:Muted);Right(Match?FString::FromInt(Counts[I]):TEXT("+"),X+94,BY-28,.85f,Has?White:Muted);
     }
-    const float Gap=(PC?PC->CrosshairGap:5.f)+((!PC||PC->bDynamicCrosshair)?FMath::Clamp(P->CurrentSpread()*4.5f,0.f,30.f):0.f);
-    const float Size=PC?PC->CrosshairSize:8.f;const FLinearColor Cross(.87f,.94f,.94f);
-    Rect(MX-Gap-Size,MY-1,Size,2,Cross);Rect(MX+Gap,MY-1,Size,2,Cross);Rect(MX-1,MY-Gap-Size,2,Size,Cross);Rect(MX-1,MY+Gap,2,Size,Cross);Rect(MX-1,MY-1,2,2,Cross);
-    if(GetWorld()->GetTimeSeconds()-P->LastDamageFeedback<.15f){DrawLine(MX-10,MY-10,MX-4,MY-4,Ice,2);DrawLine(MX+10,MY-10,MX+4,MY-4,Ice,2);DrawLine(MX-10,MY+10,MX-4,MY+4,Ice,2);DrawLine(MX+10,MY+10,MX+4,MY+4,Ice,2);}
+    if(Scoped){
+        Line(MX-Window*.5f,MY,MX-5,MY,FLinearColor::Black,1.2f);Line(MX+5,MY,MX+Window*.5f,MY,FLinearColor::Black,1.2f);
+        Line(MX,MY-Window*.5f,MX,MY-5,FLinearColor::Black,1.2f);Line(MX,MY+5,MX,MY+Window*.5f,FLinearColor::Black,1.2f);
+        Rect(MX-1,MY-1,2,2,White);
+    }else{
+        const float Gap=(PC?PC->CrosshairGap:5.f)+((!PC||PC->bDynamicCrosshair)?FMath::Clamp(P->CurrentSpread()*4.5f,0.f,30.f):0.f);
+        const float Size=PC?PC->CrosshairSize:8.f;
+        Rect(MX-Gap-Size,MY-1,Size,2,White);Rect(MX+Gap,MY-1,Size,2,White);Rect(MX-1,MY-Gap-Size,2,Size,White);Rect(MX-1,MY+Gap,2,Size,White);Rect(MX-1,MY-1,2,2,White);
+        if(GetWorld()->GetTimeSeconds()-P->LastDamageFeedback<.15f){Line(MX-10,MY-10,MX-4,MY-4,Ice,2);Line(MX+10,MY-10,MX+4,MY-4,Ice,2);Line(MX-10,MY+10,MX-4,MY+4,Ice,2);Line(MX+10,MY+10,MX+4,MY+4,Ice,2);}
+    }
     if(!Match){
-        Rect(24,18,244,72,Ink);Label(FString::Printf(TEXT("SPEED %.1f / %.1f m/s"),P->GetVelocity().Size2D()/100.f,P->WeaponRunSpeed()/100.f),36,26,1.2f,Ice);
-        Label(FString::Printf(TEXT("PEAK %.1f   JUMPS %d"),P->PeakSpeed/100.f,P->HopCount),36,49,1.f,Muted);Label(FString::Printf(TEXT("HITS %d   T RESET"),P->ConfirmedHits),36,67,.95f,Muted);
-    }else Label(TEXT("1 PRIMARY   2 SIDEARM   3 KNIFE   TAB SCORE"),MX-200,H-35,.92f,Muted);
+        Panel(24,20,270,84,Ice);Label(TEXT("PRACTICE / MOVEMENT"),39,28,.95f,Muted);
+        Label(FString::Printf(TEXT("%.1f m/s"),P->GetVelocity().Size2D()/100.f),39,45,2.f,White);
+        Label(FString::Printf(TEXT("PEAK %.1f   JUMPS %d   HITS %d"),P->PeakSpeed/100.f,P->HopCount,P->ConfirmedHits),39,80,.88f,Muted);
+        Center(TEXT("1–5 WEAPONS   6 KNIFE   G/H/J UTILITY   T RESET"),MX,24,1.04f,White);
+    }else{
+        const int Ids[]={P->RoundPrimary,0,ContractMatch::Knife};
+        for(int I=0;I<3;++I){const float X=MX-139+I*94;const bool Active=P->WeaponIndex==Ids[I]&&(I!=0||Ids[0]!=0);
+            Rect(X,H-59,91,35,Active?PanelFill:Ink);Rect(X,H-26,91,2,Active?Crew:Edge);Label(FString::FromInt(I+1),X+6,H-52,.93f,Muted);Icon(Ids[I],X+21,H-55,65,27,Active?White:Muted);
+        }
+    }
     if(PC&&PC->bScoreboard)DrawScoreboard(W,H);DrawFlashOverlay(W,H);
 }
 void AContractHUD::DrawFlashOverlay(float W,float H){
@@ -110,30 +162,57 @@ void AContractHUD::DrawFlashOverlay(float W,float H){
         Alpha=FMath::Max(Alpha,FMath::Clamp((P->BlindEndServerTime-Now)/P->BlindDuration*2.4f,0.f,1.f)*P->BlindStrength);}
     if(Alpha>0)Rect(0,0,W,H,FLinearColor(1,1,1,Alpha));
 }
+
 void AContractHUD::DrawPrep(float W,float H){
-    auto* PS=PlayerOwner->GetPlayerState<AContractPlayerState>();auto* P=Cast<AContractCharacter>(PlayerOwner->GetPawn());auto* GS=GetWorld()->GetGameState<AContractState>();if(!PS||!P||!GS)return;
-    const float S=FMath::Min(1.f,FMath::Min(W/900.f,(H-120)/540.f));const float X=(W-860*S)/2,Y=(H-510*S)/2+40;
+    auto* PS=PlayerOwner->GetPlayerState<AContractPlayerState>();auto* P=Cast<AContractCharacter>(PlayerOwner->GetPawn());auto* GS=GetWorld()->GetGameState<AContractState>();auto* PC=Cast<AContractController>(PlayerOwner);if(!PS||!P||!GS)return;
+    const float S=FMath::Min(1.f,FMath::Min(W/1190.f,(H-200)/647.f));const float X=(W-1120*S)/2,Y=(H-646*S)/2+32;
+    const auto Crew=TeamColor(PS->Team);
     auto R=[&](float A,float B,float C,float D,FLinearColor Color){Rect(X+A*S,Y+B*S,C*S,D*S,Color);};
     auto T=[&](const FString& V,float A,float B,float Scale,FLinearColor Color){Label(V,X+A*S,Y+B*S,Scale*S,Color);};
-    R(0,0,860,510,Ink);R(0,0,860,3,PS->Team==0?Ice:Orange);
-    T(TEXT("CREW PROCUREMENT"),20,14,1.6f,White);T(FString::Printf(TEXT("SHARED BANK  %d"),PS->Bank),611,15,1.35f,Gold);
-    T(GS->bTakeover?(PS->Team==GS->AttackTeam?TEXT("ATTACK — take either site for 12 uncontested seconds"):TEXT("DEFEND — contest either site, hold until time expires")):TEXT("Eliminate the opposition before the timer ends"),20,49,1.02f,Muted);
-    T(TEXT("PRIMARY / ONE WEAPON"),20,82,1.10f,Ice);T(TEXT("ORG CONTRACT / ONE SERVICE"),462,82,1.10f,Gold);
-    const TCHAR* Names[]={TEXT("1  Service pistol"),TEXT("2  SMG"),TEXT("3  Assault rifle"),TEXT("4  Heavy rifle"),TEXT("5  Marksman rifle")};
-    for(int I=0;I<5;++I){int Price=ContractMatch::WeaponPrice(I);float YY=106+I*37;bool Selected=P->RoundPrimary==I;R(20,YY,402,32,Selected?FLinearColor(.10f,.26f,.30f,1):FLinearColor(.055f,.08f,.095f,1));
-        T(Names[I],30,YY+7,1.12f,Selected?Ice:White);T(Price==0?TEXT("FREE"):FString::FromInt(Price),352,YY+7,1.04f,PS->Bank+ContractMatch::WeaponPrice(P->RoundPrimary)>=Price?Gold:Muted);
+    auto RT=[&](const FString& V,float A,float B,float Scale,FLinearColor Color){Right(V,X+A*S,Y+B*S,Scale*S,Color);};
+    auto Click=[&](float A,float B,float Width,float Height,const FString& N){if(PC&&!PC->bScoreboard)Hit(X+A*S,Y+B*S,Width*S,Height*S,FName(*N));};
+    Rect(0,0,W,H,FLinearColor(0,0,0,.36f));R(0,0,1120,646,Ink);R(0,0,1120,3,Crew);
+    T(TEXT("PROCUREMENT"),24,14,2.1f,White);
+    T(PS->Team==GS->AttackTeam?TEXT("ATTACK  /  Capture either site or eliminate the opposition."):TEXT("DEFEND  /  Hold both sites until time expires."),24,53,1.05f,Muted);
+    RT(FString::Printf(TEXT("%d CR"),PS->Bank),1096,14,2.4f,Gold);RT(TEXT("SHARED CREW BANK"),1096,56,.95f,Muted);
+    R(24,84,1072,1,Edge);T(TEXT("PRIMARY WEAPON"),24,95,1.15f,Crew);T(TEXT("ORG SERVICE"),710,95,1.15f,Gold);
+    const TCHAR* Descs[]={TEXT("Free / versatile backup"),TEXT("Fast movement / close quarters"),TEXT("Balanced / accurate bursts"),TEXT("More penetration / heavy"),TEXT("Scoped / precision")};
+    for(int I=0;I<5;++I){
+        const int Price=ContractMatch::WeaponPrice(I);const bool Selected=P->RoundPrimary==I,Affordable=PS->Bank+ContractMatch::WeaponPrice(P->RoundPrimary)>=Price;const float YY=124+I*58;
+        R(24,YY,660,52,Selected?FLinearColor(.075f,.15f,.18f,1):PanelFill);R(24,YY,3,52,Selected?Crew:Edge);
+        T(FString::FromInt(I+1),37,YY+15,1.28f,Muted);
+        Icon(I,X+70*S,Y+(YY+5)*S,147*S,42*S,Affordable?White:Muted);
+        T(GunName(I),240,YY+6,1.18f,Selected?Crew:White);T(Descs[I],240,YY+28,.93f,Muted);
+        RT(Selected?TEXT("RESERVED"):Price?FString::FromInt(Price):TEXT("FREE"),660,YY+14,1.13f,Selected?Crew:Affordable?Gold:Muted);
+        Click(24,YY,660,52,FString::Printf(TEXT("BuyWeapon%d"),I));
     }
-    const TCHAR* OrgLabels[]={TEXT("F1  No service / save"),TEXT("F2  Vanguard / Sixth Man"),TEXT("F3  Spectre / Intel Sweep"),TEXT("F4  Grid / Blackout")};
-    const TCHAR* Details[]={TEXT("Keep credits for later rounds"),TEXT("First eligible death: 6s SMG replacement"),TEXT("F: warned snapshot of site vicinity counts"),TEXT("F: warned 8s power cut to circuit lights")};
-    for(int I=0;I<4;++I){float YY=106+I*55;R(462,YY,378,50,PS->Org==I?FLinearColor(.29f,.22f,.11f,1):FLinearColor(.055f,.08f,.095f,1));T(OrgLabels[I],474,YY+5,1.05f,PS->Org==I?Gold:White);T(FString::FromInt(ContractMatch::OrgPrice(I,PS->TeamSize)),781,YY+5,.92f,Gold);T(Details[I],474,YY+27,.86f,Muted);}
-    T(TEXT("UTILITY / TOGGLE TO BUY OR REFUND"),20,301,1.03f,Ice);
-    const TCHAR* Utility[]={TEXT("V  Armour"),TEXT("G  Flash"),TEXT("H  HE"),TEXT("J  Smoke")};const int Prices[]={ContractMatch::ArmourPrice,250,350,350};const bool Owned[]={P->Armour>0,P->FlashCount>0,P->HECount>0,P->SmokeCount>0};
-    for(int I=0;I<4;++I){int Col=I%2,Row=I/2;float A=20+Col*202,B=326+Row*39;R(A,B,195,34,Owned[I]?FLinearColor(.10f,.26f,.30f,1):FLinearColor(.055f,.08f,.095f,1));T(Utility[I],A+8,B+7,.97f,Owned[I]?Ice:White);T(Owned[I]?TEXT("OWNED"):FString::FromInt(Prices[I]),A+126,B+7,.9f,Gold);}
-    T(PS->bCaptain?TEXT("YOU ARE CAPTAIN — choose F1–F4"):TEXT("Captain selects your crew service"),462,337,1.04f,Gold);
-    T(TEXT("Org fees expire even if unused."),462,360,.97f,White);T(TEXT("Choices lock when the round starts."),462,383,.97f,Muted);
-    R(20,422,820,1,FLinearColor(.18f,.25f,.28f));T(TEXT("LIVE: 1 Primary   2 Sidearm   3 Knife   G/H/J Throw    F Service   TAB Score"),20,434,1.0f,White);
-    T(TEXT("All players get a free pistol and knife. No mid-round buying or refilling."),20,461,.94f,Muted);
-    if(auto* PC=Cast<AContractController>(PlayerOwner);PC&&PC->FeedbackEnd>GetWorld()->GetTimeSeconds())T(PC->Feedback,20,482,.9f,Gold);
+    const TCHAR* Services[]={TEXT("Save funds"),TEXT("Sixth Man"),TEXT("Intel Sweep"),TEXT("Blackout")};
+    const TCHAR* Details[]={TEXT("No fee / carry funds forward"),TEXT("One SMG replacement after 6s"),TEXT("F / snapshot of enemy site counts"),TEXT("F / eight-second circuit power cut")};
+    for(int I=0;I<4;++I){
+        const float YY=124+I*76;const int Price=ContractMatch::OrgPrice(I,PS->TeamSize);
+        const bool Selected=PS->Org==I,Affordable=PS->Bank+ContractMatch::OrgPrice(PS->Org,PS->TeamSize)>=Price;
+        R(710,YY,386,70,Selected?FLinearColor(.18f,.13f,.07f,1):PanelFill);R(710,YY,3,70,Selected?Gold:Edge);
+        T(FString::Printf(TEXT("F%d   %s"),I+1,Services[I]),724,YY+8,1.25f,Selected?Gold:White);
+        RT(Selected?TEXT("SELECTED"):FString::FromInt(Price),1084,YY+9,1.03f,Affordable?Gold:Muted);
+        T(Details[I],724,YY+39,.94f,Muted);
+        if(PS->bCaptain)Click(710,YY,386,70,FString::Printf(TEXT("BuyOrg%d"),I));
+    }
+    T(TEXT("UTILITY"),24,425,1.15f,Crew);
+    const TCHAR* Names[]={TEXT("Armour"),TEXT("Flash"),TEXT("HE grenade"),TEXT("Smoke")};const TCHAR* Keys[]={TEXT("V"),TEXT("G"),TEXT("H"),TEXT("J")};
+    const int Prices[]={ContractMatch::ArmourPrice,ContractMatch::GrenadePrice(0),ContractMatch::GrenadePrice(1),ContractMatch::GrenadePrice(2)};
+    const bool Owned[]={P->Armour>0,P->FlashCount>0,P->HECount>0,P->SmokeCount>0};
+    for(int I=0;I<4;++I){const float A=24+I*166;R(A,456,159,76,Owned[I]?FLinearColor(.075f,.15f,.18f,1):PanelFill);
+        T(Keys[I],A+9,465,1.03f,Muted);T(Names[I],A+9,485,1.1f,White);
+        RT(Owned[I]?TEXT("OWNED"):FString::FromInt(Prices[I]),A+148,509,.98f,Owned[I]?Crew:PS->Bank>=Prices[I]?Gold:Muted);
+        Click(A,456,159,76,FString::Printf(TEXT("BuyUtility%d"),I));
+    }
+    T(PS->bCaptain?TEXT("YOU ARE CAPTAIN"):TEXT("CAPTAIN SELECTS CONTRACT"),710,438,1.15f,Gold);
+    T(TEXT("Contracts expire when the round ends."),710,465,1.f,Muted);
+    T(TEXT("Click or press the shown key to reserve."),710,492,1.f,Muted);
+    R(24,550,1072,1,Edge);T(TEXT("All operators receive a pistol and knife. Purchases lock when combat begins."),24,565,1.07f,White);
+    T(TEXT("Click items again to refund utility. Select another weapon to exchange it."),24,593,.94f,Muted);
+    RT(FString::Printf(TEXT("%02ds"),GS->Seconds),1096,565,2.1f,GS->Seconds<=5?Danger:Gold);
+    if(PC&&PC->FeedbackEnd>GetWorld()->GetTimeSeconds())T(PC->Feedback,24,618,.98f,Gold);
 }
 void AContractHUD::DrawScoreboard(float W,float H){
     auto* GS=GetWorld()->GetGameState<AContractState>();if(!GS)return;
@@ -149,8 +228,16 @@ void AContractHUD::DrawScoreboard(float W,float H){
     }
     Label(GS->Phase==EContractPhase::MatchOver?FString::Printf(TEXT("%s   |   Rematch in %ds"),GS->Result<0?TEXT("DRAW"):GS->Result==0?TEXT("BLUE WINS"):TEXT("ORANGE WINS"),GS->Seconds):TEXT("First to 7 rounds / switch sides after 6 / 6–6 draw"),X+20*S,Y+350*S,1.05f*S,Gold);
 }
+
 void AContractHUD::NotifyHitBoxClick(FName Name){
-    Super::NotifyHitBoxClick(Name);if(auto* PC=Cast<AContractController>(PlayerOwner))PC->AdjustSetting(Name);
+    Super::NotifyHitBoxClick(Name);auto* PC=Cast<AContractController>(PlayerOwner);if(!PC)return;
+    if(PC->bSettingsOpen){PC->AdjustSetting(Name);return;}
+    auto* GS=GetWorld()->GetGameState<AContractState>();auto* P=Cast<AContractCharacter>(PlayerOwner->GetPawn());
+    if(!GS||GS->Phase!=EContractPhase::Prep||!P||!P->IsAlive()||PC->bScoreboard)return;
+    const FString Key=Name.ToString();
+    if(Key.StartsWith(TEXT("BuyWeapon"))&&Key.Len()==10){const int I=FCString::Atoi(*Key.Right(1));if(I>=0&&I<5)P->RequestLoadout(I);}
+    else if(Key.StartsWith(TEXT("BuyOrg"))&&Key.Len()==7){const int I=FCString::Atoi(*Key.Right(1));if(I>=0&&I<4)PC->ServerOrg(I);}
+    else if(Key.StartsWith(TEXT("BuyUtility"))&&Key.Len()==11){const int I=FCString::Atoi(*Key.Right(1));if(I==0)P->RequestArmour();else if(I>=1&&I<=3)P->RequestUtility(I-1);}
 }
 void AContractHUD::DrawSettings(float W,float H){
     auto* PC=Cast<AContractController>(PlayerOwner);if(!PC)return;
@@ -162,7 +249,7 @@ void AContractHUD::DrawSettings(float W,float H){
     auto T=[&](const FString& V,float A,float B,float Scale,FLinearColor Color){Label(V,X+A*S,Y+B*S,Scale*S,Color);};
     auto Button=[&](const TCHAR* Name,const FString& Value,float A,float B,float Width){
         R(A,B,Width,32,Edge);T(Value,A+10,B+7,1.05f,Ice);
-        AddHitBox(FVector2D(X+A*S,Y+B*S),FVector2D(Width*S,32*S),FName(Name),true);
+        Hit(X+A*S,Y+B*S,Width*S,32*S,FName(Name));
     };
     R(0,0,580,520,Bg);R(0,0,580,3,Ice);T(TEXT("CONTRACT / SETTINGS"),24,19,1.55f,Ice);
     T(TEXT("Changes apply immediately and save locally. F10 to return."),24,49,.92f,Muted);

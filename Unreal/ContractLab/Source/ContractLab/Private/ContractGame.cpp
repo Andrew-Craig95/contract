@@ -103,9 +103,18 @@ void AContractController::SetupInputComponent(){
 }
 void AContractController::ToggleSettings(){
     if(!IsLocalController()||FrontEndWidget.IsValid())return;
-    bSettingsOpen=!bSettingsOpen;bShowMouseCursor=bSettingsOpen;bEnableClickEvents=bSettingsOpen;
-    if(bSettingsOpen){FInputModeGameAndUI Mode;Mode.SetHideCursorDuringCapture(false);SetInputMode(Mode);}
-    else{SetInputMode(FInputModeGameOnly());SaveSettings();}
+    bSettingsOpen=!bSettingsOpen;RefreshCursorMode();if(!bSettingsOpen)SaveSettings();
+}
+void AContractController::RefreshCursorMode(){
+    if(!IsLocalController()||FrontEndWidget.IsValid())return;
+    const auto* State=GetWorld()->GetGameState<AContractState>();
+    const auto* Buyer=Cast<AContractCharacter>(GetPawn());
+    bBuyCursor=State&&State->Phase==EContractPhase::Prep&&Buyer&&Buyer->IsAlive();
+    const bool Show=bSettingsOpen||bBuyCursor;
+    if(Show==bShowMouseCursor&&Show==bEnableClickEvents)return;
+    bShowMouseCursor=Show;bEnableClickEvents=Show;
+    if(Show){FInputModeGameAndUI Mode;Mode.SetHideCursorDuringCapture(false);SetInputMode(Mode);}
+    else SetInputMode(FInputModeGameOnly());
 }
 void AContractController::ToggleFullscreen(){
     if(!IsLocalController()||!GEngine)return;auto* Settings=GEngine->GetGameUserSettings();if(!Settings)return;
@@ -169,6 +178,7 @@ FString AContractController::SpectatingName() const{
 }
 void AContractController::PlayerTick(float Dt){
     Super::PlayerTick(Dt);if(!IsLocalController())return;
+    RefreshCursorMode();
     auto* P=Cast<AContractCharacter>(GetPawn());
 #if !UE_BUILD_SHIPPING
     if(!ValidationDir.IsEmpty())TickValidation();
