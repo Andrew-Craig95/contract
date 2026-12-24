@@ -2,6 +2,10 @@
 #include "Misc/AutomationTest.h"
 #include "ContractMoveMath.h"
 #include "ContractWeaponMath.h"
+#include "ContractMatchRules.h"
+#include "ContractCombatRules.h"
+#include "ContractSite.h"
+#include "Engine/Level.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "PhysicsEngine/BodySetup.h"
@@ -30,6 +34,26 @@ bool FContractWeaponTest::RunTest(const FString& Parameters){
     TestTrue(TEXT("Rifle headshot lethal close"),Damage(Rifle,true,100)>100);
     return true;
 }
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FContractMatchTest,"ContractLab.Match.AuthorityRules",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FContractMatchTest::RunTest(const FString& Parameters){
+    using namespace ContractMatch;
+    Ledger Bank;Bank.Reset(5);TestEqual(TEXT("Start bank"),Bank.bank,7250);
+    TestTrue(TEXT("Rifle purchased"),Bank.Change(0,WeaponPrice(2)));
+    TestTrue(TEXT("Merc reserved"),Bank.ChooseOrg(1));const int Before=Bank.bank;Bank.Lock();
+    TestFalse(TEXT("No live purchases"),Bank.Change(0,1));TestFalse(TEXT("No live contract refunds"),Bank.ChooseOrg(0));
+    TestTrue(TEXT("Merc activates once"),Bank.Activate(1));TestFalse(TEXT("Merc cannot repeat"),Bank.Activate(1));
+    Bank.Settle(1,5);Bank.Begin(5);TestEqual(TEXT("No Org refund at settlement"),Bank.bank,Before+6250);
+    Site S;for(int I=0;I<20;++I)S.Step(1,0,.25f);const float Existing=S.capture;
+    for(int I=0;I<40;++I)S.Step(4,1,.25f);TestEqual(TEXT("Contested progress pauses"),S.capture,Existing);
+    for(int I=0;I<40;++I)S.Step(0,1,.25f);TestEqual(TEXT("Defenders purge progress"),S.capture,0.f);
+    for(int I=0;I<48;++I)S.Step(1,0,.25f);TestTrue(TEXT("Uncontested capture wins"),S.capture>.999f);
+    TestEqual(TEXT("Halftime sides swap"),Attacker(6),1);TestTrue(TEXT("Knife faster than SMG"),Speed(Knife)>Speed(1));
+    Inventory Inv;Inv.Reset();Inv.Save(2,4,10);Inv.Save(Knife,1,0);TestEqual(TEXT("Switching does not refill"),Inv.rounds[2],4);
+    TestTrue(TEXT("Look away mitigates flash"),ContractCombat::FlashStrength(100,-1)<ContractCombat::FlashStrength(100,1));
+    TestTrue(TEXT("HE damage falls off"),ContractCombat::BlastDamage(200)<ContractCombat::BlastDamage(100));
+    return true;
+}
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FContractContentTest,"ContractLab.Content.Imported",
     EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FContractContentTest::RunTest(const FString& Parameters){
@@ -47,20 +71,25 @@ bool FContractContentTest::RunTest(const FString& Parameters){
         const FString Sound=FString::Printf(TEXT("/Game/ContractArtV2/Audio/S_%s.S_%s"),Gun,Gun);
         TestNotNull(*Sound,LoadObject<USoundWave>(nullptr,*Sound));
     }
+    for(const TCHAR* Name:{TEXT("HeavyRifleBody"),TEXT("HeavyRifleMag"),TEXT("MarksmanBody"),TEXT("KnifeBody"),TEXT("GrenadeBody")}){
+        const FString N=FString::Printf(TEXT("SM_%s"),Name),Path=TEXT("/Game/ContractArtV2/Weapons/")+N+TEXT(".")+N;
+        if(auto* Mesh=LoadObject<UStaticMesh>(nullptr,*Path)){const FVector Size=Mesh->GetBounds().BoxExtent*2;TestTrue(*Path,Size.GetMax()>2&&Size.GetMax()<150);}else AddError(TEXT("Missing ")+Path);
+    }
     for(const TCHAR* Part:{TEXT("Torso"),TEXT("Head"),TEXT("Pelvis"),TEXT("UpperArm"),TEXT("ForeArm"),TEXT("Thigh"),TEXT("Shin")}){
         const FString N=FString::Printf(TEXT("SM_Operator%s"),Part);
         const FString Path=TEXT("/Game/ContractArtV2/Operators/")+N+TEXT(".")+N;
         if(auto* Mesh=LoadObject<UStaticMesh>(nullptr,*Path)){
             const FVector Size=Mesh->GetBounds().BoxExtent*2;
             TestTrue(*Path,Size.GetMax()>10&&Size.GetMax()<80);
-            TestNotNull(TEXT("Operator has physics body setup"),Mesh->GetBodySetup());
+            if(TestNotNull(TEXT("Operator has physics body setup"),Mesh->GetBodySetup()))TestTrue(TEXT("Operator exact complex collision configured"),Mesh->GetBodySetup()->CollisionTraceFlag!=CTF_UseSimpleAsComplex);
         }else AddError(FString(TEXT("Missing "))+Path);
     }
-    for(const TCHAR* Name:{TEXT("MovementLab_Industry"),TEXT("Skirmish_Industry")}){
+    for(const TCHAR* Name:{TEXT("MovementLab_Industry"),TEXT("Skirmish_Industry"),TEXT("Takeover_Depot"),TEXT("Contract_Menu")}){
         const FString Path=FString::Printf(TEXT("/Game/Maps/%s.%s"),Name,Name);
-        TestNotNull(*Path,LoadObject<UWorld>(nullptr,*Path));
+        auto* World=LoadObject<UWorld>(nullptr,*Path);TestNotNull(*Path,World);
+        if(World&&World->PersistentLevel&&FCString::Strcmp(Name,TEXT("Takeover_Depot"))==0){bool HasA=false,HasB=false;for(AActor* A:World->PersistentLevel->Actors)if(auto* S=Cast<AContractSite>(A)){HasA|=S->SiteIndex==0;HasB|=S->SiteIndex==1;}TestTrue(TEXT("Takeover map has both objective actors"),HasA&&HasB);}
     }
-    for(const TCHAR* Cue:{TEXT("S_Reload"),TEXT("S_Hit"),TEXT("S_MagOut"),TEXT("S_Bolt")}){
+    for(const TCHAR* Cue:{TEXT("S_Reload"),TEXT("S_Hit"),TEXT("S_MagOut"),TEXT("S_Bolt"),TEXT("S_HeavyRifle"),TEXT("S_Marksman"),TEXT("S_Knife"),TEXT("S_Grenade"),TEXT("S_Pin")}){
         const FString Path=FString::Printf(TEXT("/Game/ContractArtV2/Audio/%s.%s"),Cue,Cue);
         TestNotNull(*Path,LoadObject<USoundWave>(nullptr,*Path));
     }

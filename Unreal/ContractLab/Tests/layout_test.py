@@ -1,7 +1,7 @@
 import math,sys,pathlib,collections
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"Tools"))
 from layouts import MAPS
-from layouts_v2 import MAPS_V2
+from layouts_v2 import MAPS_V2,TAKEOVER_SITES
 def blocked(b,x,y,rad=34,z=94):
     if not b["solid"]:return False
     bx,by,bz=b["at"];w,d,h=b["size"]
@@ -23,11 +23,18 @@ for name,m in {**MAPS,**MAPS_V2}.items():
         assert not any(blocked(b,x,y) for b in boxes),s
     assert all(min(b["size"])>0 for b in boxes)
     print(name, len(boxes),"boxes",len(starts),"spawn positions")
-    if name.startswith("Skirmish"):
+    if name.startswith("Skirmish") or name.startswith("Takeover"):
+        if name.startswith("Takeover"):
+            for i,(sx,sy,sz),radius in TAKEOVER_SITES:
+                assert radius>=200 and not any(blocked(b,sx,sy) for b in boxes),(i,sx,sy)
+            assert len(starts)==10
         for x in [-2850,2850]:
             visited=reach(boxes,(x,0))
             for site in [(0,850),(0,-1800),(0,0)]:
                 assert any(math.dist(p,site)<150 for p in visited),(x,site)
+            if name.startswith("Takeover"):
+                for i,(sx,sy,sz),radius in TAKEOVER_SITES:
+                    assert any(math.dist(p,(sx,sy))<100 for p in visited),(x,i)
             assert (2850 if x<0 else -2850,0) in visited
             print(x, len(visited),"reachable grid cells; north, south and mid connected")
     else:

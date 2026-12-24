@@ -1,18 +1,23 @@
 # Run independently on host and client. Editor must have completed SetupLab.
 param(
-    [ValidateSet("Host","Join","Practice")][string]$Mode="Practice",
+    [ValidateSet("Host","Join","Practice","Menu")][string]$Mode="Menu",
     [string]$HostAddress="127.0.0.1",
     [int]$Port=7777,
     [string]$EngineRoot="C:\Program Files\Epic Games\UE_5.9"
 )
 $ErrorActionPreference="Stop"
 $Project=Join-Path (Split-Path -Parent $PSScriptRoot) "ContractLab.uproject"
+if(!(Test-Path (Join-Path $EngineRoot "Engine\Binaries\Win64\UnrealEditor.exe")) -and !$PSBoundParameters.ContainsKey("EngineRoot")){
+    $Builds=Get-ItemProperty "HKCU:\Software\Epic Games\Unreal Engine\Builds" -ErrorAction SilentlyContinue
+    if($Builds -and $Builds.'5.9'){$EngineRoot=$Builds.'5.9'}
+}
 $Editor=Join-Path $EngineRoot "Engine\Binaries\Win64\UnrealEditor.exe"
 if(!(Test-Path $Editor)){throw "Set -EngineRoot to your UE 5.9 installation"}
-if(!(Test-Path (Join-Path (Split-Path -Parent $PSScriptRoot) "Content\Maps\Skirmish_Industry.umap"))){throw "Run SetupLab.ps1 first"}
+if(!(Test-Path (Join-Path (Split-Path -Parent $PSScriptRoot) "Content\Maps\Takeover_Depot.umap"))){throw "Run SetupLab.ps1 first"}
 switch($Mode){
-    "Host" {$Destination="/Game/Maps/Skirmish_Industry?listen"}
+    "Host" {$Destination="/Game/Maps/Takeover_Depot?listen"}
     "Join" {$Destination="${HostAddress}:${Port}"}
-    default {$Destination="/Game/Maps/MovementLab_Industry"}
+    "Practice" {$Destination="/Game/Maps/MovementLab_Industry"}
+    default {$Destination="/Game/Maps/Contract_Menu"}
 }
 & $Editor $Project $Destination -game "-port=$Port" -ResX=1600 -ResY=900 -windowed -log

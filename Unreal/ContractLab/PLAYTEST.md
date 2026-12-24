@@ -1,0 +1,66 @@
+# Contract — private playtest alpha 0.3
+
+Contract is a round-based tactical shooter for two crews, up to five players each. Fight to take either terminal site, defend both sites, or eliminate the opposition. Crew credits persist across rounds: buy guns/armour/utility together, or prepay a service from an Org. A purchased service expires after the round even if unused.
+
+## Launch
+
+- In a Windows package, start `ContractLab.exe` from the packaged Windows directory. Keep the entire folder together; do not distribute just the exe.
+- On the main menu, choose **Practice** for unlimited grenades, target drills, movement and weapons; **Host Private Takeover** to open a listen-server game; **Join Match** with the host's reachable private LAN/VPN IP and port (default UDP 7777). The server starts once both crews contain a player, with ten-player maximum. It does not require ten people to start testing.
+- Use the same build on every machine. For remote friends, use a trusted private network/VPN and permit the game's private-network traffic on the host as needed. No automatic internet relay, public matchmaking, anti-cheat or dedicated server distribution in this alpha. UE source testers can run `Tools\RunPrivate.ps1` from the project directory.
+- F10 opens settings (sensitivity, inversion, FOV, crosshair, volume, FPS cap and display mode); F11 toggles borderless fullscreen/windowed while in game. The settings screen also returns to the main menu. Returning to the main menu on the listen host closes that match for the clients.
+
+## Controls
+
+| Input | Practice | Planning (18s) | Live round |
+| --- | --- | --- | --- |
+| 1 / 2 / 3 / 4 / 5 | Select pistol / SMG / assault rifle / heavy rifle / marksman | Reserve the same primary for credits | 1 purchased primary, 2 free sidearm, 3 knife |
+| 6 | Knife | — | Knife |
+| V | — | Buy/refund armour | — |
+| G / H / J | Unlimited flash / HE / smoke practice | Buy/refund one of each | Throw purchased flash / HE / smoke |
+| F1–F4 | — | Captain selects none / Sixth Man / Intel / Blackout | — |
+| F | — | — | Captain triggers prepaid Intel or Blackout; Merc deploys automatically |
+| WASD and mouse | Move and aim | Aim freely | Move and aim |
+| Space or wheel | Manual jump / bunnyhop | Frozen | Manual jump / bunnyhop |
+| Shift / Ctrl | Quiet walk / crouch | — | Quiet walk / crouch |
+| LMB / R | Fire or knife swing / reload | — | Fire or knife swing / reload |
+| RMB | Marksman scope | — | Marksman scope |
+| Tab | — | Scoreboard | Scoreboard |
+| E | — | — | Cycle living teammates when eliminated |
+| T | Reset practice position and current ammunition | — | — |
+
+## How a match works
+
+1. **Planning**: everybody has a free pistol and knife. Buy one primary from the crew bank, armour and up to one grenade of each type. Change purchases or return items until planning ends. The first connected regular crew member (lowest PlayerId) is captain and selects a single service in planning. The whole crew sees its bank and purchased service. No reactive purchases during combat.
+2. **Takeover**: Blue attacks first; defenders have the eastern starts. Attack either A (Freight) or B (Control). An attacker must be inside the marked area with a clear line to its centre. Twelve cumulative uncontested seconds at either site win the round; enemy presence pauses progress, defenders alone purge it, and abandoned progress decays. Kill the other crew to win instead. Defenders win if 95 seconds expire; a live takeover can enter up to 10 seconds of overtime, ending if attackers leave both active sites.
+3. **Settlement**: all crews receive income, with higher income for consecutive losses to allow comebacks. Unspent funds carry over, minus purchases, with a cap. No kill cash and no cash pickups. First to seven rounds wins; switch sides and reset banks after six. A 6–6 regulation match is a draw. Results automatically rematch after 18 seconds.
+
+### Prices / prototype tuning (credits, full 5-player crew)
+
+Opening bank 7,250, cap 15,000. Win +6,250; first consecutive loss +5,750; second and later +6,750 (actual award capped at bank limit). Bank/income scale with roster size; equipment cost remains per operator.
+
+| Gear | Price | Base run speed |
+| --- | ---: | ---: |
+| Pistol | Free | 6.10 m/s |
+| SMG | 850 | 5.85 m/s |
+| Assault rifle | 1,600 | 5.50 m/s |
+| Heavy rifle | 1,700 | 5.30 m/s |
+| Scoped marksman rifle | 2,300 | 4.75 m/s |
+| Knife | Free | 6.60 m/s |
+| Armour (50 points) | 400 | — |
+| Flash / HE / smoke | 250 / 350 / 350 | — |
+
+| Org | Full crew price | Effect / counterplay |
+| --- | ---: | --- |
+| Vanguard: Sixth Man | 3,400 | First eligible death reserves one replacement at friendly spawn after 6s, with SMG, pistol, knife, no armour or utility. Both crews see inbound/deployed notice. Team wipe ends the round immediately, cancelling pending deployment. At least 2 players on that team needed to see the mechanic. |
+| Spectre: Intel Sweep | 1,500 | Captain presses F. Both teams get 2s warning. Your crew receives a five-second display of the snapshot count near each site; no coordinates or live tracking. Move/reposition to deceive it. |
+| Grid: Blackout | 2,000 | Captain presses F. Both crews get 2s warning, then tagged facility circuit lights dim for eight seconds. Daylight/sky remains; no forced darkness or invisible players. Both teams affected. |
+
+The service costs are reserved during planning, may be changed during planning, and are **strict sunk costs when live starts**. They are paid whether used or not. Prices and match rules are deliberately initial playtest values; compare against a no-Org round.
+
+## Suggested checks (not yet run in Unreal on the development machine)
+
+- Practice: each weapon loads visibly and points forward. Rifle/SMG fire continuously with distinct recoil and sound; marksman scopes with RMB. Knife moves fastest and has short melee reach. Moving and jumping reduce accuracy; manual strafe-hops increase speed without a held-space auto-hop. F10 controls persist after relaunch.
+- Throw flash at a wall then look at / away from it; check both an affected ally and the local thrower. HE should damage only permitted targets in line of sight, and cannot one-shot a full-health opponent simply from max damage. Smoke should visually occlude but not stop bullets, then disappear after its duration. Smoke is an intentionally basic mesh effect, not a production volumetric simulation.
+- Host and one client: buy and refund rifle/SMG, verify both allies' bank on a shared crew when possible, confirm invalid buys fail. Live swap to pistol/knife and back; prior primary ammunition must not refill.
+- With at least 2v2: prepay Sixth Man, lose one member, verify one replacement with no extra purchases. Wipe a crew before the delay expires to verify cancellation. Buy Intel and Blackout in separate rounds, use once and make sure they expire without refund. Test site progress, contention, purge, overtime, halftime and match end.
+- Observe actual FPS, model and trace alignment (head/torso/limbs while crouched and moving), audio direction and mouse feel. Report reproducible issues before relying on multiplayer stability. No anti-cheat or server rewind/lag compensation yet.

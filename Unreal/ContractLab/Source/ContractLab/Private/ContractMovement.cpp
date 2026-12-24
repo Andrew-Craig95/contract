@@ -1,5 +1,6 @@
 #include "ContractMovement.h"
 #include "ContractMoveMath.h"
+#include "ContractCharacter.h"
 #include "GameFramework/Character.h"
 namespace {
 class FContractSavedMove : public FSavedMove_Character {
@@ -50,7 +51,10 @@ UContractMovement::UContractMovement() {
     SetCrouchedHalfHeight(55.f);
 }
 float UContractMovement::GetMaxSpeed() const {
-    if(IsMovingOnGround() || IsFalling()) return IsCrouching()?MaxWalkSpeedCrouched:(bWalkRequested?WalkSpeed:RunSpeed);
+    if(IsMovingOnGround() || IsFalling()){
+        const auto* C=Cast<AContractCharacter>(CharacterOwner);const float Ratio=C?C->WeaponRunSpeed()/550.f:1.f;
+        return (IsCrouching()?MaxWalkSpeedCrouched:bWalkRequested?WalkSpeed:RunSpeed)*Ratio;
+    }
     return Super::GetMaxSpeed();
 }
 void UContractMovement::CalcVelocity(float Dt,float Friction,bool bFluid,float Braking) {
@@ -60,7 +64,8 @@ void UContractMovement::CalcVelocity(float Dt,float Friction,bool bFluid,float B
     const FVector A=Acceleration;
     const float Fraction=FMath::Clamp(A.Size2D()/FMath::Max(GetMaxAcceleration(),1.f),0.f,1.f);
     const bool Grounded=IsMovingOnGround();
-    const float Speed=Grounded?GetMaxSpeed():RunSpeed; // no instant midair speed loss when crouching/walking
+    const auto* C=Cast<AContractCharacter>(CharacterOwner);
+    const float Speed=Grounded?GetMaxSpeed():RunSpeed*(C?C->WeaponRunSpeed()/550.f:1.f); // no instant midair speed loss when crouching/walking
     ContractMotor::Tuning T;
     T.groundAccel=GroundAccel; T.friction=GroundStopFriction; T.airAccel=StrafeAccel;
     T.airProjection=AirProjectionCap; T.maxHop=HopLimit;

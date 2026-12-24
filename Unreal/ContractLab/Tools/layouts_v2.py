@@ -91,3 +91,10 @@ def velocity():
     return b,starts,targets,props,signs,[]
 
 MAPS_V2={"MovementLab_Industry":velocity,"Skirmish_Industry":industrial}
+
+# Gameplay markers have visible nonblocking floor coverage, generated as native actors.
+TAKEOVER_SITES=[(0,(460,1140,3),270),(1,(410,-1350,3),270)]
+def depot():
+    b,starts,targets,props,signs,lights=industrial()
+    return b,starts,targets,props,signs,lights
+MAPS_V2["Takeover_Depot"]=depot

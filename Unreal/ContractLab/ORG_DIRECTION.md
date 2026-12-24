@@ -1,13 +1,10 @@
-# Next gameplay direction — after combat foundation verification
+# Contract's competitive hook: prepay outside organisations
 
-The owner's December design discussion favoured outside organisations selling tactical services to competing crews. It is a potential identity for Contract, not a feature of Lab 0.2.
+Implemented for alpha 0.3 in source, awaiting Unreal validation and real balance testing. 5v5 single-life rounds with costly insurance/assistance, two round-winning takeover sites, shared crew bank. This is the chosen direction rather than returning to cash pickup objectives, construction mechanics or unstructured gambling.
 
-## Locked decisions for prototype scope
+- **Vanguard / Sixth Man**: 3,400 credits for a five-player crew. Automatically triggers once on the first death if a teammate remains alive. Both crews know the merc is inbound. Six-second delay; repurchase/second trigger impossible; wipe cancels. Standard SMG/pistol/knife and no armour or utility. Exact price and timing must be playtested.
+- **Spectre / Intel Sweep**: 1,500 for five. Captain activates once during combat after an announced two-second warning. Snapshot enemy counts near A/B, visible to crew only for five seconds. Opponents can relocate; no exact positions or wall markers. No free intel or global reveal.
+- **Grid / Blackout**: 2,000 for five. Captain activates once with warning. Eight-second dim of tagged facility lights, affects both sides. No free damage, no invulnerability or complete black screen.
+- Planning UI shows costs; the captain is the lowest ID on each crew. Planning changes are refundable to the same crew bank, live lock makes purchases strictly sunk. Unused contract dies with the round. No live purchases; services compete with actual weapon, armour and nade costs.
 
-- 5v5 tactical rounds with a shared team bank, meaningful weapon and utility costs, and a simple round-winning takeover objective.
-- A team chooses its Org contract in planning, before fighting: the choice reserves a specific service for that round. The purchase is a strict sunk cost: no refund, no carrying unused contracts forward.
-- Sixth Man: at most one paid replacement per team per round; a dead teammate can be replaced with a set kit once if purchased before the round. No reactive post-loss shopping. Spawn location, delay, activation and pricing must be tested, not assumed balanced.
-- Example alternatives from the notes: a short scheduled sabotage or noise-cover window and limited intel assistance. Both need readable cues and meaningful counterplay. Do not implement random global disruptions or free wall information.
-- Test these one at a time against a baseline with no contract. An Org contract must force a real trade-off with team kit, not merely give everyone an extra ability. Keep the round itself focused on shooting, utility and positional play.
-
-Open design issues: objective timing, whether the contract choice is public or hidden, spawn restrictions, team vote/captain mechanics, prices, payout, match length and anti-snowball bounds. No final prices have been set. Avoid carrying forward the ATM/collection loop, building snowball or random gimmicks merely because prior Godot experiments contained them.
+Current prices are placeholders for playtest tuning (see PLAYTEST.md). Open questions: team voting rather than captain control, attack/defence economy, squad preferences, whether opponents should see the chosen Org before activation, site timings, smoke visual quality, and professional animation quality. Do not reintroduce ATM loops, procedural competitive layouts, uncontrolled RNG or strong persistent advantages until the first mode has been validated.

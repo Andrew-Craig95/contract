@@ -1,18 +1,22 @@
 """Unreal Editor Python: versioned art & levels. V1 content remains intact.
 All source models and textures are supplied by the repository. No paid downloads."""
-import pathlib,sys,zipfile,os,math
+import pathlib,sys,zipfile,os,math,io
 import unreal as u
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 REPO=ROOT.parents[1]
 sys.path.insert(0,str(ROOT/"Tools"))
-from layouts_v2 import MAPS_V2
+from layouts_v2 import MAPS_V2,TAKEOVER_SITES
 ART="/Game/ContractArtV2"
 assets=u.AssetToolsHelpers.get_asset_tools();lib=u.EditorAssetLibrary
 edit=u.MaterialEditingLibrary;actors=u.get_editor_subsystem(u.EditorActorSubsystem)
 levels=u.get_editor_subsystem(u.LevelEditorSubsystem)
 CUBE=lib.load_asset("/Engine/BasicShapes/Cube.Cube")
 GEN=ROOT/"ArtSource"/".generated"/"V2";GEN.mkdir(parents=True,exist_ok=True)
-for p in sorted((ROOT/"ArtSource").glob("v2-*.zip")):
+packs=list((ROOT/"ArtSource").glob("v2-*.zip"))+list((ROOT/"ArtSource").glob("v3-*.zip"))
+for p in sorted((ROOT/"ArtSource").glob("v3-*.zip.part0")):
+    stem=p.name.rsplit('.part',1)[0]
+    packs.append(io.BytesIO(b''.join(f.read_bytes() for f in sorted(p.parent.glob(stem+'.part*')))))
+for p in packs:
     with zipfile.ZipFile(p) as z:
         for name in z.namelist():
             assert pathlib.Path(name).name==name and name.endswith(".fbx"),name
@@ -113,7 +117,7 @@ for name,col,r,m,e in [
  ("TeamOrange",(.76,.22,.045),.48,.1,.10),("GunFrame",(.055,.067,.075),.46,.2,0),
  ("GunGrip",(.035,.043,.049),.8,0,0),("GunAccent",(.265,.31,.30),.42,.45,0),
  ("GunSteel",(.11,.13,.145),.28,.75,0),("GunSight",(.35,.60,.43),.28,.1,.2),
- ("Muzzle",(.95,.55,.13),.32,0,8),("Target",(.85,.66,.25),.64,0,.07)]:
+ ("Smoke",(.29,.33,.35),1,0,0),("GunGlass",(.045,.09,.12),.24,.35,0),("Muzzle",(.95,.55,.13),.32,0,8),("Target",(.85,.66,.25),.64,0,.07)]:
     mat[name]=make_m(name,col,r,m,e,textures={"normal":tx/"cloth_nor.jpg"} if name=="OperatorFabric" else None,tile=3 if name=="OperatorFabric" else 1)
 m4=REPO/"assets/models/src/m4"
 mat["RifleTexture"]=make_m("RifleTexture",(.18,.2,.2),.47,.25,textures={
@@ -123,6 +127,11 @@ p=REPO/"assets/models/src/service_pistol/textures"
 mat["PistolTexture"]=make_m("PistolTexture",(.17,.18,.19),.47,.25,textures={
  "color":p/"service_pistol_diff_1k.jpg","normal":p/"service_pistol_nor_gl_1k.jpg","arm":p/"service_pistol_arm_1k.jpg"})
 
+ak=REPO/"assets/models/src/ak"
+mat["HeavyTexture"]=make_m("HeavyTexture",(.17,.18,.16),.55,.38,textures={"color":ak/"AK_47_Pallet.png"})
+mr=REPO/"assets/models/src/bolt_action_rifle_7_62/textures"
+for name,base in [("MarksmanTexture","bolt_action_rifle_7_62"),("MarksmanAccessories","bolt_action_rifle_7_62_accesories")]:
+    mat[name]=make_m(name,(.16,.18,.17),.55,.3,textures={"color":mr/(base+"_diff_1k.jpg"),"normal":mr/(base+"_nor_gl_1k.jpg"),"arm":mr/(base+"_arm_1k.jpg")})
 for f in sorted(GEN.glob("SM_*.fbx")):
     opts=u.FbxImportUI();opts.set_editor_property("import_mesh",True);opts.set_editor_property("import_as_skeletal",False)
     opts.set_editor_property("import_materials",False);opts.set_editor_property("import_textures",False)
@@ -134,21 +143,21 @@ for f in sorted(GEN.glob("SM_*.fbx")):
         if n=="none":n=str(slot.get_editor_property("material_slot_name")).lower()
         selected=next((mat[k] for k in sorted(mat,key=len,reverse=True) if k.lower() in n),None)
         if not selected:
-            selected=mat["RifleTexture"] if "Rifle" in f.stem and "Arm" not in f.stem else mat["PistolTexture"] if "Pistol" in f.stem and "Arm" not in f.stem else mat["OperatorArmor"] if folder=="Operators" else mat["GunFrame"]
+            selected=mat["HeavyTexture"] if "HeavyRifle" in f.stem else mat["MarksmanTexture"] if "Marksman" in f.stem else mat["RifleTexture"] if "Rifle" in f.stem and "Arm" not in f.stem else mat["PistolTexture"] if "Pistol" in f.stem and "Arm" not in f.stem else mat["OperatorArmor"] if folder=="Operators" else mat["GunFrame"]
         mesh.set_material(i,selected)
     if folder=="Operators":
         # Hits use actual render-mesh triangles; movement stays on the capsule.
         try:
             body=mesh.get_editor_property("body_setup")
             body.set_editor_property("collision_trace_flag",u.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
-        except Exception as exc:log(f"Collision flag {f.stem}: {exc}")
+        except Exception as exc:log(f"Collision flag {f.stem}: {exc}; explicit complex traces still used, verify in engine")
     lib.save_loaded_asset(mesh)
     log("Imported "+f.stem)
 
 for f in (ROOT/"ArtSource"/"AudioV2").glob("S_*.wav"):
     import_one(f,f"{ART}/Audio",f.stem,u.SoundWave)
 old=REPO/"assets/sounds"
-for name,file in {"S_MagOut":"mag_out.wav","S_Bolt":"bolt.wav","S_Step0":"steps/stone1.wav","S_Step1":"steps/stone2.wav","S_Step2":"steps/stone3.wav","S_Step3":"steps/metal1.wav"}.items():
+for name,file in {"S_MagOut":"mag_out.wav","S_Bolt":"bolt.wav","S_Marksman":"v18_shot_sniper.wav","S_HeavyRifle":"v18_shot_heavy.wav","S_Knife":"thump.wav","S_Notify":"beep.wav","S_Step0":"steps/stone1.wav","S_Step1":"steps/stone2.wav","S_Step2":"steps/stone3.wav","S_Step3":"steps/metal1.wav"}.items():
     import_one(old/file,f"{ART}/Audio",name,u.SoundWave)
 
 # Licensed PBR props are optional scenery well beyond the combat boundaries.
@@ -194,11 +203,12 @@ def lighting(fills):
         sc.set_editor_property("source_type",u.SkyLightSourceType.SLS_SPECIFIED_CUBEMAP);sc.set_editor_property("cubemap",cube)
     except Exception as exc:log("HDR sky fallback: "+str(exc))
     for i,at in enumerate(fills):
-        a=spawn(u.PointLight,at);c=a.get_component_by_class(u.PointLightComponent)
+        a=spawn(u.PointLight,at);a.set_editor_property("tags",[u.Name("ContractCircuit")]);c=a.get_component_by_class(u.PointLightComponent)
         c.set_editor_property("intensity",4400.0);c.set_editor_property("attenuation_radius",1050.0)
         c.set_editor_property("cast_shadows",False);c.set_mobility(u.ComponentMobility.MOVABLE)
         c.set_editor_property("light_color",u.Color(255,217,174,255) if i%2==0 else u.Color(185,226,242,255))
 target=u.load_class(None,"/Script/ContractLab.ContractTarget")
+site_cls=u.load_class(None,"/Script/ContractLab.ContractSite")
 for name,make in MAPS_V2.items():
     path=f"/Game/Maps/{name}"
     if lib.does_asset_exist(path):log("Preserving existing editable "+path);continue
@@ -219,10 +229,19 @@ for name,make in MAPS_V2.items():
             scale=desired/max(size.x,size.y,size.z,.001);a.set_actor_scale3d(u.Vector(scale,scale,scale))
             a.static_mesh_component.set_collision_enabled(u.CollisionEnabled.NO_COLLISION)
         except Exception as exc:log("Scenery "+key+": "+str(exc))
+    if name=="Takeover_Depot":
+        for index,at,radius in TAKEOVER_SITES:
+            site=spawn(site_cls,at);site.set_actor_label("Takeover site "+str(index));site.set_editor_property("site_index",index);site.set_editor_property("capture_radius",radius)
     for message,at,yaw in signs:label(message,at,yaw)
     lighting(fills)
     if not levels.save_current_level():raise RuntimeError("Save level "+path)
     log(f"Saved {path} with {len(boxlist)} authored geometry pieces")
+if not lib.does_asset_exist("/Game/Maps/Contract_Menu"):
+    if not levels.new_level("/Game/Maps/Contract_Menu"):raise RuntimeError("Create main menu map")
+    # A small safe map behind the full-screen native menu; no match logic runs here.
+    box_actor({"name":"Menu foundation","at":(0,0,-25),"size":(1000,1000,50),"material":"Dark","solid":True})
+    a=spawn(u.PlayerStart,(0,0,94));a.set_editor_property("player_start_tag","Blue")
+    if not levels.save_current_level():raise RuntimeError("Save main menu map")
 lib.save_directory(ART,only_if_is_dirty=False,recursive=True)
 levels.load_level("/Game/Maps/MovementLab_Industry")
 log("SETUP COMPLETE — Industry movement lab ready")

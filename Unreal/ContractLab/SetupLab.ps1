@@ -5,7 +5,8 @@ param(
     [string]$EngineRoot = "C:\Program Files\Epic Games\UE_5.9",
     [switch]$SkipBuild,
     [switch]$SkipContent,
-    [switch]$NoLaunch
+    [switch]$NoLaunch,
+    [switch]$EditMap
 )
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -29,18 +30,23 @@ if (!$SkipBuild) {
     }
 }
 if (!$SkipContent) {
-    Write-Host "Generating editable maps, importing V2 weapon/operator meshes, materials and sound..."
+    Write-Host "Generating editable maps, importing weapon/operator meshes, materials and sound..."
     # Use known engine map until the first import creates the project maps.
     $Arguments = @(('"' + $Project + '"'),'/Engine/Maps/Entry',('-ExecutePythonScript="' + $Generator + '"'),'-NoSplash','-unattended','-log')
     $proc = Start-Process -FilePath $Editor -ArgumentList $Arguments -Wait -PassThru
     if ($proc.ExitCode -ne 0) { throw "Unreal Editor exited with code $($proc.ExitCode). See Saved\Logs\ContractLab.log." }
-    foreach($Map in @("MovementLab_Industry","Skirmish_Industry")) {
+    foreach($Map in @("MovementLab_Industry","Skirmish_Industry","Takeover_Depot","Contract_Menu")) {
         if (!(Test-Path (Join-Path $Root "Content\Maps\$Map.umap"))) {
             throw "Map $Map was not generated. See Saved\Logs\ContractLab.log (Python import errors)."
         }
     }
 }
 if (!$NoLaunch) {
-    Write-Host "Opening MovementLab_Industry. Press Alt+P to test, Esc to stop."
-    Start-Process -FilePath $Editor -ArgumentList @(('"' + $Project + '"'),'/Game/Maps/MovementLab_Industry')
+    if ($EditMap) {
+        Write-Host "Opening editable Takeover_Depot map."
+        Start-Process -FilePath $Editor -ArgumentList @(('"' + $Project + '"'),'/Game/Maps/Takeover_Depot')
+    } else {
+        Write-Host "Launching Contract main menu in standalone mode."
+        Start-Process -FilePath $Editor -ArgumentList @(('"' + $Project + '"'),'/Game/Maps/Contract_Menu','-game','-ResX=1600','-ResY=900','-windowed','-log')
+    }
 }

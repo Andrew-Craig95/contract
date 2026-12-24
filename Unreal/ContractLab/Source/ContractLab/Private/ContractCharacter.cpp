@@ -1,6 +1,8 @@
 #include "ContractCharacter.h"
 #include "ContractMovement.h"
 #include "ContractGame.h"
+#include "ContractGrenade.h"
+#include "ContractCombatRules.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -20,8 +22,8 @@
 #include "DrawDebugHelpers.h"
 
 namespace {
-    const TCHAR* Names[]={TEXT("Pistol"),TEXT("SMG"),TEXT("Rifle")};
-    ContractWeapon::Spec Spec(uint8 Id) {return ContractWeapon::Get(static_cast<ContractWeapon::Type>(FMath::Min<uint8>(Id,2)));}
+    const TCHAR* Names[]={TEXT("Pistol"),TEXT("SMG"),TEXT("Rifle"),TEXT("HeavyRifle"),TEXT("Marksman"),TEXT("Knife")};
+    ContractWeapon::Spec Spec(uint8 Id) {return ContractWeapon::Get(static_cast<ContractWeapon::Type>(FMath::Min<uint8>(Id,ContractMatch::Knife)));}
     template<typename T> T* Art(const FString& Path){return LoadObject<T>(nullptr,*Path,nullptr,LOAD_NoWarn|LOAD_Quiet);}
 }
 
@@ -68,6 +70,7 @@ AContractCharacter::AContractCharacter(const FObjectInitializer& O)
     ViewArmL=Attachment(TEXT("ViewLeftHand"),ViewWeapon,true);
     WorldMag=Attachment(TEXT("WorldMagazine"),WorldWeapon,false);
     Muzzle=Attachment(TEXT("FlashGeometry"),ViewWeapon,true);
+    ViewThrow=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ViewGrenade"));ViewThrow->SetupAttachment(View);ViewThrow->SetOnlyOwnerSee(true);ViewThrow->SetCastShadow(false);ViewThrow->SetCollisionEnabled(ECollisionEnabled::NoCollision);ViewThrow->SetVisibility(false);
     Flash=CreateDefaultSubobject<UPointLightComponent>(TEXT("MuzzleFlash"));
     Flash->SetupAttachment(ViewWeapon);
     Flash->SetRelativeLocation(FVector(45,0,0));
@@ -128,41 +131,51 @@ void AContractCharacter::BeginPlay() {
     SpatialAudio->Attenuation.bSpatialize=true;
     SpatialAudio->Attenuation.AttenuationShapeExtents=FVector(300,0,0);
     SpatialAudio->Attenuation.FalloffDistance=5500.f;
+    SpatialAudio->Attenuation.bEnableOcclusion=true;
+    SpatialAudio->Attenuation.OcclusionTraceChannel=ECC_Visibility;
+    SpatialAudio->Attenuation.OcclusionLowPassFilterFrequency=2300.f;
+    SpatialAudio->Attenuation.OcclusionVolumeAttenuation=.52f;
+    SpatialAudio->Attenuation.OcclusionInterpolationTime=.15f;
     auto Cue=[](const FString& N){
         auto* S=Art<USoundBase>(TEXT("/Game/ContractArtV2/Audio/")+N+TEXT(".")+N);
         return S?S:Art<USoundBase>(TEXT("/Game/ContractArt/Audio/")+N+TEXT(".")+N);
     };
-    for(int I=0;I<3;++I)ShotSounds.Add(Cue(FString::Printf(TEXT("S_%s"),Names[I])));
+    for(int I=0;I<ContractMatch::WeaponCount;++I)ShotSounds.Add(Cue(FString::Printf(TEXT("S_%s"),Names[I])));
     for(int I=0;I<4;++I)StepSounds.Add(Cue(FString::Printf(TEXT("S_Step%d"),I)));
     ReloadSound=Cue(TEXT("S_Reload"));HitSound=Cue(TEXT("S_Hit"));
-    MagOutSound=Cue(TEXT("S_MagOut"));BoltSound=Cue(TEXT("S_Bolt"));
+    MagOutSound=Cue(TEXT("S_MagOut"));BoltSound=Cue(TEXT("S_Bolt"));PinSound=Cue(TEXT("S_Pin"));
+    ViewThrow->SetStaticMesh(Art<UStaticMesh>(TEXT("/Game/ContractArtV2/Weapons/SM_GrenadeBody.SM_GrenadeBody")));
     RefreshModels();
     OnRep_Team();
     LastObservedAmmo=Ammo;PredictedAmmo=Ammo;
 }
 void AContractCharacter::RefreshModels() {
-    const int I=FMath::Clamp<int32>(WeaponIndex,0,2);
+    const int I=FMath::Clamp<int32>(WeaponIndex,0,ContractMatch::Knife);
     auto LoadPart=[I](const TCHAR* Suffix){
         const FString N=FString::Printf(TEXT("SM_%s%s"),Names[I],Suffix);
         return Art<UStaticMesh>(TEXT("/Game/ContractArtV2/Weapons/")+N+TEXT(".")+N);
     };
     auto* Body=LoadPart(TEXT("Body"));auto* Mag=LoadPart(TEXT("Mag"));
     auto* R=LoadPart(TEXT("ArmR"));auto* L=LoadPart(TEXT("ArmL"));
-    bArtV2=Body&&Mag&&R&&L;
+    if(I>=3){
+        R=Art<UStaticMesh>(I==ContractMatch::Knife?TEXT("/Game/ContractArtV2/Weapons/SM_PistolArmR.SM_PistolArmR"):TEXT("/Game/ContractArtV2/Weapons/SM_RifleArmR.SM_RifleArmR"));
+        if(I!=ContractMatch::Knife)L=Art<UStaticMesh>(TEXT("/Game/ContractArtV2/Weapons/SM_RifleArmL.SM_RifleArmL"));
+    }
+    bArtV2=Body&&R&&(I==ContractMatch::Knife||L)&&(I>=4||Mag);
     UStaticMesh* GunMesh=bArtV2?Body:Art<UStaticMesh>(FString::Printf(TEXT("/Game/ContractArt/Weapons/SM_%s.SM_%s"),Names[I],Names[I]));
     const bool bMesh=GunMesh!=nullptr;
     if(!GunMesh)GunMesh=Art<UStaticMesh>(TEXT("/Engine/BasicShapes/Cube.Cube"));
     UStaticMesh* FP=bArtV2?Body:Art<UStaticMesh>(FString::Printf(TEXT("/Game/ContractArt/Weapons/SM_%sFP.SM_%sFP"),Names[I],Names[I]));
-    ViewWeapon->SetStaticMesh(FP?FP:GunMesh);WorldWeapon->SetStaticMesh(GunMesh);
+    ViewWeapon->SetStaticMesh(FP?FP:GunMesh);WorldWeapon->SetStaticMesh(GunMesh);ViewWeapon->SetVisibility(IsAlive());
     ViewWeapon->SetRelativeScale3D(bMesh?FVector(1):FVector(I==0?.26f:I==1?.46f:.68f,.055f,.082f));
     WorldWeapon->SetRelativeScale3D(ViewWeapon->GetRelativeScale3D());
     ViewMag->SetStaticMesh(Mag);WorldMag->SetStaticMesh(Mag);ViewArmR->SetStaticMesh(R);ViewArmL->SetStaticMesh(L);
     for(auto* C:{ViewMag.Get(),WorldMag.Get(),ViewArmR.Get(),ViewArmL.Get()}){
-        C->SetRelativeLocation(FVector::ZeroVector);C->SetVisibility(bArtV2&&IsAlive());
+        C->SetRelativeLocation(FVector::ZeroVector);C->SetVisibility(bArtV2&&IsAlive()&&C->GetStaticMesh()!=nullptr);
     }
-    ViewRest=FVector(I==0?31.f:24.f,I==0?10.f:15.f,I==0?-17.f:-19.f);
+    ViewRest=FVector(I==0||I==ContractMatch::Knife?31.f:24.f,I==0?10.f:15.f,I==0?-17.f:-19.f);
     ViewWeapon->SetRelativeLocation(ViewRest);
-    Flash->SetRelativeLocation(FVector(I==0?20.2f:I==1?41.f:61.6f,0,5));
+    Flash->SetRelativeLocation(FVector(I==0?20.2f:I==1?41.f:I==3?60.5f:I==4?87.f:61.6f,0,5));
     Muzzle->SetRelativeLocation(Flash->GetRelativeLocation()+FVector(4,0,0));
     OnRep_Team();
 }
@@ -196,7 +209,7 @@ void AContractCharacter::PoseOperator(float Dt){
         const float Y=Side?1.f:-1.f;
         const FVector Shoulder(0,Y*25,33-C*13);
         // Two connected render-mesh segments: solve elbows toward the actual gun grip.
-        const float Hold=WeaponIndex==0?3.5f:WeaponIndex==1?26.f:35.f;
+        const float Hold=WeaponIndex==0?3.5f:WeaponIndex==1?26.f:WeaponIndex==ContractMatch::Knife?-6.f:35.f;
         const FVector Desired=Grip+GunRot.RotateVector(Side?FVector(-2,3,-4):FVector(Hold,-4,0));
         const FVector Dir=(Desired-Shoulder).GetSafeNormal();
         const float Distance=FMath::Clamp(FVector::Distance(Desired,Shoulder),2.f,57.5f);
@@ -226,26 +239,31 @@ void AContractCharacter::RefreshBody(bool bCrouched){
 }
 void AContractCharacter::OnStartCrouch(float A,float B){Super::OnStartCrouch(A,B);RefreshBody(true);}
 void AContractCharacter::OnEndCrouch(float A,float B){Super::OnEndCrouch(A,B);RefreshBody(false);}
-void AContractCharacter::OnRep_Weapon(){RefreshModels();PredictedAmmo=Spec(WeaponIndex).magazine;LastObservedAmmo=-1;LocalBurst=0;NextLocalShot=GetWorld()->GetTimeSeconds()+.2f;}
+void AContractCharacter::OnRep_Weapon(){bLocalScope=false;RefreshModels();PredictedAmmo=Spec(WeaponIndex).magazine;LastObservedAmmo=-1;LocalBurst=0;NextLocalShot=GetWorld()->GetTimeSeconds()+.2f;}
+void AContractCharacter::SetSpectatorView(bool Hide){
+    // Local rendering only. Never changes the query hitboxes or replicated state.
+    for(int I=0;I<BodyParts.Num();++I)BodyParts[I]->SetVisibility(!Hide&&IsAlive()&&(bDetailedOperator||I<6));
+    WorldWeapon->SetVisibility(!Hide&&IsAlive());WorldMag->SetVisibility(!Hide&&IsAlive()&&bArtV2&&WorldMag->GetStaticMesh()!=nullptr);
+}
 void AContractCharacter::OnRep_Health(){
     if(!IsAlive()){
         GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         for(UStaticMeshComponent* P:BodyParts){P->SetCollisionEnabled(ECollisionEnabled::NoCollision);P->SetVisibility(false);}
         ViewWeapon->SetVisibility(false,true);WorldWeapon->SetVisibility(false,true);
         GetCharacterMovement()->DisableMovement();
-        bTrigger=false;Flash->SetIntensity(0.f);
+        bTrigger=false;Flash->SetIntensity(0.f);ViewThrow->SetVisibility(false);
     }
 }
 void AContractCharacter::SetFrozen(bool bNew){
-    bFrozen=bNew;
+    bFrozen=bNew;if(bNew){bScoped=false;bLocalScope=false;}
     if(bNew){GetCharacterMovement()->StopMovementImmediately();GetCharacterMovement()->DisableMovement();bTrigger=false;}
     else if(IsAlive()){GetCharacterMovement()->SetMovementMode(MOVE_Walking);}
     ForceNetUpdate();
 }
 bool AContractCharacter::CanAct() const {return IsAlive()&&!bFrozen;}
-FString AContractCharacter::WeaponLabel() const{return Names[FMath::Min<uint8>(WeaponIndex,2)];}
+FString AContractCharacter::WeaponLabel() const{return Names[FMath::Min<uint8>(WeaponIndex,ContractMatch::Knife)];}
 float AContractCharacter::CurrentSpread() const{
-    return ContractWeapon::Spread(Spec(WeaponIndex),GetVelocity().Size2D()/550.f,GetCharacterMovement()->IsFalling(),LocalBurst);
+    return ContractWeapon::Spread(Spec(WeaponIndex),GetVelocity().Size2D()/WeaponRunSpeed(),GetCharacterMovement()->IsFalling(),LocalBurst)+(WeaponIndex==4&&!IsLocalScoped()?.85f:0.f);
 }
 void AContractCharacter::SetupPlayerInputComponent(UInputComponent* I){
     Super::SetupPlayerInputComponent(I);
@@ -262,17 +280,25 @@ void AContractCharacter::SetupPlayerInputComponent(UInputComponent* I){
     I->BindAction(TEXT("Fire"),IE_Pressed,this,&AContractCharacter::FirePress);
     I->BindAction(TEXT("Fire"),IE_Released,this,&AContractCharacter::FireRelease);
     I->BindAction(TEXT("Reload"),IE_Pressed,this,&AContractCharacter::ReloadPress);
+    I->BindAction(TEXT("Scope"),IE_Pressed,this,&AContractCharacter::ScopePress);
     I->BindAction(TEXT("Pistol"),IE_Pressed,this,&AContractCharacter::SelectPistol);
     I->BindAction(TEXT("SMG"),IE_Pressed,this,&AContractCharacter::SelectSMG);
     I->BindAction(TEXT("Rifle"),IE_Pressed,this,&AContractCharacter::SelectRifle);
+    I->BindAction(TEXT("Heavy"),IE_Pressed,this,&AContractCharacter::SelectHeavy);
+    I->BindAction(TEXT("Marksman"),IE_Pressed,this,&AContractCharacter::SelectMarksman);
+    I->BindAction(TEXT("Knife"),IE_Pressed,this,&AContractCharacter::SelectKnife);
+    I->BindAction(TEXT("Armour"),IE_Pressed,this,&AContractCharacter::ArmourPress);
+    I->BindAction(TEXT("Flash"),IE_Pressed,this,&AContractCharacter::FlashPress);
+    I->BindAction(TEXT("HE"),IE_Pressed,this,&AContractCharacter::HEPress);
+    I->BindAction(TEXT("Smoke"),IE_Pressed,this,&AContractCharacter::SmokePress);
     I->BindAction(TEXT("PracticeReset"),IE_Pressed,this,&AContractCharacter::PracticeReset);
 }
 void AContractCharacter::MoveForward(float V){if(CanAct()&&Controller&&LocalInputAllowed())AddMovementInput(FRotator(0,Controller->GetControlRotation().Yaw,0).Vector(),V);}
 void AContractCharacter::MoveRight(float V){if(CanAct()&&Controller&&LocalInputAllowed())AddMovementInput(FRotationMatrix(FRotator(0,Controller->GetControlRotation().Yaw,0)).GetUnitAxis(EAxis::Y),V);}
 bool AContractCharacter::LocalInputAllowed() const{const auto* PC=Cast<AContractController>(Controller);return !PC||!PC->bSettingsOpen;}
 float AContractCharacter::AudioGain() const{const auto* PC=Cast<AContractController>(UGameplayStatics::GetPlayerController(this,0));return PC?PC->Volume:1.f;}
-void AContractCharacter::Turn(float V){if(!LocalInputAllowed())return;const auto* PC=Cast<AContractController>(Controller);AddControllerYawInput(V*(PC?PC->Sensitivity:MouseSensitivity));}
-void AContractCharacter::Look(float V){if(!LocalInputAllowed())return;const auto* PC=Cast<AContractController>(Controller);AddControllerPitchInput(V*(PC?PC->Sensitivity:MouseSensitivity)*(PC&&PC->bInvertY?-1.f:1.f));}
+void AContractCharacter::Turn(float V){if(!LocalInputAllowed())return;const auto* PC=Cast<AContractController>(Controller);AddControllerYawInput(V*(PC?PC->Sensitivity:MouseSensitivity)*(IsLocalScoped()?.43f:1.f));}
+void AContractCharacter::Look(float V){if(!LocalInputAllowed())return;const auto* PC=Cast<AContractController>(Controller);AddControllerPitchInput(V*(PC?PC->Sensitivity:MouseSensitivity)*(PC&&PC->bInvertY?-1.f:1.f)*(IsLocalScoped()?.43f:1.f));}
 void AContractCharacter::JumpPress(){
     if(!CanAct()||!LocalInputAllowed())return;
     // One press or scroll detent queues only one jump; held space never auto-hops.
@@ -293,8 +319,49 @@ void AContractCharacter::FireRelease(){bTrigger=false;}
 void AContractCharacter::SelectPistol(){Select(0);}
 void AContractCharacter::SelectSMG(){Select(1);}
 void AContractCharacter::SelectRifle(){Select(2);}
+void AContractCharacter::SelectHeavy(){Select(3);}
+void AContractCharacter::SelectMarksman(){Select(4);}
+void AContractCharacter::SelectKnife(){Select(5);}
+uint8 AContractCharacter::GrenadeCount(uint8 Id) const{return Id==0?FlashCount:Id==1?HECount:Id==2?SmokeCount:0;}
+void AContractCharacter::SetGrenadeCount(uint8 Id,uint8 Count){if(!HasAuthority())return;if(Id==0)FlashCount=Count;else if(Id==1)HECount=Count;else if(Id==2)SmokeCount=Count;ForceNetUpdate();}
+int32 AContractCharacter::LoadoutCost() const{return ContractMatch::WeaponPrice(RoundPrimary)+(Armour>0?ContractMatch::ArmourPrice:0)+FlashCount*ContractMatch::GrenadePrice(0)+HECount*ContractMatch::GrenadePrice(1)+SmokeCount*ContractMatch::GrenadePrice(2);}
+void AContractCharacter::ArmourPress(){if(LocalInputAllowed())ServerArmour();}
+void AContractCharacter::FlashPress(){UtilityPress(0);}
+void AContractCharacter::HEPress(){UtilityPress(1);}
+void AContractCharacter::SmokePress(){UtilityPress(2);}
+void AContractCharacter::UtilityPress(uint8 Id){
+    if(!LocalInputAllowed()||!IsAlive()||!Controller)return;auto* GS=GetWorld()->GetGameState<AContractState>();
+    if(GS&&GS->Phase!=EContractPhase::Prep){
+        if(!CanAct()||GetWorld()->GetTimeSeconds()<NextLocalThrow||(GS->Phase!=EContractPhase::Practice&&(GS->Phase!=EContractPhase::Live||GrenadeCount(Id)==0)))return;
+        NextLocalThrow=GetWorld()->GetTimeSeconds()+1.f;
+    }
+    if(GS&&(GS->Phase==EContractPhase::Practice||GS->Phase==EContractPhase::Live)&&CanAct()&&UtilityAnim<=0){
+        bTrigger=false;bLocalScope=false;ServerScope(false);UtilityAnim=.48f;NextLocalShot=FMath::Max(NextLocalShot,GetWorld()->GetTimeSeconds()+.48f);PlayCue(PinSound,.55f);
+        ViewThrow->SetVisibility(ViewThrow->GetStaticMesh()!=nullptr);
+        const TCHAR* Mat=Id==0?TEXT("/Game/ContractArtV2/Materials/M_TeamBlue.M_TeamBlue"):Id==1?TEXT("/Game/ContractArtV2/Materials/M_TeamOrange.M_TeamOrange"):TEXT("/Game/ContractArtV2/Materials/M_GunSteel.M_GunSteel");
+        if(auto* M=Art<UMaterialInterface>(Mat))for(int I=0;I<ViewThrow->GetNumMaterials();++I){auto* Old=ViewThrow->GetStaticMesh()?ViewThrow->GetStaticMesh()->GetMaterial(I):nullptr;if(Old&&(Old->GetName().Contains(TEXT("OperatorTeam"))||Old->GetName().Contains(TEXT("TeamBlue"))||Old->GetName().Contains(TEXT("TeamOrange"))))ViewThrow->SetMaterial(I,M);}
+    }
+    ServerUtility(Id,FVector_NetQuantizeNormal(Controller->GetControlRotation().Vector()));
+}
+void AContractCharacter::ServerArmour_Implementation(){if(auto* GM=GetWorld()->GetAuthGameMode<AContractGameMode>())GM->BuyArmour(this);}
+void AContractCharacter::ServerUtility_Implementation(uint8 Id,FVector_NetQuantizeNormal Aim){
+    if(Id>2||!IsAlive()||!Controller)return;auto* GM=GetWorld()->GetAuthGameMode<AContractGameMode>();if(!GM)return;
+    auto* GS=GetWorld()->GetGameState<AContractState>();if(GS&&GS->Phase==EContractPhase::Prep){GM->BuyGrenade(this,Id);return;}
+    if(!CanAct()||(!GM->IsPractice()&&GrenadeCount(Id)==0)||(!GM->IsPractice()&&(!GS||GS->Phase!=EContractPhase::Live)))return;
+    const float Now=GetWorld()->GetTimeSeconds();if(Now<NextThrow)return;
+    FVector Direction=FVector(Aim).GetSafeNormal();if(Direction.IsNearlyZero()||FVector::DotProduct(Direction,Controller->GetControlRotation().Vector())<.94f)return;
+    const FVector Eye=GetPawnViewLocation();FVector Start=Eye+Direction*44.f;
+    FHitResult Hit;FCollisionQueryParams Params(SCENE_QUERY_STAT(GrenadeSpawn),true,this);
+    if(GetWorld()->LineTraceSingleByObjectType(Hit,Eye,Start,FCollisionObjectQueryParams(ECC_WorldStatic),Params))Start=Hit.ImpactPoint+Hit.ImpactNormal*12.f;
+    FActorSpawnParameters Spawn;Spawn.Owner=this;Spawn.Instigator=this;Spawn.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    auto* Grenade=GetWorld()->SpawnActor<AContractGrenade>(AContractGrenade::StaticClass(),Start,Direction.Rotation(),Spawn);
+    if(!Grenade)return;GetWorldTimerManager().ClearTimer(ReloadTimer);bReloading=false;bScoped=false;Grenade->Launch(Id,Direction*1100.f+GetVelocity()*.35f+FVector(0,0,160));
+    if(!GM->IsPractice())SetGrenadeCount(Id,GrenadeCount(Id)-1);NextThrow=Now+1.f;NextServerShot=FMath::Max(NextServerShot,Now+.38f);
+}
 void AContractCharacter::Select(uint8 I){if(IsAlive()&&LocalInputAllowed()){bTrigger=false;ServerSelect(I);}}
-void AContractCharacter::ReloadPress(){if(CanAct()&&LocalInputAllowed()){bTrigger=false;ServerReload();}}
+void AContractCharacter::ScopePress(){if(!CanAct()||!LocalInputAllowed()||WeaponIndex!=4||bReloading)return;bLocalScope=!bLocalScope;ServerScope(bLocalScope);}
+void AContractCharacter::ServerScope_Implementation(bool Aim){if(CanAct()&&WeaponIndex==4&&!bReloading){bScoped=Aim;ForceNetUpdate();}}
+void AContractCharacter::ReloadPress(){if(CanAct()&&LocalInputAllowed()){bTrigger=false;bLocalScope=false;ServerScope(false);ServerReload();}}
 void AContractCharacter::PracticeReset(){if(LocalInputAllowed())ServerPracticeReset();}
 void AContractCharacter::ServerPracticeReset_Implementation(){
     if(auto* GM=GetWorld()->GetAuthGameMode<AContractGameMode>();GM&&GM->IsPractice())ResetForPractice();
@@ -328,7 +395,8 @@ void AContractCharacter::Tick(float Dt){
     }else ReloadElapsed=0.f;
     bWasReloading=bReloading;
     if(IsLocallyControlled()){
-        if(auto* PC=Cast<AContractController>(Controller)){View->SetFieldOfView(PC->Fov);if(PC->bSettingsOpen)bTrigger=false;}
+        if(bFrozen)bLocalScope=false;
+        if(auto* PC=Cast<AContractController>(Controller)){View->SetFieldOfView(FMath::FInterpTo(View->FieldOfView,IsLocalScoped()?40.f:PC->Fov,Dt,20.f));if(PC->bSettingsOpen)bTrigger=false;}
         PeakSpeed=FMath::Max(PeakSpeed,Speed);
         if(!Ground&&bLastGround)++HopCount;
         bLastGround=Ground;
@@ -339,7 +407,8 @@ void AContractCharacter::Tick(float Dt){
         if(Now-LastLocalShot>.23f)LocalBurst=0;
         LocalKick=FMath::FInterpTo(LocalKick,0.f,Dt,Spec(WeaponIndex).recovery);
         ShotFade=FMath::Max(0.f,ShotFade-Dt);
-        Flash->SetIntensity(ShotFade>0?5500.f:0.f);Muzzle->SetVisibility(bArtV2&&ShotFade>0);
+        Flash->SetIntensity(ShotFade>0&&WeaponIndex!=ContractMatch::Knife?5500.f:0.f);Muzzle->SetVisibility(bArtV2&&ShotFade>0&&WeaponIndex!=ContractMatch::Knife&&!IsLocalScoped());
+        if(WeaponIndex==4){ViewWeapon->SetVisibility(!IsLocalScoped());ViewArmR->SetVisibility(bArtV2&&!IsLocalScoped());ViewArmL->SetVisibility(bArtV2&&!IsLocalScoped());}
         ViewBob+=Dt*FMath::Clamp(Speed/550.f,0.f,1.f)*13.f;
         const float BobScale=Ground?FMath::Clamp(Speed/550.f,0.f,1.f):0.f;
         FVector Offset(-LocalKick*1.8f,FMath::Sin(ViewBob*.5f)*BobScale*.9f,FMath::Cos(ViewBob)*BobScale*.65f);
@@ -347,9 +416,12 @@ void AContractCharacter::Tick(float Dt){
         const float Tilt=bReloading?FMath::Sin(PI*T):0.f;
         const float Pull=bReloading?FMath::Clamp(FMath::Min(T/.31f,(.77f-T)/.24f),0.f,1.f):0.f;
         Offset+=FVector(-5,2,-11)*Tilt;
+        UtilityAnim=FMath::Max(0.f,UtilityAnim-Dt);const float ThrowT=1.f-UtilityAnim/.48f;
+        if(UtilityAnim>0){Offset+=FVector(-4,2,-23)*FMath::Sin(PI*ThrowT);ViewThrow->SetRelativeLocation(FVector(30+24*ThrowT,13,-19+25*FMath::Sin(PI*ThrowT)));ViewThrow->SetRelativeRotation(FRotator(ThrowT*50,0,ThrowT*25));}
+        ViewThrow->SetVisibility(UtilityAnim>.17f&&ViewThrow->GetStaticMesh()!=nullptr);
         if(bArtV2){ViewMag->SetRelativeLocation(FVector(-3,-1,-25)*Pull);ViewArmL->SetRelativeLocation(FVector(-12,5,-27)*Pull);}
         ViewWeapon->SetRelativeLocation(FMath::VInterpTo(ViewWeapon->GetRelativeLocation(),ViewRest+Offset,Dt,25.f));
-        ViewWeapon->SetRelativeRotation(FRotator(LocalKick*1.1f-19.f*Tilt,0,FMath::Sin(ViewBob*.5f)*BobScale*.6f));
+        ViewWeapon->SetRelativeRotation(FRotator(LocalKick*(WeaponIndex==ContractMatch::Knife?-10.f:1.1f)-19.f*Tilt,WeaponIndex==ContractMatch::Knife?LocalKick*21.f:0.f,FMath::Sin(ViewBob*.5f)*BobScale*.6f));
     }
     // Both local and replicated pawns emit location-based footsteps. Quiet walk/crouch
     // trades speed for less audible information; no fake UI wall markers.
@@ -367,20 +439,20 @@ void AContractCharacter::Tick(float Dt){
     }else StepDistance=0;
 }
 void AContractCharacter::LocalFire(){
-    if(!CanAct()||bReloading||!Controller||bLocalDry||!LocalInputAllowed())return;
+    if(!CanAct()||bReloading||!Controller||bLocalDry||!LocalInputAllowed()||UtilityAnim>0)return;
     const float Now=GetWorld()->GetTimeSeconds();
     const auto S=Spec(WeaponIndex);
     if(Now<NextLocalShot)return;
-    if(PredictedAmmo<=0){bLocalDry=true;return;}
+    if(WeaponIndex!=ContractMatch::Knife&&PredictedAmmo<=0){bLocalDry=true;return;}
     NextLocalShot=Now+ContractWeapon::Interval(S);
     if(Now-LastLocalShot>.23f)LocalBurst=0;
     LastLocalShot=Now;++LocalBurst;
-    --PredictedAmmo;
+    if(WeaponIndex!=ContractMatch::Knife)--PredictedAmmo;
     const FVector Aim=Controller->GetControlRotation().Vector();
     ServerFire(FVector_NetQuantizeNormal(Aim));
     // Immediate local kick and audio; the server independently validates/damages.
     PlayShot(true);
-    LocalKick=FMath::Min(3.f,LocalKick+.85f);ShotFade=.035f;
+    LocalKick=FMath::Min(3.f,LocalKick+(WeaponIndex==ContractMatch::Knife?2.6f:.85f));ShotFade=.035f;
     if(auto* PC=Cast<APlayerController>(Controller)){
         FRotator R=PC->GetControlRotation();
         R.Pitch=FMath::Clamp(FRotator::NormalizeAxis(R.Pitch)+S.kickPitch*(1.f+FMath::Min(LocalBurst,12)*.037f),-85.f,85.f);
@@ -395,7 +467,7 @@ void AContractCharacter::PlayShot(bool bFirstPerson){
     }
 }
 void AContractCharacter::ServerFire_Implementation(FVector_NetQuantizeNormal Aim){
-    if(!CanAct()||!Controller||bReloading||Ammo<=0)return;
+    if(!CanAct()||!Controller||bReloading||(WeaponIndex!=ContractMatch::Knife&&Ammo<=0))return;
     const float Now=GetWorld()->GetTimeSeconds();
     const auto S=Spec(WeaponIndex);
     if(Now+.003f<NextServerShot)return;
@@ -405,10 +477,10 @@ void AContractCharacter::ServerFire_Implementation(FVector_NetQuantizeNormal Aim
     NextServerShot=Now+ContractWeapon::Interval(S)*.93f;
     if(Now-LastServerShot>.23f)ServerBurst=0;
     LastServerShot=Now;
-    --Ammo;
-    const float Spread=ContractWeapon::Spread(S,GetVelocity().Size2D()/550.f,GetCharacterMovement()->IsFalling(),ServerBurst++);
+    if(WeaponIndex!=ContractMatch::Knife)--Ammo;
+    const float Spread=WeaponIndex==ContractMatch::Knife?0.f:ContractWeapon::Spread(S,GetVelocity().Size2D()/WeaponRunSpeed(),GetCharacterMovement()->IsFalling(),ServerBurst++)+(WeaponIndex==4&&!bScoped?.85f:0.f);
     const FVector From=GetPawnViewLocation();
-    const FVector To=From+FMath::VRandCone(Direction,FMath::DegreesToRadians(Spread))*15000.f;
+    const FVector To=From+FMath::VRandCone(Direction,FMath::DegreesToRadians(Spread))*(WeaponIndex==ContractMatch::Knife?ContractCombat::KnifeReach:15000.f);
     FHitResult Hit;FCollisionQueryParams Params(SCENE_QUERY_STAT(ContractShot),true,this);
     const bool bHit=GetWorld()->LineTraceSingleByChannel(Hit,From,To,ECC_Visibility,Params);
     if(bHit&&Hit.GetActor()){
@@ -418,7 +490,7 @@ void AContractCharacter::ServerFire_Implementation(FVector_NetQuantizeNormal Aim
                 bAllowed=GM->CanDamage(Controller,Victim->GetController());
         }
         if(bAllowed){
-            const float Amount=ContractWeapon::Damage(S,bHead,FVector::Distance(From,Hit.ImpactPoint));
+            const float Amount=WeaponIndex==ContractMatch::Knife?55.f:ContractWeapon::Damage(S,bHead,FVector::Distance(From,Hit.ImpactPoint));
             FPointDamageEvent Event(Amount,Hit,Direction,UDamageType::StaticClass());
             float Applied=Hit.GetActor()->TakeDamage(Amount,Event,Controller,this);
             if(Applied>0){
@@ -436,6 +508,7 @@ void AContractCharacter::ServerFire_Implementation(FVector_NetQuantizeNormal Aim
 void AContractCharacter::MulticastShot_Implementation(FVector_NetQuantize End,bool bHit){
     if(GetNetMode()==NM_DedicatedServer)return;
     if(!IsLocallyControlled())PlayShot(false);
+    if(WeaponIndex==ContractMatch::Knife)return;
     // Short debug tracer and impact marker are deliberate first-pass feedback.
     const FVector Start=FVector(End)-(FVector(End)-GetPawnViewLocation()).GetSafeNormal()*FMath::Min(120.f,FVector::Distance(FVector(End),GetPawnViewLocation()));
     DrawDebugLine(GetWorld(),Start,FVector(End),FColor(255,201,110),false,.045f,0,.7f);
@@ -446,7 +519,7 @@ void AContractCharacter::ClientHit_Implementation(bool bKill,bool bHead){
     if(HitSound)UGameplayStatics::PlaySound2D(this,HitSound,(bKill?.65f:.32f)*AudioGain(),bHead?1.15f:1.f);
 }
 void AContractCharacter::ServerReload_Implementation(){
-    if(!CanAct()||bReloading||Ammo>=Spec(WeaponIndex).magazine||Reserve<=0)return;
+    if(!CanAct()||WeaponIndex==ContractMatch::Knife||bReloading||Ammo>=Spec(WeaponIndex).magazine||Reserve<=0)return;
     bReloading=true;MulticastReload();
     GetWorldTimerManager().SetTimer(ReloadTimer,this,&AContractCharacter::FinishReload,Spec(WeaponIndex).reload,false);
     ForceNetUpdate();
@@ -456,6 +529,12 @@ void AContractCharacter::FinishReload(){
     const int32 Add=FMath::Min(Spec(WeaponIndex).magazine-Ammo,Reserve);
     Ammo+=Add;Reserve-=Add;bReloading=false;ForceNetUpdate();
 }
+void AContractCharacter::ApplyFlash(float Strength,float Duration){
+    if(!HasAuthority()||!IsAlive())return;auto* GS=GetWorld()->GetGameState<AContractState>();
+    const float Now=GS?GS->GetServerWorldTimeSeconds():GetWorld()->GetTimeSeconds();if(BlindEndServerTime-Now>Duration)return;
+    BlindStrength=FMath::Clamp(Strength,0.f,1.f);BlindDuration=FMath::Clamp(Duration,.1f,3.5f);BlindEndServerTime=Now+BlindDuration;
+    if(auto* PC=Cast<AContractController>(Controller))PC->ClientFlash(BlindStrength,BlindDuration);ForceNetUpdate();
+}
 void AContractCharacter::PlayCue(USoundBase* Sound,float Gain){
     if(!Sound||GetNetMode()==NM_DedicatedServer)return;
     if(IsLocallyControlled())UGameplayStatics::PlaySound2D(this,Sound,Gain*AudioGain());
@@ -463,22 +542,33 @@ void AContractCharacter::PlayCue(USoundBase* Sound,float Gain){
 }
 void AContractCharacter::MulticastReload_Implementation(){/* Staged cues follow replicated reload state. */}
 void AContractCharacter::ServerSelect_Implementation(uint8 I){
-    if(!IsAlive()||I>2||I==WeaponIndex)return;
-    // Prototype loadout selector: only in the movement lab or before a live round.
+    if(!IsAlive()||I>=ContractMatch::WeaponCount)return;
+    auto* GM=GetWorld()->GetAuthGameMode<AContractGameMode>();if(!GM)return;
     auto* GS=GetWorld()->GetGameState<AContractState>();
-    if(GS&&GS->Phase==EContractPhase::Live)return;
-    if(auto* PS=GetPlayerState<AContractPlayerState>())PS->PreferredWeapon=I;
-    ApplyRoundWeapon(I);
+    if(GM->IsPractice()){ApplyRoundWeapon(I);return;}
+    if(!GS)return;
+    if(GS->Phase==EContractPhase::Prep){if(I<=ContractMatch::PrimaryMax)GM->BuyWeapon(this,I);return;}
+    if(GS->Phase!=EContractPhase::Live)return;
+    const int Desired=I==0?RoundPrimary:I==1?0:I==2||I==ContractMatch::Knife?ContractMatch::Knife:-1;
+    if(ContractMatch::CanSwapLive(WeaponIndex,RoundPrimary,Desired))Equip(Desired);
+}
+void AContractCharacter::Equip(uint8 I){
+    if(!HasAuthority()||I>=ContractMatch::WeaponCount)return;
+    Inventory.Save(WeaponIndex,Ammo,Reserve);
+    GetWorldTimerManager().ClearTimer(ReloadTimer);bReloading=false;bScoped=false;
+    WeaponIndex=I;Ammo=Inventory.rounds[I];Reserve=Inventory.reserve[I];ServerBurst=0;
+    NextServerShot=GetWorld()->GetTimeSeconds()+.28f;OnRep_Weapon();ForceNetUpdate();
 }
 void AContractCharacter::ApplyRoundWeapon(uint8 I){
-    if(!HasAuthority()||I>2)return;
-    GetWorldTimerManager().ClearTimer(ReloadTimer);
-    WeaponIndex=I;const auto S=Spec(I);Ammo=S.magazine;Reserve=S.reserve;bReloading=false;ServerBurst=0;
-    NextServerShot=GetWorld()->GetTimeSeconds()+.2f;
-    OnRep_Weapon();ForceNetUpdate();
+    if(!HasAuthority()||I>=ContractMatch::WeaponCount)return;
+    RoundPrimary=I==ContractMatch::Knife?0:I;
+    Inventory.Reset();
+    GetWorldTimerManager().ClearTimer(ReloadTimer);WeaponIndex=I;Ammo=Inventory.rounds[I];Reserve=Inventory.reserve[I];bReloading=false;bScoped=false;ServerBurst=0;
+    NextServerShot=GetWorld()->GetTimeSeconds()+.28f;OnRep_Weapon();ForceNetUpdate();
 }
 float AContractCharacter::TakeDamage(float Amount,const FDamageEvent& Event,AController* DamageInstigator,AActor* Causer){
     if(!HasAuthority()||!CanAct()||Amount<=0)return 0;
+    if(Armour>0)Amount=ContractCombat::ApplyArmour(Amount,Armour);
     const float Actual=FMath::Min(Health,Amount);
     Health-=Actual;
     if(!IsAlive()){
@@ -490,8 +580,9 @@ float AContractCharacter::TakeDamage(float Amount,const FDamageEvent& Event,ACon
 void AContractCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(AContractCharacter,Health);DOREPLIFETIME(AContractCharacter,WeaponIndex);
-    DOREPLIFETIME(AContractCharacter,Ammo); DOREPLIFETIME(AContractCharacter,Reserve);
-    DOREPLIFETIME(AContractCharacter,bReloading);DOREPLIFETIME(AContractCharacter,bFrozen);
+    DOREPLIFETIME_CONDITION(AContractCharacter,Ammo,COND_OwnerOnly);DOREPLIFETIME_CONDITION(AContractCharacter,Reserve,COND_OwnerOnly);
+    DOREPLIFETIME(AContractCharacter,bReloading);DOREPLIFETIME(AContractCharacter,BlindEndServerTime);DOREPLIFETIME(AContractCharacter,BlindDuration);DOREPLIFETIME(AContractCharacter,BlindStrength);DOREPLIFETIME_CONDITION(AContractCharacter,bScoped,COND_OwnerOnly);DOREPLIFETIME_CONDITION(AContractCharacter,RoundPrimary,COND_OwnerOnly);DOREPLIFETIME_CONDITION(AContractCharacter,Armour,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AContractCharacter,FlashCount,COND_OwnerOnly);DOREPLIFETIME_CONDITION(AContractCharacter,HECount,COND_OwnerOnly);DOREPLIFETIME_CONDITION(AContractCharacter,SmokeCount,COND_OwnerOnly);DOREPLIFETIME(AContractCharacter,bFrozen);
     DOREPLIFETIME(AContractCharacter,Team);DOREPLIFETIME(AContractCharacter,ConfirmedHits);
     DOREPLIFETIME(AContractCharacter,ConfirmedKills);
 }

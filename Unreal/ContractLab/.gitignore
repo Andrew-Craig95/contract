@@ -10,3 +10,5 @@
 /ArtSource/.generated/
 __pycache__/
 *.pyc
+
+/Dist/

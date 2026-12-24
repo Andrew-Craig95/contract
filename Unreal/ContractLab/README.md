@@ -1,109 +1,47 @@
-# Contract Lab 0.2 — Industry pass — Unreal Engine 5.9
+# Contract alpha 0.3 — Takeover
 
-A fresh, **source-first FPS vertical slice** independent of the Godot prototype. No cash collection, contracts, actors with powers, or economy. The hypothesis is that precision shooting and skillful movement can be fun before a distinctive competitive objective exists.
+An original Unreal Engine 5.9 competitive tactical shooter, designed around a shared crew economy and prepaid Org contracts. This version changes the former movement sandbox into a complete first-pass match loop, with a standalone menu, practice and private 5v5 deployment. No commercial assets newly purchased. **This is a source alpha, not a finished release.** The owner previously compiled/tested the earlier Unreal foundation; this larger update has not been compiled or played in Unreal in the development workspace because UE 5.9 is not installed there. The tests actually completed outside the engine are listed below.
 
-**Status: v0.1 compiled and played by the owner; v0.2 is a new, uncompiled Unreal source update.** The Unreal SDK is not installed in the development workspace. Pure C++ movement/weapon math, layout connectivity and source art checks have passed, but v0.2 has not yet been compiled, imported or playtested in Unreal. This is not a tested Windows executable, an Unreal-tested multiplayer release or a finished art pass. Do the native compile and editor content generation below before relying on anything. Please report the first error instead of trying random fixes. No paid assets.
+## Windows — build and launch
 
-## Start on Windows
-
-1. Install Unreal Engine 5.9 through Epic Games Launcher. If your installation is a different minor version, say so before opening; do not silently migrate.
-2. In Visual Studio Installer install the **Game development with C++** workload and Windows SDK (Visual Studio 2022 suitable C++ toolchain). Also install Desktop development with C++ if required by the engine. See [Epic's C++ setup guide](https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-visual-studio-development-environment-for-cplusplus-projects-in-unreal-engine).
-3. Close any Unreal editor windows for this project. In PowerShell, from the repository root:
+Close all running Contract instances. From the existing repository, run:
 
 ```powershell
-cd Unreal\ContractLab
-powershell -ExecutionPolicy Bypass -File .\SetupLab.ps1
+cd "$HOME\Downloads\contract-unreal\Unreal\ContractLab"
+git pull --ff-only
+powershell -ExecutionPolicy Bypass -File .\SetupLab.ps1 -EngineRoot "C:\Users\Andy_\Epic Games\UE_5.9"
 ```
 
-If installed elsewhere, pass `-EngineRoot "D:\Epic Games\UE_5.9"` (the folder containing Engine). This builds ContractLabEditor through UnrealBuildTool, then launches editor Python to generate two new editable Industry maps and import 19 separate FBX meshes, materials and sound. It opens MovementLab_Industry after setup. Existing v0.1 maps remain untouched. Press **Alt+P** or click Play. On the first import, shader compilation and Visual Studio setup may take time. The script does not install engine software or download anything.
+The script builds `ContractLabEditor`, imports/generates source art and versioned editable maps, and launches the standalone main menu. Requires UE 5.9, Visual Studio C++ game development tools, required Windows SDK and .NET Framework SDK. It detects some per-user registered 5.9 installs if no root supplied. It does not install engine/compiler software. Shader compilation may take time. No old map is overwritten; if the editor stays open after `SETUP COMPLETE`, close it, and the script will launch the menu. On failure send the **first** compiler or Python import error in the console / `Saved\Logs\ContractLab.log`.
 
-If an Editor instance remains open after "CONTRACT SETUP COMPLETE" appears, close it so the script can continue. If content generation fails, inspect `Saved\Logs\ContractLab.log` for the first Python/import error. You can execute `Tools/build_content_v2.py` from the Editor's File > Execute Python Script menu after correcting the problem. The setup script refuses to overwrite existing maps. Keep your editor-made .umap changes; Content is intentionally ignored initially so regeneratable binary files don't pollute Git. When you begin editing the level, commit those .umap files deliberately (or adopt Git LFS) and stop regenerating them.
+For map editing use `SetupLab.ps1 -EditMap`, or open `ContractLab.uproject` after content generation. `MovementLab_Industry`, `Skirmish_Industry`, `Takeover_Depot`, and `Contract_Menu` are separate assets. The old Godot project remains unchanged.
 
-## Controls
-
-| Control | Action |
-|---|---|
-| WASD + mouse | Move and aim |
-| Space or wheel up/down | Jump; one press/scroll detent queues one hop, no hold auto-bhop |
-| Left Shift | Quiet walk |
-| Left Ctrl | Crouch |
-| 1 / 2 / 3 | Pistol / SMG / Rifle (lab or between rounds only; no mid-round swap refill) |
-| LMB | Fire; automatic on SMG and rifle |
-| R | Reload |
-| T | Reset to a practice spawn and refill |
-| F10 | Player settings — sensitivity, inversion, FOV, volume, crosshair; saved locally |
-| Esc | Stop Play-in-Editor |
-
-## 01 MovementLab_Industry
-
-Separate speed runway, 2.15–4.20 m jump gaps, strafe gates, fixed and moving hit targets. The HUD tracks current/peak speed and jumps. Intended movement inputs are deliberately simple:
-
-- 5.50 m/s run; 2.05 m/s quiet walk; crouch 1.70 m/s.
-- Rapid grounded acceleration and friction. Neutral braking and manual counter-strafing.
-- No free forward-hop speed. Side strafing can build speed while airborne, capped at 7.70 m/s.
-- Manual jumping, 90 ms input buffer, 128 Hz maximum custom motor substep. The CMC handles movement collision, prediction and correction; custom walk input is included in saved moves.
-- Initial counter-strafe math test reverses direction in about 78 ms. The pure mathematical peak is 7.70 m/s. These are **not measurements of the actual Unreal controller**.
-- No dash, sprint, mantle, wall jump or auto-hop yet. Add those one at a time only if the basic movement feels good and leaves counterplay.
-
-## 02 Skirmish_Industry
-
-An original compact industrial arena. The map has staggered spawn screens, a broken mid, north freight lane, a south workshop with three entries and enclosed overhead cover, modest elevation/side docks. Major solids are Engine cubes with the matching simple collision; visible floor marks are nonblocking. The two-dimensional clearance test found all three routes and the opposite spawn reachable for each side. This is not a calibrated competitive map: actual peek timings, sightlines from player eye height, collision, jumps, cover and frame rates need playtesting.
-
-This is an editable Unreal level, not runtime-built geometry. In the editor, open Content Browser > Maps > Skirmish_Industry; change the level to your own design. Each geometry actor has an explicit descriptive name.
-
-Private testing supports up to ten connected human players, balanced into two teams (no AI). With at least one player on each team: 8s stationary weapon selection, 100s elimination, one life, five-second settlement, first to seven. A timeout awards the round to the team with more survivors, ties draw. The weapon chosen during planning is remembered for the next round. No money or special objective; this scoring is provisional.
-
-### Host / join after setup (all use same source version and UE version)
-
-Start two local processes first to smoke-test replication (pass the actual `-EngineRoot` if necessary):
+### Run engine validation and optionally package
 
 ```powershell
-.\Tools\RunPrivate.ps1 -Mode Host
-# From a second PowerShell window:
-.\Tools\RunPrivate.ps1 -Mode Join -HostAddress 127.0.0.1
+powershell -ExecutionPolicy Bypass -File .\Tools\BuildRelease.ps1 -EngineRoot "C:\Users\Andy_\Epic Games\UE_5.9" -Smoke -Package
 ```
 
-For friends, use the host's reachable LAN/VPN IP, default UDP 7777; configure trusted local/private network access as needed. No public relay, Steam matchmaking, internet anti-cheat or lag compensation. Host is authoritative for damage, cadence, ammo, reload, elimination and score. Local shot feedback is predicted. All servers and clients need identical content generated through SetupLab. This networking code has **not yet been tested in Unreal**.
+This script runs the native compile, content import, UE automation, optional two-process loopback smoke test and Windows Development packaging through Unreal AutomationTool. It stops at failures; **the UE commands are provided for execution on the owner's Windows PC, not claimed tested here**. The smoke test launches a listen host and independent remote client on a separate UDP port, runs ordinary purchase RPCs and waits for the replicated live phase. It doesn't assert real aiming/hit detection/grenades; follow the manual checks in [PLAYTEST.md](PLAYTEST.md). Package output is `Dist\Contract-Alpha`; share the entire packaged Windows folder with friends, not just the exe. No Unreal editor required on a friend's machine if packaging succeeds. A source-based alternative uses the main menu or `Tools\RunPrivate.ps1 -Mode Host/Join/Practice/Menu` with `-EngineRoot` and, for Join, `-HostAddress`.
 
-## Weapons and visuals
+## Current playable scope (implemented in source)
 
-- Textured M4 and service pistol source models already licensed and credited in the repository, plus the original SMG. All three have separate body, magazine, left and right arm meshes (12 total). Existing UVs are retained on the rifle and pistol. Metal, grip and fabric materials distinguish the surfaces. The reload has phased weapon movement, magazine removal/insertion and support-hand movement; this is procedural, not motion-captured animation.
-- New generated, original nonmusical shot, reload and hit sound cues (mono 48 kHz), with existing credited mechanical and footstep cues. Spatial remote shots and footsteps, first-person local sound and master game-volume control. The new samples passed format/peak checks but still need listening and in-engine mix review.
-- Seven original armoured operator segment models (used by 11 components), team strips, head visor, helmet, armour, pouches, gloves and boots. Procedural arm and leg poses; separate movement capsule and a complex visibility line trace against the visible static mesh triangles. This is a stylized intermediate model, not a realistic skeletal operator. Engine import, pose/hit alignment, crouch and replicated hit validation still require the Unreal tests and manual audit. V1 geometry is available as fallback if V2 content is absent.
-- New architectural and material treatment in both maps: workshop beams, freight trim, perimeter structures, roofs and industrial skyline; readable signs and ground markings; concrete, steel, brick, asphalt and corrugated metal maps. Layout and movement remain deliberately stable this iteration. Outer scenery is not accessible cover; accessible opaque box geometry uses matching collision.
-- Settings panel (F10) includes saved sensitivity, horizontal FOV, vertical inversion (off by default), volume, crosshair gap and size, dynamic/static crosshair; HUD shows FPS. Settings are local, not server-authoritative. During a live round settings do not pause other players.
-- Performance baseline remains without motion blur, Lumen, virtual shadow maps or Nanite, with a 64 Hz requested server maximum. No measured FPS/tick-rate guarantee.
+- Native standalone practice/host/join menu, private listen matches up to 10 human players, persistent player settings, scoreboard, first-person teammate spectating, feedback and round HUD.
+- Five buyable firearm choices plus melee knife, independent magazines/arm components, reload phases, model-based trace hit detection, scope on expensive marksman rifle, weight-dependent run/walk/crouch/air movement. Primary ammunition retained when swapping to sidearm/knife and back. Initial V2 motor retained, with 128Hz max motor substeps and manual scroll/space hops; no stamina/sprinting. No measured in-engine FPS guarantee.
+- Shared bank, planning-only purchases/refunds, capped comeback payout, armour and flash/HE/smoke grenades. Auth gameplay and grenades on server. No cash pickups/ATMs, no kit retention between rounds. Unspent credits persist until halftime/match reset.
+- Two clearly marked takeover areas in a map version you can edit. Attack/defence role, 12s shared uncontested progress, contest/purge/decay, timeout/overtime, elimination, round results, six-round halftime, first to 7 / 12-round cap, automatic rematch.
+- One prepaid Org service per crew: Vanguard Sixth Man, Spectre Intel Sweep, Grid Blackout. Captains reserve one service before live start; strict sunk cost; no mid-round buying. Sixth Man is limited to one eligible replacement, intel gives warned snapshot counts near the objectives, blackout dims tagged local point lights. No unsolicited/random global disruptions.
 
-![Independent Blender render of the stylized operator; not in engine](ArtSource/operator-v2-preview.jpg)
+[PLAYTEST.md](PLAYTEST.md) is the complete controls and match rules, values and what to test. [ORG_DIRECTION.md](ORG_DIRECTION.md) records the design decisions and unresolved trade-offs.
 
-### Asset provenance
+## Map design
 
-`Tools/make_art_v2.py` is the editable Blender source generator for the original operator and first-person arm meshes and conversions of previously credited CC0 weapon source assets. `ArtSource/v2-*.zip` contain the 19 FBX files, unpacked locally by the editor generator. `ArtSource/AudioV2/` contains original generated sound effects, not recordings taken from an existing game. The previous root `CREDITS.md` covers the CC0 weapon, textures, optional props and other inherited sounds. No new paid assets or downloads required.
+The owner can replace `Takeover_Depot` freely in UE. Place five `PlayerStart` actors each tagged `Blue` (physical attacker-side starts) and `Orange` (physical defender-side starts). Teams change roles at halftime, not tag names. Place exactly two native `ContractSite` actors, `SiteIndex` 0 and 1, on navigable floor with the site centre visible within the capture radius; the project discovers those actors at match startup. A site has a visibly marked nonblocking capture area. Tagged movable PointLights (`ContractCircuit`) respond to blackout. The other lights/sky stay active. If you recreate a map, name it with `Takeover` in its package name or configure the mode explicitly in C++ later. Avoid editing generated asset source names. Content is ignored by default because it is regenerated; commit your deliberate hand-edited `.umap` files or track them with Git LFS. Map geometry tests only establish basic 2D clearance, not good fight timing.
 
 ## Verification
 
-Locally completed:
-- C++17 standalone motor tests: acceleration, stop, counter-strafe, no forward hop speed injection, air strafe gain, cap and tick-rate consistency.
-- C++17 standalone weapon tests: cadence, spread, airborne penalty, head damage, falloff, recoil.
-- Python layout checks: spawn clearance, connected routes, nonblocking marks, analytical jump distances.
-- V1 Blender FBX round-trip verified all six originals. V2: 19 archive members checked for integrity and unique names; Blender export and independent assembled operator rendering completed. Python scripts parse.
+Passed in this environment: standalone C++ motor, weapon and match rules tests (500 seeded repeated economy simulations); armour/flash/HE maths, weapon speed and ammo persistence; 2D layout/spawn/site connectivity; source ZIP integrity and 24 unique FBX members; Blender exported additional heavy rifle, marksman rifle, knife and grenade at cm scale; seven mono PCM cue WAV validations; Python syntax and Git diff checks. `Tests/` contains the reproducible checks. `Tools/RunChecks.ps1` includes Unreal automation for actual import paths, mesh scale, complex collision settings, map/site presence, audio and rule math. `Tools/SmokePrivate.ps1` is an Unreal runtime loopback test. Neither Unreal test script has yet run here.
 
-Next, on Unreal 5.9:
-```powershell
-.\Tools\RunChecks.ps1
-```
-Runs updated UE automation tests for V2 content import, weapon and operator scale, sound and map presence, motor and weapon calculations. Then test the real character against a platform, crouch clearance, target hits/reload, two players joining and rounds, and audio. Send the log or a video of the movement course.
+### Asset provenance and limitations
 
-### First playtest acceptance criteria
-
-1. Movement: 5.5 m/s flat speed; strafed jumps reward timing rather than spam; walking and stop responsiveness feel consistent at 60/144/240+ FPS when supported.
-2. Gunplay: quick first shot, readable recoil, obvious hit/kill confirmation and crisp reload timing. No hits through opaque cover; strafing and airborne shots less accurate.
-3. Map: don't die immediately on spawn; staged peeks and rotations are readable; two or more routes remain viable. Edit the arena yourself as soon as the source build works.
-4. Art: confirm the FBX orientation and viewmodel placement first; inspect the new operator pose from both sides, verify head/body/limb hits and the visible shape against traces; later replace with a properly licensed skeletal rig only after validating hit alignment.
-5. Network: connect a second process, verify ammo/damage and state on both, then one real WAN/VPN match. Measure FPS and latency before making performance claims.
-
-Do not add objectives/economy until this baseline is enjoyable.
-
-## Gameplay direction retained for later
-
-The owner's latest design notes specify a shared team bank and pre-round paid Org contracts, including a one-per-team sixth-man replacement, scheduled sabotage and intel assistance. A purchased contract is a strict sunk cost even if unused. Keep the competitive takeovers and tactical commitment simple; don't bolt every suggested gimmick onto the foundation. This release deliberately has no Org purchases or takeover objective yet. See `ORG_DIRECTION.md`.
+Uses already licensed project weapon/utility sources listed in root `CREDITS.md`: CC0 M4, service pistol, AK-47, Poly Haven bolt-action rifle, Quaternius knife and grenade, inherited PBR textures, mechanical/footstep sounds; V2 original segment/arm/SMG geometry, generated original shot cues and new conversions in `Tools/make_art_v2.py` and `Tools/make_extra_weapons.py`. V3 archives are extracted locally by editor generation. No copyrighted game assets recreated, new paid assets or music. Character remains a stylized segmented intermediate model with procedural poses, not a professional skeletal character/animation pack. Grenade throwing and smoke are first-pass visuals. Client/server timing, exact hitbox alignment and sound need actual Unreal QA. Competitive netcode is not production-ready (no rewind lag compensation, ranked matchmaking, anti-cheat, hosting infrastructure or public progression). Monetization, cosmetics and social spaces are not part of this alpha. Test core loop with friends before committing to paid art and production polish.

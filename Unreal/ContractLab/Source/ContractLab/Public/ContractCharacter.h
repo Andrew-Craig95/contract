@@ -3,6 +3,7 @@
 #include "GameFramework/Character.h"
 #include "Engine/NetSerialization.h"
 #include "ContractWeaponMath.h"
+#include "ContractMatchRules.h"
 #include "ContractCharacter.generated.h"
 class UCameraComponent;
 class UStaticMeshComponent;
@@ -29,6 +30,23 @@ public:
     UPROPERTY(Replicated,BlueprintReadOnly) int32 Ammo=25;
     UPROPERTY(Replicated,BlueprintReadOnly) int32 Reserve=75;
     UPROPERTY(Replicated,BlueprintReadOnly) bool bReloading=false;
+    UPROPERTY(Replicated,BlueprintReadOnly) uint8 RoundPrimary=0;
+    UPROPERTY(Replicated,BlueprintReadOnly) bool bScoped=false;
+    UPROPERTY(Replicated) float BlindEndServerTime=-1.f;
+    UPROPERTY(Replicated) float BlindDuration=0.f;
+    UPROPERTY(Replicated) float BlindStrength=0.f;
+    void ApplyFlash(float Strength,float Duration);
+    bool IsLocalScoped() const{return bLocalScope&&WeaponIndex==4;}
+    UPROPERTY(Replicated,BlueprintReadOnly) int32 Armour=0;
+    UPROPERTY(Replicated,BlueprintReadOnly) uint8 FlashCount=0;
+    UPROPERTY(Replicated,BlueprintReadOnly) uint8 HECount=0;
+    UPROPERTY(Replicated,BlueprintReadOnly) uint8 SmokeCount=0;
+    uint8 GrenadeCount(uint8 Id) const;
+    void SetGrenadeCount(uint8 Id,uint8 Count);
+    int32 LoadoutCost() const;
+    void SetSpectatorView(bool Hide);
+    void RequestLoadout(uint8 Weapon){Select(Weapon);}
+    float WeaponRunSpeed() const{return ContractMatch::Speed(WeaponIndex);}
     UPROPERTY(Replicated,BlueprintReadOnly) bool bFrozen=false;
     UPROPERTY(ReplicatedUsing=OnRep_Team,BlueprintReadOnly) int32 Team=0;
     UPROPERTY(Replicated,BlueprintReadOnly) int32 ConfirmedHits=0;
@@ -56,9 +74,12 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> ViewArmL;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> WorldMag;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Muzzle;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> ViewThrow;
+    UPROPERTY() TObjectPtr<USoundBase> PinSound;
+    float UtilityAnim=0.f,NextLocalThrow=0.f;
     UPROPERTY() TObjectPtr<USoundBase> MagOutSound;
     UPROPERTY() TObjectPtr<USoundBase> BoltSound;
-    bool bArtV2=false,bDetailedOperator=false,bWasReloading=false;
+    bool bArtV2=false,bDetailedOperator=false,bWasReloading=false,bLocalScope=false;
     float ReloadElapsed=0.f,StridePhase=0.f;
     void PoseOperator(float Dt);
     void PlayCue(USoundBase* Sound,float Gain);
@@ -75,6 +96,9 @@ private:
     int32 LocalBurst=0,ServerBurst=0,PredictedAmmo=25,LastObservedAmmo=25,StepIndex=0,LastHopFrame=-1;
     bool bTrigger=false,bJumpHeld=false,bLocalDry=false, bLastGround=false;
     FTimerHandle ReloadTimer;
+    ContractMatch::Inventory Inventory;
+    float NextThrow=0.f;
+    void Equip(uint8 Id);
     TArray<FVector> BodyLocations;
     TArray<FVector> BodyScales;
     TArray<FRotator> BodyRotations;
@@ -82,8 +106,12 @@ private:
     void MoveForward(float V); void MoveRight(float V); void Turn(float V); void Look(float V);
     void JumpPress(); void JumpRelease(); void WalkPress(); void WalkRelease();
     void CrouchPress(); void CrouchRelease();
-    void FirePress(); void FireRelease(); void ReloadPress();
-    void SelectPistol(); void SelectSMG(); void SelectRifle(); void Select(uint8 NewWeapon);
+    void FirePress(); void FireRelease(); void ReloadPress();void ScopePress();
+    UFUNCTION(Server,Reliable) void ServerScope(bool Aim);
+    void SelectPistol(); void SelectSMG(); void SelectRifle(); void SelectHeavy();void SelectMarksman();void SelectKnife();void Select(uint8 NewWeapon);
+    void ArmourPress();void FlashPress();void HEPress();void SmokePress();void UtilityPress(uint8 Id);
+    UFUNCTION(Server,Reliable) void ServerArmour();
+    UFUNCTION(Server,Reliable) void ServerUtility(uint8 Id,FVector_NetQuantizeNormal Aim);
     void PracticeReset();
     void LocalFire();
     void FinishReload();
