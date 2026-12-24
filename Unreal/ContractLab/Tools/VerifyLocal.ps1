@@ -1,6 +1,7 @@
 # Run from Windows PowerShell in an interactive desktop session. Local output only.
 [CmdletBinding()]
 param(
+    [switch]$LaunchAfterChecks,
     [string]$EngineRoot,
     [ValidateRange(1024,65535)][int]$Port=17777,
     [ValidateRange(60,3600)][int]$TimeoutSeconds=360
@@ -45,8 +46,8 @@ function Wait-ForGame([object[]]$Games,[scriptblock]$Ready) {
         foreach($Game in $Games){
             if($Game.HasExited){throw "Game process $($Game.Id) exited early ($($Game.ExitCode))."}
         }
-        foreach($Name in @('menu','practice','host','client')){
-            if(Test-Log $Name 'CONTRACT_QA (invalid|rifle shot failed)|Fatal error:|Assertion failed:|Ensure condition failed:|Failed to compile Material'){throw "Failure in $Name.log"}
+        foreach($Name in @('menu','practice','host','client','duel','partner')){
+            if(Test-Log $Name 'CONTRACT_QA (invalid|rifle shot failed|reload did not|reload inventory|failed to spawn|no detonated)|Fatal error:|Assertion failed:|Ensure condition failed:|Failed to compile Material'){throw "Failure in $Name.log"}
         }
         if(& $Ready){return}
         Start-Sleep -Milliseconds 500
@@ -78,6 +79,9 @@ Write-Host "Local evidence: $Dir"
 $Solo=$Server=$Client=$null
 try {
     Save-Report
+    $Other=@(Get-CimInstance Win32_Process -Filter "Name='UnrealEditor.exe' OR Name='UnrealEditor-Cmd.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf($Project,[StringComparison]::OrdinalIgnoreCase) -ge 0 })
+    if($Other.Count){throw 'This Contract project is already open. Save and close it before running local checks.'}
     if(!$EngineRoot){
         $Builds=Get-ItemProperty 'HKCU:\Software\Epic Games\Unreal Engine\Builds' -ErrorAction SilentlyContinue
         $EngineRoot=@($Builds.'5.9',"$HOME\Epic Games\UE_5.9","$env:ProgramFiles\Epic Games\UE_5.9") |
@@ -141,9 +145,22 @@ try {
         (Test-Log 'host' 'CONTRACT_NET purchase team=0 weapon=1 bank=600\b') -and
         (Test-Log 'host' 'CONTRACT_NET org team=1 choice=2 bank=750\b') -and (Test-Pictures @('lobby','buy','live'))
     }
+    Stop-TestGame $Client
+    Stop-TestGame $Server
+    Set-Stage 'rifle-duel'
+    $Server=Start-TestGame 'duel' '/Game/Maps/RifleDuel_Pressroom_Art?listen' @("-port=$Port",'-MULTIHOME=127.0.0.1','-ContractSmoke',"-ContractCapture=$Run")
+    Wait-ForGame @($Server) {Test-Log 'duel' 'CONTRACT_NET phase=1'}
+    $Client=Start-TestGame 'partner' "127.0.0.1:$Port" @('-nullrhi','-ContractSmoke')
+    Wait-ForGame @($Server,$Client) {
+        (Test-Log 'duel' 'CONTRACT_NET shot team=0 ammo=24') -and
+        (Test-Log 'duel' 'CONTRACT_NET shot team=1 ammo=24') -and
+        (Test-Log 'duel' 'CONTRACT_NET duel round=2 team=0 fresh=1') -and
+        (Test-Log 'partner' 'CONTRACT_NET duel round=2 team=1 fresh=1') -and
+        (Test-Pictures @('duel-room','duel-west','duel-east'))
+    }
     Set-Stage 'visual-review'
     $Report['result']='automated checks passed; visual review pending'
-    Write-Host 'Open the thirteen PNGs and review the actual frames before sign-off.'
+    Write-Host 'Open the sixteen PNGs and review the actual frames before sign-off.'
 } catch {
     $Report['result']='failed'
     $Report['error']=$_.Exception.Message
@@ -153,4 +170,10 @@ try {
     $Report['finished']=(Get-Date -Format o)
     Save-Report
     Write-Host "QA report: $Dir\report.json"
+}
+
+if($LaunchAfterChecks){
+    Write-Host "Checks completed. Review the screenshots in $Dir and test the controls in the game."
+    Start-Process -FilePath 'explorer.exe' -ArgumentList ('"'+$Dir+'"')
+    & (Join-Path $Root 'SetupLab.ps1') -SkipBuild -SkipContent -EngineRoot $EngineRoot
 }

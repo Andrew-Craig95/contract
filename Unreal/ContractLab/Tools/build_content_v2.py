@@ -5,10 +5,11 @@ import unreal as u
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 REPO=ROOT.parents[1]
 sys.path.insert(0,str(ROOT/"Tools"))
+from pressroom import pressroom
 from step_surfaces import family,FAMILIES
 from layouts_v2 import MAPS_V2,TAKEOVER_SITES
 from visual_kit import SURFACES,PROPS,ICONS,depot_art,velocity_art
-MAPS_V2=dict(MAPS_V2,Takeover_Depot_Art=depot_art,MovementLab_Art=velocity_art)
+MAPS_V2=dict(MAPS_V2,RifleDuel_Pressroom_Art=pressroom,Takeover_Depot_Art=depot_art,MovementLab_Art=velocity_art)
 KIT="/Game/ContractKit"
 ART="/Game/ContractArtV2"
 assets=u.AssetToolsHelpers.get_asset_tools();lib=u.EditorAssetLibrary

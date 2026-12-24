@@ -1,4 +1,5 @@
 #include "ContractCharacter.h"
+#include "ContractHandling.h"
 #include "ContractMovement.h"
 #include "ContractGame.h"
 #include "ContractGrenade.h"
@@ -20,6 +21,8 @@
 #include "Engine/DamageEvents.h"
 #include "GameFramework/DamageType.h"
 #include "DrawDebugHelpers.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 namespace {
     const TCHAR* Names[]={TEXT("Pistol"),TEXT("SMG"),TEXT("Rifle"),TEXT("HeavyRifle"),TEXT("Marksman"),TEXT("Knife")};
@@ -242,7 +245,7 @@ void AContractCharacter::RefreshBody(bool bCrouched){
 }
 void AContractCharacter::OnStartCrouch(float A,float B){Super::OnStartCrouch(A,B);RefreshBody(true);}
 void AContractCharacter::OnEndCrouch(float A,float B){Super::OnEndCrouch(A,B);RefreshBody(false);}
-void AContractCharacter::OnRep_Weapon(){bLocalScope=false;RefreshModels();PredictedAmmo=Ammo;LastObservedAmmo=Ammo;bLocalDry=false;LocalBurst=0;NextLocalShot=GetWorld()->GetTimeSeconds()+.28f;}
+void AContractCharacter::OnRep_Weapon(){DrawAge=0;LocalKick=0;bLocalScope=false;RefreshModels();PredictedAmmo=Ammo;LastObservedAmmo=Ammo;bLocalDry=false;LocalBurst=0;NextLocalShot=GetWorld()->GetTimeSeconds()+.28f;}
 void AContractCharacter::SetSpectatorView(bool Hide){
     // Local rendering only. Never changes the query hitboxes or replicated state.
     for(int I=0;I<BodyParts.Num();++I)BodyParts[I]->SetVisibility(!Hide&&IsAlive()&&(bDetailedOperator||I<6));
@@ -398,6 +401,10 @@ void AContractCharacter::Tick(float Dt){
         if(Prev<Duration*.48f&&ReloadElapsed>=Duration*.48f&&MagOutSound)PlayCue(ReloadSound,.60f);
         if(Prev<Duration*.83f&&ReloadElapsed>=Duration*.83f)PlayCue(BoltSound,.52f);
     }else ReloadElapsed=0.f;
+    if(bArtV2&&WeaponIndex==2&&WorldMag){
+        const auto Pose=ContractHandling::Rifle(ReloadElapsed/Spec(WeaponIndex).reload);
+        WorldMag->SetRelativeLocation(FVector(-3,-1,-21)*Pose.magazine);
+    }
     bWasReloading=bReloading;
     if(IsLocallyControlled()){
         if(bFrozen)bLocalScope=false;
@@ -414,7 +421,13 @@ void AContractCharacter::Tick(float Dt){
         if(Ammo!=LastObservedAmmo){PredictedAmmo=Ammo;LastObservedAmmo=Ammo;bLocalDry=false;}
         if(bTrigger&&Spec(WeaponIndex).automatic)LocalFire();
         if(Now-LastLocalShot>.23f)LocalBurst=0;
-        LocalKick=FMath::FInterpTo(LocalKick,0.f,Dt,Spec(WeaponIndex).recovery);
+        LocalKick=ContractHandling::Follow(LocalKick,0.f,Dt,Spec(WeaponIndex).recovery);
+        DrawAge+=Dt;
+        const float Draw=1.f-ContractHandling::Ease(DrawAge,0,.28f);
+        const float Side=FMath::Clamp(float(FVector::DotProduct(GetVelocity(),GetActorRightVector()))/WeaponRunSpeed(),-1.f,1.f);
+        StrafeLean=ContractHandling::Follow(StrafeLean,Side,Dt,14.f);
+        if(Ground&&FallSpeed>245.f)LandingDip=FMath::Min(1.6f,FallSpeed/350.f);
+        LandingDip=ContractHandling::Follow(LandingDip,0.f,Dt,12.f);
         ShotFade=FMath::Max(0.f,ShotFade-Dt);
         Flash->SetIntensity(ShotFade>0&&WeaponIndex!=ContractMatch::Knife?5500.f:0.f);Muzzle->SetVisibility(bArtV2&&ShotFade>0&&WeaponIndex!=ContractMatch::Knife&&!IsLocalScoped());
         if(WeaponIndex==4){ViewWeapon->SetVisibility(!IsLocalScoped());ViewArmR->SetVisibility(bArtV2&&!IsLocalScoped());ViewArmL->SetVisibility(bArtV2&&!IsLocalScoped());}
@@ -422,15 +435,30 @@ void AContractCharacter::Tick(float Dt){
         const float BobScale=Ground?FMath::Clamp(Speed/550.f,0.f,1.f):0.f;
         FVector Offset(-LocalKick*1.8f,FMath::Sin(ViewBob*.5f)*BobScale*.9f,FMath::Cos(ViewBob)*BobScale*.65f);
         const float T=FMath::Clamp(ReloadElapsed/Spec(WeaponIndex).reload,0.f,1.f);
-        const float Tilt=bReloading?FMath::Sin(PI*T):0.f;
+        const auto ReloadPose=ContractHandling::Rifle(T);
+        const float Tilt=WeaponIndex==2?ReloadPose.turn:bReloading?FMath::Sin(PI*T):0.f;
         const float Pull=bReloading?FMath::Clamp(FMath::Min(T/.31f,(.77f-T)/.24f),0.f,1.f):0.f;
-        Offset+=FVector(-5,2,-11)*Tilt;
+        Offset+=FVector(-5,2,WeaponIndex==2?-5:-11)*Tilt;
+        Offset+=FVector(-5,2,-14)*Draw+FVector(0,-.64f*StrafeLean,-LandingDip);
         UtilityAnim=FMath::Max(0.f,UtilityAnim-Dt);const float ThrowT=1.f-UtilityAnim/.48f;
         if(UtilityAnim>0){Offset+=FVector(-4,2,-23)*FMath::Sin(PI*ThrowT);ViewThrow->SetRelativeLocation(FVector(30+24*ThrowT,13,-19+25*FMath::Sin(PI*ThrowT)));ViewThrow->SetRelativeRotation(FRotator(ThrowT*50,0,ThrowT*25));}
         ViewThrow->SetVisibility(UtilityAnim>.17f&&ViewThrow->GetStaticMesh()!=nullptr);
-        if(bArtV2){ViewMag->SetRelativeLocation(FVector(-3,-1,-25)*Pull);ViewArmL->SetRelativeLocation(FVector(-12,5,-27)*Pull);}
-        ViewWeapon->SetRelativeLocation(FMath::VInterpTo(ViewWeapon->GetRelativeLocation(),ViewRest+Offset,Dt,25.f));
-        ViewWeapon->SetRelativeRotation(FRotator(LocalKick*(WeaponIndex==ContractMatch::Knife?-10.f:1.1f)-19.f*Tilt,WeaponIndex==ContractMatch::Knife?LocalKick*21.f:0.f,FMath::Sin(ViewBob*.5f)*BobScale*.6f));
+        if(bArtV2){
+            if(WeaponIndex==2){
+                const FVector Magazine=FVector(-3,-1,-21)*ReloadPose.magazine+FVector(0,0,.75f)*ReloadPose.seat;
+                ViewMag->SetRelativeLocation(Magazine);
+                ViewArmL->SetRelativeLocation(FVector(-22,1,-5)*ReloadPose.reach+Magazine+FVector(-34,1,4)*ReloadPose.bolt);
+            }else{
+                ViewMag->SetRelativeLocation(FVector(-3,-1,-25)*Pull);
+                ViewArmL->SetRelativeLocation(FVector(-12,5,-27)*Pull);
+            }
+        }
+        // Cosmetic motion only. Camera, movement and server shot origin stay untouched.
+        ViewWeapon->SetRelativeLocation(ViewRest+Offset);
+        const float Pitch=LocalKick*(WeaponIndex==ContractMatch::Knife?-10.f:1.1f)-(WeaponIndex==2?7.f:19.f)*Tilt-11.f*Draw;
+        const float Yaw=WeaponIndex==ContractMatch::Knife?LocalKick*21.f:2.f*Draw;
+        const float Roll=FMath::Sin(ViewBob*.5f)*BobScale*.6f-1.35f*StrafeLean+9.f*Draw+(WeaponIndex==2?18.f*Tilt:0.f);
+        ViewWeapon->SetRelativeRotation(FRotator(Pitch,Yaw,Roll));
     }
     // Use the floor the movement solver actually hit, including on remote pawns.
     // An idle character never makes a "landing" sound on spawn or during prep.
@@ -452,6 +480,15 @@ void AContractCharacter::Tick(float Dt){
         if(Underfoot->ActorHasTag(TEXT("Step_metal")))Surface=1;
         else if(Underfoot->ActorHasTag(TEXT("Step_wood")))Surface=2;
         else if(Underfoot->ActorHasTag(TEXT("Step_cobble")))Surface=3;
+        else if(!Underfoot->ActorHasTag(TEXT("Step_stone"))){
+            // Existing editable maps are preserved on import. Recognise their kit materials too.
+            if(auto* Component=Floor.GetComponent())if(auto* Mat=Component->GetMaterial(0)){
+                const FName Id=Mat->GetFName();
+                if(Id==TEXT("M_Steel")||Id==TEXT("M_SatinSteel")||Id==TEXT("M_Corrugated")||Id==TEXT("M_Container")||Id==TEXT("M_Roof"))Surface=1;
+                else if(Id==TEXT("M_Wood")||Id==TEXT("M_CrateWood"))Surface=2;
+                else if(Id==TEXT("M_Pavers")||Id==TEXT("M_Brick")||Id==TEXT("M_RedBrick")||Id==TEXT("M_Asphalt"))Surface=3;
+            }
+        }
     }
     const int Variant=(StepIndex++%4);
     const int Index=Surface*4+Variant;
@@ -501,6 +538,10 @@ void AContractCharacter::ServerFire_Implementation(FVector_NetQuantizeNormal Aim
     if(Now-LastServerShot>.23f)ServerBurst=0;
     LastServerShot=Now;
     if(WeaponIndex!=ContractMatch::Knife)--Ammo;
+#if !UE_BUILD_SHIPPING
+    if(auto* GS=GetWorld()->GetGameState<AContractState>();GS&&GS->bRifleDuel&&FParse::Param(FCommandLine::Get(),TEXT("ContractSmoke")))
+        UE_LOG(LogTemp,Display,TEXT("CONTRACT_NET shot team=%d ammo=%d"),Team,Ammo);
+#endif
     const float Spread=WeaponIndex==ContractMatch::Knife?0.f:ContractWeapon::Spread(S,GetVelocity().Size2D()/WeaponRunSpeed(),GetCharacterMovement()->IsFalling(),ServerBurst++)+(WeaponIndex==4&&!bScoped?.85f:0.f);
     const FVector From=GetPawnViewLocation();
     const FVector To=From+FMath::VRandCone(Direction,FMath::DegreesToRadians(Spread))*(WeaponIndex==ContractMatch::Knife?ContractCombat::KnifeReach:15000.f);

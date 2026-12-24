@@ -1,4 +1,4 @@
-# Contract — private playtest alpha 0.5
+# Contract — private playtest alpha 0.5.1
 
 Contract is a round-based tactical shooter for two crews, up to five players each. Fight to take either terminal site, defend both sites, or eliminate the opposition. Crew credits persist across rounds: buy guns/armour/utility together, or prepay a service from an Org. A purchased service expires after the round even if unused.
 
@@ -11,13 +11,21 @@ Contract is a round-based tactical shooter for two crews, up to five players eac
 
 During planning, click a weapon, utility item or (captains only) Org service on the procurement screen, or use the original keyboard keys. The cursor should automatically disappear when combat starts.
 
+## First session with a friend
+
+Choose **Host Rifle Duel**. Your friend uses **Join Match** with the same private network setup as Takeover. Both press **Y** and the host presses **Enter**. Pressroom supports exactly two players. Each round starts with a rifle, pistol and knife on both sides. Use 1, 2 and 3 to switch. Purchases, armour, utility and outside organisations are disabled in this drill.
+
+You have three seconds to get ready and 40 seconds to fight. Eliminations score one point. A timeout with both players alive scores neither player a point. After three seconds the ends swap and both kits reset. First to seven or the higher score after 12 rounds wins. Equal scores after 12 are a draw.
+
+Try a short burst from a standstill, a counter-strafe into a shot and a full magazine against a wall. Compare the sound of the central stone floor with the metal runs along the walls. Swap hosting duties to see whether the same swings feel different.
+
 ## Private room
 
 Press **U** or click Switch crew to change sides. If the other crew is full, request a swap. An opponent can press U to accept, or press U again yourself to cancel. Both players must ready up again after a swap.
 
 Everyone, including the host, presses **Y** to ready up. Press Y again to withdraw. When the crews are equal and everyone is ready, the host presses **Enter** or clicks Start match. Wait for all invited players before starting. The opening bank is calculated at that point. Players joining during procurement or combat sit out until the next round. An empty crew returns the room to the lobby.
 
-In a duel, try the SMG or save for a rifle next round. Sixth Man requires a living teammate and is disabled in 1v1. Practice lets you try every weapon immediately.
+In a 1v1 Takeover match, try the SMG or save for a rifle next round. Sixth Man requires a living teammate and is disabled in 1v1. Practice lets you try every weapon immediately.
 
 ## Movement trials
 

@@ -44,7 +44,7 @@ if (!$SkipContent) {
     if(!(Test-Path $ImportLog) -or !(Select-String -Path $ImportLog -Pattern "SETUP COMPLETE - Contract art kit and Depot Art ready" -Quiet)){
         throw "Art import did not report completion. See $ImportLog; resolve the first Python/material error."
     }
-    foreach($RequiredMap in @("MovementLab_Industry","Skirmish_Industry","Takeover_Depot","Contract_Menu","Takeover_Depot_Art","MovementLab_Art")) {
+    foreach($RequiredMap in @("MovementLab_Industry","Skirmish_Industry","Takeover_Depot","Contract_Menu","Takeover_Depot_Art","MovementLab_Art","RifleDuel_Pressroom_Art")) {
         if (!(Test-Path (Join-Path $Root "Content\Maps\$RequiredMap.umap"))) {
             throw "Map $RequiredMap was not generated. See Saved\Logs\ContractLab.log (Python import errors)."
         }

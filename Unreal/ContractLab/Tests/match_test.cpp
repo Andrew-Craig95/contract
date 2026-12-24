@@ -5,6 +5,9 @@
 #include "../Source/ContractLab/Public/ContractCombatRules.h"
 using namespace ContractMatch;
 int main(){
+ constexpr auto duel=Format(true), normal=Format(false);
+ static_assert(!duel.shopping && duel.primary==2 && duel.prep==3 && duel.live==40 && duel.settlement==3);
+ static_assert(normal.shopping && normal.primary==0 && normal.prep==18 && normal.live==95);
  Ledger solo;solo.Reset(1);solo.bank=3000;assert(!solo.ChooseOrg(1)&&solo.bank==3000);assert(solo.ChooseOrg(2));
  Ledger team;team.Reset(5);assert(team.bank==7250);
  assert(team.Change(0,WeaponPrice(2)));assert(team.bank==5650);

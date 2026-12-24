@@ -94,9 +94,17 @@ bool FContractContentTest::RunTest(const FString& Parameters){
             if(TestNotNull(TEXT("Operator has physics body setup"),Mesh->GetBodySetup()))TestTrue(TEXT("Operator exact complex collision configured"),Mesh->GetBodySetup()->CollisionTraceFlag!=CTF_UseSimpleAsComplex);
         }else AddError(FString(TEXT("Missing "))+Path);
     }
-    for(const TCHAR* Name:{TEXT("MovementLab_Industry"),TEXT("Skirmish_Industry"),TEXT("Takeover_Depot"),TEXT("Contract_Menu"),TEXT("Takeover_Depot_Art"),TEXT("MovementLab_Art")}){
+    for(const TCHAR* Name:{TEXT("MovementLab_Industry"),TEXT("Skirmish_Industry"),TEXT("Takeover_Depot"),TEXT("Contract_Menu"),TEXT("Takeover_Depot_Art"),TEXT("MovementLab_Art"),TEXT("RifleDuel_Pressroom_Art")}){
         const FString Path=FString::Printf(TEXT("/Game/Maps/%s.%s"),Name,Name);
         auto* World=LoadObject<UWorld>(nullptr,*Path);TestNotNull(*Path,World);
+        if(World&&World->PersistentLevel&&FString(Name).StartsWith(TEXT("RifleDuel"))){
+            int32 West=0,East=0;
+            for(AActor* Actor:World->PersistentLevel->Actors)if(auto* Start=Cast<APlayerStart>(Actor)){
+                West+=Start->PlayerStartTag==TEXT("Blue")&&Start->GetActorLocation().X<0;
+                East+=Start->PlayerStartTag==TEXT("Orange")&&Start->GetActorLocation().X>0;
+            }
+            TestTrue(TEXT("Pressroom starts"),West==1&&East==1);
+        }
         if(World&&World->PersistentLevel&&FString(Name).StartsWith(TEXT("Takeover"))){int32 ACount=0,BCount=0,Blue=0,Orange=0;for(AActor* A:World->PersistentLevel->Actors){
             if(auto* S=Cast<AContractSite>(A)){ACount+=S->SiteIndex==0;BCount+=S->SiteIndex==1;}
             if(auto* Start=Cast<APlayerStart>(A)){Blue+=Start->PlayerStartTag==TEXT("Blue");Orange+=Start->PlayerStartTag==TEXT("Orange");}

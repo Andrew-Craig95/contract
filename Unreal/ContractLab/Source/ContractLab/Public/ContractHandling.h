@@ -1,0 +1,27 @@
+#pragma once
+#include <algorithm>
+#include <cmath>
+
+namespace ContractHandling {
+inline float Ease(float t,float begin,float end){
+    const float x=std::clamp((t-begin)/(end-begin),0.f,1.f);
+    return x*x*(3.f-2.f*x);
+}
+inline float Follow(float current,float target,float dt,float response){
+    return target+(current-target)*std::exp(-response*std::max(dt,0.f));
+}
+struct Pose {
+    float turn,reach,magazine,seat,bolt;
+};
+inline Pose Rifle(float phase){
+    // Time is normalised to the reload duration. The support hand reaches the
+    // magazine before extraction, reseats it, then moves up to the receiver.
+    return {
+        Ease(phase,0,.16f)-Ease(phase,.83f,1.f),
+        Ease(phase,.025f,.18f)-Ease(phase,.70f,.86f),
+        Ease(phase,.18f,.36f)-Ease(phase,.49f,.65f),
+        Ease(phase,.62f,.66f)-Ease(phase,.66f,.72f),
+        Ease(phase,.69f,.82f)-Ease(phase,.83f,.98f)
+    };
+}
+}

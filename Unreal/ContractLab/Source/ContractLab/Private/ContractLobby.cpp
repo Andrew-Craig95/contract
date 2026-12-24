@@ -40,6 +40,7 @@ void AContractGameMode::LobbyAction(AContractController* PC,uint8 Action){
         UE_LOG(LogTemp,Display,TEXT("CONTRACT_NET ready team=%d value=%d"),PS->Team,int(PS->bLobbyReady));
         break;
     case ContractLobby::Switch:
+        if(bDuel)return;
         if(PS->bWantsSwap){PS->bWantsSwap=false;break;}
         if(Partner){
             Partner->Team=PS->Team;
@@ -57,6 +58,7 @@ void AContractGameMode::LobbyAction(AContractController* PC,uint8 Action){
         if(auto* Pawn=Cast<AContractCharacter>(PC->GetPawn())) Pawn->SetTeam(PS->Team);
         break;
     case ContractLobby::Start:
+        if(bDuel&&(Room.count[0]!=1||Room.count[1]!=1))return;
         if(!Room.CanStart(GS->Phase==EContractPhase::Waiting,PS->bRoomHost)){
             Feedback(PC,PS->bRoomHost?TEXT("Balance crews and wait for everyone to ready up"):TEXT("Only the host can start"));
             return;

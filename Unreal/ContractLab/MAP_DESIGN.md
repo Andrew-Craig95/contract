@@ -104,4 +104,4 @@ Engine compilation, shader output, import compatibility, input behaviour and fra
 
 ## Footsteps on custom maps
 
-In the Details panel, add one **Actor Tag** to each walkable floor mesh. Use `Step_metal` for catwalks, `Step_wood` for timber, `Step_cobble` for paving or `Step_stone` for concrete. Untagged floors default to stone. Use separate actors for surfaces that need different sounds. Changing a mesh material alone does not update its tag. Keep decorative trim collision disabled where it should not affect footsteps.
+In the Details panel, add one **Actor Tag** to each walkable floor mesh. Use `Step_metal` for catwalks, `Step_wood` for timber, `Step_cobble` for paving or `Step_stone` for concrete. Untagged kit floors use recognised material names where possible, otherwise they default to stone. Use separate actors for surfaces that need different sounds. Changing a mesh material alone does not update its tag. Keep decorative trim collision disabled where it should not affect footsteps.

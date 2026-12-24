@@ -27,6 +27,7 @@ public:
     UPROPERTY(Replicated,BlueprintReadOnly) int32 Result=-1;
     UPROPERTY(Replicated,BlueprintReadOnly) int32 Round=1;
     UPROPERTY(Replicated,BlueprintReadOnly) int32 AttackTeam=0;
+    UPROPERTY(Replicated,BlueprintReadOnly) bool bRifleDuel=false;
     UPROPERTY(Replicated,BlueprintReadOnly) bool bTakeover=false;
     UPROPERTY(Replicated,BlueprintReadOnly) bool bOvertime=false;
     UPROPERTY(Replicated,BlueprintReadOnly) int32 ProgressA=0;
@@ -145,7 +146,7 @@ private:
     FTimerHandle Clock,SiteClock;
     FTimerHandle MercTimer[2],ServiceTimer[2];
     TWeakObjectPtr<APlayerController> PendingMerc[2];
-    bool bPractice=true,bTakeover=false,bMatchStarted=false;
+    bool bPractice=true,bTakeover=false,bMatchStarted=false,bDuel=false;
     int32 Completed=0;
     ContractMatch::Ledger Budgets[2];
     ContractMatch::Site Progress[2];

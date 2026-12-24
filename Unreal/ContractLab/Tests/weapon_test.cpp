@@ -1,4 +1,5 @@
 #include "../Source/ContractLab/Public/ContractWeaponMath.h"
+#include "../Source/ContractLab/Public/ContractHandling.h"
 #include <cassert>
 #include <iostream>
 using namespace ContractWeapon;
@@ -32,5 +33,18 @@ int main(){
     }
     assert(!CanFire(.05f,.10f,true));
     assert(NextShot(2,.1f,.1f,true)>2.06f);
+    for(int i=0;i<=1000;++i){
+        const auto pose=ContractHandling::Rifle(i/1000.f);
+        for(float v:{pose.turn,pose.reach,pose.magazine,pose.seat,pose.bolt}){
+            assert(v>=0 && v<=1);
+            if(i==0||i==1000)assert(v==0);
+        }
+        if(pose.magazine>0)assert(pose.reach>.999f);
+    }
+    for(int fps:{30,60,144,360}){
+        float recoil=1;
+        for(int j=0;j<fps/2;++j)recoil=ContractHandling::Follow(recoil,0,1.f/fps,10.f);
+        assert(std::abs(recoil-std::exp(-5.f))<.00001f);
+    }
     std::cout<<"WEAPON: cadence, spread, airborne penalty, head damage, falloff and recoil checks passed\n";
 }

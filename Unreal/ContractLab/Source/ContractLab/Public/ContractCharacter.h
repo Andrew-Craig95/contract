@@ -98,6 +98,7 @@ private:
     UPROPERTY() TObjectPtr<USoundBase> ReloadSound;
     UPROPERTY() TObjectPtr<USoundBase> HitSound;
     FVector ViewRest=FVector(23.f,15.f,-14.f);
+    float DrawAge=1.f,LandingDip=0.f,StrafeLean=0.f;
     float NextLocalShot=0.f,NextServerShot=0.f,ShotFade=0.f,StepDistance=0.f,FallSpeed=0.f,ViewBob=0.f;
     float LastLocalShot=-100.f,LastServerShot=-100.f,JumpBufferedUntil=-1.f;
     int32 LocalBurst=0,ServerBurst=0,PredictedAmmo=25,LastObservedAmmo=25,StepIndex=0,LastHopFrame=-1;

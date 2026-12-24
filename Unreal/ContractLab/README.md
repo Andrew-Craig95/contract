@@ -1,6 +1,12 @@
-# Contract alpha 0.5 — Takeover
+# Contract alpha 0.5.1 — Takeover and Pressroom
 
 An original Unreal Engine 5.9 competitive tactical shooter, designed around a shared crew economy and prepaid Org contracts. This version changes the former movement sandbox into a complete first-pass match loop, with a standalone menu, practice and private 5v5 deployment. No commercial assets newly purchased. **This is a source alpha, not a finished release.** The owner previously compiled/tested the earlier Unreal foundation; this larger update has not been compiled or played in Unreal in the development workspace because UE 5.9 is not installed there. The tests actually completed outside the engine are listed below.
+
+## First test on Windows
+
+From a checkout of this branch, save and close Contract, then double-click **TestContract.cmd**. It runs the local build, import, Unreal checks and loopback sessions. On success it opens the evidence folder and main menu. On failure it stops with the logs under Saved/LocalQA. There is no upload. The Windows path is awaiting its first engine run.
+
+For a friend session, use **Host Rifle Duel** for the fixed-kit 1v1 court or **Host Takeover** for crew purchases and two sites. Both players need matching builds. Both press Y, then the host presses Enter. [Controls and network setup](PLAYTEST.md).
 
 ## 0.5 source candidate
 

@@ -5,6 +5,13 @@
 namespace ContractMatch {
 constexpr int PlayersPerTeam=5, RoundsPerHalf=6, MaxRounds=12, WinScore=7;
 constexpr int PrepSeconds=18, LiveSeconds=95, SettlementSeconds=6, MatchEndSeconds=18;
+struct RoundFormat {
+    int prep, live, settlement, primary;
+    bool shopping;
+};
+constexpr RoundFormat Format(bool duel){
+    return duel?RoundFormat{3,40,3,2,false}:RoundFormat{PrepSeconds,LiveSeconds,SettlementSeconds,0,true};
+}
 constexpr int WeaponCount=6, Knife=5, PrimaryMax=4, ArmourPrice=400;
 constexpr int WeaponPrice(int id){return id==1?850:id==2?1600:id==3?1700:id==4?2300:0;}
 constexpr int GrenadePrice(int id){return id==0?250:id==1?350:id==2?350:0;}
