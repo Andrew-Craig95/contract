@@ -18,4 +18,8 @@ if(!(Test-Path $Index)){throw "Missing UE automation report: $Index. Inspect Sav
 $Results=Get-Content $Index -Raw | ConvertFrom-Json
 if($Results.failed -gt 0 -or $Results.notRun -gt 0){throw "Unreal tests failed/not run. See $Index"}
 if(!$Results.succeeded -and !$Results.succeededWithWarnings){throw "No successful UE tests reported. See $Index"}
+foreach($Expected in @('ContractLab.Movement.Motor','ContractLab.Weapons.Math','ContractLab.Match.AuthorityRules','ContractLab.Content.Imported')){
+    $Matched=@($Results.tests | Where-Object {$_.fullTestPath -eq $Expected -and $_.state -eq 'Success'})
+    if($Matched.Count -ne 1){throw "Expected one successful result for $Expected. Inspect $Index"}
+}
 Write-Host "Unreal automation passed. Report: $Index"

@@ -21,6 +21,11 @@
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "Misc/Guid.h"
+#include "UnrealClient.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 
 void AContractState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
@@ -56,6 +61,16 @@ void AContractPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>&
 void AContractController::BeginPlay(){
     Super::BeginPlay();
     if(IsLocalController()){
+#if !UE_BUILD_SHIPPING
+        FString Id;
+        FGuid Run;
+        if(FParse::Value(FCommandLine::Get(),TEXT("ContractCapture="),Id)
+            && FGuid::ParseExact(Id,EGuidFormats::Digits,Run)){
+            ValidationDir=FPaths::ConvertRelativePathToFull(FPaths::Combine(
+                FPaths::ProjectSavedDir(),TEXT("LocalQA"),Run.ToString(EGuidFormats::Digits)));
+            ValidationNext=GetWorld()->GetTimeSeconds()+5.f;
+        }
+#endif
         const TCHAR* Section=TEXT("ContractLab.Player");
         if(GConfig){
             GConfig->GetFloat(Section,TEXT("Sensitivity"),Sensitivity,GGameUserSettingsIni);
@@ -156,6 +171,7 @@ void AContractController::PlayerTick(float Dt){
     Super::PlayerTick(Dt);if(!IsLocalController())return;
     auto* P=Cast<AContractCharacter>(GetPawn());
 #if !UE_BUILD_SHIPPING
+    if(!ValidationDir.IsEmpty())TickValidation();
     // Optional loopback QA only: legitimate inputs, same RPCs and funds checks as players.
     if(FParse::Param(FCommandLine::Get(),TEXT("ContractSmoke"))&&P&&P->IsAlive()){
         auto* State=GetWorld()->GetGameState<AContractState>();auto* PS=GetPlayerState<AContractPlayerState>();
@@ -405,4 +421,74 @@ void AContractGameMode::DeployMerc(int32 T){
     if(!GS||GS->Phase!=EContractPhase::Live||!PC)return;
     if(auto* P=Cast<AContractCharacter>(PC->GetPawn());P&&P->IsAlive())return;
     if(auto* P=PC->GetPawn()){PC->UnPossess();P->Destroy();}InitPlayer(PC,false);CountAlive();Notice(T==0?TEXT("BLUE — Sixth Man deployed"):TEXT("ORANGE — Sixth Man deployed"),4);
+}
+
+// Only launched explicitly by Tools/VerifyLocal.ps1 in a standalone game
+// window or loopback host. No console command channel or desktop capture.
+void AContractController::TickValidation(){
+#if !UE_BUILD_SHIPPING
+    const float Now=GetWorld()->GetTimeSeconds();
+    if(ValidationStep<0||Now<ValidationNext||FScreenshotRequest::IsScreenshotRequested())return;
+    auto Capture=[this,Now](const TCHAR* Label){
+        const FString File=FPaths::Combine(ValidationDir,FString(Label)+TEXT(".png"));
+        FScreenshotRequest::RequestScreenshot(File,true,false,false);
+        UE_LOG(LogTemp,Display,TEXT("CONTRACT_QA capture=%s"),Label);
+        ValidationNext=Now+1.5f;
+        ++ValidationStep;
+    };
+    if(FrontEndWidget.IsValid()){
+        Capture(TEXT("menu"));ValidationStep=-1;return;
+    }
+    auto* Operator=Cast<AContractCharacter>(GetPawn());
+    auto* MatchState=GetWorld()->GetGameState<AContractState>();
+    if(!Operator||!MatchState||!Operator->IsAlive())return;
+    if(GetNetMode()==NM_ListenServer&&MatchState->bTakeover){
+        if(ValidationStep==0&&MatchState->Phase==EContractPhase::Prep
+            &&Operator->RoundPrimary==1&&Operator->bFrozen)Capture(TEXT("buy"));
+        if(ValidationStep==1&&MatchState->Phase==EContractPhase::Live
+            &&Operator->CanAct()&&MatchState->Seconds<=ContractMatch::LiveSeconds-2){
+            Capture(TEXT("live"));ValidationStep=-1;
+        }
+        return;
+    }
+    if(GetNetMode()!=NM_Standalone||!GetWorld()->GetMapName().Contains(TEXT("MovementLab"))
+        ||MatchState->Phase!=EContractPhase::Practice||!Operator->CanAct())return;
+    constexpr int32 Count=ContractMatch::WeaponCount;
+    if(ValidationStep<Count*2){
+        const int32 Id=ValidationStep/2;
+        if(ValidationStep%2==0){
+            Operator->RequestLoadout(Id);
+            ++ValidationStep;ValidationNext=Now+1.f;return;
+        }
+        auto* ViewMesh=Operator->ViewWeapon.Get();
+        auto* Mesh=ViewMesh?ViewMesh->GetStaticMesh():nullptr;
+        if(Operator->WeaponIndex!=Id||!Mesh||!ViewMesh->IsVisible()||
+            !Mesh->GetPathName().StartsWith(TEXT("/Game/ContractArtV2/Weapons/"))){
+            UE_LOG(LogTemp,Error,TEXT("CONTRACT_QA invalid viewmodel index=%d"),Id);
+            ValidationStep=-1;return;
+        }
+        const TCHAR* Names[]={TEXT("pistol"),TEXT("smg"),TEXT("rifle"),TEXT("heavy"),TEXT("marksman"),TEXT("knife")};
+        Capture(Names[Id]);return;
+    }
+    switch(ValidationStep-Count*2){
+        case 0:
+            Operator->RequestLoadout(2);ValidationNext=Now+1.f;++ValidationStep;break;
+        case 1:
+            if(Operator->WeaponIndex!=2||Operator->Ammo<=0)return;
+            ValidationAmmo=Operator->Ammo;Operator->TestTriggerTap();
+            ValidationNext=Now+.6f;++ValidationStep;break;
+        case 2:
+            if(Operator->Ammo!=ValidationAmmo-1){
+                UE_LOG(LogTemp,Error,TEXT("CONTRACT_QA rifle shot failed"));
+                ValidationStep=-1;return;
+            }
+            ValidationStart=Operator->GetActorLocation();++ValidationStep;break;
+        case 3:
+            if(Operator->GetActorLocation().X-ValidationStart.X<100.f){
+                Operator->AddMovementInput(FVector::ForwardVector,1.f);return;
+            }
+            UE_LOG(LogTemp,Display,TEXT("CONTRACT_QA shot=1 moved=100"));
+            Capture(TEXT("after-shot"));ValidationStep=-1;break;
+    }
+#endif
 }

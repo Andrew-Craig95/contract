@@ -98,6 +98,13 @@ private:
     TSharedPtr<SWidget> FrontEndWidget;
     TSharedPtr<SEditableTextBox> JoinAddress;
     FString MenuError;
+    // Opt-in local validation. Inactive during normal games.
+    FString ValidationDir;
+    int32 ValidationStep=0;
+    float ValidationNext=0.f;
+    int32 ValidationAmmo=0;
+    FVector ValidationStart=FVector::ZeroVector;
+    void TickValidation();
     int32 SmokeRound=-1;
     float SmokeNext=0.f;
     void ShowFrontEnd();

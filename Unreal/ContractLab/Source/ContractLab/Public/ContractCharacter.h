@@ -46,6 +46,7 @@ public:
     int32 LoadoutCost() const;
     void SetSpectatorView(bool Hide);
     void RequestLoadout(uint8 Weapon){Select(Weapon);}
+    void TestTriggerTap(){FirePress();FireRelease();}
     float WeaponRunSpeed() const{return ContractMatch::Speed(WeaponIndex);}
     UPROPERTY(Replicated,BlueprintReadOnly) bool bFrozen=false;
     UPROPERTY(ReplicatedUsing=OnRep_Team,BlueprintReadOnly) int32 Team=0;
