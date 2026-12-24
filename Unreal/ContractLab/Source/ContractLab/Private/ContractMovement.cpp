@@ -40,8 +40,8 @@ UContractMovement::UContractMovement() {
     MaxAcceleration=3500.f;
     GroundFriction=GroundStopFriction;
     BrakingDecelerationWalking=1800.f;
-    JumpZVelocity=360.f;
-    GravityScale=1.08f;
+    JumpZVelocity=ContractMotor::JumpImpulse;
+    GravityScale=ContractMotor::Gravity/980.f;
     AirControl=1.f;
     AirControlBoostMultiplier=1.f;
     FallingLateralFriction=0.f;

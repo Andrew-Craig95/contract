@@ -5,6 +5,16 @@
 #include "../Source/ContractLab/Public/ContractCombatRules.h"
 using namespace ContractMatch;
 int main(){
+ for(int primary=0;primary<=PrimaryMax;++primary){
+     assert(LiveWeapon(2,primary,0)==primary);
+     assert(LiveWeapon(0,primary,Knife)==0);
+     assert(LiveWeapon(Knife,primary,0)==Knife);
+     assert(LiveWeapon(WeaponCount,primary,Knife)==Knife);
+     for(int action=0;action<=WeaponCount;++action){
+         int desired=LiveWeapon(action,primary,0);
+         assert(desired==-1||desired==0||desired==primary||desired==Knife);
+     }
+ }
  constexpr auto duel=Format(true), normal=Format(false);
  static_assert(!duel.shopping && duel.primary==2 && duel.prep==3 && duel.live==40 && duel.settlement==3);
  static_assert(normal.shopping && normal.primary==0 && normal.prep==18 && normal.live==95);

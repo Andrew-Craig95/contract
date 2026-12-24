@@ -26,7 +26,7 @@ void AContractController::ShowFrontEnd(){
     +SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(FMargin(55,44))[
         SNew(SVerticalBox)
         +SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(FText::FromString(TEXT("CONTRACT"))).Font(TitleFont).ColorAndOpacity(FLinearColor::White)]
-        +SVerticalBox::Slot().AutoHeight().Padding(0,7,0,0)[SNew(STextBlock).Text(FText::FromString(TEXT("PRIVATE PLAYTEST    /    0.6.0"))).Font(BodyFont).ColorAndOpacity(Ice)]
+        +SVerticalBox::Slot().AutoHeight().Padding(0,7,0,0)[SNew(STextBlock).Text(FText::FromString(TEXT("PRIVATE PLAYTEST    /    0.7.0"))).Font(BodyFont).ColorAndOpacity(Ice)]
     ]
     +SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[
         SNew(SBox).WidthOverride(520)[
@@ -34,6 +34,19 @@ void AContractController::ShowFrontEnd(){
                 SNew(SVerticalBox)
                 +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,6)[SNew(STextBlock).Text(FText::FromString(TEXT("DEPLOY"))).Font(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"),24)).ColorAndOpacity(Gold)]
                 +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,18)[SNew(STextBlock).Text(FText::FromString(TEXT("Plan together. Commit resources. Take the site."))).Font(SmallFont).ColorAndOpacity(Muted)]
+                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,7)[
+                    SNew(SHorizontalBox)
+                    +SHorizontalBox::Slot().FillWidth(1)[SNew(SButton).ContentPadding(FMargin(14,12))
+                        .Text(FText::FromString(TEXT("PLAY VS BOTS    /    5 v 5")))
+                        .OnClicked_Lambda([Weak](){
+                            if(auto* C=Weak.Get())UGameplayStatics::OpenLevel(C,FName(TEXT("/Game/Maps/Takeover_Depot_Art")),true,FString::Printf(TEXT("Bots=%d"),C->BotLevel));
+                            return FReply::Handled();
+                        })]
+                    +SHorizontalBox::Slot().AutoWidth().Padding(6,0,0,0)[SNew(SButton).ContentPadding(FMargin(12,12))
+                        .Text_Lambda([Weak](){const int32 Level=Weak.IsValid()?Weak->BotLevel:2;
+                            return FText::FromString(Level==1?TEXT("EASY  >"):Level==3?TEXT("HARD  >"):TEXT("NORMAL  >"));})
+                        .OnClicked_Lambda([Weak](){if(auto* C=Weak.Get())C->BotLevel=C->BotLevel%3+1;return FReply::Handled();})]
+                ]
                 +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,7)[SNew(SButton).ContentPadding(FMargin(14,13)).Text(FText::FromString(TEXT("PRACTICE   /   MOVEMENT & WEAPONS"))).OnClicked_Lambda([Go](){return Go(TEXT("/Game/Maps/MovementLab_Art"),TEXT(""));})]
                 +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,7)[SNew(SButton).ContentPadding(FMargin(14,13)).Text(FText::FromString(TEXT("HOST RIFLE DUEL   /   1 v 1"))).OnClicked_Lambda([Go](){return Go(TEXT("/Game/Maps/RifleDuel_Pressroom_Art"),TEXT("listen"));})]
                 +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,18)[SNew(SButton).ContentPadding(FMargin(14,13)).Text(FText::FromString(TEXT("HOST TAKEOVER   /   UP TO 10 PLAYERS"))).OnClicked_Lambda([Go](){return Go(TEXT("/Game/Maps/Takeover_Depot_Art"),TEXT("listen"));})]

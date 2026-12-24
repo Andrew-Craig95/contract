@@ -46,8 +46,8 @@ function Wait-ForGame([object[]]$Games,[scriptblock]$Ready) {
         foreach($Game in $Games){
             if($Game.HasExited){throw "Game process $($Game.Id) exited early ($($Game.ExitCode))."}
         }
-        foreach($Name in @('menu','practice','host','client','duel','partner')){
-            if(Test-Log $Name 'CONTRACT_QA (invalid|rifle shot failed|reload did not|reload inventory|failed to spawn|no detonated)|Fatal error:|Assertion failed:|Ensure condition failed:|Failed to compile Material'){throw "Failure in $Name.log"}
+        foreach($Name in @('menu','practice','bots','host','client','duel','partner')){
+            if(Test-Log $Name 'CONTRACT_BOTS (no walking|player state|missing)|CONTRACT_QA (range reset failed|centre target|invalid|rifle shot failed|reload did not|reload inventory|failed to spawn|no detonated)|Fatal error:|Assertion failed:|Ensure condition failed:|Failed to compile Material'){throw "Failure in $Name.log"}
         }
         if(& $Ready){return}
         Start-Sleep -Milliseconds 500
@@ -134,6 +134,14 @@ try {
         (Test-Pictures @('pistol','smg','rifle','heavy','marksman','knife','after-shot','reload','smoke','range'))
     }
     Stop-TestGame $Solo
+    Set-Stage 'offline-bots'
+    $Solo=Start-TestGame 'bots' "/Game/Maps/${MatchMap}?Bots=2" @("-ContractCapture=$Run")
+    Wait-ForGame @($Solo) {
+        (Test-Log 'bots' 'CONTRACT_BOTS start level=2 bots=9 blue=5 orange=5') -and
+        (Test-Log 'bots' 'CONTRACT_QA bots advanced and hit') -and
+        (Test-Pictures @('bot-buy','bot-live'))
+    }
+    Stop-TestGame $Solo
     Set-Stage 'host'
     $Server=Start-TestGame 'host' "/Game/Maps/${MatchMap}?listen" @("-port=$Port",'-MULTIHOME=127.0.0.1','-ContractSmoke',"-ContractCapture=$Run")
     Wait-ForGame @($Server) {Test-Log 'host' 'CONTRACT_NET phase=1'}
@@ -166,7 +174,7 @@ try {
     }
     Set-Stage 'visual-review'
     $Report['result']='automated checks passed; visual review pending'
-    Write-Host 'Open the nineteen PNGs and review the actual frames before sign-off.'
+    Write-Host 'Open the twenty-one PNGs and review the actual frames before sign-off.'
 } catch {
     $Report['result']='failed'
     $Report['error']=$_.Exception.Message

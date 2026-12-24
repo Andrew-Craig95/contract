@@ -81,7 +81,7 @@ bool FContractContentTest::RunTest(const FString& Parameters){
         const FString Sound=FString::Printf(TEXT("/Game/ContractArtV2/Audio/S_%s.S_%s"),Gun,Gun);
         TestNotNull(*Sound,LoadObject<USoundWave>(nullptr,*Sound));
     }
-    for(const TCHAR* Name:{TEXT("HeavyRifleBody"),TEXT("HeavyRifleMag"),TEXT("MarksmanBody"),TEXT("KnifeBody"),TEXT("GrenadeBody")}){
+    for(const TCHAR* Name:{TEXT("HeavyRifleBody"),TEXT("HeavyRifleMag"),TEXT("MarksmanBody"),TEXT("KnifeBody"),TEXT("GrenadeBody"),TEXT("FieldSupport"),TEXT("FieldSight")}){
         const FString N=FString::Printf(TEXT("SM_%s"),Name),Path=TEXT("/Game/ContractArtV2/Weapons/")+N+TEXT(".")+N;
         if(auto* Mesh=LoadObject<UStaticMesh>(nullptr,*Path)){const FVector Size=Mesh->GetBounds().BoxExtent*2;TestTrue(*Path,Size.GetMax()>2&&Size.GetMax()<150);}else AddError(TEXT("Missing ")+Path);
     }

@@ -51,8 +51,8 @@ checks=(root/'Tools/VerifyLocal.ps1').read_text(encoding='utf-8')
 names=set(re.findall(r'Capture\(TEXT\("([a-z-]+)"',source))
 names.update(re.findall(r'TEXT\("([a-z-]+)"',next(l for l in source.splitlines() if 'TEXT("pistol")' in l)))
 requested={x for group in re.findall(r'Test-Pictures @\((.*?)\)',checks) for x in re.findall("'([a-z-]+)'",group)}
-assert names==requested and len(names)==19,(names,requested)
-print("PRESSROOM: level packaging references and all 19 capture names checked")
+assert names==requested and len(names)==21,(names,requested)
+print("PRESSROOM: level packaging references and all 21 capture names checked")
 
 # Non-shipping network check. The spawn baffles must block the initial shot,
 # then both spawns must have a clear walk to the marked duel sightline.

@@ -1,5 +1,7 @@
 #include "ContractGame.h"
 #include "ContractLobby.h"
+#include "ContractBot.h"
+#include "Kismet/GameplayStatics.h"
 #include "ContractTarget.h"
 #include "ContractDuelCheck.h"
 #include "ContractCharacter.h"
@@ -284,11 +286,15 @@ void AContractGameMode::BeginPlay(){
     }
     if(!bPractice){SetPlayersFrozen(true);SyncTeams();}
     GetWorldTimerManager().SetTimer(Clock,this,&AContractGameMode::UpdateClock,1.f,true);
+    if(bTakeover&&GetNetMode()==NM_Standalone&&UGameplayStatics::HasOption(OptionsString,TEXT("Bots")))
+        GetWorldTimerManager().SetTimerForNextTick(this,&AContractGameMode::StartOffline);
     if(bTakeover)GetWorldTimerManager().SetTimer(SiteClock,this,&AContractGameMode::TickSites,.25f,true);
 }
 bool AContractGameMode::IsPractice() const{return bPractice;}
 void AContractGameMode::CountRoster(int32 (&Counts)[2]) const{
-    Counts[0]=Counts[1]=0;for(FConstPlayerControllerIterator It=GetWorld()->GetPlayerControllerIterator();It;++It)
+    Counts[0]=Counts[1]=0;
+    for(const auto& Bot:Bots)if(auto* PS=Bot->GetPlayerState<AContractPlayerState>())++Counts[PS->Team];
+    for(FConstPlayerControllerIterator It=GetWorld()->GetPlayerControllerIterator();It;++It)
         if(auto* PC=It->Get())if(auto* PS=PC->GetPlayerState<AContractPlayerState>())++Counts[FMath::Clamp(PS->Team,0,1)];
 }
 void AContractGameMode::PreLogin(const FString& Options,const FString& Address,const FUniqueNetIdRepl& ID,FString& Error){
@@ -359,11 +365,16 @@ void AContractGameMode::StartMatch(){
     for(FConstPlayerControllerIterator It=GetWorld()->GetPlayerControllerIterator();It;++It)if(auto* PC=It->Get())if(auto* PS=PC->GetPlayerState<AContractPlayerState>()){PS->Kills=PS->Deaths=PS->LastAward=0;}
     StartRound();
 }
-void AContractGameMode::InitPlayer(APlayerController* PC,bool Planning){
-    PC->ChangeState(NAME_Playing);if(auto* PS=PC->GetPlayerState<APlayerState>())PS->SetIsSpectator(false);
+void AContractGameMode::InitPlayer(AController* PC,bool Planning){
+    if(auto* Human=Cast<APlayerController>(PC))Human->ChangeState(NAME_Playing);
+    if(auto* PS=PC->GetPlayerState<APlayerState>())PS->SetIsSpectator(false);
     if(auto* Start=ChoosePlayerStart(PC))RestartPlayerAtPlayerStart(PC,Start);else RestartPlayer(PC);
     if(auto* P=Cast<AContractCharacter>(PC->GetPawn()))if(auto* PS=PC->GetPlayerState<AContractPlayerState>()){
         const uint8 Primary=Planning?ContractMatch::Format(bDuel).primary:1;
+        if(auto* Bot=Cast<AContractBot>(PC)){
+            Bot->ResetFight();
+            P->GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
+        }
         P->SetTeam(PS->Team);P->ApplyRoundWeapon(Primary);P->SetFrozen(Planning);PS->PreferredWeapon=Primary;
     }
 }
@@ -373,11 +384,17 @@ void AContractGameMode::StartRound(){
     for(int T=0;T<2;++T){Budgets[T].Begin(Counts[T]);if(bDuel){Budgets[T].bank=0;Budgets[T].Lock();}Progress[T]={};}
     GS->Round=Completed+1;GS->AttackTeam=bDuel?Completed%2:ContractMatch::Attacker(Completed);GS->Phase=EContractPhase::Prep;GS->Seconds=ContractMatch::Format(bDuel).prep;GS->Result=-1;GS->ResultReason.Reset();GS->bOvertime=false;
     GS->ProgressA=GS->ProgressB=GS->StatusA=GS->StatusB=0;GS->Notice.Reset();GS->NoticeSeconds=0;GS->OnRep_Phase();
-    TArray<APlayerController*> Players;for(FConstPlayerControllerIterator It=GetWorld()->GetPlayerControllerIterator();It;++It)if(auto* PC=It->Get()){
+    TArray<AController*> Players;for(FConstPlayerControllerIterator It=GetWorld()->GetPlayerControllerIterator();It;++It)if(auto* PC=It->Get()){
         Players.Add(PC);if(APawn* P=PC->GetPawn()){PC->UnPossess();P->Destroy();}
         if(auto* PS=PC->GetPlayerState<AContractPlayerState>())PS->IntelSeconds=0;
     }
-    for(auto* PC:Players)InitPlayer(PC,true);CountAlive();SyncTeams();
+    for(const auto& Entry:Bots){
+        auto* Bot=Entry.Get();
+        if(APawn* Old=Bot->GetPawn()){Bot->UnPossess();Old->Destroy();}
+        Players.Add(Bot);
+    }
+    for(AController* PC:Players)InitPlayer(PC,true);
+    ShopOffline();CountAlive();SyncTeams();
     if(!bDuel&&Completed==ContractMatch::RoundsPerHalf)Notice(TEXT("HALFTIME — sides swapped, banks reset"),7);
 }
 void AContractGameMode::EndRound(int32 Winner,const FString& Reason){
@@ -417,7 +434,10 @@ void AContractGameMode::UpdateClock(){
         }
     }
     if(GS->Phase==EContractPhase::Settlement&&--GS->Seconds<=0)StartRound();
-    else if(GS->Phase==EContractPhase::MatchOver&&--GS->Seconds<=0)ReturnToLobby();
+    else if(GS->Phase==EContractPhase::MatchOver&&--GS->Seconds<=0){
+        if(Bots.IsEmpty())ReturnToLobby();
+        else UGameplayStatics::OpenLevel(this,FName(TEXT("/Game/Maps/Contract_Menu")));
+    }
     SyncTeams();
 }
 void AContractGameMode::TickSites(){
@@ -493,7 +513,7 @@ void AContractGameMode::OnEliminated(AContractCharacter* Victim,AController* Kil
     if(bPractice){if(auto* C=Victim->GetController()){C->UnPossess();Victim->Destroy();RestartPlayer(C);}return;}
     auto* GS=GetGameState<AContractState>();if(!GS||GS->Phase!=EContractPhase::Live)return;
     const int T=FMath::Clamp(Victim->Team,0,1);CountAlive();EvaluateWipe();if(GS->Phase!=EContractPhase::Live)return;
-    if(auto* PC=Cast<APlayerController>(Victim->GetController());PC&&Budgets[T].Activate(1)){
+    if(AController* PC=Victim->GetController();PC&&Budgets[T].Activate(1)){
         PendingMerc[T]=PC;Notice(T==0?TEXT("BLUE — Sixth Man inbound in 6s"):TEXT("ORANGE — Sixth Man inbound in 6s"),6);
         GetWorldTimerManager().SetTimer(MercTimer[T],FTimerDelegate::CreateUObject(this,&AContractGameMode::DeployMerc,T),6.f,false);SyncTeams();
     }
@@ -524,6 +544,28 @@ void AContractController::TickValidation(){
     auto* Operator=Cast<AContractCharacter>(GetPawn());
     auto* MatchState=GetWorld()->GetGameState<AContractState>();
     if(!Operator||!MatchState||!Operator->IsAlive())return;
+    if(GetNetMode()==NM_Standalone&&MatchState->bTakeover){
+        if(ValidationStep==0&&MatchState->Phase==EContractPhase::Prep&&MatchState->BlueAlive==5&&
+            MatchState->OrangeAlive==5&&MatchState->PlayerArray.Num()==10){
+            Operator->RequestLoadout(2);
+            ValidationNext=Now+.5f;++ValidationStep;
+        }else if(ValidationStep==1&&Operator->WeaponIndex==2){
+            Capture(TEXT("bot-buy"));
+            StartPrivate();
+        }else if(ValidationStep==2&&MatchState->Phase==EContractPhase::Live){
+            int32 Moving=0,Attempts=0,Hits=0;
+            for(TActorIterator<AContractCharacter> It(GetWorld());It;++It){
+                if(!Cast<AContractBot>(It->GetController()))continue;
+                if(FMath::Abs(It->GetActorLocation().X)<2300.f)++Moving;
+                Attempts+=It->Attempts; Hits+=It->ConfirmedHits;
+            }
+            if(Moving>=4&&Attempts>0&&Hits>0){
+                UE_LOG(LogTemp,Display,TEXT("CONTRACT_QA bots advanced and hit"));
+                Capture(TEXT("bot-live"));ValidationStep=-1;
+            }
+        }
+        return;
+    }
     if(GetNetMode()==NM_ListenServer&&MatchState->bRifleDuel){
         if(ValidationStep==0&&MatchState->Phase==EContractPhase::Waiting&&MatchState->PlayerArray.Num()==2)
             Capture(TEXT("duel-room"));

@@ -41,8 +41,8 @@ for name,m in {**MAPS,**MAPS_V2,"Takeover_Depot_Art":depot_art,"MovementLab_Art"
     else:
         platforms=sorted([b for b in boxes if b["name"].startswith("Jump Platform")],key=lambda b:b["at"][0])
         gaps=[p2["at"][0]-p2["size"][0]/2-(p1["at"][0]+p1["size"][0]/2) for p1,p2 in zip(platforms,platforms[1:])]
-        normal=2*360/(980*1.08)*550
-        fast=normal*1.4
+        normal=2*625/2032*550
+        fast=normal*660/550*1.14
         assert gaps[0]<normal and max(gaps)>normal and max(gaps)<fast
         print("jump gaps",gaps,"cm; analytical normal",round(normal),"max",round(fast))
 print("LAYOUT checks passed (2D clearance only, not engine collision/nav tests)")

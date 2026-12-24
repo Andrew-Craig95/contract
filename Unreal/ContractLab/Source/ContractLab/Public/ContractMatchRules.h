@@ -68,5 +68,13 @@ struct Site {
 constexpr int Attacker(int completedRounds){return completedRounds<RoundsPerHalf?0:1;}
 constexpr bool MatchOver(int blue,int orange,int completed){return blue>=WinScore||orange>=WinScore||completed>=MaxRounds;}
 constexpr int MatchWinner(int blue,int orange){return blue==orange?-1:blue>orange?0:1;}
+// Use the same action IDs across buy and live phases. A late packet must
+// never turn a pistol selection into a primary purchase at a phase boundary.
+constexpr int LiveWeapon(int action,int primary,int previous){
+    if(action==WeaponCount)return previous; // Q
+    if(action==2)return primary; // key 1 buys the rifle or draws the owned primary
+    if(action==0||action==Knife||action==primary)return action;
+    return -1;
+}
 constexpr bool CanSwapLive(int held,int primary,int desired){return held!=desired&&(desired==0||desired==Knife||desired==primary)&&desired>=0&&desired<WeaponCount;}
 }

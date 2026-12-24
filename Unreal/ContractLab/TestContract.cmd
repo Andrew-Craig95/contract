@@ -1,7 +1,7 @@
 @echo off
 setlocal
 pushd "%~dp0" || exit /b 1
-echo Contract 0.6.0 - local checks and launch
+echo Contract 0.7.0 - local checks and launch
 echo Save your work and close any other copies of Contract before running this.
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\Tools\VerifyLocal.ps1" -LaunchAfterChecks
 set "result=%errorlevel%"

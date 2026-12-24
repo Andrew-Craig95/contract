@@ -1,8 +1,8 @@
-# Contract alpha 0.6.0 — Takeover and Pressroom
+# Contract alpha 0.7.0 — Takeover and Pressroom
 
 Contract is a private tactical shooter for Unreal Engine 5.9. Practice solo, take a fixed rifle into a 1v1 on Pressroom, or play Takeover with two crews of up to five. Takeover combines personal equipment purchases with prepaid crew contracts.
 
-**0.6.0 is a source alpha.** It still needs a Windows build, a rendered inspection and multiplayer testing in Unreal.
+**0.7.0 is a source alpha.** It still needs a Windows build, a rendered inspection and multiplayer testing in Unreal.
 
 ## First test on Windows
 
@@ -10,9 +10,14 @@ From a checkout of this branch, save and close Contract, then double-click **Tes
 
 For a friend session, use **Host Rifle Duel** for the fixed-kit 1v1 court or **Host Takeover** for crew purchases and two sites. Both players need matching builds. Both press Y, then the host presses Enter. [Controls and network setup](PLAYTEST.md).
 
-## What to try in 0.6
+## What to try in 0.7
 
-In Practice, press **F7**, equip the rifle with **3**, and clear five targets. Try a second run with **T** and compare the effect of stopping before each shot. The shot panel shows the current movement penalty and spread. F5 and F6 switch to the movement trials. The jump panel measures speed gained in the air and linked hops.
+Choose **Play vs Bots** for a local 5v5 on Depot. Click the difficulty beside the button to cycle Easy, Normal and Hard. You lead Blue with four allies against five opponents. Click a weapon or press **1** for the rifle, then **Enter** to finish buying. Follow the A/B markers into a capture zone. Control either zone for 12 uncontested seconds or eliminate the other crew. After a death, **E** cycles living teammates. Use **F10** to leave.
+
+This version includes a new rifle support hand, sleeve and sight. Run the normal setup once after updating to compile the controller and import the new meshes. Existing level files stay in place. Solo play is restricted to the built-in Depot level.
+
+
+In Practice, press **F7**, equip the rifle with **1**, and clear five targets. Try a second run with **T** and compare the effect of stopping before each shot. The shot panel shows the current movement penalty and spread. F5 and F6 switch to the movement trials. The jump panel measures speed gained in the air and linked hops.
 
 In Pressroom, shoot a wall to see the pattern, then try a short burst against a friend. Recoil recovery accounts for manual pull-down. End-of-round feedback shows how fast you were moving on the first shot, hits and damage. The ammo display accounts for outstanding shots while the server decides which ones count. Takeover keeps its existing economy.
 
@@ -60,7 +65,7 @@ Version 0.4 includes 20 world-aligned PBR surface sets and versioned UV micro-de
 
 ## Verification
 
-Passed in this environment: standalone C++ motor, weapon and match rules tests (500 seeded repeated economy simulations); armour/flash/HE maths, weapon speed and ammo persistence; 2D layout/spawn/site connectivity; source ZIP integrity and 24 unique FBX members; Blender exported additional heavy rifle, marksman rifle, knife and grenade at cm scale; seven mono PCM cue WAV validations; Python syntax and Git diff checks. `Tests/` contains the reproducible checks. `Tools/RunChecks.ps1` includes Unreal automation for actual import paths, mesh scale, complex collision settings, map/site presence, audio and rule math. `Tools/SmokePrivate.ps1` is an Unreal runtime loopback test. Neither Unreal test script has yet run here.
+Passed in this environment: standalone C++ motor, weapon and match rules tests (500 seeded repeated economy simulations); armour/flash/HE maths, weapon speed and ammo persistence; 2D layout/spawn/site connectivity; source ZIP integrity and 26 unique FBX members; Blender exported additional heavy rifle, marksman rifle, knife and grenade at cm scale; seven mono PCM cue WAV validations; Python syntax and Git diff checks. `Tests/` contains the reproducible checks. `Tools/RunChecks.ps1` includes Unreal automation for actual import paths, mesh scale, complex collision settings, map/site presence, audio and rule math. `Tools/SmokePrivate.ps1` is an Unreal runtime loopback test. Neither Unreal test script has yet run here.
 
 ### Asset provenance and limitations
 

@@ -10,11 +10,11 @@ public:
     UContractMovement();
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Contract|Movement") float RunSpeed=550.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Contract|Movement") float WalkSpeed=205.f;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Contract|Movement") float GroundAccel=10.f;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Contract|Movement") float GroundStopFriction=6.5f;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Contract|Movement") float StrafeAccel=13.f;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Contract|Movement") float AirProjectionCap=65.f;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Contract|Movement") float HopLimit=1.4f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Contract|Movement") float GroundAccel=5.5f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Contract|Movement") float GroundStopFriction=5.2f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Contract|Movement") float StrafeAccel=12.f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Contract|Movement") float AirProjectionCap=76.2f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Contract|Movement") float HopLimit=1.14f;
     bool bWalkRequested=false;
     float LandingWindow=0.f;
     virtual float GetMaxSpeed() const override;

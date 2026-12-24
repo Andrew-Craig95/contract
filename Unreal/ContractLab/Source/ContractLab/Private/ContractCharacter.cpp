@@ -71,6 +71,8 @@ AContractCharacter::AContractCharacter(const FObjectInitializer& O)
         C->SetOnlyOwnerSee(First);C->SetOwnerNoSee(!First);C->SetCastShadow(!First);
         C->SetVisibility(false);return C;
     };
+    ViewSight=Attachment(TEXT("ViewSight"),ViewWeapon,true);
+    WorldSight=Attachment(TEXT("WorldSight"),WorldWeapon,false);
     ViewMag=Attachment(TEXT("ViewMagazine"),ViewWeapon,true);
     ViewArmR=Attachment(TEXT("ViewRightHand"),ViewWeapon,true);
     ViewArmL=Attachment(TEXT("ViewLeftHand"),ViewWeapon,true);
@@ -193,6 +195,12 @@ void AContractCharacter::RefreshModels() {
     };
     auto* Body=LoadPart(TEXT("Body"));auto* Mag=LoadPart(TEXT("Mag"));
     auto* R=LoadPart(TEXT("ArmR"));auto* L=LoadPart(TEXT("ArmL"));
+    if(I==2){
+        if(auto* Hand=Art<UStaticMesh>(TEXT("/Game/ContractArtV2/Weapons/SM_FieldSupport.SM_FieldSupport")))L=Hand;
+    }
+    UStaticMesh* Optic=I==2?Art<UStaticMesh>(TEXT("/Game/ContractArtV2/Weapons/SM_FieldSight.SM_FieldSight")):nullptr;
+    ViewSight->SetStaticMesh(Optic);WorldSight->SetStaticMesh(Optic);
+    ViewSight->SetVisibility(Optic&&IsAlive());WorldSight->SetVisibility(Optic&&IsAlive());
     if(I>=3){
         R=Art<UStaticMesh>(I==ContractMatch::Knife?TEXT("/Game/ContractArtV2/Weapons/SM_PistolArmR.SM_PistolArmR"):TEXT("/Game/ContractArtV2/Weapons/SM_RifleArmR.SM_RifleArmR"));
         if(I!=ContractMatch::Knife)L=Art<UStaticMesh>(TEXT("/Game/ContractArtV2/Weapons/SM_RifleArmL.SM_RifleArmL"));
@@ -209,7 +217,9 @@ void AContractCharacter::RefreshModels() {
     for(auto* C:{ViewMag.Get(),WorldMag.Get(),ViewArmR.Get(),ViewArmL.Get()}){
         C->SetRelativeLocation(FVector::ZeroVector);C->SetVisibility(bArtV2&&IsAlive()&&C->GetStaticMesh()!=nullptr);
     }
-    ViewRest=FVector(I==0||I==ContractMatch::Knife?31.f:24.f,I==0?10.f:15.f,I==0?-17.f:-19.f);
+    const FVector Rests[]={FVector(32,10,-15),FVector(27,14,-19),FVector(26,14,-19),
+        FVector(26,15,-18),FVector(27,15,-21),FVector(29,13,-14)};
+    ViewRest=Rests[I];
     ViewWeapon->SetRelativeLocation(ViewRest);
     Flash->SetRelativeLocation(FVector(I==0?20.2f:I==1?41.f:I==3?60.5f:I==4?87.f:61.6f,0,5));
     Muzzle->SetRelativeLocation(Flash->GetRelativeLocation()+FVector(4,0,0));
@@ -279,7 +289,7 @@ void AContractCharacter::OnRep_Weapon(){AimRecovery={};DrawAge=0;LocalKick=0;bLo
 void AContractCharacter::SetSpectatorView(bool Hide){
     // Local rendering only. Never changes the query hitboxes or replicated state.
     for(int I=0;I<BodyParts.Num();++I)BodyParts[I]->SetVisibility(!Hide&&IsAlive()&&(bDetailedOperator||I<6));
-    WorldWeapon->SetVisibility(!Hide&&IsAlive());WorldMag->SetVisibility(!Hide&&IsAlive()&&bArtV2&&WorldMag->GetStaticMesh()!=nullptr);
+    WorldWeapon->SetVisibility(!Hide&&IsAlive());WorldSight->SetVisibility(!Hide&&IsAlive()&&WorldSight->GetStaticMesh());WorldMag->SetVisibility(!Hide&&IsAlive()&&bArtV2&&WorldMag->GetStaticMesh()!=nullptr);
 }
 void AContractCharacter::OnRep_Health(){
     if(!IsAlive()){
@@ -332,6 +342,7 @@ void AContractCharacter::SetupPlayerInputComponent(UInputComponent* I){
     I->BindAction(TEXT("Fire"),IE_Released,this,&AContractCharacter::FireRelease);
     I->BindAction(TEXT("Reload"),IE_Pressed,this,&AContractCharacter::ReloadPress);
     I->BindAction(TEXT("Scope"),IE_Pressed,this,&AContractCharacter::ScopePress);
+    I->BindAction(TEXT("PreviousWeapon"),IE_Pressed,this,&AContractCharacter::LastWeapon);
     I->BindAction(TEXT("Pistol"),IE_Pressed,this,&AContractCharacter::SelectPistol);
     I->BindAction(TEXT("SMG"),IE_Pressed,this,&AContractCharacter::SelectSMG);
     I->BindAction(TEXT("Rifle"),IE_Pressed,this,&AContractCharacter::SelectRifle);
@@ -353,7 +364,10 @@ void AContractCharacter::Look(float V){if(!LocalInputAllowed())return;const auto
 void AContractCharacter::JumpPress(){
     if(!CanAct()||!LocalInputAllowed())return;
     // One press or scroll detent queues only one jump; held space never auto-hops.
-    bJumpHeld=true;JumpBufferedUntil=GetWorld()->GetTimeSeconds()+.09f;
+    const float Now=GetWorld()->GetTimeSeconds();
+    if(Now<NextJumpPress)return;
+    NextJumpPress=Now+ContractMotor::JumpRetry;
+    bJumpHeld=true;JumpBufferedUntil=Now+ContractMotor::JumpBuffer;
     if(GetCharacterMovement()->IsMovingOnGround()){Jump();JumpBufferedUntil=-1.f;}
 }
 void AContractCharacter::JumpRelease(){bJumpHeld=false;/* Consume next physics tick even for a scroll detent. */}
@@ -372,6 +386,7 @@ void AContractCharacter::Landed(const FHitResult& Hit){
 }
 void AContractCharacter::FirePress(){if(!CanAct()||!LocalInputAllowed())return;if(auto* PC=Cast<AContractController>(Controller);PC&&PC->IsBuyCursor())return;bTrigger=true;LocalFire();if(!Spec(WeaponIndex).automatic)bTrigger=false;}
 void AContractCharacter::FireRelease(){bTrigger=false;}
+void AContractCharacter::LastWeapon(){Select(ContractMatch::WeaponCount);}
 void AContractCharacter::SelectPistol(){Select(0);}
 void AContractCharacter::SelectSMG(){Select(1);}
 void AContractCharacter::SelectRifle(){Select(2);}
@@ -463,7 +478,7 @@ void AContractCharacter::ResetForPractice(){
     CastChecked<UContractMovement>(GetCharacterMovement())->LandingWindow=0.f;
     Trial.Reset();PeakSpeed=0;HopCount=0;ConfirmedHits=0;FallSpeed=StepDistance=0;
     LocalBurst=ServerBurst=0;LocalKick=0;bTrigger=false;
-    NextLocalShot=NextServerShot=0;JumpBufferedUntil=-1.f;ForceNetUpdate();
+    NextLocalShot=NextServerShot=0;JumpBufferedUntil=-1.f;NextJumpPress=0.f;ForceNetUpdate();
 }
 void AContractCharacter::Tick(float Dt){
     Super::Tick(Dt);
@@ -485,7 +500,7 @@ void AContractCharacter::Tick(float Dt){
         WorldMag->SetRelativeLocation(FVector(-3,-1,-21)*Pose.magazine);
     }
     bWasReloading=bReloading;
-    if(IsLocallyControlled()){
+    if(IsLocallyControlled()&&IsPlayerControlled()){
         if(bFrozen)bLocalScope=false;
         if(auto* PC=Cast<AContractController>(Controller)){View->SetFieldOfView(FMath::FInterpTo(View->FieldOfView,IsLocalScoped()?40.f:PC->Fov,Dt,20.f));if(PC->bSettingsOpen)bTrigger=false;}
         if(bTrialMap){
@@ -515,7 +530,7 @@ void AContractCharacter::Tick(float Dt){
         if(WeaponIndex==4){ViewWeapon->SetVisibility(!IsLocalScoped());ViewArmR->SetVisibility(bArtV2&&!IsLocalScoped());ViewArmL->SetVisibility(bArtV2&&!IsLocalScoped());}
         ViewBob+=Dt*FMath::Clamp(Speed/550.f,0.f,1.f)*13.f;
         const float BobScale=Ground?FMath::Clamp(Speed/550.f,0.f,1.f):0.f;
-        FVector Offset(-LocalKick*1.8f,FMath::Sin(ViewBob*.5f)*BobScale*.9f,FMath::Cos(ViewBob)*BobScale*.65f);
+        FVector Offset(-LocalKick*1.28f,FMath::Sin(ViewBob*.5f)*BobScale*.47f,FMath::Cos(ViewBob)*BobScale*.36f);
         const float T=FMath::Clamp(ReloadElapsed/Spec(WeaponIndex).reload,0.f,1.f);
         const auto ReloadPose=ContractHandling::Rifle(T);
         const float Tilt=WeaponIndex==2?ReloadPose.turn:bReloading?FMath::Sin(PI*T):0.f;
@@ -540,7 +555,8 @@ void AContractCharacter::Tick(float Dt){
         const float Pitch=LocalKick*(WeaponIndex==ContractMatch::Knife?-10.f:1.1f)-(WeaponIndex==2?7.f:19.f)*Tilt-11.f*Draw;
         const float Yaw=WeaponIndex==ContractMatch::Knife?LocalKick*21.f:2.f*Draw;
         const float Roll=FMath::Sin(ViewBob*.5f)*BobScale*.6f-1.35f*StrafeLean+9.f*Draw+(WeaponIndex==2?18.f*Tilt:0.f);
-        ViewWeapon->SetRelativeRotation(FRotator(Pitch,Yaw,Roll));
+        const bool LongGun=WeaponIndex>=1&&WeaponIndex<=4;
+        ViewWeapon->SetRelativeRotation(FRotator(Pitch+(LongGun?1.f:0.f),Yaw-(LongGun?5.f:2.f),Roll+(LongGun?3.f:0.f)));
     }
     // Use the floor the movement solver actually hit, including on remote pawns.
     // An idle character never makes a "landing" sound on spawn or during prep.
@@ -612,6 +628,15 @@ int32 AContractCharacter::DisplayAmmo() const{
     if(HasAuthority()||!IsLocallyControlled()||WeaponIndex==ContractMatch::Knife)return Ammo;
     return LocalMagazine.Available(Ammo,ProcessedShot);
 }
+void AContractCharacter::BotShoot(const FVector& Direction){
+    if(HasAuthority()&&!IsPlayerControlled())ServerFire_Implementation(FVector_NetQuantizeNormal(Direction),0,WeaponIndex);
+}
+void AContractCharacter::BotReload(){
+    if(HasAuthority()&&!IsPlayerControlled()){
+        if(Reserve>0)ServerReload_Implementation();
+        else if(WeaponIndex!=0)Equip(0);
+    }
+}
 void AContractCharacter::ServerFire_Implementation(FVector_NetQuantizeNormal Aim,uint16 RequestId,uint8 ExpectedWeapon){
     // Acknowledge rejected requests too. RequestId affects local display only.
     ProcessedShot=RequestId;
@@ -665,7 +690,7 @@ void AContractCharacter::ServerFire_Implementation(FVector_NetQuantizeNormal Aim
                 if(Target&&bTrialMap&&PracticeLane==2&&Target->Health<=0)RangeTrial.Down(Head);
                 const bool Kill=Victim&&!Victim->IsAlive();
                 if(Kill)++ConfirmedKills;
-                ClientHit(Kill,Head);
+                if(IsPlayerControlled())ClientHit(Kill,Head);
             }
         }
     }
@@ -678,7 +703,7 @@ int32 AContractCharacter::MarkCount() const{
 }
 void AContractCharacter::MulticastShot_Implementation(FVector_NetQuantize10 Point,FVector_NetQuantizeNormal Normal,bool bMark){
     if(GetNetMode()==NM_DedicatedServer)return;
-    if(!IsLocallyControlled())PlayShot(false);
+    if(!IsLocallyControlled()||!IsPlayerControlled())PlayShot(false);
     if(!bMark||WeaponIndex==ContractMatch::Knife||!ImpactMarks||!ImpactMarks->GetStaticMesh())return;
     // One bounded instance buffer per shooter. Never add collision or attach marks to a victim.
     const FVector N=FVector(Normal).GetSafeNormal();
@@ -717,17 +742,20 @@ void AContractCharacter::ApplyFlash(float Strength,float Duration){
 }
 void AContractCharacter::PlayCue(USoundBase* Sound,float Gain){
     if(!Sound||GetNetMode()==NM_DedicatedServer)return;
-    if(IsLocallyControlled())UGameplayStatics::PlaySound2D(this,Sound,Gain*AudioGain());
+    if(IsLocallyControlled()&&IsPlayerControlled())UGameplayStatics::PlaySound2D(this,Sound,Gain*AudioGain());
     else UGameplayStatics::PlaySoundAtLocation(this,Sound,GetActorLocation(),Gain*.8f*AudioGain(),1.f,0.f,SpatialAudio);
 }
 void AContractCharacter::MulticastReload_Implementation(){/* Staged cues follow replicated reload state. */}
 void AContractCharacter::ServerSelect_Implementation(uint8 I){
-    if(!IsAlive()||I>=ContractMatch::WeaponCount)return;
+    if(!IsAlive()||I>ContractMatch::WeaponCount)return;
+    const bool Previous=I==ContractMatch::WeaponCount;
     auto* GM=GetWorld()->GetAuthGameMode<AContractGameMode>();if(!GM)return;
     auto* GS=GetWorld()->GetGameState<AContractState>();
     if(GM->IsPractice()){
+        if(Previous)I=LastHeld;
+        if(bTrialMap&&PracticeLane==2&&I==ContractMatch::Knife)return;
+        if(I!=WeaponIndex)LastHeld=WeaponIndex;
         if(bTrialMap&&PracticeLane==2){
-            if(I==ContractMatch::Knife)return;
             ApplyRoundWeapon(I);ResetForPractice();
         }else ApplyRoundWeapon(I);
         return;
@@ -735,12 +763,12 @@ void AContractCharacter::ServerSelect_Implementation(uint8 I){
     if(!GS)return;
     if(GS->Phase==EContractPhase::Prep){if(I<=ContractMatch::PrimaryMax)GM->BuyWeapon(this,I);return;}
     if(GS->Phase!=EContractPhase::Live)return;
-    const int Desired=I==0?RoundPrimary:I==1?0:I==2||I==ContractMatch::Knife?ContractMatch::Knife:-1;
+    const int Desired=ContractMatch::LiveWeapon(I,RoundPrimary,LastHeld);
     if(ContractMatch::CanSwapLive(WeaponIndex,RoundPrimary,Desired))Equip(Desired);
 }
 void AContractCharacter::Equip(uint8 I){
     if(!HasAuthority()||I>=ContractMatch::WeaponCount)return;
-    Inventory.Save(WeaponIndex,Ammo,Reserve);
+    LastHeld=WeaponIndex;Inventory.Save(WeaponIndex,Ammo,Reserve);
     GetWorldTimerManager().ClearTimer(ReloadTimer);bReloading=false;bScoped=false;
     WeaponIndex=I;Ammo=Inventory.rounds[I];Reserve=Inventory.reserve[I];ServerBurst=0;
     NextServerShot=GetWorld()->GetTimeSeconds()+.28f;OnRep_Weapon();ForceNetUpdate();

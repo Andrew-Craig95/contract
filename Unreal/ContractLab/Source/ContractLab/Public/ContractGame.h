@@ -7,6 +7,7 @@
 #include "ContractMatchRules.h"
 #include "ContractGame.generated.h"
 class AContractCharacter;
+class AContractBot;
 class AContractSite;
 class APointLight;
 class ACameraActor;
@@ -108,6 +109,7 @@ private:
     TSharedPtr<SWidget> FrontEndWidget;
     TSharedPtr<SEditableTextBox> JoinAddress;
     FString MenuError;
+    int32 BotLevel=2;
     bool bBuyCursor=false;
     // Opt-in local validation. Inactive during normal games.
     FString ValidationDir;
@@ -145,7 +147,7 @@ public:
 private:
     FTimerHandle Clock,SiteClock;
     FTimerHandle MercTimer[2],ServiceTimer[2];
-    TWeakObjectPtr<APlayerController> PendingMerc[2];
+    TWeakObjectPtr<AController> PendingMerc[2];
     bool bPractice=true,bTakeover=false,bMatchStarted=false,bDuel=false;
     int32 Completed=0;
     ContractMatch::Ledger Budgets[2];
@@ -159,6 +161,9 @@ private:
     void Notice(const FString& Text,int32 Duration=5);
     void DeployMerc(int32 Team);void ExecuteService(int32 Team,uint8 Id);
     void CancelServices();void EvaluateWipe();
-    void InitPlayer(APlayerController* PC,bool bPlanning);
+    void InitPlayer(AController* PC,bool bPlanning);
+    UPROPERTY() TArray<TObjectPtr<AContractBot>> Bots;
+    void StartOffline();
+    void ShopOffline();
     void Feedback(AController* C,const FString& Message) const;
 };

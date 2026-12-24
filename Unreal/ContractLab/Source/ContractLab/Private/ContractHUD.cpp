@@ -209,8 +209,10 @@ void AContractHUD::DrawHUD(){
     if(P->WeaponIndex==ContractMatch::Knife)Right(TEXT("MELEE"),W-38,BY+30,1.9f,White);
     else{Right(FString::Printf(TEXT("%02d"),P->DisplayAmmo()),W-93,BY+24,2.8f,P->DisplayAmmo()<=3?Danger:White);Right(FString::Printf(TEXT("/ %02d"),P->Reserve),W-38,BY+39,1.35f,Muted);}
     if(P->bReloading)Center(TEXT("RELOADING"),MX,MY+48,1.05f,Gold);
+    if(Match&&GS->Phase==EContractPhase::Live&&!Scoped)
+        Right(TEXT("1  PRIMARY    2  PISTOL    3  KNIFE    Q  LAST"),W-24,BY-56,.89f,Muted);
     const int Counts[]={P->FlashCount,P->HECount,P->SmokeCount};
-    const TCHAR* Keys[]={TEXT("G"),TEXT("H"),TEXT("J")};const TCHAR* Names[]={TEXT("FLASH"),TEXT("HE"),TEXT("SMOKE")};
+    const TCHAR* Keys[]={TEXT("Z"),TEXT("X"),TEXT("C")};const TCHAR* Names[]={TEXT("FLASH"),TEXT("HE"),TEXT("SMOKE")};
     if(!GS||!GS->bRifleDuel)for(int I=0;I<3;++I){const float X=AX+I*105;const bool Has=!Match||Counts[I]>0;
         Rect(X,BY-35,102,29,Has?PanelFill:Ink);Label(Keys[I],X+7,BY-29,1.03f,Has?Gold:Muted);
         Label(Names[I],X+27,BY-28,.88f,Has?White:Muted);Right(Match?FString::FromInt(Counts[I]):TEXT("+"),X+94,BY-28,.85f,Has?White:Muted);
@@ -250,7 +252,7 @@ void AContractHUD::DrawHUD(){
             if(Done){
                 Panel(MX-211,MY+72,422,78,Gold);
                 Center(FString::Printf(TEXT("%d SHOTS     %d HEADSHOTS"),Drill.shots,Drill.heads),MX,MY+85,1.22f,White);
-                Center(TEXT("T   RUN AGAIN     /     1-5   CHANGE GUN"),MX,MY+119,.93f,Gold);
+                Center(TEXT("T   RUN AGAIN     /     1/2/4/5/6   CHANGE GUN"),MX,MY+119,.93f,Gold);
             }
         }else if(P->bTrialMap){
             auto& Timer=P->Trial;
@@ -286,8 +288,8 @@ void AContractHUD::DrawHUD(){
             Label(FString::Printf(TEXT("CHAIN   %d       BEST   %d"),Chain,Hops.best),39,399,.97f,Muted);
         }
         Center(TEXT("F5   RUNWAY     /     F6   JUMPS     /     F7   FIVE TARGETS"),MX,24,1.06f,White);
-        Center(P->PracticeLane==2?TEXT("1-5   CHANGE GUN       T   RESTART       STAY BEHIND LINE"):
-            TEXT("1-5   WEAPONS     6   KNIFE     G/H/J   UTILITY     T   RESET"),MX,49,.95f,Muted);
+        Center(P->PracticeLane==2?TEXT("1/2/4/5/6   CHANGE GUN       T   RESTART       STAY BEHIND LINE"):
+            TEXT("1 RIFLE   2 PISTOL   3 KNIFE   4 SMG   5 HEAVY   6 SCOPE    /    T RESET"),MX,49,.95f,Muted);
     }else{
         const int Ids[]={P->RoundPrimary,0,ContractMatch::Knife};
         for(int I=0;I<3;++I){const float X=MX-139+I*94;const bool Active=P->WeaponIndex==Ids[I]&&(I!=0||Ids[0]!=0);
@@ -321,7 +323,8 @@ void AContractHUD::DrawPrep(float W,float H){
     for(int I=0;I<5;++I){
         const int Price=ContractMatch::WeaponPrice(I);const bool Selected=P->RoundPrimary==I,Affordable=PS->Bank+ContractMatch::WeaponPrice(P->RoundPrimary)>=Price;const float YY=124+I*58;
         R(24,YY,660,52,Selected?FLinearColor(.075f,.15f,.18f,1):PanelFill);R(24,YY,3,52,Selected?Crew:Edge);
-        T(FString::FromInt(I+1),37,YY+15,1.28f,Muted);
+        constexpr int32 Hotkeys[]={2,4,1,5,6};
+        T(FString::FromInt(Hotkeys[I]),37,YY+15,1.28f,Muted);
         Icon(I,X+70*S,Y+(YY+5)*S,147*S,42*S,Affordable?White:Muted);
         T(GunName(I),240,YY+6,1.18f,Selected?Crew:White);T(Descs[I],240,YY+28,.93f,Muted);
         RT(Selected?TEXT("RESERVED"):Price?FString::FromInt(Price):TEXT("FREE"),660,YY+14,1.13f,Selected?Crew:Affordable?Gold:Muted);
@@ -340,7 +343,7 @@ void AContractHUD::DrawPrep(float W,float H){
         if(Available&&PS->bCaptain)Click(710,YY,386,70,FString::Printf(TEXT("BuyOrg%d"),I));
     }
     T(TEXT("UTILITY"),24,425,1.15f,Crew);
-    const TCHAR* Names[]={TEXT("Armour"),TEXT("Flash"),TEXT("HE grenade"),TEXT("Smoke")};const TCHAR* Keys[]={TEXT("V"),TEXT("G"),TEXT("H"),TEXT("J")};
+    const TCHAR* Names[]={TEXT("Armour"),TEXT("Flash"),TEXT("HE grenade"),TEXT("Smoke")};const TCHAR* Keys[]={TEXT("V"),TEXT("Z"),TEXT("X"),TEXT("C")};
     const int Prices[]={ContractMatch::ArmourPrice,ContractMatch::GrenadePrice(0),ContractMatch::GrenadePrice(1),ContractMatch::GrenadePrice(2)};
     const bool Owned[]={P->Armour>0,P->FlashCount>0,P->HECount>0,P->SmokeCount>0};
     for(int I=0;I<4;++I){const float A=24+I*166;R(A,456,159,76,Owned[I]?FLinearColor(.075f,.15f,.18f,1):PanelFill);
@@ -352,7 +355,9 @@ void AContractHUD::DrawPrep(float W,float H){
     T(TEXT("Contracts expire when the round ends."),710,465,1.f,Muted);
     T(TEXT("Click or press the shown key to reserve."),710,492,1.f,Muted);
     R(24,550,1072,1,Edge);T(TEXT("All operators receive a pistol and knife. Purchases lock when combat begins."),24,565,1.07f,White);
-    T(TEXT("Click items again to refund utility. Select another weapon to exchange it."),24,593,.94f,Muted);
+    if(GetNetMode()==NM_Standalone)
+        T(TEXT("SOLO    /    ENTER  ready now       1  primary    2  sidearm    3  knife    Q  last"),24,593,1.f,Gold);
+    else T(TEXT("Click items again to refund utility. Select another weapon to exchange it."),24,593,.94f,Muted);
     RT(FString::Printf(TEXT("%02ds"),GS->Seconds),1096,565,2.1f,GS->Seconds<=5?Danger:Gold);
     if(PC&&PC->FeedbackEnd>GetWorld()->GetTimeSeconds())T(PC->Feedback,24,618,.98f,Gold);
 }
@@ -368,7 +373,7 @@ void AContractHUD::DrawScoreboard(float W,float H){
             const float RY=Y+(104+Row*43)*S;Rect(TX,RY,340*S,38*S,FLinearColor(.065f,.09f,.105f));
             Label(PS->GetPlayerName().Left(27),TX+9*S,RY+10*S,1.08f*S,White);Label(FString::Printf(TEXT("%d     %d"),PS->Kills,PS->Deaths),TX+265*S,RY+10*S,1.02f*S,Muted);++Row;}
     }
-    Label(GS->Phase==EContractPhase::MatchOver?FString::Printf(TEXT("%s   |   Lobby in %ds"),GS->Result<0?TEXT("DRAW"):GS->Result==0?TEXT("BLUE WINS"):TEXT("ORANGE WINS"),GS->Seconds):GS->bRifleDuel?TEXT("First to 7  /  12 rounds maximum  /  swap every round"):TEXT("First to 7 rounds / switch sides after 6 / 6–6 draw"),X+20*S,Y+350*S,1.05f*S,Gold);
+    Label(GS->Phase==EContractPhase::MatchOver?FString::Printf(TEXT("%s   |   Return in %ds"),GS->Result<0?TEXT("DRAW"):GS->Result==0?TEXT("BLUE WINS"):TEXT("ORANGE WINS"),GS->Seconds):GS->bRifleDuel?TEXT("First to 7  /  12 rounds maximum  /  swap every round"):TEXT("First to 7 rounds / switch sides after 6 / 6–6 draw"),X+20*S,Y+350*S,1.05f*S,Gold);
 }
 
 void AContractHUD::NotifyHitBoxClick(FName Name){

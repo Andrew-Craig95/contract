@@ -19,6 +19,10 @@ void AContractController::ServerLobby_Implementation(uint8 Action){
 void AContractGameMode::LobbyAction(AContractController* PC,uint8 Action){
     auto* GS=GetGameState<AContractState>();
     auto* PS=PC?PC->GetPlayerState<AContractPlayerState>():nullptr;
+    if(GS&&PS&&!Bots.IsEmpty()&&GS->Phase==EContractPhase::Prep&&Action==ContractLobby::Start){
+        GS->Seconds=1;
+        return;
+    }
     if(!GS||!PS||bPractice||bMatchStarted||GS->Phase!=EContractPhase::Waiting) return;
     ContractLobby::Room Room;
     AContractPlayerState* Partner=nullptr;

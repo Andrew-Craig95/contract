@@ -1,8 +1,8 @@
 """Validate sources before the Windows UE importer is run (no engine needed)."""
 from pathlib import Path
-import io,zipfile,wave
+import io,zipfile,wave,re
 root=Path(__file__).resolve().parents[1];art=root/'ArtSource'
-packs=list(art.glob('v2-*.zip'))+list(art.glob('v3-*.zip'))
+packs=list(art.glob('v2-*.zip'))+list(art.glob('v3-*.zip'))+list(art.glob('v4-*.zip'))
 for first in art.glob('v3-*.zip.part0'):
     prefix=first.name.rsplit('.part',1)[0]
     packs.append(io.BytesIO(b''.join(p.read_bytes() for p in sorted(art.glob(prefix+'.part*')))))
@@ -16,7 +16,7 @@ for pack in packs:
             names.add(name)
 required={f'SM_{g}{part}.fbx' for g in ('Pistol','SMG','Rifle') for part in ('Body','Mag','ArmR','ArmL')}
 required|={f'SM_Operator{part}.fbx' for part in ('Head','Torso','UpperArm','ForeArm','Pelvis','Thigh','Shin')}
-required|={f'SM_{name}.fbx' for name in ('HeavyRifleBody','HeavyRifleMag','MarksmanBody','KnifeBody','GrenadeBody')}
+required|={f'SM_{name}.fbx' for name in ('HeavyRifleBody','HeavyRifleMag','MarksmanBody','KnifeBody','GrenadeBody','FieldSupport','FieldSight')}
 assert required==names,(required-names,names-required)
 for cue in ('S_Pistol','S_SMG','S_Rifle','S_Reload','S_Hit','S_Grenade','S_Pin'):
     with wave.open(str(art/'AudioV2'/(cue+'.wav'))) as w:
@@ -70,3 +70,15 @@ version=next(s.split('=')[1] for s in (root/'Config/DefaultGame.ini').read_text(
 for file in ('README.md','PLAYTEST.md','TestContract.cmd','Source/ContractLab/Private/ContractFrontEnd.cpp'):
     assert version in (root/file).read_text(encoding='utf8'),file
 print('PRACTICE: centre head sightline and release labels checked')
+
+# Keep the displayed controls connected to actual input handlers.
+bindings=(root/'Config/DefaultInput.ini').read_text()
+actions=re.findall(r'ActionName="(\w+)",Key=(\w+)',bindings)
+sources=root/'Source/ContractLab/Private'
+code=''.join((sources/f'Contract{part}.cpp').read_text(encoding="utf8") for part in ("Character","Game"))
+for key,action in {"One":"Rifle","Two":"Pistol","Three":"Knife","Four":"SMG","Five":"Heavy",
+                   "Six":"Marksman","Q":"PreviousWeapon","Z":"Flash","X":"HE","C":"Smoke",
+                   "Enter":"LobbyStart","E":"SpectateNext","R":"Reload","RightMouseButton":"Scope"}.items():
+    assert [name for name,k in actions if k==key]==[action],key
+    assert f'BindAction(TEXT("{action}"),IE_Pressed' in code,action
+print("CONTROLS: checked 14 keys against bound input actions")

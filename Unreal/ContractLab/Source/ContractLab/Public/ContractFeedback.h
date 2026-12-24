@@ -37,7 +37,7 @@ inline Stance Opening(float relativeSpeed,bool airborne){
 // Continuous beyond the threshold, with no reduction to full-run inaccuracy.
 inline float MotionPenalty(float speed){
     const float x=std::clamp((speed-SteadyFraction)/(1.f-SteadyFraction),0.f,1.f);
-    return x*x;
+    return x*(1.4f-.4f*x);
 }
 // Only return the fraction of a kick the player hasn't already pulled down.
 // Keep the return bounded during sustained fire and never steer horizontal aim.

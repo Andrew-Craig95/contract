@@ -18,7 +18,7 @@ edit=u.MaterialEditingLibrary;actors=u.get_editor_subsystem(u.EditorActorSubsyst
 levels=u.get_editor_subsystem(u.LevelEditorSubsystem)
 CUBE=lib.load_asset("/Engine/BasicShapes/Cube.Cube")
 GEN=ROOT/"ArtSource"/".generated"/"V2";GEN.mkdir(parents=True,exist_ok=True)
-packs=list((ROOT/"ArtSource").glob("v2-*.zip"))+list((ROOT/"ArtSource").glob("v3-*.zip"))
+packs=list((ROOT/"ArtSource").glob("v2-*.zip"))+list((ROOT/"ArtSource").glob("v3-*.zip"))+list((ROOT/"ArtSource").glob("v4-*.zip"))
 for p in sorted((ROOT/"ArtSource").glob("v3-*.zip.part0")):
     stem=p.name.rsplit('.part',1)[0]
     packs.append(io.BytesIO(b''.join(f.read_bytes() for f in sorted(p.parent.glob(stem+'.part*')))))

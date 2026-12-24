@@ -50,6 +50,8 @@ public:
     void RequestLoadout(uint8 Weapon){Select(Weapon);}
     void RequestArmour(){ArmourPress();}
     void RequestUtility(uint8 Id){UtilityPress(Id);}
+    void BotShoot(const FVector& Direction);
+    void BotReload();
     void TestReload(){ReloadPress();}
     void PracticeRange();
     void TestTriggerTap(){FirePress();FireRelease();}
@@ -119,10 +121,14 @@ private:
     ContractFeedback::Magazine LocalMagazine;
     UPROPERTY(Replicated) uint16 ProcessedShot=0;
     void RecoverPitch(float Now,float Dt);
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> ViewSight;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> WorldSight;
+    uint8 LastHeld=0;
+    void LastWeapon();
     FVector ViewRest=FVector(23.f,15.f,-14.f);
     float DrawAge=1.f,LandingDip=0.f,StrafeLean=0.f;
     float NextLocalShot=0.f,NextServerShot=0.f,ShotFade=0.f,StepDistance=0.f,FallSpeed=0.f,ViewBob=0.f;
-    float LastLocalShot=-100.f,LastServerShot=-100.f,JumpBufferedUntil=-1.f;
+    float LastLocalShot=-100.f,LastServerShot=-100.f,JumpBufferedUntil=-1.f,NextJumpPress=0.f;
     int32 LocalBurst=0,ServerBurst=0,StepIndex=0;
     bool bTrigger=false,bJumpHeld=false,bLastGround=false;
     FTimerHandle ReloadTimer;

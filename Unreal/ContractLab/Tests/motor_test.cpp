@@ -1,6 +1,7 @@
 #include "../Source/ContractLab/Public/ContractMoveMath.h"
 #include <cassert>
 #include <iostream>
+#include "../Source/ContractLab/Public/ContractFeedback.h"
 using namespace ContractMotor;
 int main(){
     const float dt=1.f/128.f, speed=550.f;
@@ -23,7 +24,7 @@ int main(){
         angle+=(i%16<8?target:-target);
         v=Step(v,{std::cos(angle),std::sin(angle)},1,speed,false,dt);
     }
-    assert(Length(v)>speed*1.12f && Length(v)<=speed*1.4f+.01f);
+    assert(Length(v)>speed*1.12f && Length(v)<=speed*AirCap+.01f);
     const float peak=Length(v);
     for(int i=0;i<128;i++)v=Step(v,{0,0},0,speed,true,dt);
     assert(Length(v)<1.f);
@@ -35,7 +36,7 @@ int main(){
     for(int fps:{30,60,64,90,128,144,240,360}){
         float window=LandingGrace,used=0.f;
         V2 landing{710,0};
-        for(int f=0;f<fps/4;++f){
+        for(int f=0;f<fps/3;++f){
             for(float left=1.f/fps;left>.000001f;){
                 const float h=std::min(left,1.f/128.f);
                 const float grace=ConsumeLanding(window,true,h);
@@ -52,6 +53,25 @@ int main(){
     float window=LandingGrace;
     assert(ConsumeLanding(window,false,.004f)==0 && window==0);
     assert(Step(grounded,{-1,0},1,speed,true,dt,{},dt).x==Step(grounded,{-1,0},1,speed,true,dt).x);
+    for(int hz:{64,128,240,360}){
+        auto settle=[&](bool reverse){
+            V2 velocity{550,0};
+            for(int i=1;i<hz;++i){
+                float left=1.f/hz;
+                while(left>1.e-6f){
+                    const float step=std::min(left,dt);
+                    velocity=Step(velocity,{reverse?-1.f:0.f,0},reverse?1.f:0.f,550,true,step);
+                    left-=step;
+                }
+                if(ContractFeedback::MotionPenalty(Length(velocity)/550.f)==0)return 1000.f*i/hz;
+            }
+            return 1000.f;
+        };
+        assert(settle(true)<130 && settle(false)>settle(true)+160);
+        if(hz==128)std::cout<<"Rifle accuracy (ms): coast "<<settle(false)<<" reverse "<<settle(true)<<"\n";
+    }
+    assert(JumpBuffer<.016f && LandingGrace<=dt && JumpRetry>.08f);
+    assert(2*JumpImpulse/Gravity<.63f && JumpImpulse*JumpImpulse/(2*Gravity)<100);
     std::cout<<"MOTOR: acceleration, braking, counterstrafe, no forward-hop boost, air strafing, cap, timestep checks passed\n";
     std::cout<<"Counterstrafe "<<steps*dt*1000<<" ms; strafe peak "<<peak<<" cm/s\n";
 }

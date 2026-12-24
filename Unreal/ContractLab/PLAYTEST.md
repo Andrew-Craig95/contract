@@ -1,4 +1,4 @@
-# Contract — private playtest alpha 0.6.0
+# Contract — private playtest alpha 0.7.0
 
 Contract is a round-based tactical shooter for two crews, up to five players each. Fight to take either terminal site, defend both sites, or eliminate the opposition. Crew credits persist across rounds: buy guns/armour/utility together, or prepay a service from an Org. A purchased service expires after the round even if unused.
 
@@ -10,6 +10,14 @@ Contract is a round-based tactical shooter for two crews, up to five players eac
 - F10 opens settings (sensitivity, inversion, FOV, crosshair, volume, FPS cap and display mode); F11 toggles borderless fullscreen/windowed while in game. The settings screen also returns to the main menu. Returning to the main menu on the listen host closes that match for the clients.
 
 During planning, click a weapon, utility item or (captains only) Org service on the procurement screen, or use the original keyboard keys. The cursor should automatically disappear when combat starts.
+
+## Play a complete match alone
+
+Choose a difficulty with the button next to **Play vs Bots** and click **Play vs Bots**. No IP address or second player is needed. Four bots join your crew against five bots on Depot. You captain Blue. Buy with the mouse or the number keys. Press **Enter** when ready or use the entire 18 seconds. Team purchases use the regular shared bank. Allies budget around your purchases, reserving up to 2,400 credits before they spend. **F2** buys a Sixth Man for the first eligible loss if the bank can cover it.
+
+Attack either terminal and hold its zone uncontested for 12 seconds. Defend by entering the zone to contest and clearing attackers to purge their progress. Bots split, rotate on capture progress, stop to shoot, reload, and lose sight through smoke. Difficulty adjusts their reaction time, aim error and burst spacing. They can buy weapons and armour. They do not throw grenades. Their movement capsules can pass through players to prevent door jams, but cover and bullet collision still apply.
+
+Press **E** to watch a living teammate after dying. **F10** opens the menu. A completed solo match returns to the main menu.
 
 ## First session with a friend
 
@@ -29,22 +37,26 @@ In a 1v1 Takeover match, try the SMG or save for a rifle next round. Sixth Man r
 
 ## Solo drills and shot feedback
 
-**F7** puts you on the firing line. Clear all five targets, including two that move. The first shot starts the timer even if you miss. Crossing the gold line invalidates your time. Press **T** for another attempt or **1–5** for a fresh run with a different gun. Each gun keeps its own session best. Switching to this lane with a knife equips a rifle.
+**F7** puts you on the firing line. Clear all five targets, including two that move. The first shot starts the timer even if you miss. Crossing the gold line invalidates your time. Press **T** for another attempt or **1, 2, 4, 5 or 6** for a fresh run with a different gun. Each gun keeps its own session best. Switching to this lane with a knife equips a rifle.
 
 Try strafing out, braking and tapping the centre head. The white tick in Shot Control marks 12% of the current weapon’s run speed. At or below that speed on the ground, movement adds no spread. Weapon spread, scope and burst still matter. Cyan confirms a hit, gold a headshot and red an elimination. A shot on static cover leaves a mark without adding a hit. Each shooter can leave up to 32 marks. Rifle Duel shows your first-shot speed, hits and damage between rounds.
 
 **F5** selects the 70 m runway. **F6** selects the jump course. Cross the -35 m line to start. Finish the runway at +35 m or land on platform six. A fall into a gap or leaving the lane invalidates a run. **T** resets the selected lane and keeps session bests. Compare movement runs with the same weapon.
 
-Use a fresh space press or scroll detent for each hop. You can queue a jump up to 90 ms before landing. At running speed, the first 15.6 ms after landing preserve momentum unless you brake, walk or crouch. The jump panel shows air speed gained or lost. To extend a chain, leave the ground again within 65 ms and keep at least 96% of your landing speed.
+Use a fresh space press or scroll detent for each hop. You can queue a jump up to 12 ms before landing. At running speed, the first 7.8 ms after landing preserve momentum unless you brake, walk or crouch. The jump panel shows air speed gained or lost. To extend a chain, leave the ground again within 65 ms and keep at least 96% of your landing speed.
 
 ## Controls
 
 | Input | Practice | Planning (18s) | Live round |
 | --- | --- | --- | --- |
-| 1 / 2 / 3 / 4 / 5 | Select pistol / SMG / assault rifle / heavy rifle / marksman | Reserve the same primary for credits | 1 purchased primary, 2 free sidearm, 3 knife |
-| 6 | Knife outside the five-target drill | — | Knife |
+| 1 | Rifle | Buy rifle | Equipped primary |
+| 2 | Pistol | Switch to free pistol and refund primary | Sidearm |
+| 3 | Knife outside F7 | — | Knife |
+| 4 / 5 / 6 | SMG / heavy rifle / marksman | Reserve selected primary | — |
+| Q | Previous weapon | — | Previous weapon |
+| Enter | — | End solo planning early | — |
 | V | — | Buy/refund armour | — |
-| G / H / J | Unlimited flash / HE / smoke practice | Buy/refund one of each | Throw purchased flash / HE / smoke |
+| Z / X / C (also G / H / J) | Unlimited flash / HE / smoke practice | Buy/refund one of each | Throw purchased flash / HE / smoke |
 | F1–F4 | — | Captain selects none / Sixth Man / Intel / Blackout | — |
 | F | — | — | Captain triggers prepaid Intel or Blackout; Merc deploys automatically |
 | WASD and mouse | Move and aim | Buy with cursor | Move and aim |
