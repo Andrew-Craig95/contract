@@ -7,7 +7,7 @@ import tempfile
 
 tests = Path(__file__).resolve().parent
 with tempfile.TemporaryDirectory(prefix="contract-") as output:
-    for name in ("content", "visual_kit", "pressroom", "layout"):
+    for name in ("content", "visual_kit", "surfaces", "pressroom", "layout"):
         subprocess.run([sys.executable, str(tests / f"{name}_test.py")], check=True)
     for name in ("lobby", "match", "trial", "motor", "weapon", "feedback"):
         binary = Path(output) / (name + (".exe" if os.name == "nt" else ""))

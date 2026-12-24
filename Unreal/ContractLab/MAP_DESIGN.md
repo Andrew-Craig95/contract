@@ -51,7 +51,9 @@ Choose a real theme. For a first original map: a decommissioned industrial excha
 | ContractArtV2 | Existing generated weapons, operator parts, audio and flat trim materials (Paint, Dark, Accent, Glass). |
 | ContractKit/Textures | Colour, normal and roughness maps. Avoid assigning raw textures directly to walls; use their corresponding materials. |
 
-The kit's static architecture materials use world-space projection for all three channels so scaling a wall doesn't stretch a brick from 20cm to 4m. Create a material instance (right-click material) in UserArt and edit Repeat size cm, Surface tint, Roughness multiplier and Metallic rather than modifying the generated master. Do not use world-aligned materials on movable character/weapon meshes.
+For flat walls, floors and cover, the generated material projects world position onto each face’s tangent and bitangent. Colour, normal and roughness share the same coordinates. Set the RGB values of **Repeat size cm** equally for a consistent scale. Make a material instance in UserArt to adjust the repeat size, surface tint, roughness multiplier and metallic value. Keep movable meshes on their own UVs.
+
+If the editor cannot build the projection, the importer logs the surface name and uses tiled mesh UVs for all three channels. In this fallback, scaling a wall can stretch the texture. Existing materials and maps are preserved on import.
 
 A texture is not a wall by itself. Add plausible architectural structure: wall plinths, window frames, trim, beams, door surrounds and pipes. Use real geometry where a player or bullet can touch an object. Repeated windows or roof details should share meshes/materials; put decorative skyline/buildings beyond the combat perimeter. Never put large opaque non-colliding props inside playable routes. For static cover check the Static Mesh Editor's collision view, and ensure a Visibility trace and player collision match what you see. The supplied reference map only places nonblocking imported scenery outside the playable boundary.
 

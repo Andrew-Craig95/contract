@@ -6,6 +6,7 @@ ROOT=pathlib.Path(__file__).resolve().parents[1]
 REPO=ROOT.parents[1]
 sys.path.insert(0,str(ROOT/"Tools"))
 from pressroom import pressroom
+from contract_surfaces import build_surface_graph, surface_coordinates
 from step_surfaces import family,FAMILIES
 from layouts_v2 import MAPS_V2,TAKEOVER_SITES
 from visual_kit import SURFACES,PROPS,ICONS,depot_art,velocity_art
@@ -61,14 +62,15 @@ def texture(file,name,kind="color",folder=None):
 def const(m,v,y):
     e=edit.create_material_expression(m,u.MaterialExpressionConstant,-760,y);e.set_editor_property("r",float(v));return e
 
-def sample(m,t,y,kind="color",tile=1):
+def sample(m,t,y,kind="color",tile=1,uv=None):
     e=edit.create_material_expression(m,u.MaterialExpressionTextureSample,-740,y);e.set_editor_property("texture",t)
     sm=u.MaterialSamplerType.SAMPLERTYPE_NORMAL if kind=="normal" else u.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR if kind!="color" else u.MaterialSamplerType.SAMPLERTYPE_COLOR
     e.set_editor_property("sampler_type",sm)
-    if tile!=1:
+    if uv is None and tile!=1:
         uv=edit.create_material_expression(m,u.MaterialExpressionTextureCoordinate,-1040,y)
         uv.set_editor_property("u_tiling",float(tile));uv.set_editor_property("v_tiling",float(tile))
-        edit.connect_material_expressions(uv,"",e,"UVs")
+    if uv is not None and not edit.connect_material_expressions(uv,"",e,""):
+        raise RuntimeError("Texture coordinate input missing for "+kind)
     return e
 
 def make_m(name,color,rough=.65,metal=0,emissive=0,textures=None,tile=1,world_cm=0):
@@ -86,28 +88,18 @@ def make_m(name,color,rough=.65,metal=0,emissive=0,textures=None,tile=1,world_cm
         e=edit.create_material_expression(m,u.MaterialExpressionConstant3Vector,-720,400)
         e.set_editor_property("constant",u.LinearColor(*(x*emissive for x in color),1))
         edit.connect_material_property(e,"",u.MaterialProperty.MP_EMISSIVE_COLOR)
-    # Use real texture samples, with UV scale fallback on architecture if the
-    # engine's built-in world-aligned material function isn't available.
     if textures:
+        uv=surface_coordinates(u,m,name,world_cm,log,tile) if world_cm else None
         for kind,file in textures.items():
             if not pathlib.Path(file).exists():log("Missing texture "+str(file));continue
             try:
                 t=texture(file,"T_"+name+"_"+kind,kind if kind in ("color","normal") else "linear")
-                n=sample(m,t,{"color":-440,"normal":-120,"rough":220,"metal":420,"arm":240}.get(kind,0),kind,tile)
+                n=sample(m,t,{"color":-440,"normal":-120,"rough":220,"metal":420,"arm":240}.get(kind,0),kind,tile,uv)
                 if kind=="arm":
                     for port,prop in [("R",u.MaterialProperty.MP_AMBIENT_OCCLUSION),("G",u.MaterialProperty.MP_ROUGHNESS),("B",u.MaterialProperty.MP_METALLIC)]:edit.connect_material_property(n,port,prop)
                 else:
                     prop={"color":u.MaterialProperty.MP_BASE_COLOR,"normal":u.MaterialProperty.MP_NORMAL,"rough":u.MaterialProperty.MP_ROUGHNESS,"metal":u.MaterialProperty.MP_METALLIC}[kind]
                     edit.connect_material_property(n,"RGB" if kind in ("color","normal") else "R",prop)
-                if world_cm and kind=="color":
-                    fn=load("/Engine/Functions/Engine_MaterialFunctions02/Texturing/WorldAlignedTexture.WorldAlignedTexture")
-                    if fn:
-                        obj=edit.create_material_expression(m,u.MaterialExpressionTextureObject,-1020,-650);obj.set_editor_property("texture",t)
-                        size=edit.create_material_expression(m,u.MaterialExpressionConstant3Vector,-1020,-470)
-                        size.set_editor_property("constant",u.LinearColor(world_cm,world_cm,world_cm,1))
-                        call=edit.create_material_expression(m,u.MaterialExpressionMaterialFunctionCall,-730,-650);call.set_material_function(fn)
-                        if edit.connect_material_expressions(obj,"",call,"TextureObject") and edit.connect_material_expressions(size,"",call,"TextureSize"):
-                            edit.connect_material_property(call,"XYZ Texture",u.MaterialProperty.MP_BASE_COLOR)
             except Exception as exc:log(f"Texture {name}/{kind}: {exc}")
     edit.recompile_material(m);lib.save_loaded_asset(m);return m
 
@@ -149,52 +141,18 @@ for name,base in [("MarksmanTexture","bolt_action_rifle_7_62"),("MarksmanAccesso
 def surface_material(name,source,cm,metal,tint):
     folder=KIT+"/Materials"; old=load(folder+"/M_"+name)
     if old:return old
+    channels={}
+    for kind,suffix in (("color","diff"),("normal","nor"),("rough","rough")):
+        file=tx/(source+"_"+suffix+".jpg")
+        if not file.is_file():raise RuntimeError("Missing kit source "+str(file))
+        channels[kind]=texture(file,"T_"+name+"_"+kind,kind,KIT+"/Textures")
     m=assets.create_asset("M_"+name,folder,u.Material,u.MaterialFactoryNew())
     if not m:raise RuntimeError("Create material "+name)
-    size=edit.create_material_expression(m,u.MaterialExpressionVectorParameter,-1150,-400)
-    size.set_editor_property("parameter_name","Repeat size cm")
-    size.set_editor_property("default_value",u.LinearColor(cm,cm,cm,1))
-    color=edit.create_material_expression(m,u.MaterialExpressionVectorParameter,-510,-470)
-    color.set_editor_property("parameter_name","Surface tint")
-    color.set_editor_property("default_value",u.LinearColor(*tint,1))
-    rough=edit.create_material_expression(m,u.MaterialExpressionScalarParameter,-480,260)
-    rough.set_editor_property("parameter_name","Roughness multiplier");rough.set_editor_property("default_value",1.)
-    metalness=edit.create_material_expression(m,u.MaterialExpressionScalarParameter,-400,500)
-    metalness.set_editor_property("parameter_name","Metallic")
-    metalness.set_editor_property("default_value",float(metal))
-    edit.connect_material_property(metalness,"",u.MaterialProperty.MP_METALLIC)
-    nodes={}
-    inputs={"color":("diff",False),"normal":("nor",True),"rough":("rough",False)}
-    for i,(kind,(suffix,isnormal)) in enumerate(inputs.items()):
-        f=tx/(source+"_"+suffix+".jpg")
-        if not f.is_file():raise RuntimeError("Missing kit source "+str(f))
-        t=texture(f,"T_"+name+"_"+kind,kind,KIT+"/Textures")
-        y=-500+i*400
-        obj=edit.create_material_expression(m,u.MaterialExpressionTextureObjectParameter,-1150,y)
-        obj.set_editor_property("parameter_name",kind.title()+" map");obj.set_editor_property("texture",t)
-        obj.set_editor_property("sampler_type",u.MaterialSamplerType.SAMPLERTYPE_NORMAL if isnormal else u.MaterialSamplerType.SAMPLERTYPE_COLOR if kind=="color" else u.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
-        fn_name="WorldAlignedNormal" if isnormal else "WorldAlignedTexture"
-        fn=load("/Engine/Functions/Engine_MaterialFunctions02/Texturing/"+fn_name+"."+fn_name)
-        if fn is None:raise RuntimeError("Engine material function missing: "+fn_name)
-        call=edit.create_material_expression(m,u.MaterialExpressionMaterialFunctionCall,-830,y)
-        call.set_material_function(fn)
-        if not (edit.connect_material_expressions(obj,"",call,"TextureObject") and edit.connect_material_expressions(size,"",call,"TextureSize")):
-            raise RuntimeError("World material inputs not connected: "+name+"/"+kind)
-        nodes[kind]=(call,"XYZ Texture")
-    def multiply(a,out,b,y):
-        e=edit.create_material_expression(m,u.MaterialExpressionMultiply,-240,y)
-        if not (edit.connect_material_expressions(a,out,e,"A") and edit.connect_material_expressions(b,"",e,"B")):
-            raise RuntimeError("Material multiply input not connected: "+name)
-        return e
-    c=multiply(*nodes["color"],color,-350)
-    r=multiply(*nodes["rough"],rough,230)
-    if not (edit.connect_material_property(c,"",u.MaterialProperty.MP_BASE_COLOR)
-            and edit.connect_material_property(r,"",u.MaterialProperty.MP_ROUGHNESS)
-            and edit.connect_material_property(*nodes["normal"],u.MaterialProperty.MP_NORMAL)):
-        raise RuntimeError("Kit surface channels failed: "+name)
-    m.set_editor_property("tangent_space_normal",False)
-    edit.recompile_material(m);lib.save_loaded_asset(m)
-    log("World-aligned material "+name)
+    build_surface_graph(u,m,name,channels,cm,metal,tint,log)
+    edit.recompile_material(m)
+    if not lib.save_loaded_asset(m,only_if_is_dirty=False):
+        raise RuntimeError("Could not save kit surface "+name)
+    log("Saved kit surface "+name)
     return m
 
 kitmat={name:surface_material(name,source,cm,metal,tint) for name,source,cm,metal,tint in SURFACES}
