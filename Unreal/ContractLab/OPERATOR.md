@@ -19,9 +19,10 @@ It copies the mannequin and guns from your own UE 5.9 install, so those files st
 | Gun sway, bob, kick, landing dip | `OperatorView.h` |
 | Sound | `OperatorAudio` |
 | Tracers, bullet marks, dust, cases | `OperatorFx` |
-| Range, HUD | `OperatorRange` |
+| Range | `OperatorRange` |
+| HUD layout, and the text and shape helpers under it | `OperatorHud`, `OperatorPen.h` |
 | Rounds, teams, sites, scoring | `OperatorMatch` |
-| Match HUD, spectating | `OperatorMatchView` |
+| Spectating, scripted match tour | `OperatorMatchView` |
 | Bots, and the map they walk on | `OperatorBot`, `OperatorGrid` |
 | Who each player looks like | `OperatorRoster.h` |
 | Scripted check | `OperatorCheck` |
@@ -40,7 +41,8 @@ Movement values are on the `UContractMovement` class, shared with the existing g
 eye heights and the jump buffer are on `AOperatorCharacter`. Sound levels are on `UOperatorAudio`.
 
 `SetupOperator.ps1` never replaces tuned assets. To start one group over, pass
-`-Rebuild weapons`, `materials`, `sounds`, `map` (the range), `arena` or `roster`.
+`-Rebuild weapons`, `materials`, `sounds`, `scenery` (textured materials),
+`map` (the range), `arena` or `roster`.
 
 ## Adding a gun
 
@@ -61,6 +63,17 @@ every player gets. Difficulty is one line per level in `FOperatorSkill::For`.
 Match maps need five PlayerStarts tagged `Attack` and five tagged `Defend`, TargetPoints tagged
 `Site_A` and `Site_B`, and bot positions tagged `Post`, `Attack` or `Defend`, `Lane_0` to `Lane_2`
 (A side, mid, B side) and `Depth_0` or `Depth_1`. Bots expect one storey and a floor near height zero.
+
+## Keeping it readable
+
+- Walls and floors use photo textures with most of their colour removed. Strong blue and orange belong
+  to the teams, so avoid both in scenery.
+- Site A has an ochre band on its walls, site B a teal one. Each ring turns to the attackers' colour
+  during a takeover and yellow when contested.
+- `M_Rim` is a faint team-coloured edge on every operator. Walls hide it like anything else.
+- The radar is drawn from level pieces tagged `Plan`. It shows teammates only.
+- Textures and props come from the repository's CC0 files in `assets/`. `SetupOperator.ps1` imports
+  them into `Content/Operator/Scenery`, which stays out of Git.
 
 ## Ten different operators
 
@@ -93,7 +106,8 @@ round length, how rounds ended and which side won. Bots show pacing problems, no
 - No aim-down-sights. The guns are hip-fire accurate when standing still, as in Counter-Strike.
 - No lag compensation. The server traces against where targets are when the shot arrives.
 - No team bank, buying, Org Contracts or Timed Clauses. No grenades, knife, SMG, heavy or marksman rifle.
-- The arena is a grey-box for testing the layout.
+- The arena is built from boxes, trims and stock props. An artist's pass would replace those.
+- Lighting is all real-time, with no baked or bounced light. That keeps the Blackout contract possible.
 - The range and arena aren't in the packaged build. Their folder isn't listed for cooking yet.
 
 ## Sources

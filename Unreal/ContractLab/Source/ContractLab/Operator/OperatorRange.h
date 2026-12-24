@@ -6,6 +6,8 @@
 #include "OperatorRange.generated.h"
 
 class AOperatorCharacter;
+class AOperatorState;
+struct FOperatorPen;
 
 /** Reuses the existing settings menu, sensitivity, field of view and volume. */
 UCLASS()
@@ -40,7 +42,21 @@ class CONTRACTLAB_API AOperatorHUD : public AContractHUD {
 public:
     virtual void DrawHUD() override;
 private:
-    void DrawMatch(class AOperatorController* PC,const class AOperatorState* GS,const TFunctionRef<void(const FString&,float,float,float,FLinearColor,float)>& Text);
+    void DrawAim(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorCharacter* C);
+    void DrawVitals(const FOperatorPen& Pen,const AOperatorCharacter* C);
+    void DrawScore(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
+    void DrawWorldMarks(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
+    void DrawRadar(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
+    void DrawFeed(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
+    void DrawMessages(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
+    void DrawBoard(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
+    void PaintRings(const AOperatorState* GS);
+    // The radar is drawn from the level's own walls (actors tagged Plan), so it can't go out of date.
+    TArray<TPair<FBox2D,bool>> Walls;
+    FBox2D Plan=FBox2D(ForceInit);
+    bool bPlanMade=false,bRingsSought=false;
+    TArray<TWeakObjectPtr<class UMaterialInstanceDynamic>> Rings[2];
+    FLinearColor RingInk[2]={FLinearColor::Transparent,FLinearColor::Transparent};
 };
 /** Practice level with living targets. Place TargetPoints tagged Dummy, plus Strafe, Crouch or Shooter. */
 UCLASS()

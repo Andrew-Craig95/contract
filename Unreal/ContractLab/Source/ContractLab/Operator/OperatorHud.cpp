@@ -1,0 +1,277 @@
+// Everything drawn over the game. Layout is in units of a 1080-high screen.
+#include "OperatorCharacter.h"
+#include "OperatorGun.h"
+#include "OperatorMatch.h"
+#include "OperatorPen.h"
+#include "OperatorRange.h"
+#include "OperatorWeaponData.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Materials/MaterialInstanceDynamic.h"
+
+namespace {
+using FPen=FOperatorPen;
+FLinearColor Fade(FLinearColor C,float A){C.A*=A;return C;}
+bool Hot(const AOperatorState* GS,int32 I){return (GS->Taking[I]==1||GS->Taking[I]==2)&&GS->Capture[I]>0;}
+FLinearColor SiteInk(const AOperatorState* GS,int32 I){return GS->Taking[I]==2&&GS->Capture[I]>0?FPen::Alert():Hot(GS,I)?FPen::Team(GS->Attack):FPen::Ink();}
+}
+
+void AOperatorHUD::DrawHUD(){
+    auto* PC=Cast<AOperatorController>(PlayerOwner);
+    if(PC&&PC->bSettingsOpen){Super::DrawHUD();return;}
+    AHUD::DrawHUD();
+    if(!Canvas||!PC||Canvas->ClipY<100)return;
+    const FPen Pen(Canvas);const auto* GS=GetWorld()->GetGameState<AOperatorState>();
+    // While spectating, the readouts belong to whoever is being watched.
+    const auto* C=Cast<AOperatorCharacter>(PC->GetViewTarget());
+    if(!C&&!GS)C=Cast<AOperatorCharacter>(PC->GetPawn());
+    if(GS){DrawWorldMarks(Pen,PC,GS);PaintRings(GS);}
+    if(C){DrawAim(Pen,PC,C);DrawVitals(Pen,C);}
+    if(GS){DrawRadar(Pen,PC,GS);DrawScore(Pen,PC,GS);DrawFeed(Pen,PC,GS);DrawMessages(Pen,PC,GS);if(PC->bScoreboard||GS->Phase==EOperatorPhase::Finished)DrawBoard(Pen,PC,GS);return;}
+    if(C)Pen.Text(FString::Printf(TEXT("%.1f m/s"),C->GetVelocity().Size2D()/100),Pen.W/2,Pen.H-64,24,FPen::Soft(),.5f);
+    if(!PC->bHelp)return;
+    const TCHAR* Lines[]={TEXT("WASD move   Space or wheel jump   Shift walk   Ctrl crouch"),TEXT("1 rifle   2 pistol   Q last   R reload"),TEXT("F8 incoming fire   T reset   F10 settings   F5 hide help")};
+    for(int32 I=0;I<3;++I)Pen.Text(Lines[I],48,40+I*30,24,FPen::Ink(),0,false);
+}
+
+void AOperatorHUD::DrawAim(const FPen& Pen,const AOperatorController* PC,const AOperatorCharacter* C){
+    const float X=Pen.W/2,Y=Pen.H/2,Now=GetWorld()->GetTimeSeconds();const auto* W=C->Gun->Weapon();
+    if(C->IsAlive()){
+        // The gap is the real spread cone, projected at the current field of view.
+        const float Cone=FMath::Tan(FMath::DegreesToRadians(C->Gun->SpreadNow()))/FMath::Tan(FMath::DegreesToRadians(PC->Fov*.5f))*Pen.W*.5f;
+        const float Gap=PC->bDynamicCrosshair?PC->CrosshairGap*.6f+Cone:PC->CrosshairGap,Len=PC->CrosshairSize,T=2,One=1/Pen.S;
+        auto Arm=[&](float BX,float BY,float BW,float BH){Pen.Box(BX-One,BY-One,BW+2*One,BH+2*One,FLinearColor(0,0,0,.7f));Pen.Box(BX,BY,BW,BH,FPen::Ink());};
+        Arm(X-Gap-Len,Y-T/2,Len,T);Arm(X+Gap,Y-T/2,Len,T);Arm(X-T/2,Y-Gap-Len,T,Len);Arm(X-T/2,Y+Gap,T,Len);
+        if(W&&C->Gun->IsReloading()){
+            Pen.Box(X-62,Y+56,124,8,FPen::Plate());Pen.Bar(X-60,Y+58,120,4,C->Gun->ReloadAge()/FMath::Max(.1f,W->ReloadTime),FPen::Ink());
+        }else if(W&&C->Gun->Loaded()<=W->Magazine/5&&C->Gun->Spare()>0)Pen.Text(C->Gun->Loaded()?TEXT("LOW AMMO"):TEXT("RELOAD"),X,Y+52,22,FPen::Alert(),.5f);
+    }
+    if(const float Age=Now-C->HitAt;Age<.25f){
+        FLinearColor M=C->bHitKill?FPen::Warn():C->bHitHead?FPen::Alert():FPen::Ink();M.A=1-Age/.25f;
+        const float In=9+Age*26,Out=In+(C->bHitKill?13:9);
+        for(int32 I=0;I<4;++I){const float A=I&1?1:-1,B=I&2?1:-1;Pen.Line({X+A*In,Y+B*In},{X+A*Out,Y+B*Out},FLinearColor(0,0,0,.5f*M.A),5);Pen.Line({X+A*In,Y+B*In},{X+A*Out,Y+B*Out},M,3);}
+    }
+    if(!C->IsAlive())return;
+    const float Age=Now-C->HurtAt;
+    // Red creeps in from the edges only, so the fight in the middle stays readable.
+    const float Pulse=FMath::Max(Age<.5f?.34f*(1-Age/.5f):0.f,C->Health<30?.12f:0.f);
+    if(Pulse>0)for(int32 I=0;I<14;++I){
+        const float B=9,D=I*B;const FLinearColor R(.75f,.02f,.01f,Pulse*FMath::Square(1-I/14.f));
+        Pen.Box(D,D,Pen.W-2*D,B,R);Pen.Box(D,Pen.H-D-B,Pen.W-2*D,B,R);Pen.Box(D,D+B,B,Pen.H-2*D-2*B,R);Pen.Box(Pen.W-D-B,D+B,B,Pen.H-2*D-2*B,R);
+    }
+    if(Age<1.6f){   // Points at whoever fired.
+        const float Yaw=FMath::DegreesToRadians(FRotator::NormalizeAxis((-C->HurtFrom).Rotation().Yaw-PC->PlayerCameraManager->GetCameraRotation().Yaw));
+        const FLinearColor Red=Fade(FPen::Warn(),FMath::Min(1.f,(1.6f-Age)*1.4f));
+        auto Rim=[&](float A,float R){return FVector2D(X+FMath::Sin(A)*R,Y-FMath::Cos(A)*R);};
+        for(int32 I=-6;I<6;++I)Pen.Line(Rim(Yaw+I*.045f,150),Rim(Yaw+I*.045f+.05f,150),Red,6);
+        Pen.Triangle(Rim(Yaw-.07f,157),Rim(Yaw+.07f,157),Rim(Yaw,176),Red);
+    }
+}
+
+void AOperatorHUD::DrawVitals(const FPen& Pen,const AOperatorCharacter* C){
+    const float Y=Pen.H-118;const int32 Health=FMath::CeilToInt(C->Health);const FLinearColor Vital=Health<=30?FPen::Warn():FPen::Ink();
+    Pen.Box(36,Y,270,78,FPen::Plate());Pen.Box(36,Y,5,78,FPen::Team(C->Team));
+    Pen.Text(FString::FromInt(Health),56,Y+2,66,Vital);Pen.Text(TEXT("HEALTH"),292,Y+14,20,FPen::Soft(),1);Pen.Bar(152,Y+44,140,10,Health/100.f,Vital);
+    const auto* G=C->Gun->Weapon();if(!G)return;
+    const float R=Pen.W-36;const int32 Rounds=C->Gun->Loaded();const bool Low=Rounds<=G->Magazine/5;
+    Pen.Box(R-270,Y,270,78,FPen::Plate());
+    Pen.Text(FString::FromInt(Rounds),R-172,Y+2,66,Low?FPen::Alert():FPen::Ink(),1);
+    Pen.Text(FString::Printf(TEXT("/ %d"),C->Gun->Spare()),R-162,Y+30,32,FPen::Soft());
+    Pen.Text(C->Gun->IsReloading()?TEXT("RELOADING"):G->DisplayName.ToString().ToUpper(),R-14,Y+8,20,FPen::Soft(),1);
+    // One tick a round, so the magazine reads without looking straight at it.
+    const float Tick=FMath::Min(6.f,254.f/G->Magazine);
+    for(int32 I=0;I<G->Magazine;++I)Pen.Box(R-262+I*Tick,Y+68,Tick-2,5,I<Rounds?(Low?FPen::Alert():FPen::Ink()):FLinearColor(1,1,1,.14f));
+    const bool Rifle=G->Grip==EOperatorGrip::Rifle;
+    for(int32 I=0;I<2;++I){
+        const bool On=(I==0)==Rifle;const float SX=R-270+I*137;
+        Pen.Box(SX,Y-38,133,32,FPen::Plate(On?.7f:.4f));if(On)Pen.Box(SX,Y-9,133,3,FPen::Ink());
+        Pen.Text(I?TEXT("2  PISTOL"):TEXT("1  RIFLE"),SX+66,Y-37,22,On?FPen::Ink():Fade(FPen::Soft(),.7f),.5f);
+    }
+}
+
+void AOperatorHUD::DrawScore(const FPen& Pen,const AOperatorController* PC,const AOperatorState* GS){
+    const float X=Pen.W/2,Y=16;const auto* PS=PC->GetPlayerState<AOperatorPlayer>();const int32 Mine=PS?PS->Team:-1;
+    const int32 Left=FMath::CeilToInt(GS->Left());const bool Live=GS->Phase==EOperatorPhase::Live;
+    Pen.Box(X-62,Y,124,54,FPen::Plate(.75f));
+    Pen.Text(GS->Phase==EOperatorPhase::Waiting?FString(TEXT("--")):FString::Printf(TEXT("%d:%02d"),Left/60,Left%60),X,Y+3,46,GS->bLastPush||(Live&&Left<=15)?FPen::Warn():FPen::Ink(),.5f);
+    const AOperatorCharacter* Seats[2][5]={};
+    for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->Team>=0&&It->Seat<5&&It->GetPlayerState())Seats[It->Team][It->Seat]=*It;
+    for(int32 T=0;T<2;++T){
+        const float Way=T?1:-1;const FLinearColor Tint=FPen::Team(T);
+        const float SX=T?X+66:X-66-64;
+        Pen.Box(SX,Y,64,54,Fade(Tint,.85f));Pen.Text(FString::FromInt(T?GS->Orange:GS->Blue),SX+32,Y+1,50,FPen::Ink(),.5f);
+        for(int32 I=0;I<5;++I){
+            const auto* C=Seats[T][I];if(!C)continue;
+            const float TX=T?SX+70+I*50:SX-52-I*50;const bool Up=C->IsAlive();
+            Pen.Box(TX,Y,46,46,FPen::Plate(Up?.7f:.38f));
+            Pen.Text(C->GetPlayerState()==PS?FString(TEXT("YOU")):C->GetPlayerState()->GetPlayerName().Left(1).ToUpper(),TX+23,Y+(C->GetPlayerState()==PS?9:4),C->GetPlayerState()==PS?24:34,Up?FPen::Ink():FLinearColor(1,1,1,.25f),.5f);
+            if(!Up){Pen.Line({TX+9,Y+9},{TX+37,Y+37},Fade(FPen::Warn(),.8f),3);Pen.Line({TX+37,Y+9},{TX+9,Y+37},Fade(FPen::Warn(),.8f),3);}
+            // Only your own side's health is yours to know.
+            Pen.Bar(TX,Y+48,46,6,Up?(T==Mine?C->Health/100.f:1.f):0.f,Tint);
+        }
+    }
+    const TCHAR* Side=Mine<0?TEXT(""):Mine==GS->Attack?TEXT("ATTACKING"):TEXT("DEFENDING");
+    if(GS->Round>0)Pen.Text(FString::Printf(TEXT("ROUND %d%s%s"),GS->Round,Mine<0?TEXT(""):TEXT("   "),Side),X,Y+57,22,FPen::Ink(),.5f);
+    float Row=Y+92;
+    for(int32 I=0;I<2;++I){
+        if(!Hot(GS,I)||GS->Phase==EOperatorPhase::Ready)continue;
+        const FLinearColor Tint=SiteInk(GS,I);const bool Both=GS->Taking[I]==2;
+        Pen.Box(X-190,Row,380,52,FPen::Plate(.78f));Pen.Box(X-190,Row,5,52,Tint);
+        Pen.Text(FString::Printf(TEXT("SITE %s  %s"),I?TEXT("B"):TEXT("A"),Both?TEXT("CONTESTED"):Mine==GS->Attack?TEXT("TAKING OVER"):TEXT("BEING TAKEN")),X-174,Row+3,28,Tint);
+        Pen.Text(FString::Printf(TEXT("%d%%"),int32(GS->Capture[I])),X+178,Row+3,28,FPen::Ink(),1);
+        Pen.Bar(X-174,Row+38,352,8,GS->Capture[I]/100.f,Tint);Row+=58;
+    }
+}
+
+void AOperatorHUD::DrawWorldMarks(const FPen& Pen,const AOperatorController* PC,const AOperatorState* GS){
+    if(GS->Phase==EOperatorPhase::Waiting)return;
+    const auto* PS=PC->GetPlayerState<AOperatorPlayer>();const int32 Mine=PS?PS->Team:-1;
+    const FVector From=PC->PlayerCameraManager->GetCameraLocation();const FVector2D Mid(Pen.W/2,Pen.H/2);
+    for(int32 I=0;I<2;++I){
+        const FVector At=FVector(GS->SiteAt[I])+FVector(0,0,190);FVector P=Project(At);
+        const bool Loud=Hot(GS,I);const FLinearColor Tint=SiteInk(GS,I);
+        FVector2D Q(P.X/Pen.S,P.Y/Pen.S);const bool Off=P.Z<=0||Q.X<60||Q.X>Pen.W-60||Q.Y<190||Q.Y>Pen.H-170;
+        if(Off){
+            if(!Loud)continue;   // Only a takeover is worth a marker at the edge of the screen.
+            const float Yaw=FMath::DegreesToRadians(FRotator::NormalizeAxis((At-From).Rotation().Yaw-PC->PlayerCameraManager->GetCameraRotation().Yaw));
+            Q=Mid+FVector2D(FMath::Clamp(FMath::Sin(Yaw)*Pen.W*.5f,-Pen.W/2+80,Pen.W/2-80),FMath::Clamp(-FMath::Cos(Yaw)*330.f,-320.f,320.f));
+        }
+        // Step aside when the player is aiming through it.
+        const float A=(Loud?1.f:.8f)*(FVector2D::Distance(Q,Mid)<110?.3f:1.f);
+        Pen.Diamond(Q.X,Q.Y,25,Fade(FPen::Plate(.8f),A));Pen.Diamond(Q.X,Q.Y,21,Fade(Loud?Tint:FLinearColor(.16f,.19f,.22f),A*.9f));
+        Pen.Text(I?TEXT("B"):TEXT("A"),Q.X,Q.Y-17,32,Fade(FPen::Ink(),A),.5f);
+        Pen.Text(FString::Printf(TEXT("%.0f m"),FVector::Dist2D(From,At)/100),Q.X,Q.Y+24,20,Fade(FPen::Ink(),A*.85f),.5f);
+    }
+    for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It){
+        if(It->Team!=Mine||Mine<0||!It->IsAlive()||*It==PC->GetViewTarget()||*It==PC->GetPawn())continue;
+        const FVector P=Project(It->Eye()+FVector(0,0,26));if(P.Z<=0)continue;
+        const float D=FVector::Dist(It->Eye(),From);const FVector2D Q(P.X/Pen.S,P.Y/Pen.S);const float A=FVector2D::Distance(Q,Mid)<70?.45f:1.f;
+        Pen.Triangle({Q.X-9,Q.Y-10},{Q.X+9,Q.Y-10},{Q.X,Q.Y+2},Fade(FLinearColor(0,0,0,.7f),A));Pen.Triangle({Q.X-6,Q.Y-8},{Q.X+6,Q.Y-8},{Q.X,Q.Y-1},Fade(FPen::Team(Mine),A));
+        if(D<900||FVector2D::Distance(Q,Mid)<150)if(const auto* Who=It->GetPlayerState())Pen.Text(Who->GetPlayerName(),Q.X,Q.Y-38,22,Fade(FPen::Ink(),A),.5f);
+    }
+}
+
+void AOperatorHUD::PaintRings(const AOperatorState* GS){
+    // The ring on the floor shows who holds a site, in the same colours as the HUD.
+    if(Rings[0].IsEmpty()&&!bRingsSought){
+        bRingsSought=true;
+        for(TActorIterator<AStaticMeshActor> It(GetWorld());It;++It)for(int32 I=0;I<2;++I)
+            if(It->ActorHasTag(I?TEXT("Ring_B"):TEXT("Ring_A")))Rings[I].Add(It->GetStaticMeshComponent()->CreateDynamicMaterialInstance(0));
+    }
+    for(int32 I=0;I<2;++I){
+        const FLinearColor Want=Hot(GS,I)?SiteInk(GS,I):FLinearColor(.72f,.76f,.78f);
+        if(Want.Equals(RingInk[I]))continue;
+        RingInk[I]=Want;for(auto& M:Rings[I])if(M.IsValid())M->SetVectorParameterValue(TEXT("Tint"),Want);
+    }
+}
+
+void AOperatorHUD::DrawRadar(const FPen& Pen,const AOperatorController* PC,const AOperatorState* GS){
+    if(!bPlanMade){
+        bPlanMade=true;Plan=FBox2D(ForceInit);
+        for(TActorIterator<AStaticMeshActor> It(GetWorld());It;++It){
+            if(!It->ActorHasTag(TEXT("Plan")))continue;
+            const FBox B=It->GetComponentsBoundingBox(true);const FBox2D Flat{FVector2D(B.Min),FVector2D(B.Max)};Plan+=Flat;
+            Walls.Add({Flat,B.Max.Z>200});
+        }
+    }
+    if(!Plan.bIsValid)return;
+    const auto* PS=PC->GetPlayerState<AOperatorPlayer>();const int32 Mine=PS?PS->Team:-1;
+    // Your side's start is always at the bottom.
+    const float High=300,Scale=High/(Plan.Max.X-Plan.Min.X),Wide=(Plan.Max.Y-Plan.Min.Y)*Scale,X0=36,Y0=36,Way=Mine==GS->Attack||Mine<0?1:-1;
+    const FVector2D Core=Plan.GetCenter();
+    auto Spot=[&](const FVector2D& P){return FVector2D(X0+Wide/2+(P.Y-Core.Y)*Scale*Way,Y0+High/2-(P.X-Core.X)*Scale*Way);};
+    Pen.Box(X0-8,Y0-8,Wide+16,High+16,FPen::Plate(.6f));
+    for(const auto& W:Walls){
+        const FVector2D A=Spot(W.Key.Min),B=Spot(W.Key.Max);
+        Pen.Box(FMath::Min(A.X,B.X),FMath::Min(A.Y,B.Y),FMath::Max(2.,FMath::Abs(A.X-B.X)),FMath::Max(2.,FMath::Abs(A.Y-B.Y)),W.Value?FLinearColor(.42f,.48f,.53f,.75f):FLinearColor(.42f,.48f,.53f,.32f));
+    }
+    for(int32 I=0;I<2;++I){
+        const FVector2D P=Spot(FVector2D(GS->SiteAt[I]));const float R=AOperatorMatch::SiteRadius*Scale;
+        Pen.Diamond(P.X,P.Y,R*1.15f,Fade(SiteInk(GS,I),Hot(GS,I)?.75f:.16f));Pen.Text(I?TEXT("B"):TEXT("A"),P.X,P.Y-15,28,FPen::Ink(),.5f);
+    }
+    for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It){
+        if(It->Team!=Mine||Mine<0)continue;
+        const FVector2D P=Spot(FVector2D(It->GetActorLocation()));
+        if(!It->IsAlive()){if(GS->Phase==EOperatorPhase::Live){Pen.Line({P.X-4,P.Y-4},{P.X+4,P.Y+4},Fade(FPen::Team(Mine),.6f),2);Pen.Line({P.X+4,P.Y-4},{P.X-4,P.Y+4},Fade(FPen::Team(Mine),.6f),2);}continue;}
+        const bool You=*It==PC->GetViewTarget();const FVector F=FRotator(0,You?PC->PlayerCameraManager->GetCameraRotation().Yaw:It->GetActorRotation().Yaw,0).Vector();
+        const FVector2D D(F.Y*Way,-F.X*Way),N(-D.Y,D.X);const float R=You?9:7;
+        Pen.Triangle(P+D*(R+2.5f),P-D*(R*.8f+1.5f)+N*(R*.8f+2),P-D*(R*.8f+1.5f)-N*(R*.8f+2),FLinearColor(0,0,0,.8f));
+        Pen.Triangle(P+D*R,P-D*R*.8f+N*R*.8f,P-D*R*.8f-N*R*.8f,You?FPen::Ink():FPen::Team(Mine));
+    }
+}
+
+void AOperatorHUD::DrawFeed(const FPen& Pen,const AOperatorController* PC,const AOperatorState* GS){
+    const APlayerState* PS=PC->PlayerState;const FString Me=PS?PS->GetPlayerName():FString();const double Now=GetWorld()->GetTimeSeconds();
+    float Y=36;
+    for(const auto& K:GS->Feed){
+        const float A=FMath::Clamp(float(7-(Now-K.At)),0.f,1.f);if(A<=0)continue;
+        const bool ByMe=K.By==Me,IsMe=K.Down==Me;
+        const FString By=ByMe?TEXT("You"):K.By,Down=IsMe?TEXT("You"):K.Down,Mid=K.By.IsEmpty()?TEXT("down"):K.bHead?TEXT("HEADSHOT"):TEXT("killed");
+        const float WB=By.IsEmpty()?-14:Pen.Measure(By,26),WM=Pen.Measure(Mid,20),WD=Pen.Measure(Down,26),Wide=WB+WM+WD+52,X=Pen.W-36-Wide;
+        Pen.Box(X,Y,Wide,34,Fade(FPen::Plate(.68f),A));if(ByMe||IsMe)Pen.Frame(X,Y,Wide,34,Fade(ByMe?FPen::Ink():FPen::Warn(),A));
+        Pen.Text(By,X+12,Y,26,Fade(FPen::Team(K.ByTeam),A));Pen.Text(Mid,X+26+WB,Y+4,20,Fade(K.bHead?FPen::Alert():FPen::Soft(),A));
+        Pen.Text(Down,X+40+WB+WM,Y,26,Fade(FPen::Team(K.ByTeam<0?-1:1-K.ByTeam),A));Y+=40;
+    }
+}
+
+void AOperatorHUD::DrawMessages(const FPen& Pen,const AOperatorController* PC,const AOperatorState* GS){
+    const float X=Pen.W/2;const auto* PS=PC->GetPlayerState<AOperatorPlayer>();const int32 Mine=PS?PS->Team:-1;
+    FString Big,Small;FLinearColor Tint=FPen::Ink();
+    switch(GS->Phase){
+    case EOperatorPhase::Waiting:Big=TEXT("STARTING");break;
+    case EOperatorPhase::Ready:
+        if(Mine<0)break;
+        Big=Mine==GS->Attack?TEXT("ATTACK"):TEXT("DEFEND");Tint=FPen::Team(Mine);
+        Small=Mine==GS->Attack?TEXT("Take site A or B: stand in its ring for 12 seconds"):TEXT("Keep them out of the rings at A and B until time runs out");
+        if(GS->Round==ContractMatch::RoundsPerHalf+1)Small=TEXT("Sides swapped.  ")+Small;else if(GS->bOvertime)Small=TEXT("Overtime.  ")+Small;
+        break;
+    case EOperatorPhase::Live:
+        if(!PC->GetPawn())Small=TEXT("You join next round");
+        else if(GS->bLastPush){Big=TEXT("LAST PUSH");Tint=FPen::Alert();Small=Mine==GS->Attack?TEXT("Stay on the site"):TEXT("Clear the site");}
+        break;
+    default:
+        Tint=FPen::Team(GS->Winner);
+        Big=GS->Winner<0?TEXT("DRAW"):Mine<0?(GS->Winner==0?TEXT("BLUE WIN"):TEXT("ORANGE WIN")):GS->Phase==EOperatorPhase::Finished?(GS->Winner==Mine?TEXT("VICTORY"):TEXT("DEFEAT")):GS->Winner==Mine?TEXT("ROUND WON"):TEXT("ROUND LOST");
+        Small=GS->Reason;
+    }
+    if(!Big.IsEmpty()||!Small.IsEmpty()){
+        const float Wide=FMath::Max(Pen.Measure(Big,84),Pen.Measure(Small,30,false))+90,Y=218,High=(Big.IsEmpty()?0:80)+(Small.IsEmpty()?0:46)+14;
+        Pen.Box(X-Wide/2,Y,Wide,High,FPen::Plate(.66f));Pen.Box(X-Wide/2,Y,Wide,4,Tint);
+        if(!Big.IsEmpty())Pen.Text(Big,X,Y+2,84,Tint,.5f);
+        if(!Small.IsEmpty())Pen.Text(Small,X,Y+(Big.IsEmpty()?8:84),30,FPen::Ink(),.5f,false);
+    }
+    const auto* Seen=Cast<AOperatorCharacter>(PC->GetViewTarget());const auto* Own=Cast<AOperatorCharacter>(PC->GetPawn());
+    if(Own&&!Own->IsAlive()&&Seen==Own){
+        for(int32 I=GS->Feed.Num()-1;I>=0;--I)if(PS&&GS->Feed[I].Down==PS->GetPlayerName()){
+            const auto& K=GS->Feed[I];const FString Line=K.By.IsEmpty()?FString(TEXT("You went down")):FString::Printf(TEXT("%s got you%s"),*K.By,K.bHead?TEXT(" with a headshot"):TEXT(""));
+            Pen.Text(Line,X,Pen.H*.66f,40,FPen::Team(K.ByTeam),.5f);break;
+        }
+    }else if(Seen&&Seen!=Own)if(const auto* Who=Seen->GetPlayerState()){
+        const float Wide=FMath::Max(300.f,Pen.Measure(Who->GetPlayerName(),40)+80);
+        Pen.Box(X-Wide/2,Pen.H-118,Wide,78,FPen::Plate(.7f));Pen.Box(X-Wide/2,Pen.H-118,Wide,4,FPen::Team(Seen->Team));
+        Pen.Text(TEXT("WATCHING"),X,Pen.H-114,18,FPen::Soft(),.5f);Pen.Text(Who->GetPlayerName(),X,Pen.H-99,40,FPen::Ink(),.5f);
+        Pen.Text(TEXT("E  next teammate"),X,Pen.H-36,20,FPen::Ink(),.5f,false);
+    }
+}
+
+void AOperatorHUD::DrawBoard(const FPen& Pen,const AOperatorController* PC,const AOperatorState* GS){
+    const auto* PS=PC->GetPlayerState<AOperatorPlayer>();const float Wide=520,X=Pen.W/2,Y=380;
+    for(int32 T=0;T<2;++T){
+        const float L=T?X+8:X-8-Wide;const FLinearColor Tint=FPen::Team(T);
+        Pen.Box(L,Y,Wide,56,Fade(Tint,.85f));Pen.Box(L,Y+56,Wide,34+5*42+10,FPen::Plate(.86f));
+        Pen.Text(FString::Printf(TEXT("%s   %s"),T?TEXT("ORANGE"):TEXT("BLUE"),T==GS->Attack?TEXT("ATTACK"):TEXT("DEFEND")),L+18,Y+5,38,FPen::Ink());
+        Pen.Text(FString::FromInt(T?GS->Orange:GS->Blue),L+Wide-18,Y,48,FPen::Ink(),1);
+        Pen.Text(TEXT("KILLS"),L+390,Y+61,20,FPen::Soft(),1);Pen.Text(TEXT("DEATHS"),L+500,Y+61,20,FPen::Soft(),1);
+        TArray<const AOperatorPlayer*> List;for(const APlayerState* P:GS->PlayerArray)if(const auto* O=Cast<AOperatorPlayer>(P);O&&O->Team==T)List.Add(O);
+        List.Sort([](const AOperatorPlayer& A,const AOperatorPlayer& B){return A.Kills!=B.Kills?A.Kills>B.Kills:A.Deaths<B.Deaths;});
+        for(int32 I=0;I<FMath::Min(List.Num(),5);++I){
+            const auto* O=List[I];const float R=Y+90+I*42;const auto* C=Cast<AOperatorCharacter>(O->GetPawn());const bool Up=C&&C->IsAlive();
+            if(O==PS)Pen.Box(L+6,R,Wide-12,40,FLinearColor(1,1,1,.12f));
+            const FLinearColor Name=Up?FPen::Ink():Fade(FPen::Soft(),.65f);
+            Pen.Text(O==PS?FString(TEXT("You")):O->GetPlayerName().Left(18),L+18,R+3,30,Name);if(!Up)Pen.Text(TEXT("DOWN"),L+290,R+8,20,Fade(FPen::Warn(),.8f),1);
+            Pen.Text(FString::FromInt(O->Kills),L+390,R+3,30,Name,1);Pen.Text(FString::FromInt(O->Deaths),L+500,R+3,30,Name,1);
+        }
+    }
+}

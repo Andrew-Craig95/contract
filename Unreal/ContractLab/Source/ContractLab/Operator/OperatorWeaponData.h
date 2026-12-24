@@ -21,6 +21,8 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Identity") FText DisplayName;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Identity") EOperatorGrip Grip=EOperatorGrip::Rifle;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Identity") TObjectPtr<USkeletalMesh> Mesh;
+    /** Finish worn over the mesh. Empty keeps its own. */
+    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Look") TObjectPtr<class UMaterialInterface> Skin;
 
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Fire") bool bAutomatic=true;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Fire",meta=(ClampMin=30)) float RoundsPerMinute=600.f;

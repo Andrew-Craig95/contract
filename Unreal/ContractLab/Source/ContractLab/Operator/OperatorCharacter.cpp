@@ -147,10 +147,15 @@ void AOperatorCharacter::OnRep_Team(){
             Paint->SetVectorParameterValue(TEXT("Paint Tint"),Look.Paint);Paint->SetVectorParameterValue(TEXT("LogoTint"),Look.Accent);
         }
     }
+    // A soft edge light in the team's colour lifts people off the background. Walls still hide it.
+    if(auto* Rim=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Operator/Materials/M_Rim.M_Rim"))){
+        auto* Edge=UMaterialInstanceDynamic::Create(Rim,this);Edge->SetVectorParameterValue(TEXT("Tint"),Team==0?FLinearColor(.05f,.22f,.62f):FLinearColor(.62f,.17f,.015f));
+        GetMesh()->SetOverlayMaterial(Edge);
+    }
 }
 void AOperatorCharacter::OnWeaponChanged(){
     const auto* W=Gun->Weapon();if(!W)return;
-    ArmsGun->SetSkeletalMesh(W->Mesh);BodyGun->SetSkeletalMesh(W->Mesh);
+    for(auto* M:{ArmsGun.Get(),BodyGun.Get()}){M->SetSkeletalMesh(W->Mesh);if(W->Skin)M->SetMaterial(0,W->Skin);else M->EmptyOverrideMaterials();}
 }
 
 // --- Input -----------------------------------------------------------------------------
@@ -340,7 +345,7 @@ float AOperatorCharacter::ZoneScale(FName Bone,const UOperatorWeaponData& W){
     return 1;
 }
 float AOperatorCharacter::TakeDamage(float Amount,const FDamageEvent& Event,AController* From,AActor* Causer){
-    if(!HasAuthority()||!IsAlive()||Amount<=0)return 0;
+    if(!HasAuthority()||!IsAlive()||Amount<=0||!CanBeDamaged())return 0;
     auto* Shooter=Cast<AOperatorCharacter>(Causer);
     if(Shooter&&Shooter!=this&&IsFriend(Shooter))return 0;
     FVector Way=GetActorForwardVector()*-1;FName Bone=TEXT("spine_03");

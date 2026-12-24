@@ -11,6 +11,7 @@
 !/Content/UserArt/**
 !/Content/Operator/
 !/Content/Operator/**
+/Content/Operator/Scenery/
 /*.sln
 /*.VC.db
 /*.xcodeproj

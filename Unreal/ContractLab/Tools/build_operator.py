@@ -1,7 +1,7 @@
 """Unreal Editor Python: sounds, materials, weapon data and the practice range.
 
 Existing weapon data and the map are never replaced, so tuning is safe.
-Set OPERATOR_REBUILD=weapons, materials, map, arena, roster (comma separated) to start one over.
+Set OPERATOR_REBUILD=weapons, materials, scenery, map, arena, roster (comma separated) to start one over.
 """
 import math,os,pathlib
 import unreal as u
@@ -109,6 +109,117 @@ def materials():
     surface("M_Metal",(.33,.35,.37),.42,.75,grid(60))
     surface("M_Wood",(.36,.215,.11),.75,0,"(1-.4*saturate(1-min(frac(p.y/18.),1-frac(p.y/18.))*18./w.y))*(.85+.3*frac(sin(floor(p.y/18.)*91.7)*437.5))")
 
+# --- Scenery: imported from the repository's CC0 textures and models, so it isn't kept in Git ---
+SCENE=BASE+"/Scenery"
+def imported(file,name,dest,cls):
+    path=f"{dest}/{name}"
+    if lib.does_asset_exist(path):return need(path)
+    t=u.AssetImportTask()
+    for k,v in dict(filename=str(file),destination_path=dest,destination_name=name,automated=True,save=True,replace_existing=True).items():t.set_editor_property(k,v)
+    tools.import_asset_tasks([t])
+    if not lib.does_asset_exist(path):
+        got=[a for a in t.get_objects() if isinstance(a,cls)]
+        if not got or not lib.rename_asset(got[0].get_path_name(),path):raise RuntimeError("Import "+name)
+    return need(path)
+def texture(stem,kind):
+    old=lib.does_asset_exist(f"{SCENE}/Textures/T_{stem}_{kind}")
+    a=imported(REPO/f"assets/textures/{stem}_{kind}.jpg",f"T_{stem}_{kind}",SCENE+"/Textures",u.Texture2D)
+    if not old and kind!="diff":
+        a.set_editor_property("srgb",False)
+        a.set_editor_property("compression_settings",u.TextureCompressionSettings.TC_NORMALMAP if kind=="nor" else u.TextureCompressionSettings.TC_MASKS)
+        lib.save_loaded_asset(a)
+    return a
+# Textures lie along world axes, so a box can be any size and still look right.
+AXIS="float3 a=abs(N);bool top=a.z>.6,ex=a.x>a.y;\n"
+def hlsl(m,code,size,**inputs):
+    e=edit.create_material_expression(m,u.MaterialExpressionCustom,-600,0);pins=[]
+    for n in inputs:c=u.CustomInput();c.set_editor_property("input_name",n);pins.append(c)
+    e.set_editor_property("inputs",pins);e.set_editor_property("code",code)
+    e.set_editor_property("output_type",{1:u.CustomMaterialOutputType.CMOT_FLOAT1,2:u.CustomMaterialOutputType.CMOT_FLOAT2,3:u.CustomMaterialOutputType.CMOT_FLOAT3}[size])
+    for n,x in inputs.items():link(x,e,n)
+    return e
+def coated(name,stem,size,tint=(1,1,1),grey=.5,lift=1.,shine=1.,metal=0,bump=1.,grime=.35,band=None,band_top=105):
+    """grey: how much of the photo's own colour is dropped. Backgrounds stay calm so people stand out.
+    band: a painted strip up to band_top cm, used to tell the two sites apart."""
+    path=f"{SCENE}/Materials/{name}"
+    if lib.does_asset_exist(path):
+        if "scenery" not in REBUILD:return
+        m=need(path);edit.delete_all_material_expressions(m)
+    else:m=tools.create_asset(name,SCENE+"/Materials",u.Material,u.MaterialFactoryNew())
+    m.set_editor_property("tangent_space_normal",False)
+    P3=edit.create_material_expression(m,u.MaterialExpressionWorldPosition,-1300,0);N=edit.create_material_expression(m,u.MaterialExpressionVertexNormalWS,-1300,200)
+    uv=hlsl(m,AXIS+f"return (top?float2(P.x,-P.y):ex?float2(P.y,-P.z):float2(P.x,-P.z))/{size:.1f};",2,P=P3,N=N)
+    def sample(kind,y):
+        s=edit.create_material_expression(m,u.MaterialExpressionTextureSample,-850,y);s.set_editor_property("texture",texture(stem,kind))
+        s.set_editor_property("sampler_type",{"diff":u.MaterialSamplerType.SAMPLERTYPE_COLOR,"nor":u.MaterialSamplerType.SAMPLERTYPE_NORMAL,"rough":u.MaterialSamplerType.SAMPLERTYPE_MASKS}[kind])
+        link(uv,s,"UVs");return s
+    paint=f"float edge=smoothstep({band_top+1.5},{band_top-1.5},P.z+(n-.5)*3);c=lerp(c,float3({band[0]},{band[1]},{band[2]})*(.8+.4*l),top?0:edge*.9);\n" if band else ""
+    to(hlsl(m,(NOISE%"(abs(N.z)>.6?P.xy:float2(P.x+P.y,P.z))/170")+AXIS+
+        f"float l=dot(C,float3(.3,.59,.11));float3 c=lerp(C,l.xxx,{grey})*float3({tint[0]},{tint[1]},{tint[2]})*{lift};\n"+paint+
+        f"c*=.88+.24*n;if(!top)c*=1-{grime}*smoothstep(55,0,P.z+n*30);return saturate(c);",3,C=sample("diff",0),P=P3,N=N),P.MP_BASE_COLOR)
+    to(hlsl(m,AXIS+f"float2 t=T.xy*{bump};float3 w=top?float3(t.x,t.y,0):ex?float3(0,t.x,t.y):float3(t.x,0,t.y);return normalize(N+w);",3,T=sample("nor",300),N=N),P.MP_NORMAL)
+    to(hlsl(m,f"return saturate(R.r*{shine});",1,R=sample("rough",600)),P.MP_ROUGHNESS)
+    number(m,metal,P.MP_METALLIC);number(m,.4,P.MP_SPECULAR)
+    edit.recompile_material(m);lib.save_loaded_asset(m)
+PROPS="Barrel_01 barrel_03 concrete_road_barrier exterior_aircon_unit industrial_wall_lamp utility_box_02 rollershutter_window_02 security_camera_01 propane_tank portable_generator wooden_military_crate cement_bag old_tyre metal_trash_can hand_truck modular_industrial_pipes_01".split()
+def prop_parts(name):
+    d=f"{SCENE}/Props/{name}"
+    if not lib.does_directory_exist(d):return []
+    return [a for a in (lib.load_asset(x) for x in lib.list_assets(d,recursive=True)) if isinstance(a,u.StaticMesh)]
+def scenery():
+    sand,sea=(.50,.36,.13),(.07,.27,.26)
+    coated("M_Concrete","wall",300,(.95,1.,1.04),.85,1.05)
+    coated("M_WallA","yellow_plaster",320,(1.06,1.,.88),.72,1.65,band=sand)
+    coated("M_WallB","wall",300,(.90,1.02,1.0),.9,1.,band=sea)
+    coated("M_Brick","white_sandstone_bricks",260,(1.,.98,.94),.55,1.1)
+    coated("M_Plaster","grey_plaster_02",380,(1.,1.,1.),.7,1.3)
+    coated("M_Asphalt","asphalt_02",420,(1.,1.02,1.05),.9,1.5,grime=0)
+    coated("M_Slab","floor",400,(1.03,1.,.96),.9,1.75,grime=0)
+    coated("M_Crate","crate",120,(1.25,1.05,.82),.35,2.3,grime=.15)
+    coated("M_CrateEdge","crate",120,(1.1,.95,.8),.4,1.35,grime=.1)
+    coated("M_Container","container_side",240,(.62,.74,.80),1.,1.25,.9,.0)
+    coated("M_Steel","corrugated_iron_02",200,(1.,1.03,1.06),.9,1.3,.85,.35)
+    coated("M_Trim","floor",260,(.92,.97,1.05),1.,.62,.75,0,bump=.5,grime=0)
+    def rim(m):
+        f=edit.create_material_expression(m,u.MaterialExpressionFresnel,-900,0);f.set_editor_property("exponent",3.2);f.set_editor_property("base_reflect_fraction",.02)
+        v=edit.create_material_expression(m,u.MaterialExpressionVectorParameter,-900,200);v.set_editor_property("parameter_name","Tint");v.set_editor_property("default_value",u.LinearColor(1,1,1,1))
+        x=edit.create_material_expression(m,u.MaterialExpressionMultiply,-500,0);link(f,x,"A");link(v,x,"B");to(x,P.MP_EMISSIVE_COLOR)
+    material("M_Rim",rim,shading_model=u.MaterialShadingModel.MSM_UNLIT,blend_mode=u.BlendMode.BLEND_ADDITIVE,used_with_skeletal_mesh=True)
+    def mark(m):
+        v=edit.create_material_expression(m,u.MaterialExpressionVectorParameter,-900,0);v.set_editor_property("parameter_name","Tint");v.set_editor_property("default_value",u.LinearColor(.72,.76,.78,1))
+        to(v,P.MP_EMISSIVE_COLOR)
+    material("M_Mark",mark,shading_model=u.MaterialShadingModel.MSM_UNLIT)
+    material("M_Lamp",lambda m:color(m,(5.,4.7,4.1),P.MP_EMISSIVE_COLOR),shading_model=u.MaterialShadingModel.MSM_UNLIT)
+    # Far buildings: rows of windows, hazy and pale so nothing behind a player competes with them.
+    def tower(m):
+        c=color(m,(.13,.185,.25))
+        to(custom(m,"float3 g=abs(cross(ddx(UV),ddy(UV)));if(g.z>g.x&&g.z>g.y)return Tint;float2 p=float2(g.x>g.y?UV.y:UV.x,UV.z)/float2(260,340);float2 f=frac(p),w=fwidth(p);\n"
+            "float win=saturate((.34-abs(f.x-.5))/w.x+.5)*saturate((.30-abs(f.y-.5))/w.y+.5);float k=frac(sin(dot(floor(p),float2(12.98,78.2)))*43758.5);return lerp(Tint,Tint*(.45+.3*k),win*.8);",3,u.MaterialExpressionWorldPosition,Tint=c),P.MP_BASE_COLOR)
+        number(m,.8,P.MP_ROUGHNESS)
+    material("M_Tower",tower)
+    def gun(m,base,normal):
+        # Epic's guns are almost white. Darkened, they stop competing with the target.
+        s={}
+        for k,kind,y in ((base,u.MaterialSamplerType.SAMPLERTYPE_COLOR,0),(normal,u.MaterialSamplerType.SAMPLERTYPE_NORMAL,300)):
+            s[k]=edit.create_material_expression(m,u.MaterialExpressionTextureSample,-900,y);s[k].set_editor_property("texture",need("/Game/Weapons/"+k));s[k].set_editor_property("sampler_type",kind)
+        to(s[normal],P.MP_NORMAL,"RGB");to(hlsl(m,"float l=dot(C,float3(.3,.59,.11));return lerp(C*.55,float3(.085,.092,.10)*(.55+.6*l),smoothstep(.06,.3,l));",3,C=s[base]),P.MP_BASE_COLOR)
+        to(hlsl(m,"return lerp(.62,.40,smoothstep(.06,.3,dot(C,float3(.3,.59,.11))));",1,C=s[base]),P.MP_ROUGHNESS);number(m,.25,P.MP_METALLIC)
+    material("M_RifleFinish",lambda m:gun(m,"Rifle/Textures/T_Rifle_BC","Rifle/Textures/T_Rifle_N"),used_with_skeletal_mesh=True)
+    material("M_PistolFinish",lambda m:gun(m,"Pistol/Textures/T_Pistol_D","Pistol/Textures/T_Pistol_N"),used_with_skeletal_mesh=True)
+    for gun_name,skin in (("DA_Rifle","M_RifleFinish"),("DA_Pistol","M_PistolFinish")):
+        d=need(f"{BASE}/Weapons/{gun_name}")
+        if not d.get_editor_property("skin"):d.set_editor_property("skin",need(f"{BASE}/Materials/{skin}"));lib.save_loaded_asset(d,False)
+    for name in PROPS:
+        if prop_parts(name):continue
+        t=u.AssetImportTask()
+        for k,v in dict(filename=str(REPO/"assets/models/props"/name/(name+".gltf")),destination_path=f"{SCENE}/Props/{name}",automated=True,save=True).items():t.set_editor_property(k,v)
+        tools.import_asset_tasks([t])
+        parts=prop_parts(name)
+        if not parts:raise RuntimeError("Import "+name)
+        for a in parts:
+            a.get_editor_property("body_setup").set_editor_property("collision_trace_flag",u.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE);lib.save_loaded_asset(a)
+    u.log("OPERATOR scenery props="+str({n:len(prop_parts(n)) for n in PROPS}))
+
 # --- Weapons ---
 WAY=("Fwd","Fwd_Right","Right","Bwd_Right","Bwd","Bwd_Left","Left","Fwd_Left")
 def strides(fwd,right,back,left,bwd=None):return [u.Vector2D(*v) for v in (fwd,fwd,right,back,bwd or back,back,left,fwd)]
@@ -179,15 +290,15 @@ def spawn(c,at,rot=(0,0,0)):return actors.spawn_actor_from_class(c,u.Vector(*at)
 def box(label,lo,hi,m,tag,rot=(0,0,0),solid=True):
     a=spawn(u.StaticMeshActor,[(p+q)/2 for p,q in zip(lo,hi)],rot);a.set_actor_label(label)
     a.set_actor_scale3d(u.Vector(*[(q-p)/100 for p,q in zip(lo,hi)]))
-    c=a.static_mesh_component;c.set_static_mesh(need("/Engine/BasicShapes/Cube.Cube"));c.set_material(0,need(f"{BASE}/Materials/{m}"));a.tags=["Step_"+tag]
+    c=a.static_mesh_component;c.set_static_mesh(need("/Engine/BasicShapes/Cube.Cube"));c.set_material(0,need(f"{SCENE if lib.does_asset_exist(f'{SCENE}/Materials/{m}') else BASE}/Materials/{m}"));a.tags=["Step_"+tag]
     if not solid:a.set_actor_enable_collision(False);c.set_editor_property("cast_shadow",False)
     return a
 def lamp(at,power=11.,reach=900.,rgb=(255,236,210)):
     c=spawn(u.PointLight,at).point_light_component;c.set_editor_property("mobility",u.ComponentMobility.MOVABLE)
     for k,v in dict(intensity=power,attenuation_radius=reach,source_radius=20.,light_color=u.Color(r=rgb[0],g=rgb[1],b=rgb[2],a=255)).items():c.set_editor_property(k,v)
-def outdoors(fill=1.15):
+def outdoors(fill=1.15,air=1.):
     # Movable light, so edits to the map need no light build.
-    spawn(u.SkyAtmosphere,(0,0,0))
+    spawn(u.SkyAtmosphere,(0,0,0)).get_component_by_class(u.SkyAtmosphereComponent).set_editor_property("sky_luminance_factor",u.LinearColor(air,air,air,1))
     sun=spawn(u.DirectionalLight,(0,0,1500),(-48,-32,0));c=sun.get_component_by_class(u.DirectionalLightComponent)
     c.set_editor_property("mobility",u.ComponentMobility.MOVABLE)
     for k,v in dict(intensity=3.2,light_color=u.Color(r=255,g=243,b=226,a=255),atmosphere_sun_light=True,dynamic_shadow_distance_movable_light=6500.,dynamic_shadow_cascades=4).items():c.set_editor_property(k,v)
@@ -231,60 +342,115 @@ def range_map():
     outdoors();close_map(u.OperatorRange)
 
 # --- Arena ---
+def prop(name,at,yaw=0,scale=1.,solid=False,pitch=0,tag="metal"):
+    """at is where the model's own origin goes. Only props that people can reach need to be solid."""
+    turn=u.Rotator(pitch=pitch,yaw=yaw,roll=0)
+    for i,m in enumerate(prop_parts(name)):
+        a=actors.spawn_actor_from_class(u.StaticMeshActor,u.Vector(*at),turn);a.set_actor_label(f"Prop_{name}_{i}");a.set_actor_scale3d(u.Vector(scale,scale,scale))
+        a.static_mesh_component.set_static_mesh(m);a.tags=["Step_"+tag]
+        if not solid:a.set_actor_enable_collision(False)
+def look(label,x0,y0,z0,x1,y1,z1,m):return box(label,(x0,y0,z0),(x1,y1,z1),m,"stone",solid=False)
+def wall(n,x0,y0,x1,y1,m="M_Concrete",h=360,tag="stone",cap="M_Trim"):
+    """A solid block with a dark foot and a capped top, so its edges read clearly at a distance."""
+    a=box(n,(x0,y0,0),(x1,y1,h),m,tag);a.tags=["Step_"+tag,"Plan"]
+    look(n+"_Foot",x0-3,y0-3,0,x1+3,y1+3,14,"M_Trim");look(n+"_Cap",x0-6,y0-6,h-4,x1+6,y1+6,h+10,cap)
+def building(n,x0,y0,x1,y1,m,h=360):
+    wall(n,x0,y0,x1,y1,m,h)
+    # Shallow piers break up long faces. Too thin to stand behind.
+    for k in range(1,max(1,round((x1-x0)/420))):
+        x=x0+(x1-x0)*k/max(1,round((x1-x0)/420))
+        look(f"{n}_Pier_S{k}",x-16,y0-5,14,x+16,y0,h-4,"M_Concrete");look(f"{n}_Pier_N{k}",x-16,y1,14,x+16,y1+5,h-4,"M_Concrete")
+    look(n+"_Roof",x0+120,y0+120,h,x1-120,y1-120,h+90,"M_Steel")
+def crate(n,x,y,size,h):
+    s=size/2;a=box(n,(x-s,y-s,0),(x+s,y+s,h),"M_Crate","wood");a.tags=["Step_wood","Plan"]
+    e,w=2.5,11
+    for i,(sx,sy) in enumerate(((-1,-1),(-1,1),(1,-1),(1,1))):   # Corner posts.
+        cx,cy=x+sx*s,y+sy*s;look(f"{n}_P{i}",min(cx,cx-sx*w)-(e if sx<0 else 0),min(cy,cy-sy*w)-(e if sy<0 else 0),0,max(cx,cx-sx*w)+(e if sx>0 else 0),max(cy,cy-sy*w)+(e if sy>0 else 0),h,"M_CrateEdge")
+    for i,z in enumerate((0,h-w)):
+        look(f"{n}_RX{i}",x-s,y-s-e,z,x+s,y+s+e,z+w,"M_CrateEdge");look(f"{n}_RY{i}",x-s-e,y-s,z,x+s+e,y+s,z+w,"M_CrateEdge")
+def container(n,x0,y0,x1,y1,h,m="M_Container"):
+    a=box(n,(x0,y0,0),(x1,y1,h),m,"metal");a.tags=["Step_metal","Plan"]
+    for i,(x,y) in enumerate(((x0,y0),(x0,y1),(x1,y0),(x1,y1))):look(f"{n}_C{i}",x-7,y-7,0,x+7,y+7,h+3,"M_Trim")
+    for i,z in enumerate((0,h-9)):
+        look(f"{n}_X{i}",x0,y0-4,z,x1,y1+4,z+12,"M_Trim");look(f"{n}_Y{i}",x0-4,y0,z,x1+4,y1,z+12,"M_Trim")
+def ceiling_light(i,x,y,z):
+    look(f"Lamp_{i}",x-70,y-9,z-9,x+70,y+9,z,"M_Lamp");look(f"LampCase_{i}",x-76,y-14,z,x+76,y+14,z+7,"M_Trim")
+    c=spawn(u.SpotLight,(x,y,z-12),(-90,0,0)).spot_light_component;c.set_editor_property("mobility",u.ComponentMobility.MOVABLE)
+    for k,v in dict(intensity=26.,attenuation_radius=900.,outer_cone_angle=76.,inner_cone_angle=38.,source_radius=30.,cast_shadows=False,light_color=u.Color(r=255,g=244,b=226,a=255)).items():c.set_editor_property(k,v)
 def arena():
     """Attackers west, defenders east. Site A north in the open, site B south under a roof, mid between.
     Defenders cross behind their own wall; attackers must give up mid or go back through spawn."""
     if not open_map(BASE+"/Maps/Operator_Arena","arena"):return
-    H=360;wall=lambda n,x0,y0,x1,y1,m="M_Wall",h=H,t="stone",z=0:box(n,(x0,y0,z),(x1,y1,h),m,t)
-    box("Floor",(-3100,-2600,-40),(3100,2600,0),"M_Floor","stone")
-    for n,r in dict(West=(-3140,-2600,-3100,2600),East=(3100,-2600,3140,2600),South=(-3140,-2640,3140,-2600),North=(-3140,2600,3140,2640)).items():wall("Outer_"+n,*r,h=460)
+    H=360
+    box("Floor",(-3100,-2600,-40),(3100,2600,0),"M_Asphalt","stone")
+    for n,r in dict(Site_A=(700,1240,2380,2600),Court=(1000,-1200,3100,1200),Mid=(-1860,-520,1000,520),A_Link=(150,520,420,1200),B_Link=(-300,-1650,0,-520)).items():look("Slab_"+n,r[0],r[1],-1,r[2],r[3],1,"M_Slab")
+    for n,r in dict(West=(-3140,-2600,-3100,2600),East=(3100,-2600,3140,2600),South=(-3140,-2640,3140,-2600),North=(-3140,2600,3140,2640)).items():wall("Outer_"+n,*r,m="M_Concrete",h=460)
     # Buildings between the lanes, each split by a connector out of mid.
-    wall("North_West",-1900,520,150,1200);wall("North_East",420,520,1000,1200)
-    wall("South_West",-1900,-1650,-300,-520);wall("South_East",0,-1650,700,-520)
-    wall("North_Edge",-1900,2150,700,2600)
+    building("North_West",-1900,520,150,1200,"M_Brick");building("North_East",420,520,1000,1200,"M_Brick")
+    building("South_West",-1900,-1650,-300,-520,"M_Plaster");building("South_East",0,-1650,700,-520,"M_Plaster")
+    building("North_Edge",-1900,2150,700,2600,"M_Plaster")
     # A main: two staggered walls, so nobody sees the whole lane.
-    wall("A_Main_1",-900,1200,-850,1700,"M_SiteA");wall("A_Main_2",250,1680,300,2150,"M_SiteA")
-    wall("A_Main_Crate",-350,1980,-190,2140,"M_Wood",120,"wood")
+    wall("A_Main_1",-900,1200,-850,1700,"M_WallA");wall("A_Main_2",250,1680,300,2150,"M_WallA")
+    crate("A_Main_Crate",-270,2060,150,120)
     # Mid: offset entrances and a container in the middle.
     wall("Mid_West",-1900,-150,-1860,520);wall("Mid_East",960,-520,1000,120)
-    wall("Mid_Container",-300,-150,120,150,"M_Metal",250,"metal")
-    wall("Mid_Crate_W",-1050,330,-910,470,"M_Wood",105,"wood");wall("Mid_Crate_E",640,-500,780,-360,"M_Wood",105,"wood")
+    container("Mid_Container",-300,-150,120,150,250,"M_Steel")
+    crate("Mid_Crate_W",-980,400,140,105);crate("Mid_Crate_E",710,-430,140,105)
     # Site A.
-    wall("A_South_1",1000,1200,1160,1240,"M_SiteA");wall("A_South_2",1420,1200,2480,1240,"M_SiteA");wall("A_South_3",2800,1200,3100,1240,"M_SiteA")
-    wall("A_Back",2380,1700,2420,2600,"M_SiteA")
-    wall("A_Container",1500,1830,1800,1960,"M_Metal",150,"metal");wall("A_Crate_1",1180,1500,1320,1640,"M_Wood",120,"wood")
-    wall("A_Crate_2",1960,2240,2120,2400,"M_Wood",120,"wood");wall("A_Crate_3",2060,1420,2200,1560,"M_Wood",105,"wood")
-    wall("A_Screen",900,2300,940,2600,"M_SiteA")
+    wall("A_South_1",1000,1200,1160,1240,"M_WallA");wall("A_South_2",1420,1200,2480,1240,"M_WallA");wall("A_South_3",2800,1200,3100,1240,"M_WallA")
+    wall("A_Back",2380,1700,2420,2600,"M_WallA");wall("A_Screen",900,2300,940,2600,"M_WallA")
+    container("A_Container",1500,1830,1800,1960,150);crate("A_Crate_1",1250,1570,140,120)
+    crate("A_Crate_2",2040,2320,160,120);crate("A_Crate_3",2130,1490,140,105)
     # Site B, indoors.
-    wall("B_Main_1",-900,-2150,-850,-1650,"M_SiteB");wall("B_Main_2",150,-2600,200,-2120,"M_SiteB")
-    wall("B_Main_Crate",-420,-2580,-280,-2440,"M_Wood",120,"wood")
-    wall("B_West",700,-1650,740,-1200,"M_SiteB")
-    wall("B_North_0",700,-1240,1160,-1200,"M_SiteB");wall("B_North_1",1400,-1240,2480,-1200,"M_SiteB");wall("B_North_2",2800,-1240,3100,-1200,"M_SiteB")
-    wall("B_Back",2380,-2600,2420,-1750,"M_SiteB")
-    for i,(x,y) in enumerate(((1120,-2300),(1120,-1650),(2150,-2300),(2150,-1650))):wall(f"B_Pillar_{i}",x-35,y-35,x+35,y+35,"M_SiteB")
-    wall("B_Container",1520,-1960,1780,-1830,"M_Metal",150,"metal");wall("B_Crate_1",1500,-2560,1640,-2420,"M_Wood",120,"wood")
-    wall("B_Crate_2",1850,-1400,1990,-1260,"M_Wood",120,"wood")
-    box("B_Floor",(740,-2600,0),(2380,-1240,2),"M_Wood","wood");box("B_Roof",(700,-2600,H),(2420,-1200,H+20),"M_Block","metal")
-    for x in (1120,1650,2150):
-        for y in (-2250,-1550):lamp((x,y,300),13.,1100.)
+    wall("B_Main_1",-900,-2150,-850,-1650,"M_WallB");wall("B_Main_2",150,-2600,200,-2120,"M_WallB")
+    crate("B_Main_Crate",-350,-2510,140,120)
+    wall("B_West",700,-1650,740,-1200,"M_WallB")
+    wall("B_North_0",700,-1240,1160,-1200,"M_WallB");wall("B_North_1",1400,-1240,2480,-1200,"M_WallB");wall("B_North_2",2800,-1240,3100,-1200,"M_WallB")
+    wall("B_Back",2380,-2600,2420,-1750,"M_WallB")
+    for i,(x,y) in enumerate(((1120,-2300),(1120,-1650),(2150,-2300),(2150,-1650))):wall(f"B_Pillar_{i}",x-35,y-35,x+35,y+35,"M_WallB")
+    container("B_Container",1520,-1960,1780,-1830,150);crate("B_Crate_1",1570,-2490,140,120);crate("B_Crate_2",1920,-1330,140,120)
+    look("B_Floor",740,-2600,-1,2380,-1240,1,"M_Slab");box("B_Roof",(700,-2600,H),(2420,-1200,H+20),"M_Steel","metal")
+    for i,x in enumerate((980,1385,1790,2195)):look(f"B_Beam_{i}",x-10,-2600,H-34,x+10,-1240,H,"M_Trim")
+    for i,(x,y) in enumerate((x,y) for x in (1180,1650,2080) for y in (-2300,-1890,-1480)):ceiling_light(i,x,y,H-36)
     # Defenders' courtyard, with a wall that covers the walk between sites.
-    wall("Court_Cover",2300,-750,2340,750);wall("Court_Block",1560,-220,1860,160,"M_Block",260)
-    wall("Court_Crate",1100,-760,1240,-620,"M_Wood",120,"wood")
+    wall("Court_Cover",2300,-750,2340,750);container("Court_Block",1560,-220,1860,160,260,"M_Container");crate("Court_Crate",1170,-690,140,120)
     # Attackers' yard.
-    wall("Yard_Block_N",-2350,1000,-2200,1500,"M_Block",260);wall("Yard_Block_S",-2350,-1500,-2200,-1000,"M_Block",260)
+    container("Yard_Block_N",-2350,1000,-2200,1500,260);container("Yard_Block_S",-2350,-1500,-2200,-1000,260)
+    # Door frames where a connector meets a site, in that site's colour.
+    for n,x0,x1,y,m in (("A_Mid",1160,1420,1220,"M_WallA"),("A_Court",2480,2800,1220,"M_WallA"),("B_Mid",1160,1400,-1220,"M_WallB"),("B_Court",2480,2800,-1220,"M_WallB")):
+        box("Lintel_"+n,(x0,y-20,265),(x1,y+20,H),m,"stone")
+        for k,x in enumerate((x0,x1)):look(f"Jamb_{n}_{k}",x-9,y-27,0,x+9,y+27,265,"M_Trim")
+        look(f"Head_{n}",x0-9,y-27,258,x1+9,y+27,272,"M_Trim")
+    # Set dressing. Solid only where someone could walk into it, and always against a wall.
+    for x,y,yaw in ((-2720,2480,0),(-2560,2480,0),(-2720,-2480,0),(2960,2480,90)):prop("concrete_road_barrier",(x,y,0),yaw,solid=True,tag="stone")
+    for x,y in ((-1840,2100),(-1775,2110),(2330,1290),(2950,-1150)):prop("barrel_03",(x,y,0),x%90,solid=True)
+    for x,y in ((2325,-2545),(2255,-2550),(800,-2555),(-1840,-2540)):prop("barrel_03",(x,y,0),y%90,solid=True)
+    prop("portable_generator",(3030,300,0),90,solid=True);prop("utility_box_02",(3070,-300,0),90,solid=True);prop("utility_box_02",(-1700,1222,0),180,solid=True)
+    prop("propane_tank",(3060,390,0),0,solid=True);prop("metal_trash_can",(-1955,560,7),0,solid=True)
+    for i,(x,y,yaw) in enumerate(((-1500,1207,0),(700,1207,0),(-1500,-1657,180),(-600,-1657,180))):prop("rollershutter_window_02",(x,y,95),yaw,1.15)
+    for x,y,yaw in ((-1100,1210,0),(-250,1210,0),(-1100,2140,180),(-300,2140,180),(-1000,508,180),(600,508,180),(-900,-508,0),(400,-508,0),(1700,1252,0),(2150,1252,0),(1700,1188,180),(1700,-1188,0)):prop("industrial_wall_lamp",(x,y,285),yaw,1.2)
+    for x,y,yaw in ((-1650,508,180),(-300,1212,0),(850,508,180),(-1550,-508,0)):prop("exterior_aircon_unit",(x,y+(-14 if yaw else 14),305),yaw)
+    for x,y,yaw in ((2372,1760,90),(948,-1190,0),(-1908,500,-90)):prop("security_camera_01",(x,y,315),yaw)
+    # A skyline, so the arena sits somewhere.
+    import random;R=random.Random(7)
+    for i in range(46):
+        a=2*math.pi*i/46+R.uniform(-.05,.05);d=R.uniform(6800,12500);w=R.uniform(700,1500);x,y=math.cos(a)*d*1.1,math.sin(a)*d
+        look(f"Tower_{i}",x-w/2,y-w/2,-200,x+w/2,y+w*R.uniform(.35,.6),R.uniform(900,3300)*(d/9000),"M_Tower")
+    look("Ground_Far",-30000,-30000,-60,30000,30000,-45,"M_Asphalt")
     for i,y in enumerate((-440,-220,0,220,440)):
         s=spawn(u.PlayerStart,(-2820,y,95));s.set_editor_property("player_start_tag","Attack");s.set_actor_label(f"Start_Attack_{i}")
         s=spawn(u.PlayerStart,(2820,y,95),(0,180,0));s.set_editor_property("player_start_tag","Defend");s.set_actor_label(f"Start_Defend_{i}")
     for n,y in (("A",1890),("B",-1890)):
         s=spawn(u.TargetPoint,(1650,y,0));s.tags=["Site_"+n];s.set_actor_label("Site_"+n)
-        for i in range(24):
-            a=math.radians(i*15);c=(1650+math.cos(a)*330,y+math.sin(a)*330,2.6)
-            box(f"Ring_{n}_{i}",(c[0]-4,c[1]-27,c[2]-.4),(c[0]+4,c[1]+27,c[2]+.4),"M_Accent","stone",(0,i*15,0),False)
-    def sign(word,at,yaw,size=150):
-        a=spawn(u.TextRenderActor,at,(0,yaw,0));c=a.text_render;c.set_text(word);c.set_world_size(size)
-        c.set_horizontal_alignment(u.HorizTextAligment.EHTA_CENTER);c.set_text_render_color(u.Color(r=240,g=236,b=225,a=255))
-    sign("A",(2378,2250,170),180);sign("B",(2378,-2250,170),180)
-    sign("A",(-1902,900,170),180);sign("B",(-1902,-900,170),180);sign("A",(2650,1198,250),-90,90);sign("B",(2650,-1198,250),90,90)
+        for i in range(48):   # The ring's colour follows the takeover while playing.
+            a=math.radians(i*7.5);c=(1650+math.cos(a)*330,y+math.sin(a)*330)
+            box(f"Ring_{n}_{i}",(c[0]-5,c[1]-19,1),(c[0]+5,c[1]+19,2.4),"M_Mark","stone",(0,i*7.5,0),False).tags=["Ring_"+n]
+    def sign(word,at,yaw,size=150,rgb=(240,236,225),pitch=0):
+        c=spawn(u.TextRenderActor,at,(pitch,yaw,0)).text_render;c.set_text(word);c.set_world_size(size)
+        c.set_horizontal_alignment(u.HorizTextAligment.EHTA_CENTER);c.set_vertical_alignment(u.VerticalTextAligment.EVRTA_TEXT_CENTER);c.set_text_render_color(u.Color(r=rgb[0],g=rgb[1],b=rgb[2],a=255))
+    sign("A",(2374,2230,235),180,190);sign("B",(2374,-2230,225),180,170)
+    for word,y in (("A  >",850),("<  B",-850)):sign(word,(-1908,y,230),180,150)
+    sign("A",(1290,1192,312),-90,80);sign("A",(2640,1192,312),-90,80);sign("B",(1280,-1192,312),90,80);sign("B",(2640,-1192,312),90,80)
     def post(side,lane,depth,*spots):
         for i,(x,y,yaw) in enumerate(spots):
             t=spawn(u.TargetPoint,(x,y,90),(0,yaw,0));t.tags=["Post",side,f"Lane_{lane}",f"Depth_{depth}"];t.set_actor_label(f"Post_{side}_{lane}_{depth}_{i}")
@@ -294,7 +460,14 @@ def arena():
     post("Defend",0,0,(1250,1400,160),(2050,2480,195),(2280,1650,180),(1450,2450,190))
     post("Defend",1,0,(1100,350,180),(1500,-420,150),(1450,300,190),(700,200,180))
     post("Defend",2,0,(850,-1380,200),(2050,-2480,165),(2280,-1650,180),(1420,-2330,175))
-    outdoors(2.4);close_map(u.OperatorMatch)   # Lit shadows, so nobody disappears in them.
+    outdoors(1.35,2.)   # Lit shadows, so nobody disappears in them.
+    f=spawn(u.ExponentialHeightFog,(0,0,0)).component
+    for k,v in dict(fog_density=.012,fog_height_falloff=.05,start_distance=5200.,fog_max_opacity=.75).items():f.set_editor_property(k,v)
+    v=spawn(u.PostProcessVolume,(0,0,0));v.set_editor_property("unbound",True);s=v.get_editor_property("settings")
+    for k,x in dict(ambient_occlusion_intensity=.65,ambient_occlusion_radius=90.,bloom_intensity=.22,vignette_intensity=0.,film_toe=.5,color_saturation=u.Vector4(1.06,1.06,1.06,1.),color_contrast=u.Vector4(1.05,1.05,1.05,1.)).items():
+        s.set_editor_property("override_"+k,True);s.set_editor_property(k,x)
+    v.set_editor_property("settings",s)
+    close_map(u.OperatorMatch)
 
-sounds();materials();weapons();roster();range_map();arena()
+sounds();materials();weapons();scenery();roster();range_map();arena()
 u.log("OPERATOR content ready")
