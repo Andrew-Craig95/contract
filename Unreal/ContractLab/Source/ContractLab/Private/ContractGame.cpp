@@ -7,7 +7,7 @@
 #include "ContractSite.h"
 #include "ContractGrenade.h"
 #include "Engine/PointLight.h"
-#include "Engine/GameUserSettings.h"
+#include "GameFramework/GameUserSettings.h"
 #include "Engine/Engine.h"
 #include "Components/PointLightComponent.h"
 #include "Camera/CameraActor.h"
