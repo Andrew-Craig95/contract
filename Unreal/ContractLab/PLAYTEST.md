@@ -1,4 +1,4 @@
-# Contract — private playtest alpha 0.7.0
+# Contract — private playtest alpha 0.8.0
 
 Contract is a round-based tactical shooter for two crews, up to five players each. Fight to take either terminal site, defend both sites, or eliminate the opposition. Crew credits persist across rounds: buy guns/armour/utility together, or prepay a service from an Org. A purchased service expires after the round even if unused.
 
@@ -7,7 +7,7 @@ Contract is a round-based tactical shooter for two crews, up to five players eac
 - In a Windows package, start `ContractLab.exe` from the packaged Windows directory. Keep the entire folder together; do not distribute just the exe.
 - On the main menu, choose **Practice** for unlimited grenades, target drills, movement and weapons; **Host Private Takeover** to open a listen-server game; **Join Match** with the host's reachable private LAN/VPN IP and port (default UDP 7777). The room waits for the host. Both crews must have the same size, from one to five per side.
 - Use the same build on every machine. For remote friends, use a trusted private network/VPN and permit the game's private-network traffic on the host as needed. No automatic internet relay, public matchmaking, anti-cheat or dedicated server distribution in this alpha. UE source testers can run `Tools\RunPrivate.ps1` from the project directory.
-- F10 opens settings (sensitivity, inversion, FOV, crosshair, volume, FPS cap and display mode); F11 toggles borderless fullscreen/windowed while in game. The settings screen also returns to the main menu. Returning to the main menu on the listen host closes that match for the clients.
+- F10 opens settings (sensitivity, inversion, FOV, crosshair, volume, brightness, FPS cap, display mode and resolution); F11 toggles borderless fullscreen/windowed while in game. The settings screen also returns to the main menu. Returning to the main menu on the listen host closes that match for the clients.
 
 During planning, click a weapon, utility item or (captains only) Org service on the procurement screen, or use the original keyboard keys. The cursor should automatically disappear when combat starts.
 
@@ -55,7 +55,7 @@ Use a fresh space press or scroll detent for each hop. You can queue a jump up t
 | 4 / 5 / 6 | SMG / heavy rifle / marksman | Reserve selected primary | — |
 | Q | Previous weapon | — | Previous weapon |
 | Enter | — | End solo planning early | — |
-| V | — | Buy/refund armour | — |
+| V | — | Buy/refund vest and helmet | — |
 | Z / X / C (also G / H / J) | Unlimited flash / HE / smoke practice | Buy/refund one of each | Throw purchased flash / HE / smoke |
 | F1–F4 | — | Captain selects none / Sixth Man / Intel / Blackout | — |
 | F | — | — | Captain triggers prepaid Intel or Blackout; Merc deploys automatically |
@@ -75,6 +75,20 @@ Use a fresh space press or scroll detent for each hop. You can queue a jump up t
 2. **Takeover**: Blue attacks first; defenders have the eastern starts. Attack either A (Freight) or B (Control). An attacker must be inside the marked area with a clear line to its centre. Twelve cumulative uncontested seconds at either site win the round; enemy presence pauses progress, defenders alone purge it, and abandoned progress decays. Kill the other crew to win instead. Defenders win if 95 seconds expire; a live takeover can enter up to 10 seconds of overtime, ending if attackers leave both active sites.
 3. **Settlement**: all crews receive income, with higher income for consecutive losses to allow comebacks. Unspent funds carry over, minus purchases, with a cap. No kill cash and no cash pickups. First to seven rounds wins; switch sides and reset banks after six. A 6–6 regulation match is a draw. Results return to the lobby after 18 seconds. Ready up again for a rematch.
 
+### Protection
+
+Press **V** in planning to buy both pieces for 400 credits. The vest absorbs about 38% of body damage while it has points remaining. The helmet takes 35% off one headshot and breaks, independently of vest damage. A gold band on the helmet marks an intact shell. It turns dark after impact. Check the HUD for protection status.
+
+| Close-range headshot | No helmet | Fresh helmet |
+| --- | ---: | ---: |
+| Pistol | 85 | 55.25 |
+| SMG | 59.8 | 38.87 |
+| Rifle | 106.4 | 69.16 |
+| Heavy rifle | 123.2 | 80.08 |
+| Marksman | 172 | 111.8 |
+
+Values are before the remaining health limit. Damage drops with distance. A full-health player wearing a fresh helmet can survive one ordinary rifle headshot. The marksman remains lethal at close range.
+
 ### Prices / prototype tuning (credits, full 5-player crew)
 
 Opening bank 7,250, cap 15,000. Win +6,250; first consecutive loss +5,750; second and later +6,750 (actual award capped at bank limit). Bank/income scale with roster size; equipment cost remains per operator.
@@ -87,7 +101,7 @@ Opening bank 7,250, cap 15,000. Win +6,250; first consecutive loss +5,750; secon
 | Heavy rifle | 1,700 | 5.30 m/s |
 | Scoped marksman rifle | 2,300 | 4.75 m/s |
 | Knife | Free | 6.60 m/s |
-| Armour (50 points) | 400 | — |
+| Vest (50 points) + helmet (1 impact) | 400 | — |
 | Flash / HE / smoke | 250 / 350 / 350 | — |
 
 | Org | Full crew price | Effect / counterplay |

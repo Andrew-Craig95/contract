@@ -1,8 +1,8 @@
-# Contract alpha 0.7.0 — Takeover and Pressroom
+# Contract alpha 0.8.0 — Takeover and Pressroom
 
 Contract is a private tactical shooter for Unreal Engine 5.9. Practice solo, take a fixed rifle into a 1v1 on Pressroom, or play Takeover with two crews of up to five. Takeover combines personal equipment purchases with prepaid crew contracts.
 
-**0.7.0 is a source alpha.** It still needs a Windows build, a rendered inspection and multiplayer testing in Unreal.
+**0.8.0 is a source alpha.** It still needs a Windows build, a rendered inspection and multiplayer testing in Unreal.
 
 ## First test on Windows
 
@@ -10,11 +10,19 @@ From a checkout of this branch, save and close Contract, then double-click **Tes
 
 For a friend session, use **Host Rifle Duel** for the fixed-kit 1v1 court or **Host Takeover** for crew purchases and two sites. Both players need matching builds. Both press Y, then the host presses Enter. [Controls and network setup](PLAYTEST.md).
 
-## What to try in 0.7
+## What to try in 0.8
+
+Open Settings from the menu or press F10 during a match. Select Fullscreen before choosing a smaller full-screen resolution. F11 switches between a native borderless desktop and a window. The game starts with lower exposure and reduced bloom. Adjust brightness in quarter stops.
+
+During procurement, V buys or refunds a vest and a helmet together for 400 credits. Check both indicators after a hit. The death summary shows hits taken during that life and the HP removed by the last impact. Casualties remain visible and nonblocking until the next round.
+
+The 13 new equipment meshes include all seven operator segments, a field knife and its glove, a firing hand, a pistol slide, compact receiver and rifle latch. Source geometry is generated in Blender by Tools/make_field_kit.py and Tools/make_furniture.py. Tools/bake_motion.py samples walk, directional run and fall tracks from the existing [Quaternius SWAT asset](https://poly.pizza/m/Btfn3G5Xv4) credited in the repository. The animation drives the same segmented meshes used for bullet traces. Death uses a floor query and an authored fall. It can clip against tight corners or uneven floors.
+
+## Offline match
 
 Choose **Play vs Bots** for a local 5v5 on Depot. Click the difficulty beside the button to cycle Easy, Normal and Hard. You lead Blue with four allies against five opponents. Click a weapon or press **1** for the rifle, then **Enter** to finish buying. Follow the A/B markers into a capture zone. Control either zone for 12 uncontested seconds or eliminate the other crew. After a death, **E** cycles living teammates. Use **F10** to leave.
 
-This version includes a new rifle support hand, sleeve and sight. Run the normal setup once after updating to compile the controller and import the new meshes. Existing level files stay in place. Solo play is restricted to the built-in Depot level.
+Run the full setup after updating to compile the changes and import the new meshes. Existing level files stay in place. Solo play is restricted to the built-in Depot level.
 
 
 In Practice, press **F7**, equip the rifle with **1**, and clear five targets. Try a second run with **T** and compare the effect of stopping before each shot. The shot panel shows the current movement penalty and spread. F5 and F6 switch to the movement trials. The jump panel measures speed gained in the air and linked hops.
@@ -65,8 +73,8 @@ Version 0.4 includes 20 world-aligned PBR surface sets and versioned UV micro-de
 
 ## Verification
 
-Passed in this environment: standalone C++ motor, weapon and match rules tests (500 seeded repeated economy simulations); armour/flash/HE maths, weapon speed and ammo persistence; 2D layout/spawn/site connectivity; source ZIP integrity and 26 unique FBX members; Blender exported additional heavy rifle, marksman rifle, knife and grenade at cm scale; seven mono PCM cue WAV validations; Python syntax and Git diff checks. `Tests/` contains the reproducible checks. `Tools/RunChecks.ps1` includes Unreal automation for actual import paths, mesh scale, complex collision settings, map/site presence, audio and rule math. `Tools/SmokePrivate.ps1` is an Unreal runtime loopback test. Neither Unreal test script has yet run here.
+Passed in this environment: standalone C++ motor, weapon and match rules tests (500 seeded repeated economy simulations); armour/flash/HE maths, weapon speed and ammo persistence; 2D layout/spawn/site connectivity; source ZIP integrity and 39 unique FBX members; Blender exported additional heavy rifle, marksman rifle, knife and grenade at cm scale; seven mono PCM cue WAV validations; Python syntax and Git diff checks. `Tests/` contains the reproducible checks. `Tools/RunChecks.ps1` includes Unreal automation for actual import paths, mesh scale, complex collision settings, map/site presence, audio and rule math. `Tools/SmokePrivate.ps1` is an Unreal runtime loopback test. Neither Unreal test script has yet run here.
 
 ### Asset provenance and limitations
 
-Uses already licensed project weapon/utility sources listed in root `CREDITS.md`: CC0 M4, service pistol, AK-47, Poly Haven bolt-action rifle, Quaternius knife and grenade, inherited PBR textures, mechanical/footstep sounds; V2 original segment/arm/SMG geometry, generated original shot cues and new conversions in `Tools/make_art_v2.py` and `Tools/make_extra_weapons.py`. V3 archives are extracted locally by editor generation. No copyrighted game assets recreated, new paid assets or music. Character remains a stylized segmented intermediate model with procedural poses, not a professional skeletal character/animation pack. Grenade throwing and smoke are first-pass visuals. Client/server timing, exact hitbox alignment and sound need actual Unreal QA. Competitive netcode is not production-ready (no rewind lag compensation, ranked matchmaking, anti-cheat, hosting infrastructure or public progression). Monetization, cosmetics and social spaces are not part of this alpha. Test core loop with friends before committing to paid art and production polish.
+Uses already licensed project weapon/utility sources listed in root `CREDITS.md`: CC0 M4, service pistol, AK-47, Poly Haven bolt-action rifle, Quaternius knife and grenade, inherited PBR textures, mechanical/footstep sounds; V2 original segment/arm/SMG geometry, generated original shot cues and new conversions in `Tools/make_art_v2.py` and `Tools/make_extra_weapons.py`. V3 archives are extracted locally by editor generation. No copyrighted game assets recreated, new paid assets or music. The current character uses segmented geometry with sampled joint animation, procedural aiming and reload poses. Grenade throwing and smoke are first-pass visuals. Client/server timing, exact hitbox alignment and sound need actual Unreal QA. Competitive netcode is not production-ready (no rewind lag compensation, ranked matchmaking, anti-cheat, hosting infrastructure or public progression). Monetization, cosmetics and social spaces are not part of this alpha. Test core loop with friends before committing to paid art and production polish.

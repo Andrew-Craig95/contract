@@ -26,7 +26,7 @@ void AContractController::ShowFrontEnd(){
     +SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(FMargin(55,44))[
         SNew(SVerticalBox)
         +SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(FText::FromString(TEXT("CONTRACT"))).Font(TitleFont).ColorAndOpacity(FLinearColor::White)]
-        +SVerticalBox::Slot().AutoHeight().Padding(0,7,0,0)[SNew(STextBlock).Text(FText::FromString(TEXT("PRIVATE PLAYTEST    /    0.7.0"))).Font(BodyFont).ColorAndOpacity(Ice)]
+        +SVerticalBox::Slot().AutoHeight().Padding(0,7,0,0)[SNew(STextBlock).Text(FText::FromString(TEXT("PRIVATE PLAYTEST    /    0.8.0"))).Font(BodyFont).ColorAndOpacity(Ice)]
     ]
     +SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[
         SNew(SBox).WidthOverride(520)[
@@ -60,6 +60,10 @@ void AContractController::ShowFrontEnd(){
                     C->MenuError=TEXT("Connecting...");C->ClientTravel(Address,TRAVEL_Absolute);return FReply::Handled();
                 })]
                 +SVerticalBox::Slot().AutoHeight().Padding(0,2,0,9)[SNew(STextBlock).Text_Lambda([Weak](){auto* C=Weak.Get();return C?FText::FromString(C->MenuError):FText::GetEmpty();}).ColorAndOpacity(Gold).Font(SmallFont)]
+                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,6)[SNew(SButton).ContentPadding(FMargin(14,9)).Text(FText::FromString(TEXT("SETTINGS   /   DISPLAY & CONTROLS"))).OnClicked_Lambda([Weak](){
+                    if(auto* C=Weak.Get())C->ToggleSettings();
+                    return FReply::Handled();
+                })]
                 +SVerticalBox::Slot().AutoHeight()[SNew(SButton).ContentPadding(FMargin(14,9)).Text(FText::FromString(TEXT("EXIT"))).OnClicked_Lambda([Weak](){if(auto* C=Weak.Get())UKismetSystemLibrary::QuitGame(C,C,EQuitPreference::Quit,false);return FReply::Handled();})]
             ]
         ]

@@ -24,4 +24,4 @@ switch($Mode){
     "Practice" {$Destination="/Game/Maps/MovementLab_Art"}
     default {$Destination="/Game/Maps/Contract_Menu"}
 }
-& $Editor $Project $Destination -game "-port=$Port" -ResX=1600 -ResY=900 -windowed -log
+& $Editor $Project $Destination -game "-port=$Port" -log

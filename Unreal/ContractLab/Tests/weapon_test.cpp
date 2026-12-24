@@ -1,5 +1,7 @@
 #include "../Source/ContractLab/Public/ContractWeaponMath.h"
 #include "../Source/ContractLab/Public/ContractHandling.h"
+#include "../Source/ContractLab/Public/ContractCombatRules.h"
+#include "../Source/ContractLab/Public/ContractClips.h"
 #include <cassert>
 #include <iostream>
 using namespace ContractWeapon;
@@ -11,6 +13,20 @@ int main(){
     assert(Spread(rifle,1,false,0)<Spread(rifle,1,true,0));
     assert(Spread(rifle,0,false,10)>Spread(rifle,0,false,0));
     assert(Damage(rifle,true,100)>100 && Damage(rifle,false,100)<100);
+    for(auto type:{Type::Pistol,Type::SMG,Type::Rifle,Type::HeavyRifle,Type::Marksman}){
+        auto gun=Get(type);
+        bool shell=true;
+        int vest=ContractCombat::VestCapacity;
+        auto head=Damage(gun,true,100);
+        assert((head>=100)==(type==Type::Rifle||type==Type::HeavyRifle||type==Type::Marksman));
+        assert(Damage(gun,false,100)<100);
+        assert(ContractCombat::ApplyArmour(gun.baseDamage,vest)<gun.baseDamage&&shell);
+        const int remaining=vest;
+        auto first=ContractCombat::ApplyHelmet(head,shell);
+        assert(!shell&&vest==remaining&&first<head);
+        assert((first>=100)==(type==Type::Marksman));
+        assert(ContractCombat::ApplyHelmet(head,shell)==head);
+    }
     assert(Damage(smg,false,7000)<Damage(smg,false,1000));
     assert(std::abs(Yaw(Type::Rifle,5))<=rifle.kickYaw);
     assert(Yaw(Type::Rifle,1)==0 && Yaw(Type::Rifle,6)<0 && Yaw(Type::Rifle,13)>0);
@@ -33,7 +49,28 @@ int main(){
     }
     assert(!CanFire(.05f,.10f,true));
     assert(NextShot(2,.1f,.1f,true)>2.06f);
+    static_assert(sizeof(ContractClips::Fall)==26*42*sizeof(short));
+    // All eight points of every movement frame must be real, separated joints.
+    auto checkClip=[](const auto& clip){
+        for(const auto& frame:clip){
+            for(int first:{0,2,3,5,6}){
+                double squared=0;
+                for(int axis=0;axis<3;++axis){
+                    const double delta=(frame[first*3+axis]-frame[first*3+axis+3])*.1;
+                    squared+=delta*delta;
+                }
+                assert(squared>10*10&&squared<100*100);
+            }
+        }
+    };
+    checkClip(ContractClips::Walk);checkClip(ContractClips::Forward);checkClip(ContractClips::Backward);
+    checkClip(ContractClips::Left);checkClip(ContractClips::Right);checkClip(ContractClips::Fall);
+    assert(ContractClips::Fall[0][5]>1400&&ContractClips::Fall[25][5]<180);
     for(int i=0;i<=1000;++i){
+        const auto cut=ContractHandling::Slash(i/1000.f);
+        assert(cut.wind>=0&&cut.wind<=1&&cut.sweep>=0&&cut.sweep<=1);
+        if(i==0||i>520)assert(cut.wind==0&&cut.sweep==0);
+        if(i==180)assert(cut.sweep==1);
         const auto pose=ContractHandling::Rifle(i/1000.f);
         for(float v:{pose.turn,pose.reach,pose.magazine,pose.seat,pose.bolt}){
             assert(v>=0 && v<=1);

@@ -1,5 +1,7 @@
 #include "ContractCharacter.h"
 #include "ContractHandling.h"
+#include "ContractClips.h"
+#include "CollisionShape.h"
 #include "ContractMovement.h"
 #include "ContractMoveMath.h"
 #include "ContractGame.h"
@@ -71,6 +73,8 @@ AContractCharacter::AContractCharacter(const FObjectInitializer& O)
         C->SetOnlyOwnerSee(First);C->SetOwnerNoSee(!First);C->SetCastShadow(!First);
         C->SetVisibility(false);return C;
     };
+    ViewAction=Attachment(TEXT("ViewAction"),ViewWeapon,true);
+    WorldAction=Attachment(TEXT("WorldAction"),WorldWeapon,false);
     ViewSight=Attachment(TEXT("ViewSight"),ViewWeapon,true);
     WorldSight=Attachment(TEXT("WorldSight"),WorldWeapon,false);
     ViewMag=Attachment(TEXT("ViewMagazine"),ViewWeapon,true);
@@ -146,7 +150,7 @@ void AContractCharacter::BeginPlay() {
     TArray<UStaticMesh*> Detailed;
     bDetailedOperator=true;
     for(const TCHAR* Segment:Segments){
-        auto* M=Art<UStaticMesh>(FString::Printf(TEXT("/Game/ContractArtV2/Operators/SM_Operator%s.SM_Operator%s"),Segment,Segment));
+        auto* M=Art<UStaticMesh>(FString::Printf(TEXT("/Game/ContractArtV2/Operators/SM_OperatorField%s.SM_OperatorField%s"),Segment,Segment));
         Detailed.Add(M);bDetailedOperator&=M!=nullptr;
     }
     for(int I=0;I<BodyParts.Num();++I){
@@ -184,7 +188,7 @@ void AContractCharacter::BeginPlay() {
     MagOutSound=Cue(TEXT("S_MagOut"));BoltSound=Cue(TEXT("S_Bolt"));PinSound=Cue(TEXT("S_Pin"));
     ViewThrow->SetStaticMesh(Art<UStaticMesh>(TEXT("/Game/ContractArtV2/Weapons/SM_GrenadeBody.SM_GrenadeBody")));
     RefreshModels();
-    OnRep_Team();
+    OnRep_Team();OnRep_Helmet();
 
 }
 void AContractCharacter::RefreshModels() {
@@ -205,6 +209,20 @@ void AContractCharacter::RefreshModels() {
         R=Art<UStaticMesh>(I==ContractMatch::Knife?TEXT("/Game/ContractArtV2/Weapons/SM_PistolArmR.SM_PistolArmR"):TEXT("/Game/ContractArtV2/Weapons/SM_RifleArmR.SM_RifleArmR"));
         if(I!=ContractMatch::Knife)L=Art<UStaticMesh>(TEXT("/Game/ContractArtV2/Weapons/SM_RifleArmL.SM_RifleArmL"));
     }
+    if(I==ContractMatch::Knife){
+        Body=Art<UStaticMesh>(TEXT("/Game/ContractArtV2/Weapons/SM_FieldBlade.SM_FieldBlade"));
+        R=Art<UStaticMesh>(TEXT("/Game/ContractArtV2/Weapons/SM_FieldBladeHand.SM_FieldBladeHand"));
+    }
+    if(I!=ContractMatch::Knife)R=Art<UStaticMesh>(TEXT("/Game/ContractArtV2/Weapons/SM_FieldGlove.SM_FieldGlove"));
+    UStaticMesh* ActionMesh=nullptr;
+    if(I==0)ActionMesh=Art<UStaticMesh>(TEXT("/Game/ContractArtV2/Weapons/SM_FieldSlide.SM_FieldSlide"));
+    else if(I==1)ActionMesh=Art<UStaticMesh>(TEXT("/Game/ContractArtV2/Weapons/SM_FieldCompact.SM_FieldCompact"));
+    else if(I==2||I==3)ActionMesh=Art<UStaticMesh>(TEXT("/Game/ContractArtV2/Weapons/SM_FieldLatch.SM_FieldLatch"));
+    for(auto* Action:{ViewAction.Get(),WorldAction.Get()}){
+        Action->SetStaticMesh(ActionMesh);
+        Action->SetRelativeLocation(FVector::ZeroVector);
+        Action->SetVisibility(IsAlive()&&ActionMesh);
+    }
     bArtV2=Body&&R&&(I==ContractMatch::Knife||L)&&(I>=4||Mag);
     UStaticMesh* GunMesh=bArtV2?Body:Art<UStaticMesh>(FString::Printf(TEXT("/Game/ContractArt/Weapons/SM_%s.SM_%s"),Names[I],Names[I]));
     const bool bMesh=GunMesh!=nullptr;
@@ -215,15 +233,30 @@ void AContractCharacter::RefreshModels() {
     WorldWeapon->SetRelativeScale3D(ViewWeapon->GetRelativeScale3D());
     ViewMag->SetStaticMesh(Mag);WorldMag->SetStaticMesh(Mag);ViewArmR->SetStaticMesh(R);ViewArmL->SetStaticMesh(L);
     for(auto* C:{ViewMag.Get(),WorldMag.Get(),ViewArmR.Get(),ViewArmL.Get()}){
-        C->SetRelativeLocation(FVector::ZeroVector);C->SetVisibility(bArtV2&&IsAlive()&&C->GetStaticMesh()!=nullptr);
+        C->SetRelativeLocationAndRotation(FVector::ZeroVector,FRotator::ZeroRotator);C->SetVisibility(bArtV2&&IsAlive()&&C->GetStaticMesh()!=nullptr);
     }
-    const FVector Rests[]={FVector(32,10,-15),FVector(27,14,-19),FVector(26,14,-19),
-        FVector(26,15,-18),FVector(27,15,-21),FVector(29,13,-14)};
+    if(I==0){
+        ViewArmR->SetRelativeLocation(FVector(1.45,0,3.2));
+        ViewArmL->SetRelativeLocation(FVector(-2.0,2.25,-1.4));
+    }
+    const FVector Rests[]={FVector(27,11,-14),FVector(27,14,-19),FVector(26,14,-19),
+        FVector(26,15,-18),FVector(27,15,-21),FVector(24,17,-17)};
     ViewRest=Rests[I];
     ViewWeapon->SetRelativeLocation(ViewRest);
     Flash->SetRelativeLocation(FVector(I==0?20.2f:I==1?41.f:I==3?60.5f:I==4?87.f:61.6f,0,5));
     Muzzle->SetRelativeLocation(Flash->GetRelativeLocation()+FVector(4,0,0));
     OnRep_Team();
+}
+void AContractCharacter::OnRep_Helmet(){
+    if(!bDetailedOperator||BodyParts.Num()<2)return;
+    auto* Helmet=BodyParts[1].Get();
+    const FString N=bHelmet?TEXT("M_ShellBandActive"):TEXT("M_ShellBand");
+    auto* Band=Art<UMaterialInterface>(TEXT("/Game/ContractArtV2/Materials/")+N+TEXT(".")+N);
+    if(!Band)return;
+    for(int I=0;I<Helmet->GetNumMaterials();++I){
+        auto* Previous=Helmet->GetMaterial(I);
+        if(Previous&&Previous->GetName().Contains(TEXT("ShellBand")))Helmet->SetMaterial(I,Band);
+    }
 }
 void AContractCharacter::OnRep_Team(){
     const FString N=Team==0?TEXT("M_TeamBlue"):TEXT("M_TeamOrange");
@@ -239,37 +272,121 @@ void AContractCharacter::OnRep_Team(){
     for(int I=0;I<BodyParts.Num();++I)if(bDetailedOperator||I<6)Tint(BodyParts[I],!bDetailedOperator);
     if(bArtV2){Tint(ViewArmR,false);Tint(ViewArmL,false);}
 }
+namespace {
+template<int Frames,int Width>
+FVector SampleJoint(const short (&Clip)[Frames][Width],float Phase,int Joint){
+    const float At=FMath::Clamp(Phase,0.f,1.f)*(Frames-1);
+    const int A=FMath::FloorToInt(At),B=FMath::Min(A+1,Frames-1);
+    auto Read=[&](int I){
+        const auto* Row=Clip[I]+3*Joint;
+        return FVector(Row[0],Row[1],Row[2])*.1;
+    };
+    return FMath::Lerp(Read(A),Read(B),At-A);
+}
+FRotator SegmentRotation(const FVector& Down){
+    const FVector Up=-Down.GetSafeNormal();
+    return FMath::Abs(Up.Y)>.98?FRotationMatrix::MakeFromZ(Up).Rotator():
+        FRotationMatrix::MakeFromZY(Up,FVector::RightVector).Rotator();
+}
+}
+bool AContractCharacter::HasSettledBody() const{
+    if(IsAlive()||!bDetailedOperator||FallTime<1.f||GetCapsuleComponent()->GetCollisionEnabled()!=ECollisionEnabled::NoCollision)return false;
+    for(const auto& Segment:BodyParts)
+        if(!Segment->IsVisible()||Segment->GetCollisionEnabled()!=ECollisionEnabled::NoCollision)return false;
+    return BodyParts[1]->GetRelativeLocation().Z<-FloorDepth+36;
+}
+void AContractCharacter::PoseFall(float Dt){
+    if(FallStart.Num()!=12||FallTime>=1.f)return;
+    FallTime=FMath::Min(1.f,FallTime+Dt*1.15f);
+    const float Weight=ContractHandling::Ease(FallTime,0,.32f);
+    const FRotator Turn(0,CollapseYaw,0);
+    auto J=[&](int I){return Turn.RotateVector(SampleJoint(ContractClips::Fall,FallTime,I));};
+    auto Place=[&](int I,FVector L,FRotator R){
+        auto* PartMesh=I==11?WorldWeapon.Get():BodyParts[I].Get();
+        const FTransform& From=FallStart[I];
+        PartMesh->SetRelativeLocationAndRotation(FMath::Lerp(From.GetLocation(),L,Weight),
+            FQuat::Slerp(From.GetRotation(),R.Quaternion(),Weight));
+    };
+    const FVector Base=J(0);
+    const FVector Hip(Base.X*.85,Base.Y,Base.Z*.8+5-FloorDepth);
+    const FVector Up=(J(1)-Base).GetSafeNormal();
+    const auto TorsoRot=FRotationMatrix::MakeFromZY(Up,Turn.RotateVector(FVector::RightVector)).Rotator();
+    Place(6,Hip,TorsoRot);
+    Place(0,Hip+Up*26,TorsoRot);
+    Place(1,Hip+Up*80,TorsoRot);
+    for(int Side=0;Side<2;++Side){
+        const int Leg=2+3*Side,Arm=8+3*Side;
+        const FVector LegRoot=Hip+TorsoRot.RotateVector(FVector(0,Side?10:-10,-5));
+        const FVector Thigh=(J(Leg+1)-J(Leg)).GetSafeNormal();
+        const FVector Calf=(J(Leg+2)-J(Leg+1)).GetSafeNormal();
+        Place(4+Side,LegRoot,SegmentRotation(Thigh));
+        Place(9+Side,LegRoot+Thigh*28,SegmentRotation(Calf));
+        const FVector Shoulder=Hip+TorsoRot.RotateVector(FVector(0,Side?24:-24,51));
+        const FVector Upper=(J(Arm+1)-J(Arm)).GetSafeNormal();
+        const FVector Lower=(J(Arm+2)-J(Arm+1)).GetSafeNormal();
+        Place(2+Side,Shoulder,SegmentRotation(Upper));
+        Place(7+Side,Shoulder+Upper*29,SegmentRotation(Lower));
+    }
+    const float Slip=ContractHandling::Ease(FallTime,.12f,.6f);
+    const FVector Drop=Turn.RotateVector(FVector(-41,42,5))-FVector(0,0,FloorDepth);
+    Place(11,FMath::Lerp(FallStart[11].GetLocation(),Drop,Slip),FRotator(0,CollapseYaw+17,90));
+}
 void AContractCharacter::PoseOperator(float Dt){
-    if(!bDetailedOperator)return;
-    const float Speed=GetVelocity().Size2D();
-    const float Move=FMath::Clamp(Speed/550.f,0.f,1.f);
-    StridePhase+=Dt*(4.f+Move*9.f);
+    if(!bDetailedOperator||!IsAlive())return;
+    const FVector Local=GetActorRotation().UnrotateVector(GetVelocity());
+    const float Speed=Local.Size2D();
+    const bool Air=GetCharacterMovement()->IsFalling();
+    const float Move=FMath::Clamp(Speed/205.f,0.f,1.f);
+    TravelWeight=ContractHandling::Follow(TravelWeight,Air?0.f:Move,Dt,18.f);
+    const float Run=ContractHandling::Ease(Speed,210,420);
+    StridePhase=FMath::Fmod(StridePhase+Dt*Speed/FMath::Lerp(161.f,258.f,Run),1.f);
     const float C=bIsCrouched?1.f:0.f;
-    auto Set=[this](int I,FVector L,FRotator R){BodyParts[I]->SetRelativeLocation(L);BodyParts[I]->SetRelativeRotation(R);};
+    const float Lateral=FMath::Abs(Local.Y)/FMath::Max(1.f,float(FMath::Abs(Local.X)+FMath::Abs(Local.Y)));
+    auto J=[&](int I){
+        const auto FB=Local.X>=0?SampleJoint(ContractClips::Forward,StridePhase,I):SampleJoint(ContractClips::Backward,StridePhase,I);
+        const auto LR=Local.Y>=0?SampleJoint(ContractClips::Right,StridePhase,I):SampleJoint(ContractClips::Left,StridePhase,I);
+        const auto Walk=SampleJoint(ContractClips::Walk,StridePhase,I);
+        const FVector Along=Local.X>=0?FMath::Lerp(Walk,FB,Run):FB;
+        return FMath::Lerp(Along,LR,Lateral);
+    };
+    auto Set=[this](int I,FVector L,FRotator R){BodyParts[I]->SetRelativeLocationAndRotation(L,R);};
     const float Aim=FMath::Clamp(FRotator::NormalizeAxis(GetBaseAimRotation().Pitch),-45.f,45.f);
-    const FVector Grip(17,6,24-C*12);const FRotator GunRot(Aim,0,0);
-    Set(0,FVector(0,0,8-C*12),FRotator(-C*10,0,0));
-    Set(1,FVector(0,0,62-C*20),FRotator(Aim*.45f,0,0));
-    Set(6,FVector(0,0,-18+C*3),FRotator::ZeroRotator);
+    const float Bounce=FMath::Clamp(float(J(0).Z-84),-4.f,4.f)*TravelWeight*.56f;
+    const float Sway=FMath::Sin(StridePhase*2*PI)*TravelWeight;
+    const float Tilt=FMath::Clamp(float(Local.Y)*.009f,-6.f,6.f);
+    const float Kick=1.f-ContractHandling::Ease(ShotAge,0,.14f);
+    const auto Reload=ContractHandling::Rifle(bReloading?ReloadElapsed/Spec(WeaponIndex).reload:0.f);
+    const bool Blade=WeaponIndex==ContractMatch::Knife;
+    const auto Cut=ContractHandling::Slash(ShotAge);
+    const FVector Grip(19-3*Kick-3*Reload.turn,6+Sway,24-C*12+Bounce-6*Reload.turn);
+    const FRotator GunRot(Aim+4*Kick-12*Reload.turn+(Blade?22-36*Cut.sweep:0),Blade?-62*Cut.sweep:0,17*Reload.turn);
+    Set(0,FVector(0,0,8-C*12+Bounce),FRotator(-C*10-Run*5,0,Tilt*.6f));
+    Set(1,FVector(Run*3,Tilt*.5,62-C*23+Bounce),FRotator(Aim*.45f,0,Tilt*.6f));
+    Set(6,FVector(0,0,-18+C*3+Bounce),FRotator(0,4*Sway,0));
     for(int Side=0;Side<2;++Side){
         const float Y=Side?1.f:-1.f;
-        const FVector Shoulder(0,Y*25,33-C*13);
-        // Two connected render-mesh segments: solve elbows toward the actual gun grip.
-        const float Hold=WeaponIndex==0?3.5f:WeaponIndex==1?26.f:WeaponIndex==ContractMatch::Knife?-6.f:35.f;
-        const FVector Desired=Grip+GunRot.RotateVector(Side?FVector(-2,3,-4):FVector(Hold,-4,0));
+        const FVector Shoulder(0,Y*24,33-C*13+Bounce);
+        const float Hold=WeaponIndex==0?3.5f:WeaponIndex==1?24.f:32.f;
+        const FVector Front=Blade?FVector(-6,-21,-8):FVector(Hold*(1-.7*Reload.reach),-4,-16*Reload.magazine);
+        const FVector Desired=Grip+GunRot.RotateVector(Side?FVector(-2,3,Blade?0:-4):Front);
         const FVector Dir=(Desired-Shoulder).GetSafeNormal();
         const float Distance=FMath::Clamp(FVector::Distance(Desired,Shoulder),2.f,57.5f);
         const FVector Pole(0,Y*.45f,-1);
         const FVector Bend=(Pole-Dir*FVector::DotProduct(Pole,Dir)).GetSafeNormal();
         const FVector Elbow=Shoulder+Dir*(Distance*.5f)+Bend*FMath::Sqrt(FMath::Max(0.f,29.f*29.f-Distance*Distance*.25f));
-        Set(2+Side,Shoulder,FRotationMatrix::MakeFromZ(Shoulder-Elbow).Rotator());
-        Set(7+Side,Elbow,FRotationMatrix::MakeFromZ(Elbow-(Shoulder+Dir*Distance)).Rotator());
-        const FVector Hip(0,Y*10,-23+C*9);
-        const float Swing=FMath::Sin(StridePhase+Side*PI)*Move*25;
-        const FRotator Thigh( C*46+Swing,0,0),Shin(-C*45-FMath::Max(0.f,-Swing)*.7f,0,0);
-        Set(4+Side,Hip,Thigh);Set(9+Side,Hip+Thigh.RotateVector(FVector(0,0,-28)),Shin);
+        Set(2+Side,Shoulder,SegmentRotation(Elbow-Shoulder));
+        Set(7+Side,Elbow,SegmentRotation(Shoulder+Dir*Distance-Elbow));
+        const FVector Hip(0,Y*10,-23+C*9+Bounce);
+        const int Leg=2+Side*3;
+        FVector Thigh=FMath::Lerp(FVector(.09,Y*.07,-1), (J(Leg+1)-J(Leg)).GetSafeNormal(),TravelWeight);
+        FVector Shin=FMath::Lerp(FVector(-.09,Y*.07,-1), (J(Leg+2)-J(Leg+1)).GetSafeNormal(),TravelWeight);
+        if(Air){Thigh=FVector(Side?.9:.22,Y*.12,-1);Shin=FVector(-.85,Y*.1,-1);}
+        if(C>0){Thigh.X+=1.1;Shin.X-=1.15;}
+        Thigh.Normalize();Shin.Normalize();
+        Set(4+Side,Hip,SegmentRotation(Thigh));
+        Set(9+Side,Hip+Thigh*28,SegmentRotation(Shin));
     }
-    WorldWeapon->SetRelativeLocation(Grip);WorldWeapon->SetRelativeRotation(GunRot);
+    WorldWeapon->SetRelativeLocationAndRotation(Grip,GunRot);
 }
 void AContractCharacter::SetTeam(int32 NewTeam){Team=FMath::Clamp(NewTeam,0,1);OnRep_Team();ForceNetUpdate();}
 void AContractCharacter::RefreshBody(bool bCrouched){
@@ -285,17 +402,44 @@ void AContractCharacter::RefreshBody(bool bCrouched){
 }
 void AContractCharacter::OnStartCrouch(float A,float B){Super::OnStartCrouch(A,B);RefreshBody(true);}
 void AContractCharacter::OnEndCrouch(float A,float B){Super::OnEndCrouch(A,B);RefreshBody(false);}
-void AContractCharacter::OnRep_Weapon(){AimRecovery={};DrawAge=0;LocalKick=0;bLocalScope=false;RefreshModels();LocalMagazine.Equip();LocalBurst=0;NextLocalShot=GetWorld()->GetTimeSeconds()+.28f;}
+void AContractCharacter::OnRep_Weapon(){AimRecovery={};DrawAge=0;LocalKick=0;ShotAge=1;bLocalScope=false;RefreshModels();LocalMagazine.Equip();LocalBurst=0;NextLocalShot=GetWorld()->GetTimeSeconds()+.28f;}
 void AContractCharacter::SetSpectatorView(bool Hide){
     // Local rendering only. Never changes the query hitboxes or replicated state.
-    for(int I=0;I<BodyParts.Num();++I)BodyParts[I]->SetVisibility(!Hide&&IsAlive()&&(bDetailedOperator||I<6));
-    WorldWeapon->SetVisibility(!Hide&&IsAlive());WorldSight->SetVisibility(!Hide&&IsAlive()&&WorldSight->GetStaticMesh());WorldMag->SetVisibility(!Hide&&IsAlive()&&bArtV2&&WorldMag->GetStaticMesh()!=nullptr);
+    const bool Show=!Hide||!IsAlive();
+    for(int I=0;I<BodyParts.Num();++I)BodyParts[I]->SetVisibility(Show&&(bDetailedOperator||I<6));
+    WorldAction->SetVisibility(Show&&WorldAction->GetStaticMesh());
+    WorldWeapon->SetVisibility(Show);WorldSight->SetVisibility(Show&&WorldSight->GetStaticMesh());WorldMag->SetVisibility(Show&&bArtV2&&WorldMag->GetStaticMesh()!=nullptr);
 }
 void AContractCharacter::OnRep_Health(){
+    HurtAt=GetWorld()->GetTimeSeconds();
     if(!IsAlive()){
         GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        for(UStaticMeshComponent* P:BodyParts){P->SetCollisionEnabled(ECollisionEnabled::NoCollision);P->SetVisibility(false);}
-        ViewWeapon->SetVisibility(false,true);WorldWeapon->SetVisibility(false,true);
+        bUseControllerRotationYaw=false;
+        for(UStaticMeshComponent* P:BodyParts)P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        SetSpectatorView(false);
+        ViewWeapon->SetVisibility(false,true);
+        GetWorldTimerManager().ClearTimer(ReloadTimer);bReloading=false;
+        if(FallStart.IsEmpty()){
+            for(auto& PartMesh:BodyParts)FallStart.Add(PartMesh->GetRelativeTransform());
+            FallStart.Add(WorldWeapon->GetRelativeTransform());
+            FHitResult GroundHit;
+            const FVector Origin=GetActorLocation();
+            const FCollisionQueryParams Query(SCENE_QUERY_STAT(ContractFloor),false,this);
+            FloorDepth=GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+            if(GetWorld()->LineTraceSingleByChannel(GroundHit,Origin,Origin-FVector(0,0,600),ECC_WorldStatic,Query))
+                FloorDepth=FMath::Max(12.f,GroundHit.Distance);
+            // Prefer falling backwards, then turn toward open floor beside a wall.
+            float Best=-1;
+            for(float Angle:{0.f,-90.f,90.f,180.f}){
+                const FVector Back=FRotator(0,GetActorRotation().Yaw+Angle,0).Vector()*-155;
+                FHitResult Wall;
+                const FVector Start=Origin-FVector(0,0,FloorDepth-30);
+                const bool Blocked=GetWorld()->SweepSingleByChannel(Wall,Start,Start+Back,FQuat::Identity,ECC_WorldStatic,FCollisionShape::MakeSphere(18),Query);
+                const float Room=Blocked?Wall.Distance:155.f;
+                if(Room>Best){Best=Room;CollapseYaw=Angle;}
+                if(!Blocked)break;
+            }
+        }
         GetCharacterMovement()->DisableMovement();
         bTrigger=false;Flash->SetIntensity(0.f);ViewThrow->SetVisibility(false);
     }
@@ -482,7 +626,8 @@ void AContractCharacter::ResetForPractice(){
 }
 void AContractCharacter::Tick(float Dt){
     Super::Tick(Dt);
-    if(!IsAlive())return;
+    if(!IsAlive()){PoseFall(Dt);return;}
+    ShotAge=FMath::Min(1.f,ShotAge+Dt);
     const float Now=GetWorld()->GetTimeSeconds();
     const float Speed=GetVelocity().Size2D();
     const bool Ground=GetCharacterMovement()->IsMovingOnGround();
@@ -499,10 +644,16 @@ void AContractCharacter::Tick(float Dt){
         const auto Pose=ContractHandling::Rifle(ReloadElapsed/Spec(WeaponIndex).reload);
         WorldMag->SetRelativeLocation(FVector(-3,-1,-21)*Pose.magazine);
     }
+    const auto Handling=ContractHandling::Rifle(bReloading?ReloadElapsed/Spec(WeaponIndex).reload:0.f);
+    const float Slide=WeaponIndex==0?(1.f-ContractHandling::Ease(ShotAge,0,.115f)):0.f;
+    const float Rack=(WeaponIndex==2||WeaponIndex==3)?Handling.bolt:0.f;
+    const FVector ActionOffset(-2.5f*Slide-4.5f*Rack,0,0);
+    WorldAction->SetRelativeLocation(ActionOffset);
+    ViewAction->SetRelativeLocation(ActionOffset);
     bWasReloading=bReloading;
     if(IsLocallyControlled()&&IsPlayerControlled()){
         if(bFrozen)bLocalScope=false;
-        if(auto* PC=Cast<AContractController>(Controller)){View->SetFieldOfView(FMath::FInterpTo(View->FieldOfView,IsLocalScoped()?40.f:PC->Fov,Dt,20.f));if(PC->bSettingsOpen)bTrigger=false;}
+        if(auto* PC=Cast<AContractController>(Controller)){PC->ApplyExposure(View);View->SetFieldOfView(FMath::FInterpTo(View->FieldOfView,IsLocalScoped()?40.f:PC->Fov,Dt,20.f));if(PC->bSettingsOpen)bTrigger=false;}
         if(bTrialMap){
             const FVector Pos=GetActorLocation();
             if(PracticeLane==2)RangeTrial.Update(Pos.X,Now);
@@ -521,6 +672,10 @@ void AContractCharacter::Tick(float Dt){
         LocalKick=ContractHandling::Follow(LocalKick,0.f,Dt,Spec(WeaponIndex).recovery);
         DrawAge+=Dt;
         const float Draw=1.f-ContractHandling::Ease(DrawAge,0,.28f);
+        const float Seat=ContractHandling::Ease(DrawAge,.12f,.21f)-ContractHandling::Ease(DrawAge,.21f,.31f);
+        const float Breath=FMath::Sin(Now*1.86f)*.115f;
+        const bool Blade=WeaponIndex==ContractMatch::Knife;
+        const auto Cut=ContractHandling::Slash(Now-LastLocalShot);
         const float Side=FMath::Clamp(float(FVector::DotProduct(GetVelocity(),GetActorRightVector()))/WeaponRunSpeed(),-1.f,1.f);
         StrafeLean=ContractHandling::Follow(StrafeLean,Side,Dt,14.f);
         if(Ground&&FallSpeed>245.f)LandingDip=FMath::Min(1.6f,FallSpeed/350.f);
@@ -533,7 +688,7 @@ void AContractCharacter::Tick(float Dt){
         FVector Offset(-LocalKick*1.28f,FMath::Sin(ViewBob*.5f)*BobScale*.47f,FMath::Cos(ViewBob)*BobScale*.36f);
         const float T=FMath::Clamp(ReloadElapsed/Spec(WeaponIndex).reload,0.f,1.f);
         const auto ReloadPose=ContractHandling::Rifle(T);
-        const float Tilt=WeaponIndex==2?ReloadPose.turn:bReloading?FMath::Sin(PI*T):0.f;
+        const float Tilt=bReloading?ReloadPose.turn:0.f;
         const float Pull=bReloading?FMath::Clamp(FMath::Min(T/.31f,(.77f-T)/.24f),0.f,1.f):0.f;
         Offset+=FVector(-5,2,WeaponIndex==2?-5:-11)*Tilt;
         Offset+=FVector(-5,2,-14)*Draw+FVector(0,-.64f*StrafeLean,-LandingDip);
@@ -541,22 +696,26 @@ void AContractCharacter::Tick(float Dt){
         if(UtilityAnim>0){Offset+=FVector(-4,2,-23)*FMath::Sin(PI*ThrowT);ViewThrow->SetRelativeLocation(FVector(30+24*ThrowT,13,-19+25*FMath::Sin(PI*ThrowT)));ViewThrow->SetRelativeRotation(FRotator(ThrowT*50,0,ThrowT*25));}
         ViewThrow->SetVisibility(UtilityAnim>.17f&&ViewThrow->GetStaticMesh()!=nullptr);
         if(bArtV2){
+            ViewArmL->SetRelativeRotation(FRotator(-11*ReloadPose.reach,5*ReloadPose.bolt,-19*ReloadPose.reach));
+            ViewMag->SetRelativeRotation(FRotator(9*ReloadPose.magazine,0,-6*ReloadPose.magazine));
             if(WeaponIndex==2){
                 const FVector Magazine=FVector(-3,-1,-21)*ReloadPose.magazine+FVector(0,0,.75f)*ReloadPose.seat;
                 ViewMag->SetRelativeLocation(Magazine);
                 ViewArmL->SetRelativeLocation(FVector(-22,1,-5)*ReloadPose.reach+Magazine+FVector(-34,1,4)*ReloadPose.bolt);
             }else{
                 ViewMag->SetRelativeLocation(FVector(-3,-1,-25)*Pull);
-                ViewArmL->SetRelativeLocation(FVector(-12,5,-27)*Pull);
+                ViewArmL->SetRelativeLocation((WeaponIndex==0?FVector(-2.0,2.25,-1.4):FVector::ZeroVector)+FVector(WeaponIndex==0?-4:-12,3,-24)*Pull+FVector(0,0,1)*ReloadPose.seat);
             }
         }
         // Cosmetic motion only. Camera, movement and server shot origin stay untouched.
+        Offset+=FVector(.8f*Seat,Draw*4,Breath+.45f*Seat);
+        if(Blade)Offset+=FVector(-3,4,1)*Cut.wind+FVector(8,-24,5)*Cut.sweep;
         ViewWeapon->SetRelativeLocation(ViewRest+Offset);
-        const float Pitch=LocalKick*(WeaponIndex==ContractMatch::Knife?-10.f:1.1f)-(WeaponIndex==2?7.f:19.f)*Tilt-11.f*Draw;
-        const float Yaw=WeaponIndex==ContractMatch::Knife?LocalKick*21.f:2.f*Draw;
-        const float Roll=FMath::Sin(ViewBob*.5f)*BobScale*.6f-1.35f*StrafeLean+9.f*Draw+(WeaponIndex==2?18.f*Tilt:0.f);
+        const float Pitch=(Blade?31.f+6*Cut.wind-29*Cut.sweep:LocalKick*1.35f)-(WeaponIndex==2?7.f:15.f)*Tilt-23.f*Draw+2.1f*Seat;
+        const float Yaw=Blade?-31.f+14*Cut.wind-49*Cut.sweep:9.f*Draw-1.5f*StrafeLean;
+        const float Roll=FMath::Sin(ViewBob*.5f)*BobScale*.6f-1.35f*StrafeLean+21.f*Draw+(Blade?19.f+43*Cut.sweep:(WeaponIndex==2?24.f:16.f)*Tilt);
         const bool LongGun=WeaponIndex>=1&&WeaponIndex<=4;
-        ViewWeapon->SetRelativeRotation(FRotator(Pitch+(LongGun?1.f:0.f),Yaw-(LongGun?5.f:2.f),Roll+(LongGun?3.f:0.f)));
+        ViewWeapon->SetRelativeRotation(FRotator(Pitch+(LongGun?1.f:0.f),Yaw-(LongGun?5.f:Blade?2.f:7.f),Roll+(LongGun?3.f:0.f)));
     }
     // Use the floor the movement solver actually hit, including on remote pawns.
     // An idle character never makes a "landing" sound on spawn or during prep.
@@ -702,6 +861,7 @@ int32 AContractCharacter::MarkCount() const{
     return ImpactMarks?ImpactMarks->GetInstanceCount():0;
 }
 void AContractCharacter::MulticastShot_Implementation(FVector_NetQuantize10 Point,FVector_NetQuantizeNormal Normal,bool bMark){
+    ShotAge=0;
     if(GetNetMode()==NM_DedicatedServer)return;
     if(!IsLocallyControlled()||!IsPlayerControlled())PlayShot(false);
     if(!bMark||WeaponIndex==ContractMatch::Knife||!ImpactMarks||!ImpactMarks->GetStaticMesh())return;
@@ -782,18 +942,38 @@ void AContractCharacter::ApplyRoundWeapon(uint8 I){
 }
 float AContractCharacter::TakeDamage(float Amount,const FDamageEvent& Event,AController* DamageInstigator,AActor* Causer){
     if(!HasAuthority()||!CanAct()||Amount<=0)return 0;
-    if(Armour>0)Amount=ContractCombat::ApplyArmour(Amount,Armour);
+    const auto* Point=Event.IsOfType(FPointDamageEvent::ClassID)?static_cast<const FPointDamageEvent*>(&Event):nullptr;
+    const auto* Shooter=Cast<AContractCharacter>(Causer);
+    LastSource=Shooter?Shooter->WeaponIndex:255;
+    bLastHead=Point&&Point->HitInfo.GetComponent()&&Point->HitInfo.GetComponent()->ComponentHasTag(TEXT("Head"))
+        &&Shooter&&Shooter->WeaponIndex!=ContractMatch::Knife;
+    if(bLastHead){
+        if(bHelmet){
+            bHelmetBroken=true;
+            Amount=ContractCombat::ApplyHelmet(Amount,bHelmet);
+            OnRep_Helmet();
+        }
+    }else if(Armour>0)Amount=ContractCombat::ApplyArmour(Amount,Armour);
+    ++HitsTaken;
     const float Actual=FMath::Min(Health,Amount);
+    LastLoss=FMath::CeilToInt(Actual);
     Health-=Actual;
+    OnRep_Health();
     if(!IsAlive()){
-        OnRep_Health();
         if(auto* GM=GetWorld()->GetAuthGameMode<AContractGameMode>())GM->OnEliminated(this,DamageInstigator);
     }
     ForceNetUpdate();return Actual;
 }
 void AContractCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-    DOREPLIFETIME(AContractCharacter,Health);DOREPLIFETIME(AContractCharacter,WeaponIndex);
+    DOREPLIFETIME(AContractCharacter,Health);
+    DOREPLIFETIME(AContractCharacter,bHelmet);
+    DOREPLIFETIME_CONDITION(AContractCharacter,LastSource,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AContractCharacter,HitsTaken,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AContractCharacter,LastLoss,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AContractCharacter,bLastHead,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AContractCharacter,bHelmetBroken,COND_OwnerOnly);
+    DOREPLIFETIME(AContractCharacter,WeaponIndex);
     DOREPLIFETIME_CONDITION(AContractCharacter,Ammo,COND_OwnerOnly);DOREPLIFETIME_CONDITION(AContractCharacter,Reserve,COND_OwnerOnly);
     DOREPLIFETIME(AContractCharacter,bReloading);DOREPLIFETIME(AContractCharacter,BlindEndServerTime);DOREPLIFETIME(AContractCharacter,BlindDuration);DOREPLIFETIME(AContractCharacter,BlindStrength);DOREPLIFETIME_CONDITION(AContractCharacter,bScoped,COND_OwnerOnly);DOREPLIFETIME_CONDITION(AContractCharacter,RoundPrimary,COND_OwnerOnly);DOREPLIFETIME_CONDITION(AContractCharacter,Armour,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AContractCharacter,FlashCount,COND_OwnerOnly);DOREPLIFETIME_CONDITION(AContractCharacter,HECount,COND_OwnerOnly);DOREPLIFETIME_CONDITION(AContractCharacter,SmokeCount,COND_OwnerOnly);DOREPLIFETIME(AContractCharacter,bFrozen);

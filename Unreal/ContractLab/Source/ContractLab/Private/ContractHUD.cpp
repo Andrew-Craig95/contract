@@ -115,7 +115,7 @@ void AContractHUD::DrawLobby(float W,float H){
     if(PC->FeedbackEnd>GetWorld()->GetTimeSeconds())Center(PC->Feedback,W/2,Y+552,.95f,Gold);
 }
 void AContractHUD::DrawHUD(){
-    Super::DrawHUD();if(!Canvas||!PlayerOwner||GetWorld()->GetMapName().Contains(TEXT("Contract_Menu")))return;
+    Super::DrawHUD();if(!Canvas||!PlayerOwner)return;
     LayoutScale=FMath::Max(.1f,FMath::Min(Canvas->ClipX/1600.f,Canvas->ClipY/900.f));
     const float W=Canvas->ClipX/LayoutScale,H=Canvas->ClipY/LayoutScale,MX=W*.5f,MY=H*.5f;
     auto* PC=Cast<AContractController>(PlayerOwner);auto* P=Cast<AContractCharacter>(PlayerOwner->GetPawn());
@@ -123,6 +123,7 @@ void AContractHUD::DrawHUD(){
     const bool Match=GS&&GS->Phase!=EContractPhase::Practice,Attack=PS&&GS&&PS->Team==GS->AttackTeam;
     const auto Crew=TeamColor(PS?PS->Team:0);
     if(PC&&PC->bSettingsOpen){DrawSettings(W,H);DrawFlashOverlay(W,H);return;}
+    if(GetWorld()->GetMapName().Contains(TEXT("Contract_Menu")))return;
     if(GS&&GS->Phase==EContractPhase::Waiting){DrawLobby(W,H);return;}
     const bool Scoped=P&&P->IsAlive()&&P->IsLocalScoped();const float Window=FMath::Min(W,H)*.65f;
     if(Scoped){
@@ -194,15 +195,35 @@ void AContractHUD::DrawHUD(){
     }
     if(PC&&!PC->Feedback.IsEmpty()&&PC->FeedbackEnd>GetWorld()->GetTimeSeconds()){Rect(MX-210,H-135,420,28,Ink);Center(PC->Feedback,MX,H-129,.98f,Gold);}
     if(!P||!P->IsAlive()){
+        if(P&&P->HitsTaken>0){
+            const TCHAR* SourceLabel=P->LastSource<ContractMatch::WeaponCount?GunName(P->LastSource):TEXT("HE GRENADE");
+            Rect(MX-338,H-159,676,35,Ink);
+            Center(FString::Printf(TEXT("%d %s TAKEN    /    %s    /    %s   -%d HP%s"),P->HitsTaken,
+                P->HitsTaken==1?TEXT("HIT"):TEXT("HITS"),SourceLabel,P->bLastHead?TEXT("HEAD"):TEXT("BODY"),
+                P->LastLoss,P->bHelmetBroken?TEXT("    /    HELMET BROKEN"):TEXT("")),MX,H-151,1.03f,White);
+        }
         if(Match&&GS->Phase==EContractPhase::Live){Panel(MX-210,H-102,420,78,Crew);Center(TEXT("SPECTATING"),MX,H-94,.98f,Muted);if(PC)Center(PC->SpectatingName()+TEXT("    |    E NEXT"),MX,H-69,1.45f,White);}
         if(PC&&PC->bScoreboard)DrawScoreboard(W,H);DrawFlashOverlay(W,H);return;
     }
     // Peripheral information group: large numerals, compact labels, one icon.
-    const float BY=H-112;Panel(24,BY,270,88,P->Health<=25?Danger:Crew);
-    Label(TEXT("HEALTH"),40,BY+8,.91f,Muted);Label(TEXT("ARMOUR"),180,BY+8,.91f,Muted);
+    const float BY=H-112;Panel(24,BY,342,88,P->Health<=25?Danger:Crew);
+    Label(TEXT("HEALTH"),40,BY+8,.91f,Muted);Label(TEXT("VEST"),166,BY+8,.91f,Muted);
     Label(FString::FromInt(FMath::CeilToInt(P->Health)),40,BY+23,3.f,P->Health<=25?Danger:White);
-    Label(FString::FromInt(P->Armour),180,BY+29,2.0f,White);
-    Rect(40,BY+72,238,4,Edge);Rect(40,BY+72,238*FMath::Clamp(P->Health/100.f,0.f,1.f),4,P->Health<=25?Danger:Crew);
+    Label(FString::FromInt(P->Armour),166,BY+29,2.0f,White);
+    Label(TEXT("HELMET"),246,BY+8,.91f,Muted);
+    Label(P->bHelmet?TEXT("READY"):P->bHelmetBroken?TEXT("BROKEN"):TEXT("NONE"),246,BY+37,1.1f,P->bHelmet?Crew:P->bHelmetBroken?Danger:Muted);
+    Rect(40,BY+72,310,4,Edge);Rect(40,BY+72,310*FMath::Clamp(P->Health/100.f,0.f,1.f),4,P->Health<=25?Danger:Crew);
+    const float HurtAge=GetWorld()->GetTimeSeconds()-P->HurtAt;
+    if(HurtAge<.9f&&P->HitsTaken>0){
+        const bool Shell=P->bLastHead&&P->bHelmetBroken;
+        const FLinearColor Signal=Shell?Gold:Danger;
+        Rect(24,BY-33,342,29,Ink);
+        Label(FString::Printf(TEXT("-%d HP    /    %s"),P->LastLoss,Shell?TEXT("HELMET BROKEN"):P->bLastHead?TEXT("HEAD HIT"):TEXT("BODY HIT")),39,BY-28,1.f,Signal);
+        if(HurtAge<.23f){
+            const FLinearColor FlashTint(Signal.R,Signal.G,Signal.B,.65f*(1-HurtAge/.23f));
+            Rect(0,0,6,H,FlashTint);Rect(W-6,0,6,H,FlashTint);
+        }
+    }
     const float AX=W-336;Panel(AX,BY,312,88,Crew);
     Icon(P->WeaponIndex,AX+13,BY+18,138,40,Muted);
     Right(GunName(P->WeaponIndex),W-38,BY+7,.93f,Muted);
@@ -343,7 +364,7 @@ void AContractHUD::DrawPrep(float W,float H){
         if(Available&&PS->bCaptain)Click(710,YY,386,70,FString::Printf(TEXT("BuyOrg%d"),I));
     }
     T(TEXT("UTILITY"),24,425,1.15f,Crew);
-    const TCHAR* Names[]={TEXT("Armour"),TEXT("Flash"),TEXT("HE grenade"),TEXT("Smoke")};const TCHAR* Keys[]={TEXT("V"),TEXT("Z"),TEXT("X"),TEXT("C")};
+    const TCHAR* Names[]={TEXT("Vest + helm"),TEXT("Flash"),TEXT("HE grenade"),TEXT("Smoke")};const TCHAR* Keys[]={TEXT("V"),TEXT("Z"),TEXT("X"),TEXT("C")};
     const int Prices[]={ContractMatch::ArmourPrice,ContractMatch::GrenadePrice(0),ContractMatch::GrenadePrice(1),ContractMatch::GrenadePrice(2)};
     const bool Owned[]={P->Armour>0,P->FlashCount>0,P->HECount>0,P->SmokeCount>0};
     for(int I=0;I<4;++I){const float A=24+I*166;R(A,456,159,76,Owned[I]?FLinearColor(.075f,.15f,.18f,1):PanelFill);
@@ -354,7 +375,7 @@ void AContractHUD::DrawPrep(float W,float H){
     T(PS->bCaptain?TEXT("YOU ARE CAPTAIN"):TEXT("CAPTAIN SELECTS CONTRACT"),710,438,1.15f,Gold);
     T(TEXT("Contracts expire when the round ends."),710,465,1.f,Muted);
     T(TEXT("Click or press the shown key to reserve."),710,492,1.f,Muted);
-    R(24,550,1072,1,Edge);T(TEXT("All operators receive a pistol and knife. Purchases lock when combat begins."),24,565,1.07f,White);
+    R(24,550,1072,1,Edge);T(TEXT("V   /   50 vest points + one protected head hit. Marksman rifles can pierce helmets."),24,565,1.07f,White);
     if(GetNetMode()==NM_Standalone)
         T(TEXT("SOLO    /    ENTER  ready now       1  primary    2  sidearm    3  knife    Q  last"),24,593,1.f,Gold);
     else T(TEXT("Click items again to refund utility. Select another weapon to exchange it."),24,593,.94f,Muted);
@@ -396,15 +417,15 @@ void AContractHUD::DrawSettings(float W,float H){
     auto* PC=Cast<AContractController>(PlayerOwner);if(!PC)return;
     const FLinearColor Bg(.026f,.041f,.05f,.98f),SettingsEdge(.12f,.21f,.24f,1),SettingsIce(.43f,.83f,.94f,1),SettingsMuted(.70f,.77f,.79f,1);
     Rect(0,0,W,H,FLinearColor(0,0,0,.58f));
-    const float S=FMath::Min(1.f,FMath::Min(W/610.f,H/550.f));
-    const float X=(W-580*S)/2,Y=(H-520*S)/2;
+    const float S=FMath::Min(1.f,FMath::Min(W/610.f,H/620.f));
+    const float X=(W-580*S)/2,Y=(H-600*S)/2;
     auto R=[&](float A,float B,float C,float D,FLinearColor Color){Rect(X+A*S,Y+B*S,C*S,D*S,Color);};
     auto T=[&](const FString& V,float A,float B,float Scale,FLinearColor Color){Label(V,X+A*S,Y+B*S,Scale*S,Color);};
     auto Button=[&](const TCHAR* Name,const FString& Value,float A,float B,float Width){
         R(A,B,Width,32,SettingsEdge);T(Value,A+10,B+7,1.05f,SettingsIce);
         Hit(X+A*S,Y+B*S,Width*S,32*S,FName(Name));
     };
-    R(0,0,580,520,Bg);R(0,0,580,3,SettingsIce);T(TEXT("CONTRACT / SETTINGS"),24,19,1.55f,SettingsIce);
+    R(0,0,580,600,Bg);R(0,0,580,3,SettingsIce);T(TEXT("CONTRACT / SETTINGS"),24,19,1.55f,SettingsIce);
     T(TEXT("Changes apply immediately and save locally. F10 to return."),24,49,.92f,SettingsMuted);
     struct Row{const TCHAR* Label;FString Value;const TCHAR* Less;const TCHAR* More;};
     const Row Rows[]={
@@ -418,8 +439,23 @@ void AContractHUD::DrawSettings(float W,float H){
     T(TEXT("Invert vertical mouse"),24,293,1.1f,SettingsMuted);Button(TEXT("Invert"),PC->bInvertY?TEXT("ON"):TEXT("OFF"),423,283,129);
     T(TEXT("Dynamic crosshair"),24,333,1.1f,SettingsMuted);Button(TEXT("Dynamic"),PC->bDynamicCrosshair?TEXT("ON"):TEXT("OFF"),423,323,129);
     R(24,367,528,1,SettingsEdge);
-    T(TEXT("Display mode"),24,380,1.0f,SettingsMuted);Button(TEXT("Fullscreen"),TEXT("F11 TOGGLE"),175,371,167);
+    auto* Video=GEngine?GEngine->GetGameUserSettings():nullptr;
+    const auto Mode=Video?Video->GetFullscreenMode():EWindowMode::Windowed;
+    T(TEXT("Display mode"),24,380,1.0f,SettingsMuted);
+    Button(TEXT("DisplayMode"),Mode==EWindowMode::Windowed?TEXT("WINDOWED"):Mode==EWindowMode::Fullscreen?TEXT("FULLSCREEN"):TEXT("BORDERLESS"),175,371,167);
     const float Limit=GEngine&&GEngine->GetGameUserSettings()?GEngine->GetGameUserSettings()->GetFrameRateLimit():0.f;
     Button(TEXT("FPSLimit"),Limit<1?TEXT("FPS UNCAPPED"):FString::Printf(TEXT("FPS %.0f"),Limit),378,371,174);
-    R(24,420,528,1,SettingsEdge);Button(TEXT("Reset"),TEXT("DEFAULTS"),24,438,138);Button(TEXT("Leave"),TEXT("MAIN MENU"),192,438,148);Button(TEXT("Close"),TEXT("RETURN TO GAME"),360,438,192);
+    const FIntPoint Size=Video?Video->GetScreenResolution():FIntPoint::ZeroValue;
+    T(TEXT("Resolution"),24,422,1.05f,SettingsMuted);
+    Button(TEXT("ResLess"),TEXT("<"),302,414,38);
+    T(FString::Printf(TEXT("%d x %d"),Size.X,Size.Y),356,422,1.05f,SettingsIce);
+    Button(TEXT("ResMore"),TEXT(">"),514,414,38);
+    T(TEXT("Brightness   /   EV"),24,465,1.05f,SettingsMuted);
+    Button(TEXT("Darker"),TEXT("-"),302,457,38);
+    T(FString::Printf(TEXT("%+.2f"),PC->ExposureEV),380,465,1.05f,SettingsIce);
+    Button(TEXT("Brighter"),TEXT("+"),514,457,38);
+    T(TEXT("Select FULLSCREEN for lower resolutions without a window."),24,498,.9f,SettingsMuted);
+    R(24,525,528,1,SettingsEdge);Button(TEXT("Reset"),TEXT("DEFAULTS"),24,540,138);
+    if(!GetWorld()->GetMapName().Contains(TEXT("Contract_Menu")))Button(TEXT("Leave"),TEXT("MAIN MENU"),192,540,148);
+    Button(TEXT("Close"),TEXT("DONE"),360,540,192);
 }

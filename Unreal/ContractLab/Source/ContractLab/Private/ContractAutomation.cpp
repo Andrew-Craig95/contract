@@ -36,6 +36,10 @@ bool FContractWeaponTest::RunTest(const FString& Parameters){
     TestTrue(TEXT("Standing still has tighter spread"),Spread(Rifle,0,false,0)<Spread(Rifle,1,false,0));
     TestTrue(TEXT("Airborne penalty"),Spread(Rifle,1,false,0)<Spread(Rifle,1,true,0));
     TestTrue(TEXT("Rifle headshot lethal close"),Damage(Rifle,true,100)>100);
+    bool Shell=true;
+    TestTrue(TEXT("Fresh helmet saves rifle head hit"),ContractCombat::ApplyHelmet(Damage(Rifle,true,100),Shell)<100);
+    TestFalse(TEXT("Helmet breaks on impact"),Shell);
+    TestTrue(TEXT("Broken helmet cannot absorb a second hit"),ContractCombat::ApplyHelmet(Damage(Rifle,true,100),Shell)>100);
     return true;
 }
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FContractMatchTest,"ContractLab.Match.AuthorityRules",
@@ -81,12 +85,12 @@ bool FContractContentTest::RunTest(const FString& Parameters){
         const FString Sound=FString::Printf(TEXT("/Game/ContractArtV2/Audio/S_%s.S_%s"),Gun,Gun);
         TestNotNull(*Sound,LoadObject<USoundWave>(nullptr,*Sound));
     }
-    for(const TCHAR* Name:{TEXT("HeavyRifleBody"),TEXT("HeavyRifleMag"),TEXT("MarksmanBody"),TEXT("KnifeBody"),TEXT("GrenadeBody"),TEXT("FieldSupport"),TEXT("FieldSight")}){
+    for(const TCHAR* Name:{TEXT("HeavyRifleBody"),TEXT("HeavyRifleMag"),TEXT("MarksmanBody"),TEXT("KnifeBody"),TEXT("GrenadeBody"),TEXT("FieldSupport"),TEXT("FieldSight"),TEXT("FieldBlade"),TEXT("FieldBladeHand"),TEXT("FieldGlove"),TEXT("FieldSlide"),TEXT("FieldCompact"),TEXT("FieldLatch")}){
         const FString N=FString::Printf(TEXT("SM_%s"),Name),Path=TEXT("/Game/ContractArtV2/Weapons/")+N+TEXT(".")+N;
         if(auto* Mesh=LoadObject<UStaticMesh>(nullptr,*Path)){const FVector Size=Mesh->GetBounds().BoxExtent*2;TestTrue(*Path,Size.GetMax()>2&&Size.GetMax()<150);}else AddError(TEXT("Missing ")+Path);
     }
     for(const TCHAR* Part:{TEXT("Torso"),TEXT("Head"),TEXT("Pelvis"),TEXT("UpperArm"),TEXT("ForeArm"),TEXT("Thigh"),TEXT("Shin")}){
-        const FString N=FString::Printf(TEXT("SM_Operator%s"),Part);
+        const FString N=FString::Printf(TEXT("SM_OperatorField%s"),Part);
         const FString Path=TEXT("/Game/ContractArtV2/Operators/")+N+TEXT(".")+N;
         if(auto* Mesh=LoadObject<UStaticMesh>(nullptr,*Path)){
             const FVector Size=Mesh->GetBounds().BoxExtent*2;

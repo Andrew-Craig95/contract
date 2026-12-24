@@ -2,6 +2,13 @@
 #include <algorithm>
 #include <cmath>
 namespace ContractCombat {
+constexpr int VestCapacity=50;
+inline float ApplyHelmet(float damage,bool& intact){
+    // The shell breaks on the first bullet. A marksman headshot remains lethal.
+    if(!intact||damage<=0.f)return damage;
+    intact=false;
+    return damage*.65f;
+}
 constexpr float KnifeReach=140.f;
 constexpr float FlashRadius=1100.f;
 constexpr float BlastRadius=470.f;

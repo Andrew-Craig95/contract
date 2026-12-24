@@ -18,7 +18,7 @@ edit=u.MaterialEditingLibrary;actors=u.get_editor_subsystem(u.EditorActorSubsyst
 levels=u.get_editor_subsystem(u.LevelEditorSubsystem)
 CUBE=lib.load_asset("/Engine/BasicShapes/Cube.Cube")
 GEN=ROOT/"ArtSource"/".generated"/"V2";GEN.mkdir(parents=True,exist_ok=True)
-packs=list((ROOT/"ArtSource").glob("v2-*.zip"))+list((ROOT/"ArtSource").glob("v3-*.zip"))+list((ROOT/"ArtSource").glob("v4-*.zip"))
+packs=list((ROOT/"ArtSource").glob("v2-*.zip"))+list((ROOT/"ArtSource").glob("v3-*.zip"))+list((ROOT/"ArtSource").glob("v4-*.zip"))+list((ROOT/"ArtSource").glob("v5-*.zip"))
 for p in sorted((ROOT/"ArtSource").glob("v3-*.zip.part0")):
     stem=p.name.rsplit('.part',1)[0]
     packs.append(io.BytesIO(b''.join(f.read_bytes() for f in sorted(p.parent.glob(stem+'.part*')))))
@@ -113,6 +113,9 @@ for name,base,col,r,m,tile,cm in [
  ("Roof","corrugated_iron_02",(.13,.20,.20),.61,.3,5,230)]:
     mat[name]=make_m(name,col,r,m,textures=maps(base),tile=tile,world_cm=cm)
 for name,col,r,m,e in [
+ ("ShellBand",(.035,.04,.045),.61,.12,0),("ShellBandActive",(.76,.49,.10),.38,.35,0),
+ ("Coyote",(.22,.147,.071),.84,0,0),("CutEdge",(.7,.75,.79),.21,.72,0),
+ ("Brass",(.51,.28,.067),.36,.58,0),
  ("Dark",(.035,.06,.065),.65,.25,0),("Ochre",(.51,.34,.105),.58,.2,0),("Accent",(.72,.52,.14),.6,0,0),
  ("Paint",(.84,.70,.30),.86,0,0),("Glass",(.09,.21,.23),.27,.35,.15),
  ("OperatorFabric",(.075,.105,.105),.89,0,0),("OperatorArmor",(.15,.21,.22),.42,.25,0),

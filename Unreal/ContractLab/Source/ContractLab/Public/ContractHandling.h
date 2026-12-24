@@ -10,6 +10,12 @@ inline float Ease(float t,float begin,float end){
 inline float Follow(float current,float target,float dt,float response){
     return target+(current-target)*std::exp(-response*std::max(dt,0.f));
 }
+struct KnifePose { float wind,sweep; };
+inline KnifePose Slash(float age){
+    // Short preparation, crossing cut and a longer return before the next strike.
+    return {Ease(age,0,.046f)-Ease(age,.046f,.108f),
+            Ease(age,.046f,.155f)-Ease(age,.21f,.51f)};
+}
 struct Pose {
     float turn,reach,magazine,seat,bolt;
 };

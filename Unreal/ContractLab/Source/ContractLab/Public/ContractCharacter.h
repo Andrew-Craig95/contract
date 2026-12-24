@@ -40,6 +40,14 @@ public:
     void ApplyFlash(float Strength,float Duration);
     bool IsLocalScoped() const{return bLocalScope&&WeaponIndex==4;}
     UPROPERTY(Replicated,BlueprintReadOnly) int32 Armour=0;
+    UPROPERTY(ReplicatedUsing=OnRep_Helmet,BlueprintReadOnly) bool bHelmet=false;
+    UFUNCTION() void OnRep_Helmet();
+    float HurtAt=-10.f;
+    UPROPERTY(Replicated) uint8 LastSource=255;
+    UPROPERTY(Replicated) int32 HitsTaken=0;
+    UPROPERTY(Replicated) int32 LastLoss=0;
+    UPROPERTY(Replicated) bool bLastHead=false;
+    UPROPERTY(Replicated) bool bHelmetBroken=false;
     UPROPERTY(Replicated,BlueprintReadOnly) uint8 FlashCount=0;
     UPROPERTY(Replicated,BlueprintReadOnly) uint8 HECount=0;
     UPROPERTY(Replicated,BlueprintReadOnly) uint8 SmokeCount=0;
@@ -78,6 +86,7 @@ public:
     UPROPERTY(BlueprintReadOnly) int32 HopCount=0;
     UPROPERTY(BlueprintReadOnly) float LocalKick=0.f;
     UPROPERTY(BlueprintReadOnly) float LastDamageFeedback=-100.f;
+    bool HasSettledBody() const;
     bool IsAlive() const{return Health>0.f;}
     bool CanAct() const;
     void SetFrozen(bool bNew);
@@ -105,6 +114,9 @@ private:
     bool bArtV2=false,bDetailedOperator=false,bWasReloading=false,bLocalScope=false;
     float ReloadElapsed=0.f,StridePhase=0.f;
     void PoseOperator(float Dt);
+    void PoseFall(float Dt);
+    float FallTime=0,FloorDepth=88,CollapseYaw=0,ShotAge=1,TravelWeight=0;
+    TArray<FTransform> FallStart;
     void PlayCue(USoundBase* Sound,float Gain);
     float AudioGain() const;
     bool LocalInputAllowed() const;
@@ -123,6 +135,8 @@ private:
     void RecoverPitch(float Now,float Dt);
     UPROPERTY() TObjectPtr<UStaticMeshComponent> ViewSight;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> WorldSight;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> ViewAction;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> WorldAction;
     uint8 LastHeld=0;
     void LastWeapon();
     FVector ViewRest=FVector(23.f,15.f,-14.f);

@@ -2,7 +2,7 @@
 from pathlib import Path
 import io,zipfile,wave,re
 root=Path(__file__).resolve().parents[1];art=root/'ArtSource'
-packs=list(art.glob('v2-*.zip'))+list(art.glob('v3-*.zip'))+list(art.glob('v4-*.zip'))
+packs=list(art.glob('v2-*.zip'))+list(art.glob('v3-*.zip'))+list(art.glob('v4-*.zip'))+list(art.glob('v5-*.zip'))
 for first in art.glob('v3-*.zip.part0'):
     prefix=first.name.rsplit('.part',1)[0]
     packs.append(io.BytesIO(b''.join(p.read_bytes() for p in sorted(art.glob(prefix+'.part*')))))
@@ -17,6 +17,8 @@ for pack in packs:
 required={f'SM_{g}{part}.fbx' for g in ('Pistol','SMG','Rifle') for part in ('Body','Mag','ArmR','ArmL')}
 required|={f'SM_Operator{part}.fbx' for part in ('Head','Torso','UpperArm','ForeArm','Pelvis','Thigh','Shin')}
 required|={f'SM_{name}.fbx' for name in ('HeavyRifleBody','HeavyRifleMag','MarksmanBody','KnifeBody','GrenadeBody','FieldSupport','FieldSight')}
+required|={f'SM_OperatorField{part}.fbx' for part in ('Head','Torso','UpperArm','ForeArm','Pelvis','Thigh','Shin')}
+required|={'SM_FieldGlove.fbx','SM_FieldCompact.fbx','SM_FieldSlide.fbx','SM_FieldLatch.fbx','SM_FieldBlade.fbx','SM_FieldBladeHand.fbx'}
 assert required==names,(required-names,names-required)
 for cue in ('S_Pistol','S_SMG','S_Rifle','S_Reload','S_Hit','S_Grenade','S_Pin'):
     with wave.open(str(art/'AudioV2'/(cue+'.wav'))) as w:
@@ -82,3 +84,10 @@ for key,action in {"One":"Rifle","Two":"Pistol","Three":"Knife","Four":"SMG","Fi
     assert [name for name,k in actions if k==key]==[action],key
     assert f'BindAction(TEXT("{action}"),IE_Pressed' in code,action
 print("CONTROLS: checked 14 keys against bound input actions")
+for launch in ("SetupLab.ps1","Tools/RunPrivate.ps1"):
+    assert "-ResX=" not in (root/launch).read_text()
+hud=(sources/"ContractHUD.cpp").read_text(encoding="utf8")
+for action in ("ResLess","ResMore","Darker","Brighter"):
+    assert f'TEXT("{action}")' in code and f'TEXT("{action}")' in hud
+assert 'GetFloat(Section,TEXT("ExposureEV")' in code and 'SetFloat(S,TEXT("ExposureEV")' in code
+print("DISPLAY: checked launch defaults, resolution and exposure actions")

@@ -1,7 +1,9 @@
 #include "ContractGame.h"
 #include "ContractLobby.h"
 #include "ContractBot.h"
+#include "ContractCombatRules.h"
 #include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "ContractTarget.h"
 #include "ContractDuelCheck.h"
 #include "ContractCharacter.h"
@@ -80,6 +82,7 @@ void AContractController::BeginPlay(){
 #endif
         const TCHAR* Section=TEXT("ContractLab.Player");
         if(GConfig){
+            GConfig->GetFloat(Section,TEXT("ExposureEV"),ExposureEV,GGameUserSettingsIni);
             GConfig->GetFloat(Section,TEXT("Sensitivity"),Sensitivity,GGameUserSettingsIni);
             GConfig->GetFloat(Section,TEXT("Fov"),Fov,GGameUserSettingsIni);
             GConfig->GetFloat(Section,TEXT("Volume"),Volume,GGameUserSettingsIni);
@@ -112,8 +115,14 @@ void AContractController::SetupInputComponent(){
     InputComponent->BindAction(TEXT("SpectateNext"),IE_Pressed,this,&AContractController::SpectateNext);
 }
 void AContractController::ToggleSettings(){
-    if(!IsLocalController()||FrontEndWidget.IsValid())return;
-    bSettingsOpen=!bSettingsOpen;RefreshCursorMode();if(!bSettingsOpen)SaveSettings();
+    if(!IsLocalController())return;
+    if(FrontEndWidget.IsValid()){RemoveFrontEnd();bEnableClickEvents=false;}
+    bSettingsOpen=!bSettingsOpen;
+    if(!bSettingsOpen){
+        SaveSettings();
+        if(GetWorld()->GetMapName().Contains(TEXT("Contract_Menu"))){ShowFrontEnd();return;}
+    }
+    RefreshCursorMode();
 }
 void AContractController::RefreshCursorMode(){
     if(!IsLocalController()||FrontEndWidget.IsValid())return;
@@ -128,7 +137,44 @@ void AContractController::RefreshCursorMode(){
 }
 void AContractController::ToggleFullscreen(){
     if(!IsLocalController()||!GEngine)return;auto* Settings=GEngine->GetGameUserSettings();if(!Settings)return;
-    Settings->SetFullscreenMode(Settings->GetFullscreenMode()==EWindowMode::Windowed?EWindowMode::WindowedFullscreen:EWindowMode::Windowed);Settings->ApplySettings(false);Settings->SaveSettings();
+    const bool Window=Settings->GetFullscreenMode()==EWindowMode::Windowed;
+    Settings->SetFullscreenMode(Window?EWindowMode::WindowedFullscreen:EWindowMode::Windowed);
+    if(Window)Settings->SetScreenResolution(Settings->GetDesktopResolution());
+    else{
+        const auto Desk=Settings->GetDesktopResolution();
+        Settings->SetScreenResolution(Desk.X>1600&&Desk.Y>900?FIntPoint(1600,900):FIntPoint(1280,720));
+    }
+    Settings->ApplyResolutionSettings(false);Settings->ConfirmVideoMode();Settings->SaveSettings();
+}
+void AContractController::StepResolution(int32 Direction){
+    auto* Settings=GEngine?GEngine->GetGameUserSettings():nullptr;
+    if(!Settings||!IsLocalController())return;
+    TArray<FIntPoint> Sizes;
+    UKismetSystemLibrary::GetSupportedFullscreenResolutions(Sizes);
+    const auto Desk=Settings->GetDesktopResolution();
+    const auto Current=Settings->GetScreenResolution();
+    const bool Full=Settings->GetFullscreenMode()==EWindowMode::Fullscreen;
+    Sizes.AddUnique(Desk);
+    if(!Full)for(auto Size:{FIntPoint(1280,720),FIntPoint(1600,900),FIntPoint(1920,1080),FIntPoint(2560,1440),FIntPoint(3840,2160)})Sizes.AddUnique(Size);
+    Sizes.RemoveAll([Desk](FIntPoint R){return R.X<1024||R.Y<720||R.X>Desk.X||R.Y>Desk.Y;});
+    if(Sizes.IsEmpty())return;
+    Sizes.Sort([](FIntPoint A,FIntPoint B){return A.X==B.X?A.Y<B.Y:A.X<B.X;});
+    int32 Index=Sizes.Find(Current);
+    if(Index==INDEX_NONE)Index=Direction>0?-1:0;
+    const auto Selected=Sizes[(Index+Direction+Sizes.Num())%Sizes.Num()];
+    // Borderless uses the desktop size. Windowed modes do not change the monitor timing.
+    Settings->SetFullscreenMode(Full?EWindowMode::Fullscreen:Selected==Desk?EWindowMode::WindowedFullscreen:EWindowMode::Windowed);
+    Settings->SetScreenResolution(Selected);
+    Settings->ApplyResolutionSettings(false);Settings->ConfirmVideoMode();Settings->SaveSettings();
+}
+void AContractController::ApplyExposure(UCameraComponent* Camera) const{
+    if(!Camera)return;
+    auto& Post=Camera->PostProcessSettings;
+    Post.bOverride_AutoExposureBias=true;
+    Post.AutoExposureBias=FMath::Clamp(ExposureEV,-3.f,1.f);
+    Post.bOverride_BloomIntensity=true;
+    Post.BloomIntensity=.025f;
+    Camera->PostProcessBlendWeight=1.f;
 }
 void AContractController::CycleFPSLimit(){
     if(!IsLocalController()||!GEngine)return;auto* Settings=GEngine->GetGameUserSettings();if(!Settings)return;
@@ -137,6 +183,7 @@ void AContractController::CycleFPSLimit(){
 }
 void AContractController::SaveSettings(){
     if(!GConfig)return;const TCHAR* S=TEXT("ContractLab.Player");
+    GConfig->SetFloat(S,TEXT("ExposureEV"),ExposureEV,GGameUserSettingsIni);
     GConfig->SetFloat(S,TEXT("Sensitivity"),Sensitivity,GGameUserSettingsIni);
     GConfig->SetFloat(S,TEXT("Fov"),Fov,GGameUserSettingsIni);
     GConfig->SetFloat(S,TEXT("Volume"),Volume,GGameUserSettingsIni);
@@ -149,13 +196,26 @@ void AContractController::SaveSettings(){
 void AContractController::AdjustSetting(FName Name){
     if(!bSettingsOpen)return;
     if(Name==TEXT("Close")){ToggleSettings();return;}if(Name==TEXT("Fullscreen")){ToggleFullscreen();return;}if(Name==TEXT("FPSLimit")){CycleFPSLimit();return;}if(Name==TEXT("Leave")){SaveSettings();ReturnToMenu();return;}
-    if(Name==TEXT("SensLess"))Sensitivity-=.02f;else if(Name==TEXT("SensMore"))Sensitivity+=.02f;
+    if(Name==TEXT("DisplayMode")){
+        auto* Video=GEngine?GEngine->GetGameUserSettings():nullptr;
+        if(!Video)return;
+        if(Video->GetFullscreenMode()==EWindowMode::WindowedFullscreen){
+            Video->SetFullscreenMode(EWindowMode::Fullscreen);
+            Video->SetScreenResolution(Video->GetDesktopResolution());
+            Video->ApplyResolutionSettings(false);Video->ConfirmVideoMode();Video->SaveSettings();
+        }else ToggleFullscreen();
+        return;
+    }
+    if(Name==TEXT("ResLess")||Name==TEXT("ResMore")){StepResolution(Name==TEXT("ResLess")?-1:1);return;}
+    if(Name==TEXT("Darker"))ExposureEV=FMath::Max(-3.f,ExposureEV-.25f);
+    else if(Name==TEXT("Brighter"))ExposureEV=FMath::Min(1.f,ExposureEV+.25f);
+    else if(Name==TEXT("SensLess"))Sensitivity-=.02f;else if(Name==TEXT("SensMore"))Sensitivity+=.02f;
     else if(Name==TEXT("FovLess"))Fov-=2;else if(Name==TEXT("FovMore"))Fov+=2;
     else if(Name==TEXT("VolLess"))Volume-=.10f;else if(Name==TEXT("VolMore"))Volume+=.10f;
     else if(Name==TEXT("SizeLess"))CrosshairSize-=1;else if(Name==TEXT("SizeMore"))CrosshairSize+=1;
     else if(Name==TEXT("GapLess"))CrosshairGap-=1;else if(Name==TEXT("GapMore"))CrosshairGap+=1;
     else if(Name==TEXT("Invert"))bInvertY=!bInvertY;else if(Name==TEXT("Dynamic"))bDynamicCrosshair=!bDynamicCrosshair;
-    else if(Name==TEXT("Reset")){Sensitivity=.18f;Fov=103;Volume=1;CrosshairSize=8;CrosshairGap=5;bInvertY=false;bDynamicCrosshair=true;}
+    else if(Name==TEXT("Reset")){ExposureEV=-1.25f;Sensitivity=.18f;Fov=103;Volume=1;CrosshairSize=8;CrosshairGap=5;bInvertY=false;bDynamicCrosshair=true;}
     Sensitivity=FMath::Clamp(Sensitivity,.02f,1.5f);Fov=FMath::Clamp(Fov,80.f,120.f);Volume=FMath::Clamp(Volume,0.f,1.f);
     CrosshairSize=FMath::Clamp(CrosshairSize,3.f,16.f);CrosshairGap=FMath::Clamp(CrosshairGap,2.f,18.f);
     SaveSettings();
@@ -265,6 +325,7 @@ void AContractController::PlayerTick(float Dt){
     const FVector Focus=Target->GetPawnViewLocation();
     // First-person ally POV: no third-person corner information.
     Target->SetSpectatorView(true);
+    ApplyExposure(SpectatorCamera->GetCameraComponent());
     SpectatorCamera->GetCameraComponent()->SetFieldOfView(Fov);
     SpectatorCamera->SetActorLocationAndRotation(Focus,Target->GetBaseAimRotation());
     if(GetViewTarget()!=SpectatorCamera.Get())SetViewTarget(SpectatorCamera);
@@ -388,6 +449,9 @@ void AContractGameMode::StartRound(){
         Players.Add(PC);if(APawn* P=PC->GetPawn()){PC->UnPossess();P->Destroy();}
         if(auto* PS=PC->GetPlayerState<AContractPlayerState>())PS->IntelSeconds=0;
     }
+    // An unpossessed casualty can remain after a Sixth Man deployment.
+    for(TActorIterator<AContractCharacter> It(GetWorld());It;++It)
+        if(!It->IsAlive()&&!It->GetController())It->Destroy();
     for(const auto& Entry:Bots){
         auto* Bot=Entry.Get();
         if(APawn* Old=Bot->GetPawn()){Bot->UnPossess();Old->Destroy();}
@@ -472,7 +536,7 @@ bool AContractGameMode::BuyArmour(AContractCharacter* P){
     auto* GS=GetGameState<AContractState>();if(!P||!P->IsAlive()||!GS||GS->Phase!=EContractPhase::Prep)return false;
     auto& B=Budgets[FMath::Clamp(P->Team,0,1)];const bool Has=P->Armour>0;
     if(!B.Change(Has?ContractMatch::ArmourPrice:0,Has?0:ContractMatch::ArmourPrice)){Feedback(P->GetController(),TEXT("Not enough crew funds for armour"));return false;}
-    P->Armour=Has?0:50;P->ForceNetUpdate();SyncTeams();return true;
+    P->Armour=Has?0:ContractCombat::VestCapacity;P->bHelmet=!Has;P->OnRep_Helmet();P->ForceNetUpdate();SyncTeams();return true;
 }
 bool AContractGameMode::BuyGrenade(AContractCharacter* P,uint8 Id){
     if(!ContractMatch::Format(bDuel).shopping)return false;
@@ -522,7 +586,8 @@ void AContractGameMode::DeployMerc(int32 T){
     auto* GS=GetGameState<AContractState>();auto* PC=PendingMerc[T].Get();PendingMerc[T].Reset();
     if(!GS||GS->Phase!=EContractPhase::Live||!PC)return;
     if(auto* P=Cast<AContractCharacter>(PC->GetPawn());P&&P->IsAlive())return;
-    if(APawn* P=PC->GetPawn()){PC->UnPossess();P->Destroy();}InitPlayer(PC,false);CountAlive();Notice(T==0?TEXT("BLUE — Sixth Man deployed"):TEXT("ORANGE — Sixth Man deployed"),4);
+    if(PC->GetPawn())PC->UnPossess();
+    InitPlayer(PC,false);CountAlive();Notice(T==0?TEXT("BLUE — Sixth Man deployed"):TEXT("ORANGE — Sixth Man deployed"),4);
 }
 
 // Only launched explicitly by Tools/VerifyLocal.ps1 in a standalone game
@@ -538,18 +603,37 @@ void AContractController::TickValidation(){
         ValidationNext=Now+1.5f;
         ++ValidationStep;
     };
-    if(FrontEndWidget.IsValid()){
-        Capture(TEXT("menu"));ValidationStep=-1;return;
+    if(GetWorld()->GetMapName().Contains(TEXT("Contract_Menu"))){
+        if(ValidationStep==0&&FrontEndWidget.IsValid())Capture(TEXT("menu"));
+        else if(ValidationStep==1){ToggleSettings();ValidationNext=Now+.4f;++ValidationStep;}
+        else if(ValidationStep==2&&bSettingsOpen){Capture(TEXT("settings"));ValidationStep=-1;}
+        return;
     }
     auto* Operator=Cast<AContractCharacter>(GetPawn());
     auto* MatchState=GetWorld()->GetGameState<AContractState>();
-    if(!Operator||!MatchState||!Operator->IsAlive())return;
+    if(!Operator||!MatchState)return;
+    if(GetNetMode()==NM_Standalone&&MatchState->bTakeover&&ValidationStep>=3){
+        if(ValidationStep==4){Capture(TEXT("bot-fall"));ValidationStep=-1;return;}
+        for(TActorIterator<AContractCharacter> It(GetWorld());It;++It){
+            if(!It->HasSettledBody())continue;
+            auto* Camera=GetWorld()->SpawnActor<ACameraActor>();
+            if(!Camera)return;
+            const FVector At=It->GetActorLocation()-FVector(0,0,65);
+            Camera->SetActorLocationAndRotation(At+FVector(0,0,210),FRotator(-90,0,0));
+            ApplyExposure(Camera->GetCameraComponent());
+            SetViewTarget(Camera);
+            UE_LOG(LogTemp,Display,TEXT("CONTRACT_QA casualty settled visible nonblocking"));
+            ++ValidationStep;ValidationNext=Now+.2f;return;
+        }
+        return;
+    }
+    if(!Operator->IsAlive())return;
     if(GetNetMode()==NM_Standalone&&MatchState->bTakeover){
         if(ValidationStep==0&&MatchState->Phase==EContractPhase::Prep&&MatchState->BlueAlive==5&&
             MatchState->OrangeAlive==5&&MatchState->PlayerArray.Num()==10){
-            Operator->RequestLoadout(2);
+            Operator->RequestLoadout(2);Operator->RequestArmour();
             ValidationNext=Now+.5f;++ValidationStep;
-        }else if(ValidationStep==1&&Operator->WeaponIndex==2){
+        }else if(ValidationStep==1&&Operator->WeaponIndex==2&&Operator->bHelmet&&Operator->Armour==ContractCombat::VestCapacity){
             Capture(TEXT("bot-buy"));
             StartPrivate();
         }else if(ValidationStep==2&&MatchState->Phase==EContractPhase::Live){
@@ -561,7 +645,7 @@ void AContractController::TickValidation(){
             }
             if(Moving>=4&&Attempts>0&&Hits>0){
                 UE_LOG(LogTemp,Display,TEXT("CONTRACT_QA bots advanced and hit"));
-                Capture(TEXT("bot-live"));ValidationStep=-1;
+                Capture(TEXT("bot-live"));
             }
         }
         return;

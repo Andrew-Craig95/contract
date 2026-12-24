@@ -123,7 +123,7 @@ try {
     }
     Set-Stage 'menu'
     $Solo=Start-TestGame 'menu' '/Game/Maps/Contract_Menu' @("-ContractCapture=$Run")
-    Wait-ForGame @($Solo) {Test-Pictures @('menu')}
+    Wait-ForGame @($Solo) {Test-Pictures @('menu','settings')}
     Stop-TestGame $Solo
     Set-Stage 'practice'
     $Solo=Start-TestGame 'practice' "/Game/Maps/$PracticeMap" @("-ContractCapture=$Run")
@@ -139,7 +139,8 @@ try {
     Wait-ForGame @($Solo) {
         (Test-Log 'bots' 'CONTRACT_BOTS start level=2 bots=9 blue=5 orange=5') -and
         (Test-Log 'bots' 'CONTRACT_QA bots advanced and hit') -and
-        (Test-Pictures @('bot-buy','bot-live'))
+        (Test-Log 'bots' 'CONTRACT_QA casualty settled visible nonblocking') -and
+        (Test-Pictures @('bot-buy','bot-live','bot-fall'))
     }
     Stop-TestGame $Solo
     Set-Stage 'host'

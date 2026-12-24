@@ -64,6 +64,6 @@ if (!$NoLaunch) {
         Start-Process -FilePath $Editor -ArgumentList @(('"' + $Project + '"'),$Map)
     } else {
         Write-Host "Launching Contract main menu in standalone mode."
-        Start-Process -FilePath $Editor -ArgumentList @(('"' + $Project + '"'),'/Game/Maps/Contract_Menu','-game','-ResX=1600','-ResY=900','-windowed','-log')
+        Start-Process -FilePath $Editor -ArgumentList @(('"' + $Project + '"'),'/Game/Maps/Contract_Menu','-game','-log')
     }
 }

@@ -79,6 +79,9 @@ public:
     virtual void PlayerTick(float DeltaTime) override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     void ReturnToMenu();
+    float ExposureEV=-1.25f;
+    void ApplyExposure(class UCameraComponent* Camera) const;
+    void StepResolution(int32 Direction);
     float Sensitivity=.18f,Fov=103.f,Volume=1.f,CrosshairSize=8.f,CrosshairGap=5.f;
     bool bInvertY=false,bDynamicCrosshair=true,bSettingsOpen=false,bScoreboard=false;
     float FlashEnd=-1.f,FlashDuration=0.f,FlashStrength=0.f;
