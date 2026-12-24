@@ -32,6 +32,26 @@ int main(){
         for(int i=0;i<hz;i++) a=Step(a,{1,0},1,speed,true,1.f/hz);
         assert(std::abs(Length(a)-speed)<1.f);
     }
+    for(int fps:{30,60,64,90,128,144,240,360}){
+        float window=LandingGrace,used=0.f;
+        V2 landing{710,0};
+        for(int f=0;f<fps/4;++f){
+            for(float left=1.f/fps;left>.000001f;){
+                const float h=std::min(left,1.f/128.f);
+                const float grace=ConsumeLanding(window,true,h);
+                const float was=Length(landing);
+                landing=Step(landing,{0,0},0,speed,true,h,{},grace);
+                used+=grace;
+                assert(Length(landing)<=was);
+                if(grace==h)assert(std::abs(Length(landing)-710)<.001f);
+                left-=h;
+            }
+        }
+        assert(window==0&&std::abs(used-LandingGrace)<1e-6f&&Length(landing)<200);
+    }
+    float window=LandingGrace;
+    assert(ConsumeLanding(window,false,.004f)==0 && window==0);
+    assert(Step(grounded,{-1,0},1,speed,true,dt,{},dt).x==Step(grounded,{-1,0},1,speed,true,dt).x);
     std::cout<<"MOTOR: acceleration, braking, counterstrafe, no forward-hop boost, air strafing, cap, timestep checks passed\n";
     std::cout<<"Counterstrafe "<<steps*dt*1000<<" ms; strafe peak "<<peak<<" cm/s\n";
 }

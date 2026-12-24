@@ -16,6 +16,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Contract|Movement") float AirProjectionCap=65.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Contract|Movement") float HopLimit=1.4f;
     bool bWalkRequested=false;
+    float LandingWindow=0.f;
     virtual float GetMaxSpeed() const override;
     virtual void CalcVelocity(float DeltaTime,float Friction,bool bFluid,float BrakingDeceleration) override;
     virtual void UpdateFromCompressedFlags(uint8 Flags) override;

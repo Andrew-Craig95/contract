@@ -263,7 +263,7 @@ for f in sorted(GEN.glob("SM_*.fbx")):
 for f in (ROOT/"ArtSource"/"AudioV2").glob("S_*.wav"):
     import_one(f,f"{ART}/Audio",f.stem,u.SoundWave)
 old=REPO/"assets/sounds"
-for name,file in {"S_MagOut":"mag_out.wav","S_Bolt":"bolt.wav","S_Marksman":"v18_shot_sniper.wav","S_HeavyRifle":"v18_shot_heavy.wav","S_Knife":"thump.wav","S_Notify":"beep.wav"}.items():
+for name,file in {"S_HeadConfirm":"hit_head.wav","S_KillConfirm":"kill.wav","S_MagOut":"mag_out.wav","S_Bolt":"bolt.wav","S_Marksman":"v18_shot_sniper.wav","S_HeavyRifle":"v18_shot_heavy.wav","S_Knife":"thump.wav","S_Notify":"beep.wav"}.items():
     import_one(old/file,f"{ART}/Audio",name,u.SoundWave)
 
 for index,surface in enumerate(FAMILIES):

@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include "ContractFeedback.h"
 namespace ContractWeapon {
 enum class Type : unsigned char { Pistol, SMG, Rifle, HeavyRifle, Marksman, Knife };
 struct Spec {
@@ -20,8 +21,8 @@ inline Spec Get(Type t) {
 }
 inline float Interval(const Spec& s){return 60.f/s.rpm;}
 inline float Spread(const Spec& s,float speedFraction,bool airborne,int burst) {
-    const float x=std::clamp(speedFraction,0.f,1.f);
-    return s.standingSpread+(s.movingSpread-s.standingSpread)*x*x+(airborne?s.airborneSpread:0.f)+std::min(12,std::max(0,burst))*.075f;
+    const float penalty=ContractFeedback::MotionPenalty(speedFraction);
+    return s.standingSpread+(s.movingSpread-s.standingSpread)*penalty+(airborne?s.airborneSpread:0.f)+std::min(12,std::max(0,burst))*.075f;
 }
 inline float Damage(const Spec& s,bool head,float distanceCm) {
     const float range=std::clamp((distanceCm-1500.f)/6500.f,0.f,1.f);

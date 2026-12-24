@@ -1,4 +1,4 @@
-# Contract — private playtest alpha 0.5.1
+# Contract — private playtest alpha 0.6.0
 
 Contract is a round-based tactical shooter for two crews, up to five players each. Fight to take either terminal site, defend both sites, or eliminate the opposition. Crew credits persist across rounds: buy guns/armour/utility together, or prepay a service from an Org. A purchased service expires after the round even if unused.
 
@@ -27,16 +27,22 @@ Everyone, including the host, presses **Y** to ready up. Press Y again to withdr
 
 In a 1v1 Takeover match, try the SMG or save for a rifle next round. Sixth Man requires a living teammate and is disabled in 1v1. Practice lets you try every weapon immediately.
 
-## Movement trials
+## Solo drills and shot feedback
 
-In Practice, start behind the -35 m mark and run forward through the marked runway to +35 m. For the jump trial, start behind the steps in the middle lane and land on the sixth platform. A fall into a gap or leaving the lane invalidates the run. **T** returns you to spawn and keeps the best time per lane for this session. Compare the same weapon across runs.
+**F7** puts you on the firing line. Clear all five targets, including two that move. The first shot starts the timer even if you miss. Crossing the gold line invalidates your time. Press **T** for another attempt or **1–5** for a fresh run with a different gun. Each gun keeps its own session best. Switching to this lane with a knife equips a rifle.
+
+Try strafing out, braking and tapping the centre head. The white tick in Shot Control marks 12% of the current weapon’s run speed. At or below that speed on the ground, movement adds no spread. Weapon spread, scope and burst still matter. Cyan confirms a hit, gold a headshot and red an elimination. A shot on static cover leaves a mark without adding a hit. Each shooter can leave up to 32 marks. Rifle Duel shows your first-shot speed, hits and damage between rounds.
+
+**F5** selects the 70 m runway. **F6** selects the jump course. Cross the -35 m line to start. Finish the runway at +35 m or land on platform six. A fall into a gap or leaving the lane invalidates a run. **T** resets the selected lane and keeps session bests. Compare movement runs with the same weapon.
+
+Use a fresh space press or scroll detent for each hop. You can queue a jump up to 90 ms before landing. At running speed, the first 15.6 ms after landing preserve momentum unless you brake, walk or crouch. The jump panel shows air speed gained or lost. To extend a chain, leave the ground again within 65 ms and keep at least 96% of your landing speed.
 
 ## Controls
 
 | Input | Practice | Planning (18s) | Live round |
 | --- | --- | --- | --- |
 | 1 / 2 / 3 / 4 / 5 | Select pistol / SMG / assault rifle / heavy rifle / marksman | Reserve the same primary for credits | 1 purchased primary, 2 free sidearm, 3 knife |
-| 6 | Knife | — | Knife |
+| 6 | Knife outside the five-target drill | — | Knife |
 | V | — | Buy/refund armour | — |
 | G / H / J | Unlimited flash / HE / smoke practice | Buy/refund one of each | Throw purchased flash / HE / smoke |
 | F1–F4 | — | Captain selects none / Sixth Man / Intel / Blackout | — |
@@ -48,7 +54,8 @@ In Practice, start behind the -35 m mark and run forward through the marked runw
 | RMB | Marksman scope | — | Marksman scope |
 | Tab | — | Scoreboard | Scoreboard |
 | E | — | — | Cycle living teammates when eliminated |
-| T | Reset practice position and current ammunition | — | — |
+| F5 / F6 / F7 | Runway / jump course / five targets | — | — |
+| T | Restart selected drill with fresh ammunition | — | — |
 
 ## How a match works
 

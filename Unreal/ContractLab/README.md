@@ -1,6 +1,8 @@
-# Contract alpha 0.5.1 — Takeover and Pressroom
+# Contract alpha 0.6.0 — Takeover and Pressroom
 
-An original Unreal Engine 5.9 competitive tactical shooter, designed around a shared crew economy and prepaid Org contracts. This version changes the former movement sandbox into a complete first-pass match loop, with a standalone menu, practice and private 5v5 deployment. No commercial assets newly purchased. **This is a source alpha, not a finished release.** The owner previously compiled/tested the earlier Unreal foundation; this larger update has not been compiled or played in Unreal in the development workspace because UE 5.9 is not installed there. The tests actually completed outside the engine are listed below.
+Contract is a private tactical shooter for Unreal Engine 5.9. Practice solo, take a fixed rifle into a 1v1 on Pressroom, or play Takeover with two crews of up to five. Takeover combines personal equipment purchases with prepaid crew contracts.
+
+**0.6.0 is a source alpha.** It still needs a Windows build, a rendered inspection and multiplayer testing in Unreal.
 
 ## First test on Windows
 
@@ -8,9 +10,13 @@ From a checkout of this branch, save and close Contract, then double-click **Tes
 
 For a friend session, use **Host Rifle Duel** for the fixed-kit 1v1 court or **Host Takeover** for crew purchases and two sites. Both players need matching builds. Both press Y, then the host presses Enter. [Controls and network setup](PLAYTEST.md).
 
-## 0.5 source candidate
+## What to try in 0.6
 
-Start with [local verification](LOCAL_QA.md) before sharing this revision. Regenerate content to import the 16 surface sounds. Existing custom levels are untouched. See [playtest controls](PLAYTEST.md) for the ready room, rematches and two solo movement trials. The automatic weapons have individual recoil patterns and frame timing corrections. The crew economy is unchanged apart from disabling the unusable Sixth Man contract in duels.
+In Practice, press **F7**, equip the rifle with **3**, and clear five targets. Try a second run with **T** and compare the effect of stopping before each shot. The shot panel shows the current movement penalty and spread. F5 and F6 switch to the movement trials. The jump panel measures speed gained in the air and linked hops.
+
+In Pressroom, shoot a wall to see the pattern, then try a short burst against a friend. Recoil recovery accounts for manual pull-down. End-of-round feedback shows how fast you were moving on the first shot, hits and damage. The ammo display accounts for outstanding shots while the server decides which ones count. Takeover keeps its existing economy.
+
+Run the [Windows checks](LOCAL_QA.md) to import the additional hit cues and exercise the game. Existing editable levels are preserved. See [playtest controls](PLAYTEST.md) for the lobby, rematches and practice rules.
 
 For engine-independent tests, run `python Tests/run_portable.py` with Python 3 and a C++17 compiler. These tests cannot verify a Windows build, audio, rendering or network play.
 

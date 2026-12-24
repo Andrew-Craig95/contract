@@ -15,6 +15,14 @@ const FLinearColor Ink(.019f,.028f,.036f,.93f),PanelFill(.033f,.049f,.060f,.96f)
 FLinearColor TeamColor(int Team){return Team==1?Orange:Ice;}
 const TCHAR* OrgName(int Id){switch(Id){case 1:return TEXT("Vanguard");case 2:return TEXT("Spectre");case 3:return TEXT("Grid");default:return TEXT("No service");}}
 const TCHAR* SiteStatus(int Id){switch(Id){case 1:return TEXT("CAPTURING");case 2:return TEXT("CONTESTED");case 3:return TEXT("PURGING");default:return TEXT("CLEAR");}}
+const TCHAR* OpeningLabel(uint8 Stance){
+    switch(static_cast<ContractFeedback::Stance>(Stance)){
+        case ContractFeedback::Stance::Settled:return TEXT("SETTLED");
+        case ContractFeedback::Stance::Moving:return TEXT("MOVING");
+        case ContractFeedback::Stance::Airborne:return TEXT("AIRBORNE");
+        default:return TEXT("NO SHOT");
+    }
+}
 const TCHAR* GunName(int Id){switch(Id){case 1:return TEXT("SMG");case 2:return TEXT("ASSAULT RIFLE");case 3:return TEXT("HEAVY RIFLE");case 4:return TEXT("MARKSMAN");case 5:return TEXT("KNIFE");default:return TEXT("SERVICE PISTOL");}}
 }
 void AContractHUD::BeginPlay(){
@@ -161,7 +169,15 @@ void AContractHUD::DrawHUD(){
             FString Result=GS->Result<0?TEXT("DRAW"):GS->Result==0?TEXT("BLUE WINS"):TEXT("ORANGE WINS");
             if(GS->Phase==EContractPhase::MatchOver)Result+=TEXT(" MATCH");
             Center(Result,MX,MY-48,2.1f,C);Center(GS->ResultReason,MX,MY-5,1.14f,White);
-            if(GS->bRifleDuel)Center(TEXT("SWAPPING ENDS"),MX,MY+29,1.1f,Gold);
+            if(GS->bRifleDuel){
+                Center(TEXT("SWAPPING ENDS"),MX,MY+29,1.1f,Gold);
+                if(P&&GS->Phase==EContractPhase::Settlement){
+                    Panel(MX-245,MY+75,490,90,Crew);
+                    Center(FString::Printf(TEXT("%d / %d HITS      %d HEAD      %d DAMAGE"),
+                        P->ConfirmedHits,P->Attempts,P->HeadHits,FMath::RoundToInt(P->DamageDealt)),MX,MY+90,1.22f,White);
+                    Center(P->Attempts?FString::Printf(TEXT("FIRST SHOT    %s    /    %.2f m/s"),OpeningLabel(P->OpeningStance),P->OpeningSpeed*.01f):FString(TEXT("NO SHOTS TAKEN")),MX,MY+129,1.f,Muted);
+                }
+            }
             else if(PS)Center(FString::Printf(TEXT("+%d CREW CREDIT  /  %d BANK"),PS->LastAward,PS->Bank),MX,MY+29,1.15f,Gold);
             if(GS->Phase==EContractPhase::MatchOver){DrawScoreboard(W,H);DrawFlashOverlay(W,H);return;}
         }
@@ -190,7 +206,7 @@ void AContractHUD::DrawHUD(){
     Icon(P->WeaponIndex,AX+13,BY+18,138,40,Muted);
     Right(GunName(P->WeaponIndex),W-38,BY+7,.93f,Muted);
     if(P->WeaponIndex==ContractMatch::Knife)Right(TEXT("MELEE"),W-38,BY+30,1.9f,White);
-    else{Right(FString::Printf(TEXT("%02d"),P->Ammo),W-93,BY+24,2.8f,P->Ammo<=3?Danger:White);Right(FString::Printf(TEXT("/ %02d"),P->Reserve),W-38,BY+39,1.35f,Muted);}
+    else{Right(FString::Printf(TEXT("%02d"),P->DisplayAmmo()),W-93,BY+24,2.8f,P->DisplayAmmo()<=3?Danger:White);Right(FString::Printf(TEXT("/ %02d"),P->Reserve),W-38,BY+39,1.35f,Muted);}
     if(P->bReloading)Center(TEXT("RELOADING"),MX,MY+48,1.05f,Gold);
     const int Counts[]={P->FlashCount,P->HECount,P->SmokeCount};
     const TCHAR* Keys[]={TEXT("G"),TEXT("H"),TEXT("J")};const TCHAR* Names[]={TEXT("FLASH"),TEXT("HE"),TEXT("SMOKE")};
@@ -206,13 +222,36 @@ void AContractHUD::DrawHUD(){
         const float Gap=(PC?PC->CrosshairGap:5.f)+((!PC||PC->bDynamicCrosshair)?FMath::Clamp(P->CurrentSpread()*4.5f,0.f,30.f):0.f);
         const float Size=PC?PC->CrosshairSize:8.f;
         Rect(MX-Gap-Size,MY-1,Size,2,White);Rect(MX+Gap,MY-1,Size,2,White);Rect(MX-1,MY-Gap-Size,2,Size,White);Rect(MX-1,MY+Gap,2,Size,White);Rect(MX-1,MY-1,2,2,White);
-        if(GetWorld()->GetTimeSeconds()-P->LastDamageFeedback<.15f){Line(MX-10,MY-10,MX-4,MY-4,Ice,2);Line(MX+10,MY-10,MX+4,MY-4,Ice,2);Line(MX-10,MY+10,MX-4,MY+4,Ice,2);Line(MX+10,MY+10,MX+4,MY+4,Ice,2);}
+    }
+    const float Age=GetWorld()->GetTimeSeconds()-P->LastDamageFeedback;
+    if(Age>=0.f&&Age<.21f&&(!Match||GS->Phase==EContractPhase::Live)){
+        auto Color=P->bHitWasKill?Danger:P->bHitWasHead?Gold:Ice;
+        Color.A=FMath::Clamp((.21f-Age)/.09f,0.f,1.f);
+        const float D=5.f+FMath::Min(Age*26.f,3.f);
+        const float Reach=D+(P->bHitWasKill?10.f:6.f);
+        for(int X:{-1,1})for(int Y:{-1,1})
+            Line(MX+X*D,MY+Y*D,MX+X*Reach,MY+Y*Reach,Color,P->bHitWasHead?3:2);
     }
     if(!Match){
         Panel(24,20,270,84,Ice);Label(TEXT("PRACTICE / MOVEMENT"),39,28,.95f,Muted);
         Label(FString::Printf(TEXT("%.1f m/s"),P->GetVelocity().Size2D()/100.f),39,45,2.f,White);
         Label(FString::Printf(TEXT("PEAK %.1f   JUMPS %d   HITS %d"),P->PeakSpeed/100.f,P->HopCount,P->ConfirmedHits),39,80,.88f,Muted);
-        if(P->bTrialMap){
+        if(P->bTrialMap&&P->PracticeLane==2){
+            const auto& Drill=P->RangeTrial;
+            const bool Done=Drill.state==ContractTrial::State::Finished;
+            const bool Miss=Drill.state==ContractTrial::State::Missed;
+            Panel(24,112,270,96,Done?Gold:Miss?Danger:Ice);
+            Label(TEXT("FIVE TARGETS   /   F7"),39,121,.94f,Muted);
+            if(Miss)Label(TEXT("OVER LINE   /   T RETRY"),39,145,1.09f,Danger);
+            else if(Drill.state==ContractTrial::State::Waiting)Label(TEXT("SHOOT TO START"),39,145,1.24f,White);
+            else Label(FString::Printf(TEXT("%d/5    %.3f s"),Drill.cleared,Drill.elapsed),39,141,1.48f,Done?Gold:White);
+            Label(Drill.best[Drill.weapon]>0?FString::Printf(TEXT("GUN BEST    %.3f s"),Drill.best[Drill.weapon]):FString(TEXT("STAY BEHIND THE LINE")),39,181,.94f,Muted);
+            if(Done){
+                Panel(MX-211,MY+72,422,78,Gold);
+                Center(FString::Printf(TEXT("%d SHOTS     %d HEADSHOTS"),Drill.shots,Drill.heads),MX,MY+85,1.22f,White);
+                Center(TEXT("T   RUN AGAIN     /     1-5   CHANGE GUN"),MX,MY+119,.93f,Gold);
+            }
+        }else if(P->bTrialMap){
             auto& Timer=P->Trial;
             const bool Failed=Timer.state==ContractTrial::State::Missed;
             const bool Completed=Timer.state==ContractTrial::State::Finished;
@@ -225,7 +264,29 @@ void AContractHUD::DrawHUD(){
             else Label(FString::Printf(TEXT("%s   %.3f s"),Completed?TEXT("FINISH"):TEXT("TIME"),Timer.elapsed),39,143,1.45f,Color);
             Label(Timer.best[Timer.lane]>0?FString::Printf(TEXT("SESSION BEST   %.3f s"),Timer.best[Timer.lane]):FString(TEXT("SESSION BEST   --")),39,181,.92f,White);
         }
-        Center(TEXT("1–5 WEAPONS   6 KNIFE   G/H/J UTILITY   T RESET"),MX,24,1.04f,White);
+        if(P->bTrialMap){
+            const bool Air=P->GetCharacterMovement()->IsFalling();
+            const bool Ready=P->SteadyAim();
+            Panel(24,216,270,108,Ready?Ice:Gold);
+            Label(TEXT("SHOT CONTROL"),39,225,.94f,Muted);
+            Label(Air?TEXT("AIRBORNE"):Ready?TEXT("SETTLED"):TEXT("MOVING"),39,247,1.38f,Ready?Ice:Gold);
+            Label(FString::Printf(TEXT("SPREAD  %.2f deg    /    %d SHOTS"),P->CurrentSpread(),P->Attempts),39,277,.9f,White);
+            const float Motion=FMath::Clamp(float(P->GetVelocity().Size2D())/P->WeaponRunSpeed(),0.f,1.f);
+            Rect(39,304,238,5,Edge);Rect(39,304,238*Motion,5,Ready?Ice:Gold);
+            Rect(39+238*ContractFeedback::SteadyFraction,300,2,13,White);
+        }
+        if(P->bTrialMap&&P->HopCount>0){
+            const auto& Hops=P->Hops;
+            const float Gain=Hops.jumping?float(P->GetVelocity().Size2D())-Hops.takeoff:Hops.gain;
+            const int Chain=Hops.jumping||GetWorld()->GetTimeSeconds()-Hops.landedAt<.35f?Hops.chain:0;
+            Panel(24,332,270,94,Gain>=0?Ice:Muted);
+            Label(Hops.jumping?TEXT("AIR STRAFE"):TEXT("LAST JUMP"),39,342,.94f,Muted);
+            Label(FString::Printf(TEXT("%+.2f m/s"),Gain*.01f),39,363,1.5f,Gain>1?Ice:White);
+            Label(FString::Printf(TEXT("CHAIN   %d       BEST   %d"),Chain,Hops.best),39,399,.97f,Muted);
+        }
+        Center(TEXT("F5   RUNWAY     /     F6   JUMPS     /     F7   FIVE TARGETS"),MX,24,1.06f,White);
+        Center(P->PracticeLane==2?TEXT("1-5   CHANGE GUN       T   RESTART       STAY BEHIND LINE"):
+            TEXT("1-5   WEAPONS     6   KNIFE     G/H/J   UTILITY     T   RESET"),MX,49,.95f,Muted);
     }else{
         const int Ids[]={P->RoundPrimary,0,ContractMatch::Knife};
         for(int I=0;I<3;++I){const float X=MX-139+I*94;const bool Active=P->WeaponIndex==Ids[I]&&(I!=0||Ids[0]!=0);

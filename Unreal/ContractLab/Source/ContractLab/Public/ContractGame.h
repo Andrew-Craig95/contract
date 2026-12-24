@@ -117,7 +117,7 @@ private:
     TWeakObjectPtr<class AContractTarget> ValidationTarget;
     FVector ValidationStart=FVector::ZeroVector;
     void TickValidation();
-    int32 SmokeRound=-1;
+    int32 SmokeRound=-1,DuelStep=0;
     float SmokeNext=0.f;
     void ShowFrontEnd();
     void RemoveFrontEnd();

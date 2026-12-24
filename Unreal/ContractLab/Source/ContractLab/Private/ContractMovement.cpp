@@ -7,21 +7,25 @@ class FContractSavedMove : public FSavedMove_Character {
 public:
     using Super=FSavedMove_Character;
     bool bSavedWalk=false;
-    virtual void Clear() override { Super::Clear(); bSavedWalk=false; }
+    float SavedLanding=0.f;
+    virtual void Clear() override { Super::Clear(); bSavedWalk=false;SavedLanding=0.f; }
     virtual uint8 GetCompressedFlags() const override {
         return Super::GetCompressedFlags() | (bSavedWalk?FLAG_Custom_0:0);
     }
     virtual bool CanCombineWith(const FSavedMovePtr& NewMove,ACharacter* C,float MaxDelta) const override {
-        return static_cast<const FContractSavedMove*>(NewMove.Get())->bSavedWalk==bSavedWalk &&
+        const auto* Next=static_cast<const FContractSavedMove*>(NewMove.Get());
+        return SavedLanding==0.f&&Next->SavedLanding==0.f&&Next->bSavedWalk==bSavedWalk &&
             Super::CanCombineWith(NewMove,C,MaxDelta);
     }
     virtual void SetMoveFor(ACharacter* C,float Delta,const FVector& Accel,FNetworkPredictionData_Client_Character& Data) override {
         Super::SetMoveFor(C,Delta,Accel,Data);
-        bSavedWalk=CastChecked<UContractMovement>(C->GetCharacterMovement())->bWalkRequested;
+        const auto* Motor=CastChecked<UContractMovement>(C->GetCharacterMovement());
+        bSavedWalk=Motor->bWalkRequested;SavedLanding=Motor->LandingWindow;
     }
     virtual void PrepMoveFor(ACharacter* C) override {
         Super::PrepMoveFor(C);
-        CastChecked<UContractMovement>(C->GetCharacterMovement())->bWalkRequested=bSavedWalk;
+        auto* Motor=CastChecked<UContractMovement>(C->GetCharacterMovement());
+        Motor->bWalkRequested=bSavedWalk;Motor->LandingWindow=SavedLanding;
     }
 };
 class FContractPrediction : public FNetworkPredictionData_Client_Character {
@@ -72,8 +76,9 @@ void UContractMovement::CalcVelocity(float Dt,float Friction,bool bFluid,float B
     // Explicit substeps make frame-rate comparisons meaningful, even on a slow frame.
     for(float Left=FMath::Min(Dt,0.125f); Left>0.000001f;) {
         const float Step=FMath::Min(Left,1.f/128.f);
+        const float Grace=ContractMotor::ConsumeLanding(LandingWindow,Grounded,Step);
         const auto Next=ContractMotor::Step({float(Velocity.X),float(Velocity.Y)},
-            {float(A.X),float(A.Y)},Fraction,Speed,Grounded,Step,T);
+            {float(A.X),float(A.Y)},Fraction,Speed,Grounded,Step,T,bWalkRequested||IsCrouching()?0.f:Grace);
         Velocity.X=Next.x; Velocity.Y=Next.y;
         Left-=Step;
     }

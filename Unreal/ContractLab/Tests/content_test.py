@@ -41,3 +41,32 @@ assert len(platforms)==6 and all(family(b['material'])=='metal' for b in platfor
 assert family(next(b for b in boxes if b['name']=='Foundation')['material'])=='stone'
 assert any(b['at']==(2990,-200,55) and b['size']==(850,1000,110) for b in platforms)
 print("FOOTSTEPS: 16 mono sources, four surface groups and practice platform tags checked")
+
+for filename in ("hit_head.wav","kill.wav"):
+    with wave.open(str(root.parents[1]/"assets"/"sounds"/filename)) as clip:
+        assert clip.getnframes()>1000
+assert len(velocity_art()[2])==5
+for x,y in [(-3950,-1450),(-3950,-200),(2970,1320)]:
+    for item in boxes:
+        bx,by,bz=item['at'];w,d,h=item['size']
+        if item["solid"] and bz+h/2>5 and bz-h/2<182:
+            assert abs(x-bx)>w/2+34 or abs(y-by)>d/2+34,(x,y,item)
+print("PRACTICE: all three starts clear, five target actors and both hit cues present")
+
+# The in-engine range test fires horizontally from the F7 start. Verify the
+# centre target is static, the full rifle spread fits its head at that distance,
+# and that there is no solid cover on the path.
+import math
+targets=velocity_art()[2]
+assert sum(t["moving"] for t in targets)==2
+centre=targets[2]
+assert centre["at"]==(3650,1320,83) and not centre["moving"]
+assert max(abs(z-(83+65)) for z in (152,158))+math.tan(math.radians(.12))*680 < 14.5
+for item in boxes:
+    bx,by,bz=item["at"];w,d,h=item["size"]
+    if item["solid"] and bx+w/2>2970 and bx-w/2<3650 and abs(by-1320)<d/2+2:
+        assert bz+h/2<150 or bz-h/2>160,item
+version=next(s.split('=')[1] for s in (root/'Config/DefaultGame.ini').read_text().splitlines() if s.startswith('ProjectVersion='))
+for file in ('README.md','PLAYTEST.md','TestContract.cmd','Source/ContractLab/Private/ContractFrontEnd.cpp'):
+    assert version in (root/file).read_text(encoding='utf8'),file
+print('PRACTICE: centre head sightline and release labels checked')

@@ -125,7 +125,7 @@ bool FContractContentTest::RunTest(const FString& Parameters){
         const FString Path=FString::Printf(TEXT("/Game/ContractArtV2/Audio/%s.%s"),*CueName,*CueName);
         TestNotNull(*Path,LoadObject<USoundWave>(nullptr,*Path));
     }
-    for(const TCHAR* Cue:{TEXT("S_Reload"),TEXT("S_Hit"),TEXT("S_MagOut"),TEXT("S_Bolt"),TEXT("S_HeavyRifle"),TEXT("S_Marksman"),TEXT("S_Knife"),TEXT("S_Grenade"),TEXT("S_Pin")}){
+    for(const TCHAR* Cue:{TEXT("S_HeadConfirm"),TEXT("S_KillConfirm"),TEXT("S_Reload"),TEXT("S_Hit"),TEXT("S_MagOut"),TEXT("S_Bolt"),TEXT("S_HeavyRifle"),TEXT("S_Marksman"),TEXT("S_Knife"),TEXT("S_Grenade"),TEXT("S_Pin")}){
         const FString Path=FString::Printf(TEXT("/Game/ContractArtV2/Audio/%s.%s"),Cue,Cue);
         TestNotNull(*Path,LoadObject<USoundWave>(nullptr,*Path));
     }

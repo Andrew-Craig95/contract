@@ -129,7 +129,8 @@ try {
     Wait-ForGame @($Solo) {
         (Test-Log 'practice' 'CONTRACT_QA shot=1 moved=100') -and
         (Test-Log 'practice' 'CONTRACT_QA target=hit reload=verified smoke=detonated') -and
-        (Test-Pictures @('pistol','smg','rifle','heavy','marksman','knife','after-shot','reload','smoke'))
+        (Test-Log 'practice' 'CONTRACT_QA range head=1 cleared=1') -and
+        (Test-Pictures @('pistol','smg','rifle','heavy','marksman','knife','after-shot','reload','smoke','range'))
     }
     Stop-TestGame $Solo
     Set-Stage 'host'
@@ -152,15 +153,19 @@ try {
     Wait-ForGame @($Server) {Test-Log 'duel' 'CONTRACT_NET phase=1'}
     $Client=Start-TestGame 'partner' "127.0.0.1:$Port" @('-nullrhi','-ContractSmoke')
     Wait-ForGame @($Server,$Client) {
+        (Test-Log 'duel' 'CONTRACT_NET cover team=0 marks=1 hits=0') -and
+        (Test-Log 'partner' 'CONTRACT_NET cover team=1 marks=1 hits=0') -and
+        (Test-Log 'duel' 'CONTRACT_NET duel host damaged') -and
+        (Test-Log 'partner' 'CONTRACT_NET duel remote hit confirmed') -and
         (Test-Log 'duel' 'CONTRACT_NET shot team=0 ammo=24') -and
         (Test-Log 'duel' 'CONTRACT_NET shot team=1 ammo=24') -and
         (Test-Log 'duel' 'CONTRACT_NET duel round=2 team=0 fresh=1') -and
         (Test-Log 'partner' 'CONTRACT_NET duel round=2 team=1 fresh=1') -and
-        (Test-Pictures @('duel-room','duel-west','duel-east'))
+        (Test-Pictures @('duel-room','duel-west','duel-contact','duel-report','duel-east'))
     }
     Set-Stage 'visual-review'
     $Report['result']='automated checks passed; visual review pending'
-    Write-Host 'Open the sixteen PNGs and review the actual frames before sign-off.'
+    Write-Host 'Open the nineteen PNGs and review the actual frames before sign-off.'
 } catch {
     $Report['result']='failed'
     $Report['error']=$_.Exception.Message

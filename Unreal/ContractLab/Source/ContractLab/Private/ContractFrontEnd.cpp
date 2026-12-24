@@ -26,7 +26,7 @@ void AContractController::ShowFrontEnd(){
     +SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(FMargin(55,44))[
         SNew(SVerticalBox)
         +SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(FText::FromString(TEXT("CONTRACT"))).Font(TitleFont).ColorAndOpacity(FLinearColor::White)]
-        +SVerticalBox::Slot().AutoHeight().Padding(0,7,0,0)[SNew(STextBlock).Text(FText::FromString(TEXT("PRIVATE PLAYTEST    /    0.5.1"))).Font(BodyFont).ColorAndOpacity(Ice)]
+        +SVerticalBox::Slot().AutoHeight().Padding(0,7,0,0)[SNew(STextBlock).Text(FText::FromString(TEXT("PRIVATE PLAYTEST    /    0.6.0"))).Font(BodyFont).ColorAndOpacity(Ice)]
     ]
     +SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[
         SNew(SBox).WidthOverride(520)[

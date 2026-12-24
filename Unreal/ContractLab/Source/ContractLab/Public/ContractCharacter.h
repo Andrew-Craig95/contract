@@ -8,6 +8,7 @@
 #include "ContractCharacter.generated.h"
 class UCameraComponent;
 class UStaticMeshComponent;
+class UInstancedStaticMeshComponent;
 class UPointLightComponent;
 class USoundBase;
 class USoundAttenuation;
@@ -50,13 +51,26 @@ public:
     void RequestArmour(){ArmourPress();}
     void RequestUtility(uint8 Id){UtilityPress(Id);}
     void TestReload(){ReloadPress();}
+    void PracticeRange();
     void TestTriggerTap(){FirePress();FireRelease();}
     float WeaponRunSpeed() const{return ContractMatch::Speed(WeaponIndex);}
     UPROPERTY(Replicated,BlueprintReadOnly) bool bFrozen=false;
     UPROPERTY(ReplicatedUsing=OnRep_Team,BlueprintReadOnly) int32 Team=0;
+    UPROPERTY(Replicated) int32 Attempts=0;
+    UPROPERTY(Replicated) int32 HeadHits=0;
+    UPROPERTY(Replicated) float DamageDealt=0.f;
+    UPROPERTY(Replicated) uint8 OpeningStance=0;
+    UPROPERTY(Replicated) int32 OpeningSpeed=0;
     UPROPERTY(Replicated,BlueprintReadOnly) int32 ConfirmedHits=0;
+    bool bHitWasHead=false,bHitWasKill=false;
+    bool SteadyAim() const;
+    int32 MarkCount() const;
+    int32 DisplayAmmo() const;
     UPROPERTY(Replicated,BlueprintReadOnly) int32 ConfirmedKills=0;
     ContractTrial::Timer Trial;
+    ContractTrial::Hop Hops;
+    ContractTrial::Range RangeTrial;
+    int32 PracticeLane=0;
     bool bTrialMap=false;
     UPROPERTY(BlueprintReadOnly) float PeakSpeed=0.f;
     UPROPERTY(BlueprintReadOnly) int32 HopCount=0;
@@ -97,12 +111,20 @@ private:
     UPROPERTY() TArray<TObjectPtr<USoundBase>> StepSounds;
     UPROPERTY() TObjectPtr<USoundBase> ReloadSound;
     UPROPERTY() TObjectPtr<USoundBase> HitSound;
+    UPROPERTY() TObjectPtr<USoundBase> HeadSound;
+    UPROPERTY() TObjectPtr<USoundBase> KillSound;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> ImpactMarks;
+    int32 NextMark=0;
+    ContractFeedback::Recovery AimRecovery;
+    ContractFeedback::Magazine LocalMagazine;
+    UPROPERTY(Replicated) uint16 ProcessedShot=0;
+    void RecoverPitch(float Now,float Dt);
     FVector ViewRest=FVector(23.f,15.f,-14.f);
     float DrawAge=1.f,LandingDip=0.f,StrafeLean=0.f;
     float NextLocalShot=0.f,NextServerShot=0.f,ShotFade=0.f,StepDistance=0.f,FallSpeed=0.f,ViewBob=0.f;
     float LastLocalShot=-100.f,LastServerShot=-100.f,JumpBufferedUntil=-1.f;
-    int32 LocalBurst=0,ServerBurst=0,PredictedAmmo=25,LastObservedAmmo=25,StepIndex=0,LastHopFrame=-1;
-    bool bTrigger=false,bJumpHeld=false,bLocalDry=false, bLastGround=false;
+    int32 LocalBurst=0,ServerBurst=0,StepIndex=0;
+    bool bTrigger=false,bJumpHeld=false,bLastGround=false;
     FTimerHandle ReloadTimer;
     ContractMatch::Inventory Inventory;
     float NextThrow=0.f;
@@ -121,6 +143,9 @@ private:
     UFUNCTION(Server,Reliable) void ServerArmour();
     UFUNCTION(Server,Reliable) void ServerUtility(uint8 Id,FVector_NetQuantizeNormal Aim);
     void PracticeReset();
+    void PracticeRunway();
+    void PracticePlatforms();
+    void ChooseLane(int32 Lane);
     void LocalFire();
     void FinishReload();
     void PlayShot(bool bFirstPerson);
@@ -130,11 +155,11 @@ private:
     UFUNCTION() void OnRep_Weapon();
     UFUNCTION() void OnRep_Health();
     UFUNCTION() void OnRep_Team();
-    UFUNCTION(Server,Reliable) void ServerFire(FVector_NetQuantizeNormal Aim);
+    UFUNCTION(Server,Reliable) void ServerFire(FVector_NetQuantizeNormal Aim,uint16 RequestId,uint8 ExpectedWeapon);
     UFUNCTION(Server,Reliable) void ServerReload();
     UFUNCTION(Server,Reliable) void ServerSelect(uint8 NewWeapon);
     UFUNCTION(Server,Reliable) void ServerPracticeReset();
-    UFUNCTION(NetMulticast,Unreliable) void MulticastShot(FVector_NetQuantize Impact,bool bHit);
+    UFUNCTION(NetMulticast,Unreliable) void MulticastShot(FVector_NetQuantize10 Point,FVector_NetQuantizeNormal Normal,bool bMark);
     UFUNCTION(Client,Unreliable) void ClientHit(bool bKill,bool bHead);
     UFUNCTION(NetMulticast,Unreliable) void MulticastReload();
 };

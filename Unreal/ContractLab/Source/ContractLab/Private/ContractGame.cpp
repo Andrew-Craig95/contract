@@ -1,6 +1,7 @@
 #include "ContractGame.h"
 #include "ContractLobby.h"
 #include "ContractTarget.h"
+#include "ContractDuelCheck.h"
 #include "ContractCharacter.h"
 #include "ContractHUD.h"
 #include "ContractSite.h"
@@ -213,6 +214,36 @@ void AContractController::PlayerTick(float Dt){
                 SmokeRound=State->Round;
                 UE_LOG(LogTemp,Display,TEXT("CONTRACT_NET duel round=%d team=%d fresh=1"),SmokeRound,PS->Team);
                 if(SmokeRound==1)P->TestTriggerTap();
+            }
+        }
+        if(State&&PS&&State->bRifleDuel&&State->Phase==EContractPhase::Live&&
+            State->Round==1&&SmokeRound==1&&P->CanAct()){
+            // Ordinary movement and fire inputs on a fixed test lane. First shot at
+            // the spawn screen must use a round with no hits or damage reported.
+            if(DuelStep==0&&P->Attempts==1&&P->Ammo==24&&P->MarkCount()>0
+                &&P->ConfirmedHits==0&&P->DamageDealt==0.f){
+                UE_LOG(LogTemp,Display,TEXT("CONTRACT_NET cover team=%d marks=1 hits=0"),PS->Team);
+                ++DuelStep;
+            }
+            if(DuelStep>=1&&State->Seconds<=36){
+                const float Y=P->GetActorLocation().Y;
+                const float V=P->GetVelocity().Y;
+                const bool InLane=ContractDuelCheck::LinedUp(Y,V);
+                if(DuelStep==1){
+                    SetControlRotation(FRotator(-1.f,PS->Team==0?0.f:180.f,0.f));
+                    P->AddMovementInput(FVector::RightVector,ContractDuelCheck::Strafe(Y,V));
+                    if(InLane&&State->Seconds<=30){
+                        if(PS->Team==1)P->TestTriggerTap();
+                        ++DuelStep;
+                    }
+                }
+                if(DuelStep==2&&InLane){
+                    if(PS->Team==0&&P->Health>0.f&&P->Health<100.f){
+                        UE_LOG(LogTemp,Display,TEXT("CONTRACT_NET duel host damaged"));++DuelStep;
+                    }else if(PS->Team==1&&P->Attempts==2&&P->ConfirmedHits==1&&P->DamageDealt>0.f&&P->DisplayAmmo()==23){
+                        UE_LOG(LogTemp,Display,TEXT("CONTRACT_NET duel remote hit confirmed"));++DuelStep;
+                    }
+                }
             }
         }
         if(State&&!State->bRifleDuel&&PS&&PS->bCaptain&&State->Phase==EContractPhase::Prep&&PS->Bank>0&&SmokeRound!=State->Round){
@@ -498,7 +529,11 @@ void AContractController::TickValidation(){
             Capture(TEXT("duel-room"));
         if(ValidationStep==1&&MatchState->Phase==EContractPhase::Live&&Operator->CanAct()&&SmokeRound==1)
             Capture(TEXT("duel-west"));
-        if(ValidationStep==2&&MatchState->Phase==EContractPhase::Live&&Operator->CanAct()&&SmokeRound==2){
+        if(ValidationStep==2&&MatchState->Phase==EContractPhase::Live&&SmokeRound==1&&DuelStep==3)
+            Capture(TEXT("duel-contact"));
+        if(ValidationStep==3&&MatchState->Phase==EContractPhase::Settlement&&MatchState->Round==1)
+            Capture(TEXT("duel-report"));
+        if(ValidationStep==4&&MatchState->Phase==EContractPhase::Live&&Operator->CanAct()&&SmokeRound==2){
             Capture(TEXT("duel-east"));ValidationStep=-1;
         }
         return;
@@ -547,7 +582,7 @@ void AContractController::TickValidation(){
             ValidationAmmo=Operator->Ammo;Operator->TestTriggerTap();
             ValidationNext=Now+.6f;++ValidationStep;break;
         case 2:
-            if(Operator->Ammo!=ValidationAmmo-1||!ValidationTarget.IsValid()||ValidationTarget->Health>=100.f){
+            if(Operator->Ammo!=ValidationAmmo-1||Operator->ConfirmedHits!=1||Operator->DamageDealt<=0.f||!ValidationTarget.IsValid()||ValidationTarget->Health>=100.f){
                 UE_LOG(LogTemp,Error,TEXT("CONTRACT_QA rifle shot failed"));
                 ValidationStep=-1;return;
             }
@@ -579,11 +614,27 @@ void AContractController::TickValidation(){
             for(TActorIterator<AContractGrenade> It(GetWorld());It;++It){
                 if(It->GetInstigator()==Operator&&It->Type==2&&It->bDetonated){
                     UE_LOG(LogTemp,Display,TEXT("CONTRACT_QA target=hit reload=verified smoke=detonated"));
-                    Capture(TEXT("smoke"));ValidationStep=-1;return;
+                    Capture(TEXT("smoke"));return;
                 }
             }
             UE_LOG(LogTemp,Error,TEXT("CONTRACT_QA no detonated smoke from practice throw"));
             ValidationStep=-1;break;
+        case 8:
+            Operator->PracticeRange();
+            ValidationNext=Now+1.f;++ValidationStep;break;
+        case 9:
+            if(Operator->PracticeLane!=2||Operator->Attempts!=0||
+                FVector::Dist2D(Operator->GetActorLocation(),FVector(2970,1320,94))>5.f){
+                UE_LOG(LogTemp,Error,TEXT("CONTRACT_QA range reset failed"));ValidationStep=-1;return;
+            }
+            SetControlRotation(FRotator::ZeroRotator);
+            Operator->TestTriggerTap();ValidationNext=Now+.35f;++ValidationStep;break;
+        case 10:
+            if(Operator->RangeTrial.cleared!=1||Operator->HeadHits!=1||Operator->RangeTrial.shots!=1){
+                UE_LOG(LogTemp,Error,TEXT("CONTRACT_QA centre target headshot failed"));ValidationStep=-1;return;
+            }
+            UE_LOG(LogTemp,Display,TEXT("CONTRACT_QA range head=1 cleared=1"));
+            Capture(TEXT("range"));ValidationStep=-1;break;
     }
 #endif
 }

@@ -9,7 +9,7 @@ tests = Path(__file__).resolve().parent
 with tempfile.TemporaryDirectory(prefix="contract-") as output:
     for name in ("content", "visual_kit", "pressroom", "layout"):
         subprocess.run([sys.executable, str(tests / f"{name}_test.py")], check=True)
-    for name in ("lobby", "match", "trial", "motor", "weapon"):
+    for name in ("lobby", "match", "trial", "motor", "weapon", "feedback"):
         binary = Path(output) / (name + (".exe" if os.name == "nt" else ""))
         subprocess.run([os.environ.get("CXX", "g++"), "-std=c++17", "-Wall", "-Wextra", "-O2",
                         str(tests / f"{name}_test.cpp"), "-o", str(binary)], check=True)

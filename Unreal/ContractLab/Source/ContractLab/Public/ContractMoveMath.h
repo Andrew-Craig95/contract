@@ -10,6 +10,15 @@ inline float Dot(V2 a,V2 b) {return a.x*b.x+a.y*b.y;}
 inline V2 Add(V2 a,V2 b){return {a.x+b.x,a.y+b.y};}
 inline V2 Normalize(V2 v){float l=Length(v);return l>0.0001f?Scale(v,1.f/l):V2{};}
 inline V2 Limit(V2 v,float limit){float l=Length(v);return l>limit && l>0.f?Scale(v,limit/l):v;}
+// Use simulation time so that the remainder of a landing frame does not
+// cost an entire frame of speed. Reverse input always brakes immediately.
+constexpr float LandingGrace=1.f/64.f;
+inline float ConsumeLanding(float& window,bool grounded,float dt){
+    if(!grounded){window=0;return 0;}
+    const float elapsed=std::min(window,std::max(dt,0.f));
+    window-=elapsed;
+    return elapsed;
+}
 struct Tuning {
     float groundAccel=10.f;
     float friction=6.5f;
@@ -18,14 +27,16 @@ struct Tuning {
     float airProjection=65.f;
     float maxHop=1.40f;
 };
-inline V2 Step(V2 v,V2 wish,float wishMagnitude,float maxSpeed,bool grounded,float dt,const Tuning& t={}) {
+inline V2 Step(V2 v,V2 wish,float wishMagnitude,float maxSpeed,bool grounded,float dt,const Tuning& t={},float grace=0.f) {
     dt=std::clamp(dt,0.f,0.05f);
     maxSpeed=std::max(0.f,maxSpeed);
     wish=Normalize(wish);
     const float speed=Length(v);
     const float wishSpeed=std::clamp(wishMagnitude,0.f,1.f)*maxSpeed;
     if(grounded && speed>0.f) {
-        const float drop=std::max(speed,t.stopSpeed)*t.friction*dt;
+        const bool keep=speed>=maxSpeed*.97f&&Dot(v,wish)>=0.f;
+        const float dragTime=keep?dt-std::clamp(grace,0.f,dt):dt;
+        const float drop=std::max(speed,t.stopSpeed)*t.friction*dragTime;
         v=Scale(v,std::max(0.f,speed-drop)/speed);
     }
     const float projected=Dot(v,wish);

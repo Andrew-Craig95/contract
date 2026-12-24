@@ -38,7 +38,7 @@ void AContractTarget::Tick(float Dt){
 float AContractTarget::TakeDamage(float Amount,const FDamageEvent&,AController*,AActor*){
     if(!HasAuthority()||Health<=0||Amount<=0)return 0;
     float Actual=FMath::Min(Health,Amount);Health-=Actual;
-    if(Health<=0){OnRep_Health();GetWorldTimerManager().SetTimer(Reset,this,&AContractTarget::Restore,.65f,false);}
+    if(Health<=0){OnRep_Health();if(!bDrill)GetWorldTimerManager().SetTimer(Reset,this,&AContractTarget::Restore,.65f,false);}
     ForceNetUpdate();return Actual;
 }
 void AContractTarget::OnRep_Health(){
@@ -46,6 +46,11 @@ void AContractTarget::OnRep_Health(){
     Torso->SetVisibility(bUp);Head->SetVisibility(bUp);
     Torso->SetCollisionEnabled(bUp?ECollisionEnabled::QueryOnly:ECollisionEnabled::NoCollision);
     Head->SetCollisionEnabled(bUp?ECollisionEnabled::QueryOnly:ECollisionEnabled::NoCollision);
+}
+void AContractTarget::ResetDrill(bool Active){
+    if(!HasAuthority())return;
+    GetWorldTimerManager().ClearTimer(Reset);
+    bDrill=Active;Angle=0;SetActorLocation(Origin);Restore();
 }
 void AContractTarget::Restore(){Health=100.f;OnRep_Health();ForceNetUpdate();}
 void AContractTarget::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
