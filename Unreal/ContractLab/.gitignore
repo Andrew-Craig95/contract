@@ -9,6 +9,8 @@
 !/Content/UserMaps/**
 !/Content/UserArt/
 !/Content/UserArt/**
+!/Content/Operator/
+!/Content/Operator/**
 /*.sln
 /*.VC.db
 /*.xcodeproj

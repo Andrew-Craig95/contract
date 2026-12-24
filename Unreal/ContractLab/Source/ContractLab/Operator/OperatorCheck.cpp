@@ -1,0 +1,128 @@
+// Scripted self-test for the range. Uses the same calls as the keys, records real
+// measurements, and saves screenshots for a person to review.
+#include "OperatorRange.h"
+#if !UE_BUILD_SHIPPING
+#include "OperatorAudio.h"
+#include "OperatorCharacter.h"
+#include "OperatorGun.h"
+#include "OperatorWeaponData.h"
+#include "Camera/CameraActor.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "UnrealClient.h"
+
+void AOperatorController::Expect(bool bOk,const FString& What){
+    (bOk?CheckPass:CheckFail)++;
+    if(bOk)UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK pass %s"),*What)
+    else UE_LOG(LogTemp,Error,TEXT("OPERATOR_CHECK FAIL %s"),*What);
+}
+void AOperatorController::Shoot(const TCHAR* Name){FScreenshotRequest::RequestScreenshot(FPaths::Combine(CheckFolder,FString(Name)+TEXT(".png")),false,false);}
+
+void AOperatorController::RunCheck(float Dt){
+    const float Now=GetWorld()->GetTimeSeconds();
+    if(CheckStep==-1){
+        FString Folder;
+        if(!FParse::Value(FCommandLine::Get(),TEXT("OperatorCheck="),Folder)){CheckStep=-2;return;}
+        CheckFolder=Folder;CheckStep=0;CheckAt=Now+4;return;
+    }
+    if(CheckStep<0)return;
+    auto* C=Cast<AOperatorCharacter>(GetPawn());auto* Range=GetWorld()->GetAuthGameMode<AOperatorRange>();
+    if(!C)return;
+    // Someone may be using this computer. Real mouse and key input must not reach the test.
+    C->DisableInput(this);bShowMouseCursor=true;
+    auto Next=[&](float Wait){++CheckStep;CheckAt=Now+Wait;};
+    auto Face=[&](const FVector& At){SetControlRotation((At-C->Eye()).Rotation());};
+    auto Stand=[&](FVector At,float Yaw){C->TeleportTo(At,FRotator(0,Yaw,0),false,true);C->GetCharacterMovement()->Velocity=FVector::ZeroVector;SetControlRotation(FRotator(0,Yaw,0));};
+    static TWeakObjectPtr<ACameraActor> Side;
+    auto Film=[&](const FVector& From,const FVector& At){
+        if(!Side.IsValid())Side=GetWorld()->SpawnActor<ACameraActor>();
+        Side->SetActorLocationAndRotation(From,(At-From).Rotation());SetViewTarget(Side.Get());
+    };
+    AOperatorCharacter* D=nullptr;
+    if(Range)D=Range->Dummy(0);
+    else for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(!It->IsPlayerControlled()&&!It->GetPlayerState()&&(!D||FVector::Dist(It->GetActorLocation(),C->GetActorLocation())<FVector::Dist(D->GetActorLocation(),C->GetActorLocation())))D=*It;
+
+    if(!Range){   // Remote client: prove that prediction and the server agree.
+        if(!D||Now<CheckAt)return;
+        const FVector Head=D->GetMesh()->GetBoneLocation(TEXT("head"));
+        switch(CheckStep){
+        case 0:Face(D->GetMesh()->GetBoneLocation(TEXT("spine_03")));CheckValue=C->Gun->Loaded();Next(1);break;
+        case 1:Face(D->GetMesh()->GetBoneLocation(TEXT("spine_03")));CheckMark=D->Health;C->Gun->Press();C->Gun->Release();Expect(C->Gun->Loaded()==int32(CheckValue)-1,TEXT("client ammo drops at once"));Next(1);break;
+        case 2:Expect(D->Health<CheckMark,FString::Printf(TEXT("server applied client hit health=%.1f"),D->Health));Expect(Now-C->HitAt<1.2f,TEXT("client received hit marker"));Expect(C->Gun->Loaded()==int32(CheckValue)-1,TEXT("ammo agrees after reply"));C->Gun->Reload();Next(3);break;
+        case 3:Expect(C->Gun->Loaded()==C->Gun->Weapon()->Magazine&&!C->Gun->IsReloading(),TEXT("client reload replicated"));C->Gun->Swap(1);Next(1.2f);break;
+        case 4:Expect(C->Gun->Weapon()->Grip==EOperatorGrip::Pistol,TEXT("client swap replicated"));Face(Head);C->Gun->Press();C->Gun->Release();Next(.5f);break;
+        case 5:C->Gun->Swap(0);Next(1.4f);break;
+        case 6:SetControlRotation(FRotator(20,0,0));CheckValue=C->Gun->Loaded();CheckMark=C->Gun->ShotsFired();C->Gun->Press();Next(1.2f);break;
+        case 7:C->Gun->Release();Next(1);break;
+        case 8:{const int32 Shown=C->Gun->ShotsFired()-int32(CheckMark),Spent=int32(CheckValue)-C->Gun->Loaded();
+            Expect(Shown>=9&&Shown==Spent,FString::Printf(TEXT("full-auto burst: client showed %d, server spent %d"),Shown,Spent));Next(.1f);break;}
+        default:UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK client done pass=%d fail=%d"),CheckPass,CheckFail);CheckStep=-2;ConsoleCommand(TEXT("quit"));
+        }
+        return;
+    }
+    // Continuous input for the movement steps.
+    if(CheckStep==5||CheckStep==6)C->AddMovementInput(FVector::ForwardVector,1);
+    if(CheckStep==7&&C->GetVelocity().X>8)C->AddMovementInput(-FVector::ForwardVector,1);
+    if(CheckStep==7&&C->GetVelocity().Size2D()<C->Gun->Weapon()->RunSpeed*.12f&&CheckMark<=0)CheckMark=Now-CheckValue;
+    if(Now<CheckAt)return;
+    switch(CheckStep){
+    case 0:Stand(FVector(-1500,0,95),0);Expect(D!=nullptr&&C->Gun->Weapon()!=nullptr,TEXT("range, dummy and weapon exist"));Next(1.2f);break;
+    case 1:Shoot(TEXT("01-rifle-idle"));Next(.4f);break;
+    case 2:C->Gun->Press();Shoot(TEXT("02-rifle-firing"));Next(.018f);break;
+    case 3:Next(.75f);break;
+    case 4:C->Gun->Release();CheckValue=FRotator::NormalizeAxis(GetControlRotation().Pitch);
+        Expect(CheckValue>1.5f,FString::Printf(TEXT("spray climbs %.2f deg after %d shots"),CheckValue,C->Gun->ShotsFired()));Shoot(TEXT("03-rifle-spray"));Next(1);break;
+    case 5:if(CheckMark==0){Expect(FRotator::NormalizeAxis(GetControlRotation().Pitch)<CheckValue,FString::Printf(TEXT("recoil settles to %.2f deg"),FRotator::NormalizeAxis(GetControlRotation().Pitch)));
+            Stand(FVector(-2400,-900,95),0);CheckMark=1;CheckAt=Now+1.6f;break;}
+        Expect(FMath::Abs(C->GetVelocity().Size2D()-550)<12,FString::Printf(TEXT("rifle run speed %.0f cm/s"),C->GetVelocity().Size2D()));
+        Expect(C->StepsTaken>=4,FString::Printf(TEXT("footsteps while running %d"),C->StepsTaken));Shoot(TEXT("04-rifle-running"));Next(.1f);break;
+    case 6:CheckValue=Now;CheckMark=0;Next(.5f);break;
+    case 7:Expect(CheckMark>0&&CheckMark<.2f,FString::Printf(TEXT("counter-strafe to accurate in %.3f s"),CheckMark));Stand(FVector(-1500,0,95),0);C->Gun->Reload();Next(.8f);break;
+    case 8:Expect(C->Gun->IsReloading(),TEXT("reload started"));Shoot(TEXT("05-rifle-reload-out"));Next(.55f);break;
+    case 9:Shoot(TEXT("06-rifle-reload-in"));Next(1.3f);break;
+    case 10:Expect(C->Gun->Loaded()==C->Gun->Weapon()->Magazine,TEXT("reload filled the magazine"));C->Gun->Swap(1);Next(1.1f);break;
+    case 11:Shoot(TEXT("07-pistol-idle"));Next(.3f);break;
+    case 12:C->Gun->Press();C->Gun->Release();Shoot(TEXT("08-pistol-firing"));Next(.018f);break;
+    case 13:Next(.5f);break;
+    case 14:C->Gun->Reload();Next(.85f);break;
+    case 15:Shoot(TEXT("09-pistol-reload"));Next(1.6f);break;
+    case 16:C->Gun->Swap(0);CheckValue=C->Eye().Z;C->Crouch();Next(.07f);break;
+    case 17:{const float Mid=CheckValue-C->Eye().Z;Expect(Mid>4&&Mid<42,FString::Printf(TEXT("crouch camera glides, %.0f cm at mid-point"),Mid));Next(.9f);break;}
+    case 18:Expect(FMath::Abs(CheckValue-C->Eye().Z-46)<2,TEXT("crouch camera arrives"));Shoot(TEXT("10-crouched"));Next(.2f);break;
+    case 19:C->UnCrouch();Next(.5f);break;
+    case 20:CheckValue=C->GetActorLocation().Z;C->DoJump();Next(.29f);break;
+    case 21:Expect(C->GetActorLocation().Z-CheckValue>70,FString::Printf(TEXT("jump height %.0f cm"),C->GetActorLocation().Z-CheckValue));Shoot(TEXT("11-airborne"));Next(1);break;
+    case 22:D->Revive(D->GetActorTransform());Stand(FVector(D->GetActorLocation().X-900,D->GetActorLocation().Y,95),0);Next(.8f);break;
+    case 23:{Face(D->GetMesh()->GetBoneLocation(TEXT("spine_03")));CheckMark=D->Health;C->Gun->Press();C->Gun->Release();
+        Expect(D->Health<CheckMark&&D->IsAlive(),FString::Printf(TEXT("chest hit leaves %.1f"),D->Health));Next(.12f);break;}
+    case 24:Shoot(TEXT("12-hit-dummy"));Next(.8f);break;
+    case 25:D->Revive(D->GetActorTransform());Next(.4f);break;
+    case 26:Face(D->GetMesh()->GetBoneLocation(TEXT("head"))+FVector(0,0,7));C->Gun->Press();C->Gun->Release();Expect(!D->IsAlive(),TEXT("rifle headshot kills"));Next(.35f);break;
+    case 27:Shoot(TEXT("13-kill"));Next(1.4f);break;
+    case 28:{const FVector Hip=D->GetMesh()->GetBoneLocation(TEXT("pelvis"));Expect(Hip.Z<60&&Hip.Z>-20,FString::Printf(TEXT("ragdoll rests on the floor, hips at %.0f cm"),Hip.Z));Film(Hip+FVector(-260,160,170),Hip);Next(.3f);break;}
+    case 29:Shoot(TEXT("14-ragdoll"));Next(2.2f);break;
+    case 30:Expect(D->IsAlive()&&!D->GetMesh()->IsSimulatingPhysics(),TEXT("dummy returns"));Film(D->GetMesh()->GetComponentLocation()+FVector(-190,-190,135),D->GetMesh()->GetComponentLocation()+FVector(0,0,95));Next(.5f);break;
+    case 31:Shoot(TEXT("15-body-idle"));Next(.2f);break;
+    case 32:if(auto* S=Range->Dummy(1))Film(S->GetActorLocation()+FVector(-330,-60,20),S->GetActorLocation());Next(.03f);break;
+    case 33:Shoot(TEXT("16-body-strafe"));Next(.2f);break;
+    case 34:if(auto* S=Range->Dummy(2)){Film(S->GetMesh()->GetComponentLocation()+FVector(-190,-190,120),S->GetMesh()->GetComponentLocation()+FVector(0,0,62));
+        const FVector Head=S->GetMesh()->GetBoneLocation(TEXT("head")),Feet=S->GetMesh()->GetComponentLocation();Expect(Head.Z-Feet.Z<132,FString::Printf(TEXT("crouched body is lower, head at %.0f cm"),Head.Z-Feet.Z));
+        const float L=S->GetMesh()->GetBoneLocation(TEXT("foot_l")).Z-Feet.Z;Expect(L<16,FString::Printf(TEXT("crouched feet stay down, ankle at %.0f cm"),L));}Next(.3f);break;
+    case 35:Shoot(TEXT("17-body-crouch"));Next(.2f);break;
+    case 36:SetViewTarget(C);Expect(C->Audio->Enclosure()<.35f,FString::Printf(TEXT("open range enclosure %.2f"),C->Audio->Enclosure()));Stand(FVector(-1950,1500,95),0);Next(.6f);break;
+    case 37:Expect(C->Audio->Enclosure()>.7f,FString::Printf(TEXT("indoor enclosure %.2f"),C->Audio->Enclosure()));C->Gun->Press();Next(.3f);break;
+    case 38:C->Gun->Release();Shoot(TEXT("18-indoors"));Next(.6f);break;
+    case 39:Range->bShooterActive=true;Stand(FVector(-1500,0,95),0);Next(1);break;
+    case 40:Shoot(TEXT("19-incoming"));Next(.3f);break;
+    case 41:Range->bShooterActive=false;CheckMark=C->Health;UGameplayStatics::ApplyDamage(C,200,this,C,nullptr);Expect(!C->IsAlive(),TEXT("player can die"));Next(3.4f);break;
+    case 42:Expect(C->IsAlive(),TEXT("player respawns"));Shoot(TEXT("20-respawned"));Next(.5f);break;
+    default:UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK done pass=%d fail=%d"),CheckPass,CheckFail);CheckStep=-2;if(!FParse::Param(FCommandLine::Get(),TEXT("OperatorStay")))ConsoleCommand(TEXT("quit"));
+    }
+}
+#endif

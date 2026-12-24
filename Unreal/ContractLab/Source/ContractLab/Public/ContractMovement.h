@@ -17,6 +17,8 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Contract|Movement") float HopLimit=1.14f;
     bool bWalkRequested=false;
     float LandingWindow=0.f;
+    // Run speed for the held weapon. Overridden by characters other than AContractCharacter.
+    virtual float LoadoutSpeed() const;
     virtual float GetMaxSpeed() const override;
     virtual void CalcVelocity(float DeltaTime,float Friction,bool bFluid,float BrakingDeceleration) override;
     virtual void UpdateFromCompressedFlags(uint8 Flags) override;

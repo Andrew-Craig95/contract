@@ -1,0 +1,224 @@
+#include "OperatorGun.h"
+#include "OperatorAudio.h"
+#include "OperatorCharacter.h"
+#include "OperatorFx.h"
+#include "OperatorWeaponData.h"
+#include "ContractWeaponMath.h"
+#include "Engine/DamageEvents.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/DamageType.h"
+#include "GameFramework/PlayerController.h"
+#include "Net/UnrealNetwork.h"
+#include "TimerManager.h"
+
+namespace {
+constexpr float Reach=20000.f;
+constexpr float ArrivalSlack=.12f;  // Network jitter the server forgives, seconds.
+constexpr float PressBuffer=.09f;   // A click just before the gun is ready still counts.
+const TCHAR* Loadout[]={TEXT("/Game/Operator/Weapons/DA_Rifle.DA_Rifle"),TEXT("/Game/Operator/Weapons/DA_Pistol.DA_Pistol")};
+}
+UOperatorGun::UOperatorGun(){
+    PrimaryComponentTick.bCanEverTick=true;
+    SetIsReplicatedByDefault(true);
+}
+void UOperatorGun::BeginPlay(){
+    Super::BeginPlay();
+    for(const TCHAR* Path:Loadout){
+        auto* W=LoadObject<UOperatorWeaponData>(nullptr,Path);
+        if(!W)UE_LOG(LogTemp,Error,TEXT("OPERATOR missing %s. Run Tools/SetupOperator.ps1"),Path);
+        Weapons.Add(W);
+    }
+    if(GetOwner()->HasAuthority())Refill();
+    BeginSwap();
+}
+void UOperatorGun::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(UOperatorGun,Slot);DOREPLIFETIME(UOperatorGun,bReloading);
+    DOREPLIFETIME_CONDITION(UOperatorGun,Ammo,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(UOperatorGun,Acknowledged,COND_OwnerOnly);
+}
+AOperatorCharacter* UOperatorGun::Me() const{return Cast<AOperatorCharacter>(GetOwner());}
+float UOperatorGun::Now() const{return GetWorld()->GetTimeSeconds();}
+bool UOperatorGun::IsOwn() const{const auto* C=Me();return C&&C->IsLocallyControlled()&&C->IsPlayerControlled();}
+const UOperatorWeaponData* UOperatorGun::Weapon() const{return Weapons.IsValidIndex(Slot)?Weapons[Slot].Get():nullptr;}
+int32 UOperatorGun::Loaded() const{
+    if(!Ammo.IsValidIndex(Slot))return 0;
+    return GetOwner()->HasAuthority()?Ammo[Slot].Loaded:Predicted.Available(Ammo[Slot].Loaded,Acknowledged);
+}
+int32 UOperatorGun::Spare() const{return Ammo.IsValidIndex(Slot)?Ammo[Slot].Spare:0;}
+float UOperatorGun::ReloadAge() const{return bReloading?Now()-ReloadAt:-1;}
+float UOperatorGun::EquipAge() const{return Now()-SwapAt;}
+float UOperatorGun::ShotAge() const{return Now()-SeenShotAt;}
+float UOperatorGun::SpreadNow() const{
+    const auto* W=Weapon();const auto* C=Me();if(!W||!C)return 0;
+    return W->Spread(C->GetVelocity().Size2D()/W->RunSpeed,C->GetCharacterMovement()->IsFalling(),C->bIsCrouched,W->Cool(Heat,Now()-LastShot));
+}
+void UOperatorGun::Refill(){
+    GetWorld()->GetTimerManager().ClearTimer(Loading);bReloading=false;
+    Ammo.SetNum(Weapons.Num());
+    for(int32 I=0;I<Weapons.Num();++I)if(Weapons[I])Ammo[I]={Weapons[I]->Magazine,Weapons[I]->Reserve};
+    ServerHeat=0;
+}
+void UOperatorGun::Halt(){
+    bTrigger=false;QueuedUntil=-1;PendingKick=FVector2D::ZeroVector;
+    if(GetOwner()->HasAuthority()){GetWorld()->GetTimerManager().ClearTimer(Loading);bReloading=false;}
+}
+
+// --- Owner -----------------------------------------------------------------------------
+void UOperatorGun::Press(){
+    bTrigger=true;QueuedUntil=Now()+PressBuffer;
+    if(Loaded()<=0&&!bReloading&&Me()->CanAct()){
+        Me()->Audio->DryFire();bTrigger=false;QueuedUntil=-1;Reload();return;
+    }
+    TryFire();
+}
+void UOperatorGun::TickComponent(float Dt,ELevelTick Type,FActorComponentTickFunction* Fn){
+    Super::TickComponent(Dt,Type,Fn);
+    const auto* W=Weapon();if(!W)return;
+    if(IsOwn()){
+        if(QueuedUntil>=Now()||(bTrigger&&W->bAutomatic))TryFire();
+        ApplyRecoil(Dt);
+    }
+    // Reload sounds follow the replicated state, so everyone nearby hears the same thing.
+    if(bReloading&&NextCue<3&&ReloadAge()>=W->ReloadTime*W->ReloadCues[NextCue])Me()->Audio->ReloadCue(NextCue++,IsOwn());
+}
+void UOperatorGun::TryFire(){
+    auto* C=Me();const auto* W=Weapon();
+    if(!C||!W||!C->CanAct()||!C->InputAllowed()||bReloading||EquipAge()<W->EquipTime||Loaded()<=0)return;
+    const float T=Now();if(T<NextShot)return;
+    const bool Chain=T-LastShot<W->Interval()*1.5f;
+    Heat=W->Cool(Heat,T-LastShot);
+    NextShot=ContractWeapon::NextShot(T,NextShot,W->Interval(),W->bAutomatic&&Chain);
+    LastShot=T;QueuedUntil=-1;
+    const FVector Aim=C->GetControlRotation().Vector();
+    const uint16 Id=Predicted.Request();
+    const FVector From=C->Eye(),Way=Aimed(Aim,Id,Heat);
+    FHitResult Hit;const bool bHit=Trace(From,Way,Hit);
+    ShowShot(bHit?Hit.ImpactPoint:From+Way*Reach,Hit.ImpactNormal,OperatorSurfaceOf(Hit),bHit,true);
+    PendingKick+=W->Kick(FMath::FloorToInt(Heat));
+    C->KickView(W->ViewKick);
+    Heat+=1;
+    ServerFire(FVector_NetQuantizeNormal(Aim),Id,Slot);
+}
+void UOperatorGun::ApplyRecoil(float Dt){
+    auto* C=Me();const auto* W=Weapon();
+    if(!C->Controller||!C->CanAct()||!C->InputAllowed()){Settle={};PendingKick=FVector2D::ZeroVector;return;}
+    FRotator R=C->Controller->GetControlRotation();
+    const float Before=FRotator::NormalizeAxis(R.Pitch);float Pitch=Before;
+    if(!PendingKick.IsNearlyZero(.0005)){
+        const FVector2D Part=PendingKick*(1-FMath::Exp(-W->KickSpeed*Dt));PendingKick-=Part;
+        Pitch=FMath::Clamp(Before+float(Part.Y),-88.f,88.f);R.Yaw+=Part.X;
+        Settle.Kick(Before,Pitch);
+    }
+    // Only give back what the player hasn't already pulled down.
+    Pitch=Settle.Step(Pitch,Now()-LastShot,Dt,W->RecoverySpeed);
+    R.Pitch=Pitch;C->Controller->SetControlRotation(R);
+}
+void UOperatorGun::Reload(){
+    const auto* W=Weapon();
+    if(!W||!Me()->CanAct()||bReloading||Loaded()>=W->Magazine||Spare()<=0||EquipAge()<W->EquipTime*.6f)return;
+    bTrigger=false;ServerReload();
+}
+void UOperatorGun::Swap(int32 To){
+    if(!Weapons.IsValidIndex(To)||To==Slot||!Me()->CanAct())return;
+    bTrigger=false;QueuedUntil=-1;ServerSwap(To);
+}
+void UOperatorGun::BeginSwap(){
+    SwapAt=Now();Heat=ServerHeat=0;NextCue=3;Predicted.Equip();PendingKick=FVector2D::ZeroVector;
+    if(auto* C=Me())C->OnWeaponChanged();
+}
+void UOperatorGun::OnRep_Slot(){LastSlot=1-FMath::Min<int32>(Slot,1);BeginSwap();if(auto* C=Me();C&&C->HasActorBegunPlay())C->Audio->Swap(IsOwn());}
+void UOperatorGun::OnRep_Reloading(){if(bReloading){ReloadAt=Now();NextCue=0;}else NextCue=3;}
+
+// --- Shared ----------------------------------------------------------------------------
+FVector UOperatorGun::Aimed(const FVector& Aim,uint16 Id,float ShotHeat) const{
+    const auto* C=Me();const auto* W=Weapon();
+    const float Angle=W->Spread(C->GetVelocity().Size2D()/W->RunSpeed,C->GetCharacterMovement()->IsFalling(),C->bIsCrouched,ShotHeat);
+    const FRandomStream Dice(int32(Id)*7919+Slot*104729+17);
+    return Dice.VRandCone(Aim,FMath::DegreesToRadians(Angle));
+}
+bool UOperatorGun::Trace(const FVector& From,const FVector& Way,FHitResult& Hit) const{
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(OperatorShot),true,GetOwner());
+    return GetWorld()->LineTraceSingleByChannel(Hit,From,From+Way*Reach,ECC_Visibility,Query);
+}
+void UOperatorGun::ShowShot(const FVector& End,const FVector& Normal,EOperatorSurface Surface,bool bHit,bool bOwn){
+    SeenShotAt=Now();++Fired;
+    if(GetNetMode()==NM_DedicatedServer)return;
+    auto* C=Me();const auto* W=Weapon();if(!C||!W)return;
+    const FVector Muzzle=C->MuzzlePoint(bOwn);
+    C->Audio->Shot(*W,Muzzle,bOwn);C->FlashMuzzle(bOwn);
+    if(!bOwn)C->Audio->PassBy(Muzzle,End);
+    if(auto* Fx=GetWorld()->GetSubsystem<UOperatorFx>()){
+        Fx->Tracer(Muzzle,End);
+        if(bHit)Fx->Impact(End,Normal,Surface);
+        const FRotationMatrix Look(C->GetBaseAimRotation());
+        const FVector Right=Look.GetUnitAxis(EAxis::Y),Up=Look.GetUnitAxis(EAxis::Z);
+        Fx->Case(Muzzle-Look.GetUnitAxis(EAxis::X)*(W->Grip==EOperatorGrip::Rifle?34:12)+Right*2,C->GetVelocity()+Right*FMath::FRandRange(150.f,210.f)+Up*FMath::FRandRange(110.f,170.f));
+    }
+    if(bHit)C->Audio->Impact(Surface,End);
+}
+
+// --- Server ----------------------------------------------------------------------------
+void UOperatorGun::ServerFire_Implementation(FVector_NetQuantizeNormal Aim,uint16 Id,uint8 FromSlot){
+    Acknowledged=Id;   // Refused requests are acknowledged too, so the ammo display recovers.
+    auto* C=Me();const auto* W=Weapon();
+    if(!C||!W||FromSlot!=Slot||!C->CanAct()||bReloading||!Ammo.IsValidIndex(Slot)||Ammo[Slot].Loaded<=0)return;
+    const float T=Now();
+    if(T-SwapAt<W->EquipTime-.1f)return;
+    // Shots leave the client evenly but arrive unevenly. Time is saved up to a small limit and each
+    // shot spends one interval, so the average rate holds while a late packet doesn't cost a round.
+    ServerCredit=FMath::Min(ServerCredit+T-ServerCreditAt,W->Interval()+ArrivalSlack);ServerCreditAt=T;
+    if(ServerCredit<W->Interval()-.004f)return;
+    const FVector Way=FVector(Aim).GetSafeNormal();
+    // The aim is not compared with the server's copy of the view. That copy is older during a fast
+    // flick, and the comparison would silently drop the shot.
+    if(!C->Controller||!Way.IsNormalized())return;
+    ServerCredit-=W->Interval();
+    ServerHeat=W->Cool(ServerHeat,T-ServerLast);ServerLast=T;
+    --Ammo[Slot].Loaded;
+    const FVector From=C->Eye(),Path=Aimed(Way,Id,ServerHeat);ServerHeat+=1;
+    FHitResult Hit;const bool bHit=Trace(From,Path,Hit);
+    FOperatorShot Shot;Shot.End=bHit?Hit.ImpactPoint:From+Path*Reach;Shot.Normal=Hit.ImpactNormal;
+    Shot.Surface=uint8(OperatorSurfaceOf(Hit));Shot.bHit=bHit;
+    MulticastShot(Shot);
+    if(auto* Victim=bHit?Cast<AOperatorCharacter>(Hit.GetActor()):nullptr;Victim&&Victim->IsAlive()){
+        const float Zone=AOperatorCharacter::ZoneScale(Hit.BoneName,*W);
+        const float Amount=W->DamageAt(Hit.Distance,Zone);
+        const FPointDamageEvent Event(Amount,Hit,Path,UDamageType::StaticClass());
+        if(Victim->TakeDamage(Amount,Event,C->Controller,C)>0)ClientConfirm(Zone>1.f,!Victim->IsAlive());
+    }
+}
+void UOperatorGun::FireAt(const FVector& Target,bool bHarmless){
+    auto* C=Me();const auto* W=Weapon();
+    if(!C||!W||!C->HasAuthority()||!C->IsAlive()||bReloading)return;
+    const FVector From=C->Eye(),Way=(Target-From).GetSafeNormal();
+    FHitResult Hit;const bool bHit=Trace(From,Way,Hit);
+    FOperatorShot Shot;Shot.End=bHit?Hit.ImpactPoint:From+Way*Reach;Shot.Normal=Hit.ImpactNormal;
+    Shot.Surface=uint8(OperatorSurfaceOf(Hit));Shot.bHit=bHit;
+    MulticastShot(Shot);
+    if(bHarmless||!bHit)return;
+    const float Amount=W->DamageAt(Hit.Distance,AOperatorCharacter::ZoneScale(Hit.BoneName,*W));
+    Hit.GetActor()->TakeDamage(Amount,FPointDamageEvent(Amount,Hit,Way,UDamageType::StaticClass()),C->Controller,C);
+}
+void UOperatorGun::MulticastShot_Implementation(const FOperatorShot& S){
+    if(IsOwn())return;   // Already shown when the trigger was pulled.
+    ShowShot(S.End,S.Normal,EOperatorSurface(S.Surface),S.bHit,false);
+}
+void UOperatorGun::ClientConfirm_Implementation(bool bHead,bool bKill){if(auto* C=Me())C->OnHitConfirmed(bHead,bKill);}
+void UOperatorGun::ServerReload_Implementation(){
+    const auto* W=Weapon();
+    if(!W||!Me()->CanAct()||bReloading||!Ammo.IsValidIndex(Slot)||Ammo[Slot].Loaded>=W->Magazine||Ammo[Slot].Spare<=0)return;
+    bReloading=true;OnRep_Reloading();
+    GetWorld()->GetTimerManager().SetTimer(Loading,this,&UOperatorGun::CommitReload,W->ReloadTime*W->ReloadCommit,false);
+}
+void UOperatorGun::CommitReload(){
+    const auto* W=Weapon();if(!W||!Me()->IsAlive()){bReloading=false;return;}
+    auto& A=Ammo[Slot];const int32 Add=FMath::Min(W->Magazine-A.Loaded,A.Spare);A.Loaded+=Add;A.Spare-=Add;
+    GetWorld()->GetTimerManager().SetTimer(Loading,FTimerDelegate::CreateWeakLambda(this,[this]{bReloading=false;OnRep_Reloading();}),W->ReloadTime*(1-W->ReloadCommit),false);
+}
+void UOperatorGun::ServerSwap_Implementation(uint8 To){
+    if(!Weapons.IsValidIndex(To)||To==Slot||!Me()->CanAct())return;
+    GetWorld()->GetTimerManager().ClearTimer(Loading);bReloading=false;NextCue=3;
+    Slot=To;OnRep_Slot();
+}

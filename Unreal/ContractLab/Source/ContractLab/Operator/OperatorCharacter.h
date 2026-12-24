@@ -1,0 +1,111 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "ContractMovement.h"
+#include "GameFramework/Character.h"
+#include "OperatorView.h"
+#include "OperatorCharacter.generated.h"
+
+class UAnimSequence;
+class UCameraComponent;
+class UOperatorAudio;
+class UOperatorGun;
+class UOperatorWeaponData;
+class UPointLightComponent;
+class USkeletalMeshComponent;
+class UStaticMeshComponent;
+
+UCLASS()
+class CONTRACTLAB_API UOperatorMovement : public UContractMovement {
+    GENERATED_BODY()
+public:
+    UOperatorMovement();
+    virtual float LoadoutSpeed() const override;
+    virtual float GetMaxSpeed() const override;
+};
+
+/**
+ * The player body: movement input, camera, health and presentation.
+ * Gun rules live in UOperatorGun, sound in UOperatorAudio, poses in UOperatorAnim.
+ */
+UCLASS()
+class CONTRACTLAB_API AOperatorCharacter : public ACharacter {
+    GENERATED_BODY()
+public:
+    AOperatorCharacter(const FObjectInitializer& Init);
+    virtual void BeginPlay() override;
+    virtual void Tick(float Dt) override;
+    virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
+    virtual float TakeDamage(float Amount,const FDamageEvent& Event,AController* From,AActor* Causer) override;
+    virtual void Landed(const FHitResult& Hit) override;
+    virtual void OnStartCrouch(float HalfHeight,float Scaled) override;
+    virtual void OnEndCrouch(float HalfHeight,float Scaled) override;
+    virtual void CalcCamera(float Dt,FMinimalViewInfo& Out) override;
+    virtual FVector GetPawnViewLocation() const override{return Eye();}
+
+    UPROPERTY(VisibleAnywhere,BlueprintReadOnly) TObjectPtr<UCameraComponent> Camera;
+    UPROPERTY(VisibleAnywhere,BlueprintReadOnly) TObjectPtr<USkeletalMeshComponent> Arms;
+    UPROPERTY(VisibleAnywhere,BlueprintReadOnly) TObjectPtr<USkeletalMeshComponent> ArmsGun;
+    UPROPERTY(VisibleAnywhere,BlueprintReadOnly) TObjectPtr<USkeletalMeshComponent> BodyGun;
+    UPROPERTY(VisibleAnywhere,BlueprintReadOnly) TObjectPtr<UOperatorGun> Gun;
+    UPROPERTY(VisibleAnywhere,BlueprintReadOnly) TObjectPtr<UOperatorAudio> Audio;
+
+    /** Eye height above the feet, cm. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Body") float StandingEye=164.f;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Body") float CrouchedEye=118.f;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Body",meta=(Units="s")) float CrouchTime=.16f;
+    /** A jump pressed this long before landing still happens. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Body",meta=(Units="s")) float JumpBuffer=.035f;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Body",meta=(Units="deg")) float GunFov=62.f;
+
+    UPROPERTY(ReplicatedUsing=OnRep_Health,BlueprintReadOnly) float Health=100.f;
+
+    bool IsAlive() const{return Health>0;}
+    bool CanAct() const{return IsAlive();}
+    bool InputAllowed() const;
+    /** Where bullets start, and where the camera sits. */
+    FVector Eye() const{return GetActorLocation()+FVector(0,0,EyeOffset);}
+    FVector MuzzlePoint(bool bOwn) const;
+    static float ZoneScale(FName Bone,const UOperatorWeaponData& Weapon);
+
+    void KickView(const FVector& Amount){View.Kick(Amount,ViewDice);}
+    void FlashMuzzle(bool bOwn);
+    void OnWeaponChanged();
+    void OnHitConfirmed(bool bHead,bool bKill);
+    void Revive(const FTransform& At);
+
+    // Read by the HUD.
+    float HitAt=-10,HurtAt=-10;
+    bool bHitHead=false,bHitKill=false;
+    float LandPenalty=0;
+    float LastTopSpeed=0;
+    int32 StepsTaken=0;
+
+    // Test hooks. They use the same paths as the keys.
+    void DoJump(){JumpPressed();}
+    void DoWalk(bool bOn){CastChecked<UOperatorMovement>(GetCharacterMovement())->bWalkRequested=bOn;}
+private:
+    UPROPERTY() TObjectPtr<UPointLightComponent> FlashLight;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> FlashCards;   // Two first-person, two for the body.
+    UPROPERTY() TArray<TObjectPtr<UAnimSequence>> Flinches;
+    UPROPERTY() TObjectPtr<UAnimSequence> Flinch;
+    FOperatorView View;
+    FRandomStream ViewDice{71};
+    FVector2f PoseSpeed=FVector2f::ZeroVector;
+    float EyeOffset=0,CrouchBlend=0,AirBlend=0,Gait=0,FlashLeft=0,FallSpeed=0,FeetZ=0,StepSmooth=0;
+    float JumpUntil=-1,NextJump=0;
+    uint64 FlashFrame=0;
+    bool bFeetKnown=false,bFell=false;
+    FTransform MeshRest,GripRest;
+
+    void Pose(float Dt);
+    void MoveCamera(float Dt);
+    void Footsteps(float Before,float Dt);
+    void Fall(const FVector& Push);
+    bool FloorBelow(FHitResult& Hit) const;
+    void Forward(float V);void Right(float V);void Turn(float V);void Look(float V);
+    void JumpPressed();void WalkOn();void WalkOff();void CrouchOn();void CrouchOff();
+    void FireOn();void FireOff();void ReloadKey();void Primary();void Sidearm();void Last();
+    UFUNCTION() void OnRep_Health(float Before);
+    UFUNCTION(NetMulticast,Unreliable) void MulticastHurt(FVector_NetQuantizeNormal From,FName Bone,bool bKilled);
+};

@@ -1,0 +1,87 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "Engine/DataAsset.h"
+#include "OperatorWeaponData.generated.h"
+
+class UAnimSequence;
+class USkeletalMesh;
+class USoundBase;
+
+UENUM(BlueprintType)
+enum class EOperatorGrip : uint8 { Rifle, Pistol };
+
+/**
+ * Everything that makes one gun feel different from another.
+ * Edit /Game/Operator/Weapons/DA_* in the editor; no rebuild is needed.
+ */
+UCLASS(BlueprintType)
+class CONTRACTLAB_API UOperatorWeaponData : public UDataAsset {
+    GENERATED_BODY()
+public:
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Identity") FText DisplayName;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Identity") EOperatorGrip Grip=EOperatorGrip::Rifle;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Identity") TObjectPtr<USkeletalMesh> Mesh;
+
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Fire") bool bAutomatic=true;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Fire",meta=(ClampMin=30)) float RoundsPerMinute=600.f;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Fire",meta=(ClampMin=1)) int32 Magazine=25;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Fire") int32 Reserve=75;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Fire",meta=(Units="s")) float ReloadTime=2.2f;
+    /** Fraction of the reload at which the rounds count. Swapping after this keeps them. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Fire",meta=(ClampMin=0,ClampMax=1)) float ReloadCommit=.72f;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Fire",meta=(Units="s")) float EquipTime=.55f;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Fire",meta=(Units="cm/s")) float RunSpeed=550.f;
+
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Damage") float Damage=38.f;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Damage") float HeadScale=2.8f;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Damage") float LimbScale=.82f;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Damage",meta=(Units="cm")) float FalloffStart=1500.f;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Damage",meta=(Units="cm")) float FalloffEnd=8000.f;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Damage") float FalloffScale=.76f;
+
+    /** Half-angles in degrees. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Accuracy") float SpreadStanding=.12f;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Accuracy") float SpreadRunning=3.f;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Accuracy") float SpreadAirborne=6.f;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Accuracy") float SpreadPerShot=.07f;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Accuracy") float CrouchScale=.75f;
+
+    /** Per-shot kick in degrees. X is right, Y is up. The last six entries repeat. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Recoil") TArray<FVector2D> Pattern;
+    /** How quickly each kick reaches the camera. Higher is snappier. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Recoil") float KickSpeed=42.f;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Recoil") float RecoverySpeed=8.f;
+    /** Seconds without firing before the pattern has fully reset. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Recoil") float PatternReset=.38f;
+
+    /** Where the grip sits in front of the eye, cm. X forward, Y right, Z up. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="View") FVector ViewOffset=FVector(35.f,10.5f,-19.5f);
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="View") FRotator ViewTurn=FRotator::ZeroRotator;
+    /** Visual gun kick only. X back in cm, Y climb in degrees, Z random roll in degrees. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="View") FVector ViewKick=FVector(2.6f,1.1f,1.3f);
+
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Animation") TObjectPtr<UAnimSequence> Idle;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Animation") TObjectPtr<UAnimSequence> Fire;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Animation") TObjectPtr<UAnimSequence> ReloadClip;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Animation") TObjectPtr<UAnimSequence> Equip;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Animation") TObjectPtr<UAnimSequence> Air;
+    /** Eight directions, clockwise from forward. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Animation") TArray<TObjectPtr<UAnimSequence>> Walk;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Animation") TArray<TObjectPtr<UAnimSequence>> Jog;
+    /** X is strides in the clip, Y is the point in the stride where the left foot is highest. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Animation") TArray<FVector2D> WalkStride;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Animation") TArray<FVector2D> JogStride;
+
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Audio") TArray<TObjectPtr<USoundBase>> Close;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Audio") TObjectPtr<USoundBase> Far;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Audio") float Loudness=1.f;
+    /** Reload cue times as a fraction of the reload: magazine out, magazine in, bolt. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Audio") FVector ReloadCues=FVector(.19f,.49f,.70f);
+
+    float Interval() const{return 60.f/FMath::Max(30.f,RoundsPerMinute);}
+    FVector2D Kick(int32 Shot) const;
+    float DamageAt(float Distance,float ZoneScale) const;
+    float Spread(float SpeedFraction,bool bAir,bool bCrouched,float Heat) const;
+    /** Pattern position after a pause. Runs identically on the owner and the server. */
+    float Cool(float Heat,float Pause) const;
+};

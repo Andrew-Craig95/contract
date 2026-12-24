@@ -1,0 +1,98 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "Engine/NetSerialization.h"
+#include "ContractFeedback.h"
+#include "OperatorSurface.h"
+#include "OperatorGun.generated.h"
+
+class AOperatorCharacter;
+class UOperatorWeaponData;
+
+USTRUCT()
+struct FOperatorAmmo {
+    GENERATED_BODY()
+    UPROPERTY() int32 Loaded=0;
+    UPROPERTY() int32 Spare=0;
+};
+/** What everyone except the shooter needs to show one round. */
+USTRUCT()
+struct FOperatorShot {
+    GENERATED_BODY()
+    UPROPERTY() FVector_NetQuantize10 End;
+    UPROPERTY() FVector_NetQuantizeNormal Normal;
+    UPROPERTY() uint8 Surface=0;
+    UPROPERTY() bool bHit=false;
+};
+
+/**
+ * Firing, recoil, ammunition and swapping.
+ *
+ * The owner sees each shot immediately. The server repeats the same trace, using the same
+ * spread seed, and is the only side that spends ammunition or deals damage.
+ */
+UCLASS(ClassGroup=(Operator),meta=(BlueprintSpawnableComponent))
+class CONTRACTLAB_API UOperatorGun : public UActorComponent {
+    GENERATED_BODY()
+public:
+    UOperatorGun();
+    virtual void BeginPlay() override;
+    virtual void TickComponent(float Dt,ELevelTick Type,FActorComponentTickFunction* Fn) override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
+
+    void Press();
+    void Release(){bTrigger=false;}
+    void Reload();
+    void Swap(int32 To);
+    void SwapLast(){Swap(LastSlot);}
+    /** Server only. */
+    void Refill();
+    void Halt();
+
+    const UOperatorWeaponData* Weapon() const;
+    int32 Loaded() const;
+    int32 Spare() const;
+    bool IsReloading() const{return bReloading;}
+    float SpreadNow() const;
+    float ReloadAge() const;
+    float EquipAge() const;
+    float ShotAge() const;
+    int32 ShotsFired() const{return Fired;}
+
+    /** Fires toward a point without needing a player. Used by range dummies. Server only. */
+    void FireAt(const FVector& Target,bool bHarmless);
+private:
+    UPROPERTY() TArray<TObjectPtr<UOperatorWeaponData>> Weapons;
+    UPROPERTY(ReplicatedUsing=OnRep_Slot) uint8 Slot=0;
+    UPROPERTY(Replicated) TArray<FOperatorAmmo> Ammo;
+    UPROPERTY(ReplicatedUsing=OnRep_Reloading) bool bReloading=false;
+    UPROPERTY(Replicated) uint16 Acknowledged=0;
+
+    ContractFeedback::Magazine Predicted;
+    ContractFeedback::Recovery Settle;
+    bool bTrigger=false;
+    int32 LastSlot=1,Fired=0,NextCue=3;
+    float QueuedUntil=-1,NextShot=0,LastShot=-10,Heat=0;
+    float ServerCredit=0,ServerCreditAt=-10,ServerLast=-10,ServerHeat=0;
+    float SwapAt=-10,ReloadAt=-10,SeenShotAt=-10;
+    FVector2D PendingKick=FVector2D::ZeroVector;
+    FTimerHandle Loading;
+
+    AOperatorCharacter* Me() const;
+    float Now() const;
+    bool IsOwn() const;
+    void TryFire();
+    void ApplyRecoil(float Dt);
+    FVector Aimed(const FVector& Aim,uint16 Id,float ShotHeat) const;
+    bool Trace(const FVector& From,const FVector& Way,FHitResult& Hit) const;
+    void ShowShot(const FVector& End,const FVector& Normal,EOperatorSurface Surface,bool bHit,bool bOwn);
+    void BeginSwap();
+    void CommitReload();
+    UFUNCTION() void OnRep_Slot();
+    UFUNCTION() void OnRep_Reloading();
+    UFUNCTION(Server,Reliable) void ServerFire(FVector_NetQuantizeNormal Aim,uint16 Id,uint8 FromSlot);
+    UFUNCTION(Server,Reliable) void ServerReload();
+    UFUNCTION(Server,Reliable) void ServerSwap(uint8 To);
+    UFUNCTION(NetMulticast,Unreliable) void MulticastShot(const FOperatorShot& Shot);
+    UFUNCTION(Client,Unreliable) void ClientConfirm(bool bHead,bool bKill);
+};
