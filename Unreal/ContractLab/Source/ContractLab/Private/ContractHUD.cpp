@@ -151,7 +151,8 @@ void AContractHUD::DrawHUD(){
                         Screen/=LayoutScale;
                         if(Screen.X>75&&Screen.X<W-75&&Screen.Y>180&&Screen.Y<H-150){
                             Rect(Screen.X-32,Screen.Y-15,64,30,Ink);Center(I==0?TEXT("A"):TEXT("B"),Screen.X-17,Screen.Y-11,1.3f,C);
-                            Right(FString::Printf(TEXT("%dm"),FMath::RoundToInt(FVector::Distance(P->GetActorLocation(),Places[I])/100.f)),Screen.X+27,Screen.Y-7,.92f,White);
+                            const int32 Metres=static_cast<int32>(FMath::RoundToInt(FVector::Distance(P->GetActorLocation(),Places[I])/100.0));
+                            Right(FString::Printf(TEXT("%dm"),Metres),Screen.X+27,Screen.Y-7,.92f,White);
                         }
                     }
                 }
@@ -388,18 +389,18 @@ void AContractHUD::NotifyHitBoxClick(FName Name){
 }
 void AContractHUD::DrawSettings(float W,float H){
     auto* PC=Cast<AContractController>(PlayerOwner);if(!PC)return;
-    const FLinearColor Bg(.026f,.041f,.05f,.98f),Edge(.12f,.21f,.24f,1),Ice(.43f,.83f,.94f,1),Muted(.70f,.77f,.79f,1);
+    const FLinearColor Bg(.026f,.041f,.05f,.98f),SettingsEdge(.12f,.21f,.24f,1),SettingsIce(.43f,.83f,.94f,1),SettingsMuted(.70f,.77f,.79f,1);
     Rect(0,0,W,H,FLinearColor(0,0,0,.58f));
     const float S=FMath::Min(1.f,FMath::Min(W/610.f,H/550.f));
     const float X=(W-580*S)/2,Y=(H-520*S)/2;
     auto R=[&](float A,float B,float C,float D,FLinearColor Color){Rect(X+A*S,Y+B*S,C*S,D*S,Color);};
     auto T=[&](const FString& V,float A,float B,float Scale,FLinearColor Color){Label(V,X+A*S,Y+B*S,Scale*S,Color);};
     auto Button=[&](const TCHAR* Name,const FString& Value,float A,float B,float Width){
-        R(A,B,Width,32,Edge);T(Value,A+10,B+7,1.05f,Ice);
+        R(A,B,Width,32,SettingsEdge);T(Value,A+10,B+7,1.05f,SettingsIce);
         Hit(X+A*S,Y+B*S,Width*S,32*S,FName(Name));
     };
-    R(0,0,580,520,Bg);R(0,0,580,3,Ice);T(TEXT("CONTRACT / SETTINGS"),24,19,1.55f,Ice);
-    T(TEXT("Changes apply immediately and save locally. F10 to return."),24,49,.92f,Muted);
+    R(0,0,580,520,Bg);R(0,0,580,3,SettingsIce);T(TEXT("CONTRACT / SETTINGS"),24,19,1.55f,SettingsIce);
+    T(TEXT("Changes apply immediately and save locally. F10 to return."),24,49,.92f,SettingsMuted);
     struct Row{const TCHAR* Label;FString Value;const TCHAR* Less;const TCHAR* More;};
     const Row Rows[]={
         {TEXT("Mouse sensitivity"),FString::Printf(TEXT("%.2f"),PC->Sensitivity),TEXT("SensLess"),TEXT("SensMore")},
@@ -408,12 +409,12 @@ void AContractHUD::DrawSettings(float W,float H){
         {TEXT("Crosshair length"),FString::Printf(TEXT("%.0f"),PC->CrosshairSize),TEXT("SizeLess"),TEXT("SizeMore")},
         {TEXT("Crosshair gap"),FString::Printf(TEXT("%.0f"),PC->CrosshairGap),TEXT("GapLess"),TEXT("GapMore")}
     };
-    for(int I=0;I<5;++I){const float B=83+I*40;T(Rows[I].Label,24,B+8,1.1f,Muted);Button(Rows[I].Less,TEXT("-"),340,B,38);T(Rows[I].Value,397,B+7,1.1f,Ice);Button(Rows[I].More,TEXT("+"),514,B,38);}
-    T(TEXT("Invert vertical mouse"),24,293,1.1f,Muted);Button(TEXT("Invert"),PC->bInvertY?TEXT("ON"):TEXT("OFF"),423,283,129);
-    T(TEXT("Dynamic crosshair"),24,333,1.1f,Muted);Button(TEXT("Dynamic"),PC->bDynamicCrosshair?TEXT("ON"):TEXT("OFF"),423,323,129);
-    R(24,367,528,1,Edge);
-    T(TEXT("Display mode"),24,380,1.0f,Muted);Button(TEXT("Fullscreen"),TEXT("F11 TOGGLE"),175,371,167);
+    for(int I=0;I<5;++I){const float B=83+I*40;T(Rows[I].Label,24,B+8,1.1f,SettingsMuted);Button(Rows[I].Less,TEXT("-"),340,B,38);T(Rows[I].Value,397,B+7,1.1f,SettingsIce);Button(Rows[I].More,TEXT("+"),514,B,38);}
+    T(TEXT("Invert vertical mouse"),24,293,1.1f,SettingsMuted);Button(TEXT("Invert"),PC->bInvertY?TEXT("ON"):TEXT("OFF"),423,283,129);
+    T(TEXT("Dynamic crosshair"),24,333,1.1f,SettingsMuted);Button(TEXT("Dynamic"),PC->bDynamicCrosshair?TEXT("ON"):TEXT("OFF"),423,323,129);
+    R(24,367,528,1,SettingsEdge);
+    T(TEXT("Display mode"),24,380,1.0f,SettingsMuted);Button(TEXT("Fullscreen"),TEXT("F11 TOGGLE"),175,371,167);
     const float Limit=GEngine&&GEngine->GetGameUserSettings()?GEngine->GetGameUserSettings()->GetFrameRateLimit():0.f;
     Button(TEXT("FPSLimit"),Limit<1?TEXT("FPS UNCAPPED"):FString::Printf(TEXT("FPS %.0f"),Limit),378,371,174);
-    R(24,420,528,1,Edge);Button(TEXT("Reset"),TEXT("DEFAULTS"),24,438,138);Button(TEXT("Leave"),TEXT("MAIN MENU"),192,438,148);Button(TEXT("Close"),TEXT("RETURN TO GAME"),360,438,192);
+    R(24,420,528,1,SettingsEdge);Button(TEXT("Reset"),TEXT("DEFAULTS"),24,438,138);Button(TEXT("Leave"),TEXT("MAIN MENU"),192,438,148);Button(TEXT("Close"),TEXT("RETURN TO GAME"),360,438,192);
 }

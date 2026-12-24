@@ -304,7 +304,7 @@ void AContractGameMode::PostLogin(APlayerController* C){
     auto* GS=GetGameState<AContractState>();if(!GS)return;
     if(bPractice){if(auto* P=Cast<AContractCharacter>(C->GetPawn()))P->SetTeam(Team);return;}
     if(bMatchStarted){
-        if(auto* P=C->GetPawn()){C->UnPossess();P->Destroy();}
+        if(APawn* P=C->GetPawn()){C->UnPossess();P->Destroy();}
         C->ChangeState(NAME_Spectating);if(auto* PS=C->GetPlayerState<APlayerState>())PS->SetIsSpectator(true);
     }else if(auto* P=Cast<AContractCharacter>(C->GetPawn())){P->SetTeam(Team);P->ApplyRoundWeapon(0);P->SetFrozen(true);}
     CountAlive();SyncTeams();
@@ -374,7 +374,7 @@ void AContractGameMode::StartRound(){
     GS->Round=Completed+1;GS->AttackTeam=bDuel?Completed%2:ContractMatch::Attacker(Completed);GS->Phase=EContractPhase::Prep;GS->Seconds=ContractMatch::Format(bDuel).prep;GS->Result=-1;GS->ResultReason.Reset();GS->bOvertime=false;
     GS->ProgressA=GS->ProgressB=GS->StatusA=GS->StatusB=0;GS->Notice.Reset();GS->NoticeSeconds=0;GS->OnRep_Phase();
     TArray<APlayerController*> Players;for(FConstPlayerControllerIterator It=GetWorld()->GetPlayerControllerIterator();It;++It)if(auto* PC=It->Get()){
-        Players.Add(PC);if(auto* P=PC->GetPawn()){PC->UnPossess();P->Destroy();}
+        Players.Add(PC);if(APawn* P=PC->GetPawn()){PC->UnPossess();P->Destroy();}
         if(auto* PS=PC->GetPlayerState<AContractPlayerState>())PS->IntelSeconds=0;
     }
     for(auto* PC:Players)InitPlayer(PC,true);CountAlive();SyncTeams();
@@ -502,7 +502,7 @@ void AContractGameMode::DeployMerc(int32 T){
     auto* GS=GetGameState<AContractState>();auto* PC=PendingMerc[T].Get();PendingMerc[T].Reset();
     if(!GS||GS->Phase!=EContractPhase::Live||!PC)return;
     if(auto* P=Cast<AContractCharacter>(PC->GetPawn());P&&P->IsAlive())return;
-    if(auto* P=PC->GetPawn()){PC->UnPossess();P->Destroy();}InitPlayer(PC,false);CountAlive();Notice(T==0?TEXT("BLUE — Sixth Man deployed"):TEXT("ORANGE — Sixth Man deployed"),4);
+    if(APawn* P=PC->GetPawn()){PC->UnPossess();P->Destroy();}InitPlayer(PC,false);CountAlive();Notice(T==0?TEXT("BLUE — Sixth Man deployed"):TEXT("ORANGE — Sixth Man deployed"),4);
 }
 
 // Only launched explicitly by Tools/VerifyLocal.ps1 in a standalone game
@@ -559,7 +559,7 @@ void AContractController::TickValidation(){
             ++ValidationStep;ValidationNext=Now+1.f;return;
         }
         auto* ViewMesh=Operator->ViewWeapon.Get();
-        auto* Mesh=ViewMesh?ViewMesh->GetStaticMesh():nullptr;
+        const UStaticMesh* Mesh=ViewMesh?ViewMesh->GetStaticMesh():nullptr;
         if(Operator->WeaponIndex!=Id||!Mesh||!ViewMesh->IsVisible()||
             !Mesh->GetPathName().StartsWith(TEXT("/Game/ContractArtV2/Weapons/"))){
             UE_LOG(LogTemp,Error,TEXT("CONTRACT_QA invalid viewmodel index=%d"),Id);
