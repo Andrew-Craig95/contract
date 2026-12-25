@@ -132,7 +132,32 @@ void AOperatorHUD::DrawContract(const FPen& Pen,const AOperatorController* PC,co
     const auto* PS=PC->GetPlayerState<AOperatorPlayer>();
     if(!PS||PS->Team<0||PS->Plan.Job==OC::None||(GS->Phase!=EOperatorPhase::Live&&!(GS->Phase==EOperatorPhase::Ready&&GS->bLocked)))return;
     const auto& Ours=PS->Plan;const int32 Side=PS->Team==GS->Attack?0:1;const auto& J=OC::Job(Side,Ours.Job);
-    const float X=28,Wide=330;float Y=360;
+    const float X=28,Wide=330;float Y=386;
+    if(GS->Phase==EOperatorPhase::Live&&!PC->bScoreboard){   // While playing, only what's needed at a glance. The scoreboard key brings back the rest.
+        const float Time=float(GS->GetServerWorldTimeSeconds());
+        auto Short=[](const FOperatorGoal& G)->FString{
+            if(G.Work==EOperatorWork::Carry)return G.bNearExit?TEXT("Trophy to mid"):TEXT("Trophy to base");if(G.Work==EOperatorWork::Plant)return TEXT("Plant the bomb");
+            const TCHAR* What=G.Flags&OperatorHold::Clear?TEXT("Keep them off"):G.Flags&OperatorHold::Crew?TEXT("Three hold it"):G.Flags&OperatorHold::Vip?(G.Flags&OperatorHold::Quiet?TEXT("VIP, no noise"):TEXT("VIP holds it")):G.Flags&OperatorHold::Quiet?TEXT("Hold, no noise"):TEXT("Hold it");
+            return FString::Printf(TEXT("%s  %.0f s"),What,G.Seconds);};
+        for(int32 I=0;I<34;++I)Pen.Box(I*10,346,10,172,FLinearColor(0,0,0,.5f*(1-I/34.f)));   // Fades out, so it reads over a bright wall without a box.
+        Pen.Text(FString::Printf(TEXT("Round %d%s"),GS->Round,Side?TEXT("  Defending"):TEXT("  Attacking")),X,350,25,FPen::Tone(PS->Team));
+        for(int32 S=0;S<2;++S){
+            const auto& G=OC::GoalAt(Side,Ours.Job,S);const bool Second=OC::GoalIndex(Ours.Job,S)==1;const FLinearColor Mood=Second?FPen::Alert():FLinearColor(.42f,.80f,.98f);
+            Pen.Text(S?TEXT("B"):TEXT("A"),X,Y,27,Mood);const float W=Pen.Text(Side?FString(OC::Layouts()[G.Layout].Name):Short(G),X+24,Y+1,25,FPen::Ink());
+            Pen.Text(Side?FString(Second?TEXT("weak"):TEXT("strong")):Money(G.Pay),X+36+W,Y+4,21,Side?Mood:Cash);Y+=30;
+        }
+        Y+=6;if(Ours.Seen!=OC::None){Pen.Text(FString(TEXT("They have "))+OC::Job(1-Side,Ours.Seen).Name,X,Y,22,FPen::Alert());Y+=27;}
+        if(Ours.ClauseState==1||Ours.ClauseState==2){
+            const auto& B=OC::Clauses(Side)[Ours.Clauses[Ours.Clause&1]];const bool Done=Ours.ClauseState==2,Soon=Ours.ClauseFrom>Time;const float Ends=Soon?Ours.ClauseFrom:Ours.ClauseTo;
+            FString Line=B.Name;if(Done)Line+=TEXT("  +")+Money(B.Pay);else{if(B.Need>1)Line+=FString::Printf(TEXT("  %d/%d"),Ours.ClauseHave,B.Need);if(Ends>0)Line+=FString::Printf(TEXT("  %s%.0f s"),Soon?TEXT("in "):TEXT(""),FMath::CeilToFloat(FMath::Max(0.f,Ends-Time)));}
+            Pen.Text(Line,X,Y,22,Done?Cash:FPen::Ink());Y+=27;
+        }
+        if(Ours.Org!=OC::None&&Ours.OrgState<2){
+            const bool Key=Ours.Org!=OC::Vanguard&&!Ours.OrgState;if(Key){Pen.Box(X,Y+3,24,24,FPen::Ink());Pen.Text(TEXT("F"),X+12,Y+2,23,FLinearColor(.02f,.03f,.04f),.5f);}
+            Pen.Text(FString(OC::Org(Ours.Org).Name)+(Ours.OrgState?TEXT("  coming"):TEXT("")),X+(Key?32:0),Y+1,22,Cash);
+        }
+        return;
+    }
     Pen.Box(X,Y,Wide,158,FPen::Plate(.62f));Pen.Box(X,Y,4,158,FPen::Team(PS->Team));
     Pen.Text(FString(TEXT("CONTRACT  "))+OC::Broker(Side,OC::Person(Ours.Job)).Name,X+16,Y+5,18,FPen::Soft());Pen.Text(J.Name,X+16,Y+22,28,FPen::Ink());
     if(Side)Pen.Text(Money(J.Goals[0].Pay),X+Wide-12,Y+22,24,Cash,1);
@@ -199,7 +224,7 @@ void AOperatorHUD::DrawGoalMarks(const FPen& Pen,const AOperatorController* PC,c
             const float Yaw=FMath::DegreesToRadians(FRotator::NormalizeAxis((At-From).Rotation().Yaw-PC->PlayerCameraManager->GetCameraRotation().Yaw));
             Q=Mid+FVector2D(FMath::Clamp(FMath::Sin(Yaw)*Pen.W*.5f,-Pen.W/2+90,Pen.W/2-90),FMath::Clamp(-FMath::Cos(Yaw)*330.f,-290.f,320.f));
         }
-        if(Q.X<450&&Q.Y>290&&Q.Y<840)Q.X=450;   // Clear of the contract panel.
+        if(Q.X<400&&Q.Y>290&&Q.Y<580)Q.X=400;   // Clear of the contract panel.
         const float A=FVector2D::Distance(Q,Mid)<110?.35f:1.f,Wide=Pen.Measure(Word,24)+20;
         Pen.Box(Q.X-Wide/2,Q.Y-34,Wide,30,Fade(FPen::Plate(.8f),A));Pen.Box(Q.X-Wide/2,Q.Y-6,Wide,3,Fade(Tint,A));Pen.Text(Word,Q.X,Q.Y-35,24,Fade(Tint,A),.5f);
         Pen.Triangle({Q.X-7,Q.Y-1},{Q.X+7,Q.Y-1},{Q.X,Q.Y+8},Fade(Tint,A));

@@ -214,13 +214,10 @@ void AOperatorHUD::DrawShop(const FOperatorPen& Pen,AOperatorController* PC,cons
                 const float IW=170,IH=IW*.375f;FCanvasTileItem Art(FVector2D(X+Wide-IW-10,Y+36)*Pen.S,W->Icon->GetResource(),FVector2D(IW,IH)*Pen.S,Fade(Ink,Can?.92f:.5f));
                 Art.BlendMode=SE_BLEND_Translucent;Canvas->DrawItem(Art);
             }else if(Kind>=0){
-                const float CX=X+Wide-46,CY=Y+68;static const FLinearColor Bands[]={FLinearColor(.9f,.95f,1),FLinearColor(.6f,.66f,.72f),FLinearColor(.45f,.7f,.3f),FLinearColor(1,.45f,.12f)};const FLinearColor Band=Fade(Bands[Kind],Can?1:.5f);
-                if(Kind==2){Pen.Diamond(CX,CY+4,23,Ink);Pen.Box(CX-15,CY-10,30,28,Ink);Pen.Box(CX-15,CY+1,30,6,Band);Pen.Box(CX-6,CY-26,12,14,Ink);Pen.Line({CX+6,CY-24},{CX+20,CY-8},Ink,4);}
-                else if(Kind==3){Pen.Box(CX-11,CY-8,22,34,Ink);Pen.Box(CX-5,CY-22,10,14,Ink);Pen.Triangle({CX-9,CY-20},{CX+9,CY-20},{CX+2,CY-38},Band);}
-                else{Pen.Box(CX-12,CY-16,24,42,Ink);Pen.Box(CX-12,CY-4,24,9,Band);Pen.Box(CX-7,CY-26,14,10,Ink);Pen.Line({CX+7,CY-24},{CX+19,CY-6},Ink,4);}
+                Pen.Grenade(X+Wide-46,Y+68,Kind,Ink,Can?1:.5f);
                 Pen.Text(FString::Printf(TEXT("%d of %d"),Count,int32(Shop::Nade(Kind).Most)),X+34,Y+74,21,Count?Cash:Fade(FPen::Soft(),.8f));
-            }else if(Item==Shop::Toolkit){   // A bag with a handle and a cross.
-                const float CX=X+Wide-50,CY=Y+70;Pen.Box(CX-28,CY-14,56,38,Ink);Pen.Frame(CX-12,CY-25,24,13,Ink,4);Pen.Box(CX-4,CY-6,8,22,FPen::Plate(1));Pen.Box(CX-11,CY+1,22,8,FPen::Plate(1));
+            }else if(Item==Shop::Toolkit){
+                Pen.Bag(X+Wide-50,Y+70,Ink);
             }else if(Gear){
                 const float CX=X+Wide-62,CY=Y+66;auto Quad=[&](FVector2D A,FVector2D B,FVector2D D,FVector2D E){Pen.Triangle(A,B,D,Ink);Pen.Triangle(A,D,E,Ink);};
                 Quad({CX-24,CY-20},{CX+24,CY-20},{CX+20,CY+26},{CX-20,CY+26});Pen.Box(CX-7,CY-21,14,10,FPen::Plate(1));

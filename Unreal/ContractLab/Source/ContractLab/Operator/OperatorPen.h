@@ -22,6 +22,21 @@ struct FOperatorPen {
     static FLinearColor Plate(float A=.62f){return FLinearColor(.008f,.012f,.018f,A);}
     static FLinearColor Team(int32 T){return T==0?FLinearColor(.16f,.50f,1.f):T==1?FLinearColor(1.f,.40f,.06f):Ink();}
 
+    /** The team's colour made light enough for thin text. */
+    static FLinearColor Tone(int32 T){return T==0?FLinearColor(.42f,.70f,1.f):T==1?FLinearColor(1.f,.68f,.28f):Ink();}
+    /** Grenades in the order of AOperatorGrenade::EKind, about 45 units high at a scale of 1. */
+    void Grenade(float X,float Y,int32 Kind,const FLinearColor& Ink,float Alpha=1,float K=1) const{
+        static const FLinearColor Bands[]={FLinearColor(.9f,.95f,1),FLinearColor(.6f,.66f,.72f),FLinearColor(.45f,.7f,.3f),FLinearColor(1,.45f,.12f)};FLinearColor Band=Bands[Kind&3];Band.A=Alpha;
+        auto B=[&](float L,float T,float Wide,float High,const FLinearColor& C){Box(X+L*K,Y+T*K,Wide*K,High*K,C);};auto P=[&](float L,float T){return FVector2D(X+L*K,Y+T*K);};
+        if(Kind==2){Diamond(X,Y+4*K,23*K,Ink);B(-15,-10,30,28,Ink);B(-15,1,30,6,Band);B(-6,-26,12,14,Ink);Line(P(6,-24),P(20,-8),Ink,4*K);}
+        else if(Kind==3){B(-11,-8,22,34,Ink);B(-5,-22,10,14,Ink);Triangle(P(-9,-20),P(9,-20),P(2,-38),Band);}
+        else{B(-12,-16,24,42,Ink);B(-12,-4,24,9,Band);B(-7,-26,14,10,Ink);Line(P(7,-24),P(19,-6),Ink,4*K);}
+    }
+    /** The kit: a bag with a handle and a cross. */
+    void Bag(float X,float Y,const FLinearColor& Ink,float K=1) const{
+        Box(X-28*K,Y-14*K,56*K,38*K,Ink);Frame(X-12*K,Y-25*K,24*K,13*K,Ink,4*K);Box(X-4*K,Y-6*K,8*K,22*K,Plate(1));Box(X-11*K,Y+1*K,22*K,8*K,Plate(1));
+    }
+
     void Box(float X,float Y,float Wide,float High,const FLinearColor& C) const{
         // Whole pixels, so thin lines never blur or vanish.
         const float L=FMath::RoundToFloat(X*S),T=FMath::RoundToFloat(Y*S);

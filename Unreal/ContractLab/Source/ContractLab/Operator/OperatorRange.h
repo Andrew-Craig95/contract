@@ -75,7 +75,7 @@ public:
     virtual void DrawHUD() override;
 private:
     void DrawAim(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorCharacter* C);
-    void DrawVitals(const FOperatorPen& Pen,const AOperatorCharacter* C);
+    void DrawVitals(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorCharacter* C,bool bGear);
     void DrawScore(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
     void DrawWorldMarks(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
     void DrawRadar(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);

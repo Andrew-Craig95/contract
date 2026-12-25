@@ -45,6 +45,10 @@ public:
     UPROPERTY(Replicated) FVector_NetQuantize Tracked; // Where that trophy was at its last ping.
     UPROPERTY(Replicated) int8 Winner=-1;       // Of the last round, or the match once finished.
     UPROPERTY(Replicated) FString Reason;
+    /** How a round was won, for the scoreboard. */
+    enum EWay : uint8 {Wiped,Bombed,Stolen,Held,Defused_,Clock};
+    UPROPERTY(Replicated) TArray<uint8> History;   // One a round: the winner in the lowest bit, then the way.
+    UPROPERTY(Replicated) uint8 LossRow[2]={0,0};  // Losses in a row, four at most.
     UPROPERTY(Replicated) float BlackAt=0;      // Server time the lights go out, 0 without a blackout.
     UPROPERTY(Replicated) int8 BlackBy=-1;
     /** How dark it is, 0 to 1. */
@@ -112,6 +116,9 @@ public:
     UPROPERTY(Replicated) int8 Team=-1;
     UPROPERTY(Replicated) int32 Kills=0;
     UPROPERTY(Replicated) int32 Deaths=0;
+    UPROPERTY(Replicated) int32 Assists=0;
+    UPROPERTY(Replicated) int32 HeadKills=0;
+    UPROPERTY(Replicated) int32 Damage=0;
     UPROPERTY(Replicated) FOperatorPlan Plan;
     /** Short news for this player only, such as intel or money. */
     UFUNCTION(Client,Reliable) void ClientNote(const FString& Text);
@@ -149,6 +156,8 @@ public:
 
     FOperatorGrid Grid;
     void OnDown(AOperatorCharacter* Who,AController* By,bool bHead);
+    /** Before OnDown, with what actually came off their health. */
+    void OnHurt(AOperatorCharacter* Who,AController* By,float Amount);
     void OnContact(){if(FirstContact<0)FirstContact=LiveFor();}
     void DropKey(AOperatorCharacter* Who);
     void OnNoise(const AOperatorCharacter* Who,float Radius);
@@ -260,6 +269,7 @@ private:
     TWeakObjectPtr<AOperatorCharacter> Vip;
     struct FHands{EOperatorUse What=EOperatorUse::None;float Since=0;};
     TMap<TWeakObjectPtr<AOperatorCharacter>,FHands> Hands;
+    TMap<TWeakObjectPtr<AOperatorCharacter>,TMap<TWeakObjectPtr<AController>,float>> Hits;   // Who hurt whom this round, for assists.
     // For the simulation report.
     int32 AttackWins=0,Takeovers=0,Opened=0,Denied=0,Picked=0;
     TArray<float> Lengths,Contacts;

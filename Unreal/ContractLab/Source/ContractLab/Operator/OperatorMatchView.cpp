@@ -101,6 +101,12 @@ void AOperatorController::Tour(){
     case 19:if(GS->Phase==EOperatorPhase::Over&&(GetPlayerState<AOperatorPlayer>()->Plan.Collected||GS->Left()<3.5f)){Check(TEXT("round result shown"),!GS->Reason.IsEmpty()&&GS->Blue+GS->Orange==1);const auto* PS=GetPlayerState<AOperatorPlayer>();const auto& Perk=OperatorContracts::Broker(PS->Team==GS->Attack?0:1,OperatorContracts::Person(PS->Plan.Job)).Perk;Check(TEXT("credit collected"),PS->Plan.Collected==(GS->Winner==PS->Team?Perk.IfWon():Perk.IfLost()));Snap(TEXT("10-round-end"),.6f);}break;
     case 20:if(GS->Round==2&&GS->Phase==EOperatorPhase::Ready)Go(1.f);break;
     case 21:{
+        static int32 Board=0;   // The scoreboard first, now that there is a round to show.
+        if(Board==0){int32 Kills_=0,Deaths_=0,Hurt=0;for(const APlayerState* A:GS->PlayerArray)if(const auto* O=Cast<AOperatorPlayer>(A)){Kills_+=O->Kills;Deaths_+=O->Deaths;Hurt+=O->Damage;}
+            Check(TEXT("round in the history"),GS->History.Num()==1&&(GS->History[0]&1)==(GS->Orange>0?1:0));Check(TEXT("loss bonus counts"),GS->LossRow[0]+GS->LossRow[1]==1);
+            UE_LOG(LogTemp,Display,TEXT("OPERATOR_BOARD kills=%d deaths=%d damage=%d"),Kills_,Deaths_,Hurt);Check(TEXT("damage adds up"),Kills_<=Deaths_&&(Kills_==0||(Hurt>=Kills_*40&&Hurt<=1000)));
+            bScoreboard=true;Board=1;TourAt=Now+.4f;break;}
+        if(Board<3){if(Board==1)Shoot(TEXT("10b-scoreboard"));else bScoreboard=false;++Board;TourAt=Now+.4f;break;}
         {const auto& P=GetPlayerState<AOperatorPlayer>()->Plan;int32 Resting=0;for(int32 I=0;I<4;++I)Resting+=P.Offers[I]==OperatorContracts::None;Check(TEXT("last round's person rests"),Resting==1);Check(TEXT("round paid"),P.Bank>2800-7500);ServerVote(0);}
         const auto* Mine=Cast<AOperatorCharacter>(GetPawn());
         Check(TEXT("back for round two"),Mine&&Mine->IsAlive()&&Mine->Health>=100&&GetViewTarget()==Mine&&Mine->Gun->Loaded()==Mine->Gun->Weapon()->Magazine);

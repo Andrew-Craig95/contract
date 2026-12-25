@@ -10,6 +10,7 @@
 #include "OperatorWeaponData.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMeshActor.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -45,8 +46,8 @@ void AOperatorHUD::DrawHUD(){
     const bool Buying=PC->bShopOpen;
     if(const float White=C?C->DazzleNow():0;White>0)Pen.Box(0,0,Pen.W,Pen.H,FLinearColor(.96f,.97f,1,White));
     const bool Choosing=GS&&GS->Phase==EOperatorPhase::Ready&&!GS->bLocked&&!PC->bScoreboard;
-    if(GS){if(!Choosing){if(!Buying){DrawWorldMarks(Pen,PC,GS);DrawGoalMarks(Pen,PC,GS);}}PaintRings(PC,GS);}
-    if(C){if(!Choosing&&!Buying)DrawAim(Pen,PC,C);DrawVitals(Pen,C);DrawPrompt(Pen,C);}
+    if(GS){if(!Choosing){if(!Buying&&!PC->bScoreboard){DrawWorldMarks(Pen,PC,GS);DrawGoalMarks(Pen,PC,GS);}}PaintRings(PC,GS);}
+    if(C){if(!Choosing&&!Buying)DrawAim(Pen,PC,C);if(!Choosing)DrawVitals(Pen,PC,C,!Buying);DrawPrompt(Pen,C);}
     if(GS){if(!Choosing)DrawRadar(Pen,PC,GS);DrawScore(Pen,PC,GS);DrawFeed(Pen,PC,GS);if(Choosing)DrawPlanning(Pen,PC,GS);else{DrawContract(Pen,PC,GS);if(Buying)DrawShop(Pen,PC,GS);else DrawMessages(Pen,PC,GS);}if(PC->bScoreboard||GS->Phase==EOperatorPhase::Finished)DrawBoard(Pen,PC,GS);return;}
     if(Buying){DrawShop(Pen,PC,nullptr);return;}
     if(C)Pen.Text(FString::Printf(TEXT("%.1f m/s"),C->GetVelocity().Size2D()/100),Pen.W/2,Pen.H-64,24,FPen::Soft(),.5f);
@@ -110,60 +111,74 @@ void AOperatorHUD::DrawAim(const FPen& Pen,const AOperatorController* PC,const A
     }
 }
 
-void AOperatorHUD::DrawVitals(const FPen& Pen,const AOperatorCharacter* C){
-    const float Y=Pen.H-118;const int32 Health=FMath::CeilToInt(C->Health);const FLinearColor Vital=Health<=30?FPen::Warn():FPen::Ink();
-    Pen.Box(36,Y,270,78,FPen::Plate());Pen.Box(36,Y,5,78,FPen::Team(C->Team));
-    Pen.Text(FString::FromInt(Health),56,Y+2,66,Vital);Pen.Text(TEXT("HEALTH"),292,Y+14,20,FPen::Soft(),1);Pen.Bar(152,Y+44,140,10,Health/100.f,Vital);
-    if(C->Armor){Pen.Bar(152,Y+59,140,6,C->Armor/100.f,FLinearColor(.45f,.75f,1.f));if(C->bHelmet)Pen.Text(TEXT("+ HELMET"),152,Y+14,20,FLinearColor(.45f,.75f,1.f));}
-    if(C->bKit&&C->IsAlive()){Pen.Box(36,Y-38,62,32,FPen::Plate(.6f));Pen.Text(TEXT("KIT"),67,Y-36,22,FLinearColor(.42f,.92f,.52f),.5f);}
-    int32 Shown=0;for(int32 K=3;K>=0;--K)if(C->Nades[K]&&C->IsAlive()){   // Only the ones carried, with their keys.
-        const auto& N=OperatorArmory::Nade(K);const float NX=Pen.W-36-(++Shown)*92;const bool Held=C->NadeAim==K;
-        Pen.Box(NX,Y-76,88,32,FPen::Plate(.6f));if(Held)Pen.Frame(NX,Y-76,88,32,FPen::Alert(),2);
-        Pen.Text(N.Key,NX+8,Y-75,22,FPen::Alert());Pen.Text(FString(N.Name).ToUpper()+(C->Nades[K]>1?FString::Printf(TEXT(" %d"),C->Nades[K]):FString()),NX+25,Y-73,19,FPen::Ink());
+void AOperatorHUD::DrawVitals(const FPen& Pen,const AOperatorController* PC,const AOperatorCharacter* C,bool bGear){
+    // One line along the bottom, without boxes: money, armour, health, the team's sign, rounds.
+    const float Mid=Pen.W/2,Y=Pen.H-86;const FLinearColor Tone=FPen::Tone(C->Team),Dim=Fade(FPen::Ink(),.68f);
+    for(int32 I=0;I<15;++I)Pen.Box(0,Pen.H-150+I*10,Pen.W,10,FLinearColor(0,0,0,.03f*I));   // A soft floor, so the figures read over anything.
+    if(const auto* P=PlanOf(PC)){Pen.Text(P->Bank<0?TEXT("TEAM OWES"):TEXT("TEAM BANK"),36,Y-2,17,FPen::Soft());Pen.Text(TEXT("$")+FText::AsNumber(FMath::Abs(P->Bank)).ToString(),36,Y+14,46,P->Bank<0?FPen::Warn():Tone);}
+    const int32 Health=FMath::CeilToInt(C->Health);const FLinearColor Vital=Health<=30?FPen::Warn():Tone;
+    Pen.Text(FString::FromInt(Health),Mid-262,Y,62,Vital,.5f);Pen.Bar(Mid-302,Y+64,80,5,Health/100.f,Vital);
+    if(C->Armor){
+        const float SX=Mid-346,SY=Y+36;const FVector2D Edge[]={{SX-19,SY-22},{SX+19,SY-22},{SX+19,SY+6},{SX,SY+25},{SX-19,SY+6}};
+        for(int32 I=0;I<5;++I)Pen.Line(Edge[I],Edge[(I+1)%5],Tone,2.5f);
+        Pen.Text(FString::FromInt(C->Armor),SX,SY-16,24,Tone,.5f);if(C->bHelmet){Pen.Box(SX-12,SY-32,24,5,Tone);Pen.Box(SX-16,SY-28,5,4,Tone);Pen.Box(SX+11,SY-28,5,4,Tone);}
+    }
+    const auto* GS=GetWorld()->GetGameState<AOperatorState>();
+    if(GS&&C->Team>=0&&C==PC->GetPawn()){   // Attackers wear an arrow, defenders a shield.
+        const float CY=Y+38;Pen.Box(Mid-200,CY,166,1.5f,Fade(Tone,.45f));Pen.Box(Mid+34,CY,166,1.5f,Fade(Tone,.45f));
+        for(int32 I=0;I<32;++I){const float A=I*2*PI/32,B=A+2*PI/32+.02f;Pen.Line({Mid+FMath::Cos(A)*27,CY+FMath::Sin(A)*27},{Mid+FMath::Cos(B)*27,CY+FMath::Sin(B)*27},Tone,2.5f);}
+        if(C->Team==GS->Attack){Pen.Triangle({Mid,CY-15},{Mid+14,CY+3},{Mid-14,CY+3},Tone);Pen.Box(Mid-5,CY+3,10,11,Tone);}
+        else{Pen.Box(Mid-12,CY-13,24,15,Tone);Pen.Triangle({Mid-12,CY+2},{Mid+12,CY+2},{Mid,CY+16},Tone);}
     }
     const auto* G=C->Gun->Weapon();if(!G)return;
-    if(C->bUnarmed){Pen.Box(Pen.W-306,Y,270,78,FPen::Plate());Pen.Text(TEXT("NO GUN"),Pen.W-171,Y+13,46,FPen::Alert(),.5f);return;}
-    const float R=Pen.W-36;
-    for(int32 I=0;I<3;++I){
-        const auto* W=I<2?OperatorArmory::Gun(C->Gun->Held(I)):nullptr;const bool On=I==C->Gun->InHand();const float SX=R-270+(I?I*92+22:0),SW=I==2?64:I?86:110;
-        Pen.Box(SX,Y-38,SW,32,FPen::Plate(On?.7f:.4f));if(On)Pen.Box(SX,Y-9,SW,3,FPen::Ink());
-        Pen.Text(I==2?FString(TEXT("3 KNIFE")):W?FString::Printf(TEXT("%d  %s"),I+1,*W->DisplayName.ToString().ToUpper()):FString(TEXT("1  --")),SX+SW/2,Y-36,I?18:20,On?FPen::Ink():Fade(FPen::Soft(),.7f),.5f);
+    if(C->bUnarmed)Pen.Text(TEXT("NO GUN"),Mid+262,Y+14,38,FPen::Alert(),.5f);
+    else if(G->Melee<=0){
+        const int32 Rounds=C->Gun->Loaded();const FLinearColor Ammo=Rounds<=G->Magazine/5?FPen::Warn():Tone;
+        Pen.Text(FString::FromInt(Rounds),Mid+262,Y,62,Ammo,.5f);Pen.Bar(Mid+222,Y+64,80,5,float(Rounds)/G->Magazine,Ammo);Pen.Text(FString::FromInt(C->Gun->Spare()),Mid+320,Y+19,36,Fade(Tone,.8f));
     }
-    if(G->Melee>0){Pen.Box(R-270,Y,270,78,FPen::Plate());Pen.Text(TEXT("KNIFE"),R-135,Y+13,46,FPen::Ink(),.5f);return;}
-    const int32 Rounds=C->Gun->Loaded();const bool Low=Rounds<=G->Magazine/5;
-    Pen.Box(R-270,Y,270,78,FPen::Plate());
-    Pen.Text(FString::FromInt(Rounds),R-172,Y+2,66,Low?FPen::Alert():FPen::Ink(),1);
-    Pen.Text(FString::Printf(TEXT("/ %d"),C->Gun->Spare()),R-162,Y+30,32,FPen::Soft());
-    Pen.Text(C->Gun->IsReloading()?TEXT("RELOADING"):G->DisplayName.ToString().ToUpper(),R-14,Y+8,20,FPen::Soft(),1);
-    // One tick a round, so the magazine reads without looking straight at it.
-    const float Tick=FMath::Min(6.f,254.f/G->Magazine),Slim=FMath::Min(2.f,Tick*.35f);
-    for(int32 I=0;I<G->Magazine;++I)Pen.Box(R-262+I*Tick,Y+68,Tick-Slim,5,I<Rounds?(Low?FPen::Alert():FPen::Ink()):FLinearColor(1,1,1,.14f));
+    if(!bGear||!C->IsAlive())return;
+    // Down the right: what is carried, with the one in hand lit and named.
+    const float R=Pen.W-36;float Row=Pen.H-158;
+    for(int32 I=0;I<20;++I)Pen.Box(Pen.W-200+I*10,Pen.H-330,10,180,FLinearColor(0,0,0,.018f*I));
+    for(int32 I=2;I>=0;--I){
+        const uint8 Item=I==2?OperatorArmory::Knife:C->Gun->Held(I);const auto* W=Item==OperatorArmory::None?nullptr:OperatorArmory::Gun(Item);if(!W)continue;
+        const bool On=I==C->Gun->InHand()&&!C->bUnarmed;const FLinearColor Ink=On?Tone:Dim;
+        if(On){Row-=26;Pen.Text(W->DisplayName.ToString(),R-24,Row+26,22,FPen::Ink(),1);}
+        if(W->Icon&&I<2){FCanvasTileItem Art(FVector2D(R-24-128,Row-22)*Pen.S,W->Icon->GetResource(),FVector2D(128,48)*Pen.S,Ink);Art.BlendMode=SE_BLEND_Translucent;Canvas->DrawItem(Art);}
+        else{const float KX=R-24;Pen.Box(KX-30,Row-2,30,8,Ink);Pen.Box(KX-35,Row-6,4,16,Ink);Pen.Box(KX-74,Row-2,39,7,Ink);Pen.Triangle({KX-74,Row-2},{KX-74,Row+5},{KX-90,Row-2},Ink);}
+        Pen.Text(FString::FromInt(I+1),R,Row-24,20,On?FPen::Ink():Dim,1);Row-=I==2?46:56;
+    }
+    float X=R-20;
+    for(int32 K=3;K>=0;--K)if(C->Nades[K]){
+        const bool Held=C->NadeAim==K;Pen.Grenade(X,Y+44,K,Held?FPen::Alert():Tone,1,.72f);const auto& N=OperatorArmory::Nade(K);
+        Pen.Text(N.Key,X+20,Y,19,FPen::Ink(),.5f);if(C->Nades[K]>1)Pen.Text(FString::Printf(TEXT("x%d"),C->Nades[K]),X+20,Y+46,18,FPen::Ink(),.5f);X-=62;
+    }
+    if(C->bKit)Pen.Bag(X-4,Y+42,FLinearColor(.42f,.92f,.52f),.72f);
 }
 
 void AOperatorHUD::DrawScore(const FPen& Pen,const AOperatorController* PC,const AOperatorState* GS){
-    const float X=Pen.W/2,Y=16;const auto* PS=PC->GetPlayerState<AOperatorPlayer>();const int32 Mine=PS?PS->Team:-1;
+    const float X=Pen.W/2,Y=10;const auto* PS=PC->GetPlayerState<AOperatorPlayer>();const int32 Mine=PS?PS->Team:-1;
     const int32 Left=FMath::CeilToInt(GS->Left());const bool Live=GS->Phase==EOperatorPhase::Live;
-    Pen.Box(X-62,Y,124,54,FPen::Plate(.75f));
-    Pen.Text(GS->Phase==EOperatorPhase::Waiting?FString(TEXT("--")):FString::Printf(TEXT("%d:%02d"),Left/60,Left%60),X,Y+3,46,GS->bLastPush||(Live&&Left<=15)?FPen::Warn():FPen::Ink(),.5f);
-    const AOperatorCharacter* Seats[2][5]={};
-    for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->Team>=0&&It->Seat<5&&It->GetPlayerState())Seats[It->Team][It->Seat]=*It;
+    const AOperatorCharacter* Seats[2][5]={};int32 Up[2]={0,0};
+    for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->Team>=0&&It->Seat<5&&It->GetPlayerState()){Seats[It->Team][It->Seat]=*It;Up[It->Team]+=It->IsAlive();}
+    // Clock, score and how many are left, in one block.
+    Pen.Box(X-60,Y,120,98,FPen::Plate(.6f));Pen.Box(X-60,Y+42,120,1,FLinearColor(1,1,1,.2f));Pen.Box(X-.5f,Y+42,1,56,FLinearColor(1,1,1,.2f));
+    Pen.Text(GS->Phase==EOperatorPhase::Waiting?FString(TEXT("--")):FString::Printf(TEXT("%d:%02d"),Left/60,Left%60),X,Y,40,GS->bLastPush||(Live&&Left<=15)?FPen::Warn():FPen::Ink(),.5f);
     for(int32 T=0;T<2;++T){
-        const float Way=T?1:-1;const FLinearColor Tint=FPen::Team(T);
-        const float SX=T?X+66:X-66-64;
-        Pen.Box(SX,Y,64,54,Fade(Tint,.85f));Pen.Text(FString::FromInt(T?GS->Orange:GS->Blue),SX+32,Y+1,50,FPen::Ink(),.5f);
+        const float Way=T?1:-1;const FLinearColor Tone=FPen::Tone(T);
+        Pen.Text(FString::FromInt(T?GS->Orange:GS->Blue),X+Way*30,Y+40,36,Tone,.5f);
+        Pen.Diamond(X+Way*30-9,Y+84,4,Fade(Tone,.8f));Pen.Text(FString::FromInt(Up[T]),X+Way*30+5,Y+73,19,Fade(Tone,.8f),.5f);
         for(int32 I=0;I<5;++I){
             const auto* C=Seats[T][I];if(!C)continue;
-            const float TX=T?SX+70+I*50:SX-52-I*50;const bool Up=C->IsAlive();
-            Pen.Box(TX,Y,46,46,FPen::Plate(Up?.7f:.38f));
-            Pen.Text(C->GetPlayerState()==PS?FString(TEXT("YOU")):C->GetPlayerState()->GetPlayerName().Left(1).ToUpper(),TX+23,Y+(C->GetPlayerState()==PS?9:4),C->GetPlayerState()==PS?24:34,Up?FPen::Ink():FLinearColor(1,1,1,.25f),.5f);
-            if(!Up){Pen.Line({TX+9,Y+9},{TX+37,Y+37},Fade(FPen::Warn(),.8f),3);Pen.Line({TX+37,Y+9},{TX+9,Y+37},Fade(FPen::Warn(),.8f),3);}
-            // Only your own side's health is yours to know.
-            Pen.Bar(TX,Y+48,46,6,Up?(T==Mine?C->Health/100.f:1.f):0.f,Tint);
+            const float TX=T?X+70+I*58:X-70-52-I*58;const bool Lives=C->IsAlive(),You=C->GetPlayerState()==PS;
+            Pen.Box(TX,Y,52,52,FPen::Plate(Lives?.6f:.3f));Pen.Frame(TX,Y,52,52,Lives?(You?FPen::Ink():FPen::Team(T)):FLinearColor(1,1,1,.12f),3);
+            Pen.Text(You?FString(TEXT("YOU")):C->GetPlayerState()->GetPlayerName().Left(1).ToUpper(),TX+26,Y+(You?11:6),You?25:34,Lives?FPen::Ink():FLinearColor(1,1,1,.2f),.5f);
+            // Only your own side's health and kits are yours to know.
+            if(T==Mine&&Lives){Pen.Bar(TX,Y+56,52,4,C->Health/100.f,FPen::Ink());if(C->bKit)Pen.Bag(TX+42,Y+43,FLinearColor(.42f,.92f,.52f),.28f);}
         }
     }
-    const TCHAR* Side=Mine<0?TEXT(""):Mine==GS->Attack?TEXT("ATTACKING"):TEXT("DEFENDING");
-    if(GS->Round>0)Pen.Text(FString::Printf(TEXT("ROUND %d%s%s"),GS->Round,Mine<0?TEXT(""):TEXT("   "),Side),X,Y+57,22,FPen::Ink(),.5f);
-    float Row=Y+92;
+    if(GS->Round>0&&(GS->Phase!=EOperatorPhase::Ready||GS->bLocked))Pen.Text(FString::Printf(TEXT("Round %d%s"),GS->Round,Mine<0?TEXT(""):Mine==GS->Attack?TEXT("  Attacking"):TEXT("  Defending")),28,350,25,FPen::Tone(Mine));
+    float Row=Y+110;
     if(GS->Phase!=EOperatorPhase::Live)return;
     const bool Mate=Mine==GS->Attack;
     auto Status=[&](const FString& Word,const FString& Right,float Part,const FLinearColor& Tint){
@@ -235,7 +250,7 @@ void AOperatorHUD::DrawRadar(const FPen& Pen,const AOperatorController* PC,const
     const float High=300,Scale=High/(Plan.Max.X-Plan.Min.X),Wide=(Plan.Max.Y-Plan.Min.Y)*Scale,X0=36,Y0=36,Way=Mine==GS->Attack||Mine<0?1:-1;
     const FVector2D Core=Plan.GetCenter();
     auto Spot=[&](const FVector2D& P){return FVector2D(X0+Wide/2+(P.Y-Core.Y)*Scale*Way,Y0+High/2-(P.X-Core.X)*Scale*Way);};
-    Pen.Box(X0-8,Y0-8,Wide+16,High+16,FPen::Plate(.6f));
+    Pen.Box(X0-8,Y0-8,Wide+16,High+16,FPen::Plate(.5f));Pen.Frame(X0-8,Y0-8,Wide+16,High+16,Fade(FPen::Tone(Mine),.35f),1);
     const auto* Mind=PlanOf(PC);
     if(const bool Cut=GS->BlackBy>=0&&GS->BlackBy!=Mine&&GS->Dark()>0;Mind&&(Cut||Mind->bJammed)&&GS->Phase==EOperatorPhase::Live){Pen.Text(Cut?TEXT("NO POWER"):TEXT("JAMMED"),X0+Wide/2,Y0+High/2-26,46,FPen::Warn(),.5f);return;}
     for(const auto& W:Walls){
@@ -327,29 +342,50 @@ void AOperatorHUD::DrawMessages(const FPen& Pen,const AOperatorController* PC,co
             Pen.Text(Line,X,Pen.H*.66f,40,FPen::Team(K.ByTeam),.5f);break;
         }
     }else if(Seen&&Seen!=Own)if(const auto* Who=Seen->GetPlayerState()){
-        const float Wide=FMath::Max(300.f,Pen.Measure(Who->GetPlayerName(),40)+80);
-        Pen.Box(X-Wide/2,Pen.H-118,Wide,78,FPen::Plate(.7f));Pen.Box(X-Wide/2,Pen.H-118,Wide,4,FPen::Team(Seen->Team));
-        Pen.Text(TEXT("WATCHING"),X,Pen.H-114,18,FPen::Soft(),.5f);Pen.Text(Who->GetPlayerName(),X,Pen.H-99,40,FPen::Ink(),.5f);
-        Pen.Text(TEXT("E  next teammate"),X,Pen.H-36,20,FPen::Ink(),.5f,false);
+        Pen.Text(TEXT("WATCHING"),X,Pen.H-100,18,FPen::Soft(),.5f);Pen.Text(Who->GetPlayerName(),X,Pen.H-86,42,FPen::Tone(Seen->Team),.5f);
+        Pen.Text(TEXT("E  next teammate"),X,Pen.H-40,20,FPen::Ink(),.5f,false);
     }
 }
 
 void AOperatorHUD::DrawBoard(const FPen& Pen,const AOperatorController* PC,const AOperatorState* GS){
-    const auto* PS=PC->GetPlayerState<AOperatorPlayer>();const float Wide=520,X=Pen.W/2,Y=380;
+    const auto* PS=PC->GetPlayerState<AOperatorPlayer>();const float Wide=1120,X=Pen.W/2-Wide/2,Y=372,R=X+Wide-24,L=X+176,Line=36;
+    Pen.Box(X,Y,Wide,532,FPen::Plate(.88f));Pen.Text(TEXT("Contract"),X+24,Y+8,26,FPen::Soft(),0,false);
+    Pen.Text(FString::Printf(TEXT("%s %d   first to %d"),GS->bOvertime?TEXT("Overtime, round"):TEXT("Round"),GS->Round,ContractMatch::RoundsPerHalf+1),R,Y+8,26,FPen::Soft(),1,false);Pen.Box(X+24,Y+42,Wide-48,1,FLinearColor(1,1,1,.14f));
+    static const TCHAR* Heads[]={TEXT("Kills"),TEXT("Deaths"),TEXT("Assists"),TEXT("HS%"),TEXT("Damage")};const float Cols[]={R-392,R-306,R-216,R-130,R-46};
+    for(int32 I=0;I<5;++I)Pen.Text(Heads[I],Cols[I],Y+48,20,FPen::Ink(),.5f,false);
     for(int32 T=0;T<2;++T){
-        const float L=T?X+8:X-8-Wide;const FLinearColor Tint=FPen::Team(T);
-        Pen.Box(L,Y,Wide,56,Fade(Tint,.85f));Pen.Box(L,Y+56,Wide,34+5*42+10,FPen::Plate(.86f));
-        Pen.Text(FString::Printf(TEXT("%s   %s"),T?TEXT("ORANGE"):TEXT("BLUE"),T==GS->Attack?TEXT("ATTACK"):TEXT("DEFEND")),L+18,Y+5,38,FPen::Ink());
-        Pen.Text(FString::FromInt(T?GS->Orange:GS->Blue),L+Wide-18,Y,48,FPen::Ink(),1);
-        Pen.Text(TEXT("KILLS"),L+390,Y+61,20,FPen::Soft(),1);Pen.Text(TEXT("DEATHS"),L+500,Y+61,20,FPen::Soft(),1);
+        const float Top=Y+(T?338:74);const FLinearColor Tone=FPen::Tone(T);
         TArray<const AOperatorPlayer*> List;for(const APlayerState* P:GS->PlayerArray)if(const auto* O=Cast<AOperatorPlayer>(P);O&&O->Team==T)List.Add(O);
-        List.Sort([](const AOperatorPlayer& A,const AOperatorPlayer& B){return A.Kills!=B.Kills?A.Kills>B.Kills:A.Deaths<B.Deaths;});
-        for(int32 I=0;I<FMath::Min(List.Num(),5);++I){
-            const auto* O=List[I];const float R=Y+90+I*42;const auto* C=Cast<AOperatorCharacter>(O->GetPawn());const bool Up=C&&C->IsAlive();
-            if(O==PS)Pen.Box(L+6,R,Wide-12,40,FLinearColor(1,1,1,.12f));
-            const FLinearColor Name=Up?FPen::Ink():Fade(FPen::Soft(),.65f);
-            Pen.Text(O==PS?FString(TEXT("You")):O->GetPlayerName().Left(18),L+18,R+3,30,Name);if(!Up)Pen.Text(TEXT("DOWN"),L+290,R+8,20,Fade(FPen::Warn(),.8f),1);
-            Pen.Text(FString::FromInt(O->Kills),L+390,R+3,30,Name,1);Pen.Text(FString::FromInt(O->Deaths),L+500,R+3,30,Name,1);
+        List.Sort([](const AOperatorPlayer& A,const AOperatorPlayer& B){return A.Kills!=B.Kills?A.Kills>B.Kills:A.Damage>B.Damage;});
+        int32 Up=0;const int32 N=FMath::Min(List.Num(),5);
+        for(int32 I=0;I<N;++I){
+            const auto* O=List[I];const float RY=Top+I*Line;const auto* C=Cast<AOperatorCharacter>(O->GetPawn());const bool Lives=C&&C->IsAlive();Up+=Lives;
+            Pen.Box(L,RY,R-L,Line-2,O==PS?Fade(FPen::Team(T),.32f):FLinearColor(1,1,1,.07f));Pen.Box(R-92,RY,92,Line-2,FLinearColor(1,1,1,.07f));
+            const FLinearColor Ink=Fade(Tone,Lives?1.f:.42f);
+            Pen.Box(L+10,RY+3,28,28,FPen::Plate(.6f));Pen.Frame(L+10,RY+3,28,28,Fade(FPen::Team(T),Lives?1.f:.35f),2);Pen.Text(O->GetPlayerName().Left(1).ToUpper(),L+24,RY+3,22,Ink,.5f);
+            Pen.Text(O->GetPlayerName().Left(18),L+50,RY+2,26,Ink);
+            const FString Cells[]={FString::FromInt(O->Kills),FString::FromInt(O->Deaths),FString::FromInt(O->Assists),FString::FromInt(O->Kills?FMath::RoundToInt(100.f*O->HeadKills/O->Kills):0),FString::FromInt(O->Damage)};
+            for(int32 K=0;K<5;++K)Pen.Text(Cells[K],Cols[K],RY+2,26,Ink,.5f);
+        }
+        Pen.Text(FString::FromInt(T?GS->Orange:GS->Blue),X+96,Top-6,84,Tone,.5f);Pen.Text(T==GS->Attack?TEXT("ATTACKERS"):TEXT("DEFENDERS"),X+96,Top+82,25,Tone,.5f);
+        Pen.Text(FString::Printf(TEXT("Alive %d/%d"),Up,N),X+96,Top+110,21,FPen::Soft(),.5f,false);
+        if(PS&&PS->Team==T)Pen.Text((PS->Plan.Bank<0?TEXT("Owes $"):TEXT("Bank $"))+FText::AsNumber(FMath::Abs(PS->Plan.Bank)).ToString(),X+96,Top+134,21,PS->Plan.Bank<0?FPen::Warn():FLinearColor(.42f,.92f,.52f),.5f);
+    }
+    // How each round went: blue's wins above the line, orange's below, with the way it was won.
+    const float CY=Y+296;const int32 Slots=FMath::Max(ContractMatch::MaxRounds,GS->History.Num());const float Step=FMath::Min(46.f,640.f/Slots);
+    for(int32 I=0;I<Slots;++I){
+        const float TX=L+14+I*Step+(I>=ContractMatch::RoundsPerHalf?16:0),TW=Step-6;const bool Past=GS->History.IsValidIndex(I);const int32 T=Past?GS->History[I]&1:0;
+        Pen.Box(TX,CY-1,TW,3,Past?FPen::Tone(T):FLinearColor(1,1,1,.2f));if(!Past)continue;
+        const float PX=TX+TW/2,PY=CY+(T?18:-17);const FLinearColor Ink=FPen::Tone(T);Pen.Box(TX,T?CY+4:CY-31,TW,27,Fade(FPen::Team(T),.16f));
+        switch(GS->History[I]>>1){
+        case AOperatorState::Wiped:Pen.Line({PX-7,PY-7},{PX+7,PY+7},Ink,3);Pen.Line({PX+7,PY-7},{PX-7,PY+7},Ink,3);break;
+        case AOperatorState::Bombed:Pen.Box(PX-9,PY-4,18,12,Ink);Pen.Line({PX+3,PY-4},{PX+8,PY-11},Ink,2);break;
+        case AOperatorState::Stolen:Pen.Triangle({PX-9,PY-10},{PX+9,PY-10},{PX,PY+4},Ink);Pen.Box(PX-1.5f,PY,3,7,Ink);Pen.Box(PX-6,PY+7,12,3,Ink);break;
+        case AOperatorState::Held:Pen.Frame(PX-9,PY-9,18,18,Ink,2);Pen.Diamond(PX,PY,5,Ink);break;
+        case AOperatorState::Defused_:Pen.Line({PX-8,PY},{PX-2,PY+7},Ink,3);Pen.Line({PX-2,PY+7},{PX+9,PY-7},Ink,3);break;
+        default:Pen.Triangle({PX-7,PY-9},{PX+7,PY-9},{PX,PY},Ink);Pen.Triangle({PX-7,PY+9},{PX,PY},{PX+7,PY+9},Ink);
         }
     }
+    Pen.Text(TEXT("Loss bonus"),R-50,CY-13,20,FPen::Ink(),.5f,false);
+    for(int32 T=0;T<2;++T)for(int32 I=0;I<4;++I)Pen.Box(R-92+I*22,CY+(T?17:-22),18,4,I<GS->LossRow[T]?FPen::Tone(T):FLinearColor(1,1,1,.14f));
 }

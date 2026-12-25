@@ -438,6 +438,7 @@ float AOperatorCharacter::TakeDamage(float Amount,const FDamageEvent& Event,ACon
     MulticastHurt(FVector_NetQuantizeNormal(Way),Bone,!IsAlive());
     ForceNetUpdate();
     if(auto* Bot=Cast<AOperatorBot>(Controller))Bot->Hurt(Shooter);
+    if(auto* Match=GetWorld()->GetAuthGameMode<AOperatorMatch>())Match->OnHurt(this,From,Before-Health);
     if(!IsAlive())if(auto* Match=GetWorld()->GetAuthGameMode<AOperatorMatch>()){
         const FString Where=Bone.ToString();
         Match->OnDown(this,From,Where.StartsWith(TEXT("head"))||Where.StartsWith(TEXT("neck")));

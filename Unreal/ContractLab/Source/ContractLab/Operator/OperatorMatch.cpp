@@ -33,7 +33,7 @@ void AOperatorState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
     DOREPLIFETIME(AOperatorState,bOvertime);DOREPLIFETIME(AOperatorState,bLastPush);DOREPLIFETIME(AOperatorState,SiteAt);DOREPLIFETIME(AOperatorState,Layout);
     DOREPLIFETIME(AOperatorState,Capture);DOREPLIFETIME(AOperatorState,Taking);DOREPLIFETIME(AOperatorState,FuseEnds);DOREPLIFETIME(AOperatorState,FuseSite);
     DOREPLIFETIME(AOperatorState,Exit);DOREPLIFETIME(AOperatorState,Loose);DOREPLIFETIME(AOperatorState,Tracked);
-    DOREPLIFETIME(AOperatorState,Winner);DOREPLIFETIME(AOperatorState,Reason);DOREPLIFETIME(AOperatorState,BlackAt);DOREPLIFETIME(AOperatorState,BlackBy);
+    DOREPLIFETIME(AOperatorState,Winner);DOREPLIFETIME(AOperatorState,Reason);DOREPLIFETIME(AOperatorState,History);DOREPLIFETIME(AOperatorState,LossRow);DOREPLIFETIME(AOperatorState,BlackAt);DOREPLIFETIME(AOperatorState,BlackBy);
 }
 void AOperatorState::MulticastKill_Implementation(const FString& By,const FString& Down,int8 ByTeam,bool bHead){
     Feed.Add({By,Down,ByTeam,bHead,GetWorld()->GetTimeSeconds()});if(Feed.Num()>5)Feed.RemoveAt(0);
@@ -65,7 +65,7 @@ void AOperatorState::Sound(ESound What,const FVector& At) const{
 }
 void AOperatorPlayer::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-    DOREPLIFETIME(AOperatorPlayer,Team);DOREPLIFETIME(AOperatorPlayer,bReady);DOREPLIFETIME(AOperatorPlayer,Kills);DOREPLIFETIME(AOperatorPlayer,Deaths);
+    DOREPLIFETIME(AOperatorPlayer,Team);DOREPLIFETIME(AOperatorPlayer,bReady);DOREPLIFETIME(AOperatorPlayer,Kills);DOREPLIFETIME(AOperatorPlayer,Deaths);DOREPLIFETIME(AOperatorPlayer,Assists);DOREPLIFETIME(AOperatorPlayer,HeadKills);DOREPLIFETIME(AOperatorPlayer,Damage);
     DOREPLIFETIME_CONDITION(AOperatorPlayer,Plan,COND_OwnerOnly);
 }
 void AOperatorPlayer::ClientNote_Implementation(const FString& Text){Note=Text;NoteAt=GetWorld()->GetTimeSeconds();}
@@ -158,7 +158,8 @@ void AOperatorMatch::ChangeName(AController* Who,const FString& To,bool bLater){
 void AOperatorMatch::NewMatch(){
     auto* S=State();S->Blue=S->Orange=S->Round=0;
     for(int32 I=0;I<2;++I){Bank[I]=4000;Losses[I]=0;for(int32 B=0;B<4;++B){Rested[I][B]=0;Offer[I][B]=OC::None;}}
-    for(APlayerState* P:S->PlayerArray)if(auto* O=Cast<AOperatorPlayer>(P))O->Kills=O->Deaths=0;
+    for(APlayerState* P:S->PlayerArray)if(auto* O=Cast<AOperatorPlayer>(P))O->Kills=O->Deaths=O->Assists=O->HeadKills=O->Damage=0;
+    S->History.Reset();
 }
 const FOperatorLayout& AOperatorMatch::Layout(int32 I) const{const int32 L=State()->Layout[I&1];return OC::Layouts()[OC::Layouts().IsValidIndex(L)?L:0];}
 bool AOperatorMatch::Post(bool bAttack,int32 Lane,int32 Depth,FTransform& Out) const{
@@ -308,7 +309,7 @@ void AOperatorMatch::StartRound(){
     for(auto& G:Guns)if(G)G->Destroy();
     for(TActorIterator<AOperatorGrenade> It(GetWorld());It;++It)It->Destroy();
     for(auto& K:Kits)if(K)K->Destroy();
-    Kits.Reset();Guns.Reset();Marked.Reset();bDoubled=false;MarkAt=0;bIntel=false;Hands.Reset();NoiseAt=-10;PushUntil=0;
+    Hits.Reset();Kits.Reset();Guns.Reset();Marked.Reset();bDoubled=false;MarkAt=0;bIntel=false;Hands.Reset();NoiseAt=-10;PushUntil=0;
     FillTeams();FirstContact=-1;
     GoAt=FMath::FRand()<.25f?FMath::FRandRange(6.f,11.f):FMath::FRandRange(12.f,28.f);   // Sometimes a rush.
     TArray<AController*> Teams[2];
@@ -316,7 +317,7 @@ void AOperatorMatch::StartRound(){
         if(auto* C=It->Get())if(const auto* PS=C->GetPlayerState<AOperatorPlayer>();PS&&PS->Team>=0)Teams[PS->Team].Add(C);
     // A new half starts even, as does the whole match. Overtime guarantees a full buy.
     const bool Fresh=S->Round==1||(SimRounds==0&&S->Round==ContractMatch::MaxRounds/2+1);
-    if(Fresh)for(int32 T=0;T<2;++T){Bank[T]=4000;Losses[T]=0;}
+    if(Fresh)for(int32 T=0;T<2;++T){Bank[T]=4000;Losses[T]=0;S->LossRow[T]=0;}
     if(S->bOvertime)for(int32& B:Bank)B=FMath::Max(B,20000);
     for(int32 T=0;T<2;++T){
         TArray<FTransform> Places=Starts[T==S->Attack?0:1];for(int32 I=Places.Num()-1;I>0;--I)Places.Swap(I,FMath::RandRange(0,I));
@@ -367,9 +368,14 @@ void AOperatorMatch::OnNoise(const AOperatorCharacter* Who,float Radius_){
         Capture[I]=0;NoiseAt=GetWorld()->GetTimeSeconds();
     }
 }
+void AOperatorMatch::OnHurt(AOperatorCharacter* Who,AController* By,float Amount){
+    auto* PS=By?By->GetPlayerState<AOperatorPlayer>():nullptr;if(!PS||PS->Team==Who->Team||State()->Phase!=EOperatorPhase::Live)return;
+    PS->Damage+=FMath::RoundToInt(Amount);Hits.FindOrAdd(Who).FindOrAdd(By)+=Amount;
+}
 void AOperatorMatch::OnDown(AOperatorCharacter* Who,AController* By,bool bHead){
     auto* Lost=Who->GetPlayerState<AOperatorPlayer>();auto* Won_=By?By->GetPlayerState<AOperatorPlayer>():nullptr;auto* S=State();
-    if(S->Phase==EOperatorPhase::Live){if(Lost)++Lost->Deaths;if(Won_&&Won_!=Lost)++Won_->Kills;}
+    if(S->Phase==EOperatorPhase::Live){if(Lost)++Lost->Deaths;if(Won_&&Won_!=Lost){++Won_->Kills;Won_->HeadKills+=bHead;}
+        if(const auto* All=Hits.Find(Who))for(const auto& H:*All)if(H.Key.IsValid()&&H.Key.Get()!=By&&H.Value>=40)if(auto* Help=H.Key->GetPlayerState<AOperatorPlayer>())++Help->Assists;}
     if(const auto* K=By?Cast<AOperatorCharacter>(By->GetPawn()):nullptr;K&&Won_!=Lost)if(const uint8 G=Blame!=255?Blame:K->Gun->Held(K->Gun->InHand());G<OperatorArmory::Items)++GunKills[G];
     S->MulticastKill(Won_&&Won_!=Lost?Won_->GetPlayerName():FString(),Lost?Lost->GetPlayerName():FString(TEXT("?")),Won_?Won_->Team:-1,bHead);
     if(Who->Team>=0){BetOnKill(Won_&&Won_!=Lost?Won_->Team:-1,Who->Team,bHead);if(S->Phase==EOperatorPhase::Live)Fallen(Who);}
@@ -597,6 +603,9 @@ void AOperatorMatch::EndRound(int32 Winner,const FString& Why,int32 AtSite){
         EachPlayer([&](AOperatorPlayer& P){if(P.Team==T){P.Plan.Bank=Bank[T];P.Plan.Seen=Job[1-SideOf(T)];}});
         Tell(T,FString::Printf(TEXT("%s  +$%d"),T!=Winner?TEXT("Loss payment"):T==S->Attack&&!bGoal?TEXT("Won without the contract"):TEXT("Contract paid"),Pay)+(Owed?FString::Printf(TEXT("   %s takes $%d"),Man.Name,Owed):FString()));
     }
+    for(int32 T=0;T<2;++T)S->LossRow[T]=uint8(FMath::Min(Losses[T],4));
+    if(Winner>=0){using W=AOperatorState;const auto Has=[&](const TCHAR* V){return Why.Contains(V);};
+        S->History.Add(uint8(Winner|(Has(TEXT("eliminated"))?W::Wiped:Has(TEXT("blown"))?W::Bombed:Has(TEXT("Trophy"))?W::Stolen:Has(TEXT("held"))||Has(TEXT("VIP"))?W::Held:Has(TEXT("defused"))?W::Defused_:W::Clock)<<1));}
     AttackWins+=Attack;
     Lengths.Add(LiveFor());Contacts.Add(FirstContact);
     UE_LOG(LogTemp,Display,TEXT("OPERATOR_ROUND %d winner=%d length=%.1f contact=%.1f alive=%d-%d attack=%d goal=%d job=%s setup=%s why=%s"),S->Round,Winner,LiveFor(),FirstContact,Count[0],Count[1],S->Attack,bGoal?1+OC::GoalIndex(Job[0],AtSite):0,OC::Job(0,Job[0]).Name,OC::Job(1,Job[1]).Name,*Why);
