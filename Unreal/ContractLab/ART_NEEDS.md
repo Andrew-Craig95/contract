@@ -12,7 +12,7 @@ last 12 months and a Professional price above that
 | | Now | Suggestion |
 |---|---|---|
 | 1 | **Operators.** One real soldier a team, free with credit | Hire, for ten different people. Fine until then |
-| 2 | **Guns and knife.** Shapes made by a script | Buy |
+| 2 | **Guns and knife.** Free models of the real guns, with credit. The Scout is an M40A5, and real makers' names show on some | Buy a matching set before release, or clear the names |
 | 3 | **Gun animation.** Epic's one rifle and one pistol set, for all fifteen guns | Buy or hire, after the guns are chosen |
 | 4 | **The arena.** Boxes, trims, CC0 textures and props | Buy a kit, then hire someone to dress it |
 | 5 | **Sound, all of it.** Poor for now. Guns are a sliver of a free recording under scripted noise. Impacts, grenades, the bomb and hit sounds are fully scripted | Buy guns, explosions and impacts, then hire a sound designer to mix them |

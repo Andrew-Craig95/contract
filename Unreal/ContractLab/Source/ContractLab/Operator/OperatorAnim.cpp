@@ -87,7 +87,7 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
         const auto U=Find(P,TEXT("upperarm_l")),L=Find(P,TEXT("lowerarm_l")),H=Find(P,TEXT("hand_l"));
         if(U.GetInt()==INDEX_NONE||L.GetInt()==INDEX_NONE||H.GetInt()==INDEX_NONE)return;
         FTransform Upper=Component(P,U),Lower=Component(P,L),Hand=Component(P,H);
-        const FTransform Contact=Component(Touch.Pose,H).GetRelativeTransform(GunIn(Touch.Pose))*GunIn(P);
+        const FTransform Contact=Component(Touch.Pose,H).GetRelativeTransform(GunIn(Touch.Pose))*FTransform(W.Support)*GunIn(P);
         FTransform Goal;Goal.Blend(Hand,Contact,Weight);
         const FVector Elbow=Lower.GetLocation();
         AnimationCore::SolveTwoBoneIK(Upper,Lower,Hand,Elbow,Goal.GetLocation(),false,1,1);

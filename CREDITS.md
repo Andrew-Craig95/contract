@@ -41,7 +41,24 @@ Original gun files are in `assets/models/src/`; the game uses the converted copi
 | Town and safe | Poly Haven: modular_urban_apartments_facade, modular_factory_facade, Drill_01, fancy_picture_frame_01, portable_generator, metal_tool_chest |
 | `cloth_nor.jpg` | Poly Haven: denim_fabric |
 | Sky (`sky.hdr`) | Poly Haven: kloofendal_48d_partly_cloudy_puresky |
-| Unreal shop guns and icons (`Unreal/ContractLab/ArtSource/Operator/Guns`) | Made for this project, generated from code |
+| `Unreal/ContractLab/Content/Operator/Guns`: Glock | "G17 pistol" by MarkkuK (https://sketchfab.com/MarkkuK), CC-BY 4.0: https://sketchfab.com/3d-models/g17-pistol-374ba78efdef4151acd626fb82f81369. Resized, some parts removed |
+| `Unreal/ContractLab/Content/Operator/Guns`: USP | "Heckler & Koch USP Pistol" by Urpo (https://sketchfab.com/Urpo), CC-BY 4.0: https://sketchfab.com/3d-models/heckler-koch-usp-pistol-972e3643000246e8959a6df509557bcc. Resized, some parts removed |
+| `Unreal/ContractLab/Content/Operator/Guns`: P250 | "Sig Sauer P250 (Anim)" by Ulrik Langvandsbråten (https://sketchfab.com/best3deu), CC-BY 4.0: https://sketchfab.com/3d-models/sig-sauer-p250-anim-75f910f1346247179627c2ae54aa9978. Resized, some parts removed |
+| `Unreal/ContractLab/Content/Operator/Guns`: Revolver | "Revolver .357 Magnum" by Artem Goyko (https://sketchfab.com/Artem.Goyko), CC-BY 4.0: https://sketchfab.com/3d-models/revolver-357-magnum-360c6276282e48109fcca66f31004d81. Resized, some parts removed |
+| `Unreal/ContractLab/Content/Operator/Guns`: Deagle | "Desert Eagle" by ELIZION (https://sketchfab.com/ELIZION), CC-BY 4.0: https://sketchfab.com/3d-models/desert-eagle-cabde59f5cf24effaf80536e35d04e95. Resized, some parts removed |
+| `Unreal/ContractLab/Content/Operator/Guns`: MAC10 | "MAC-10 - Game ready model" by UnFy KilianZ (https://sketchfab.com/UnFyKilianZ), CC-BY 4.0: https://sketchfab.com/3d-models/mac-10-game-ready-model-48ea3c70f68449baa3e88752834f308c. Resized, some parts removed |
+| `Unreal/ContractLab/Content/Operator/Guns`: UMP | "Ump.45" by Rahul Kumar Dey (https://sketchfab.com/Elementbreeder), CC-BY 4.0: https://sketchfab.com/3d-models/ump45-152fc06d0f484056a3748f3c10771a1b. Resized, some parts removed |
+| `Unreal/ContractLab/Content/Operator/Guns`: MP5 | "HK MP5 (9mm submachine gun)" by quick_loop (https://sketchfab.com/so_O), CC-BY 4.0: https://sketchfab.com/3d-models/hk-mp5-9mm-submachine-gun-c503d96157614fb78b5953d49e643b78. Resized, some parts removed |
+| `Unreal/ContractLab/Content/Operator/Guns`: P90 | "Modular P90 Tactical" by doomsentinel (https://sketchfab.com/doomsentinel), CC-BY 4.0: https://sketchfab.com/3d-models/modular-p90-tactical-080897fc0366455884b1a916684313fe. Resized, some parts removed |
+| `Unreal/ContractLab/Content/Operator/Guns`: G36C | "H&K G36C SMG" by Skylar (https://sketchfab.com/itsmeskylar), CC-BY 4.0: https://sketchfab.com/3d-models/hk-g36c-smg-c47b2d33ed4d4627bc681f5c3f58e272. Resized, some parts removed |
+| `Unreal/ContractLab/Content/Operator/Guns`: AK | "AK-47" by Mateusz Woliński (https://sketchfab.com/jeandiz), CC-BY 4.0: https://sketchfab.com/3d-models/ak-47-df389a54bb964955b0ede4cb8e66cfaa. Resized, some parts removed |
+| `Unreal/ContractLab/Content/Operator/Guns`: M4 | "AR-15 style rifle" by Mateusz Woliński (https://sketchfab.com/jeandiz), CC-BY 4.0: https://sketchfab.com/3d-models/ar-15-style-rifle-50d33435445e439c95e3b36e9d4bd798. Resized, some parts removed |
+| `Unreal/ContractLab/Content/Operator/Guns`: FAL | "FAL" by Shorty_Digitan (https://sketchfab.com/Shorty_Digitan), CC-BY 4.0: https://sketchfab.com/3d-models/fal-945238a836dd4d369f7d132b83074db5. Resized, some parts removed |
+| `Unreal/ContractLab/Content/Operator/Guns`: M249 | "M249 light machine gun" by AK (https://sketchfab.com/skaf13), CC-BY 4.0: https://sketchfab.com/3d-models/m249-light-machine-gun-75cacc16a52640c7adb100d7294da244. Resized, some parts removed |
+| `Unreal/ContractLab/Content/Operator/Guns`: Scout | "USMC M40A5 Sniper" by Urpo (https://sketchfab.com/Urpo), CC-BY 4.0: https://sketchfab.com/3d-models/usmc-m40a5-sniper-f724d89f40db46b0afce2b57ac6d4823. Resized, some parts removed |
+| `Unreal/ContractLab/Content/Operator/Guns`: Knife | "M9 Bayonet" by NeverSleep (https://sketchfab.com/neversleep), CC-BY 4.0: https://sketchfab.com/3d-models/m9-bayonet-c77b0d56a69f47f89bc5e11ce7c7388c. Resized, some parts removed |
+| Unreal gun icons, the USP's silencer and the M249's ammunition box | Made for this project |
+| `Unreal/ContractLab/ArtSource/Operator/Guns/*.obj` | Made for this project, generated from code. Stand-ins, no longer in the game |
 
 Rule for new assets: CC0 (fonts may use the Open Font License), and add a row here. Check the licence file inside the download as well as the web page.
 

@@ -1,0 +1,143 @@
+"""Turns downloaded gun models (glTF) into the shop's guns: right way round, real length, loose bullets and extras
+removed, the trigger under the finger, one icon each.
+
+  python fit_guns.py <folder of .glb files> [-grid <picture.png>] [names]
+
+Space of the result: cm, the right hand's grip at the origin, barrel along +Y, up is +Z, as in make_guns.py.
+Writes ArtSource/.generated/Guns/<Name>/ (Gun.obj, textures, look.json) and the icon ArtSource/Operator/Guns/<Name>.png.
+Needs numpy and Pillow. SetupOperator.ps1 -Rebuild guns imports the result. Authors and licences are in CREDITS.md.
+"""
+import io,json,math,pathlib,re,sys
+import numpy as np
+from PIL import Image,ImageDraw
+from fit_character import acc,load,matrix
+ROOT=pathlib.Path(__file__).resolve().parents[1];FINGER=(4.7,2.2)
+X,Y,Z=np.eye(3)
+def pitch(f,u,deg):a=math.radians(deg);return f*math.cos(a)+u*math.sin(a),u*math.cos(a)-f*math.sin(a)
+# file, barrel direction, up, real length in cm, where the trigger is (cm from the back and from the bottom), parts left out.
+# wide: thicker by this much. shade: darker by this much, for steel that came out too bright.
+# hold: how far forward the left hand holds it. What prints as support moves the hand there, from where the rifle clips put it.
+# without: materials left out. add: a plain silencer (from, to, height, radius) or ammunition box (back, front, bottom, top, half width).
+# drop: loose pieces go when their middle is in this box, in fractions of the whole (back, bottom, front, top).
+GUNS={
+    "Glock":dict(file="Glock",aim=(-X,Y),length=20.4,skip="Bullet",trigger=(10.2,8.7)),
+    "USP":dict(file="USP",aim=(Z,Y),length=17.3,trigger=(8.8,7.9),add=("tube",12.4,30.,6.1,1.5)),
+    "P250":dict(file="P250",aim=pitch(Z,Y,69),length=18.3,wide=1.6,drop=[(0,0,1,.5),(.35,.95,.75,1)],trigger=(8.6,7.)),
+    "Revolver":dict(file="Revolver",aim=(-X,Y),length=24.,drop=[(.2,.93,.8,1)],trigger=(10.6,7.1)),
+    "Deagle":dict(file="Deagle",aim=(Z,Y),length=27.3,skip="Bullet",trigger=(10.9,8.5)),
+    "MAC10":dict(file="MAC10",aim=pitch(X,Y,-27),length=54.,skip=r"Case_low|\.001|Suppressor",trigger=(38.7,17.2),hold=12),
+    "UMP":dict(file="UMP",without="glass",aim=(X,Y),length=69.,trigger=(34.5,18.2),hold=23.8),
+    "MP5":dict(file="MP5",aim=(-X,Y),length=62.,trigger=(36.,12.5),hold=21.5),
+    "P90":dict(file="P90",aim=(-X,Y),length=50.5,skip="Silencer|Foregrip|Flash",trigger=(29.8,5.),hold=12),
+    "G36C":dict(file="G36C",aim=((.509,0,-.861),Y),length=72.,trigger=(32.,16.),hold=31),
+    "AK":dict(file="AK2",shade=.5,aim=(-Z,Y),length=87.,trigger=(31.8,20.9),hold=30),
+    "M4":dict(file="M4b",without="optic",aim=(-Z,Y),length=84.,trigger=(35.3,16.),hold=31),
+    "FAL":dict(file="FAL",shade=.55,aim=(Z,Y),length=109.,trigger=(38.3,10.),hold=33),
+    "M249":dict(file="M249",aim=(-X,Y),length=92.,drop=[(.75,0,.95,.55),(.2,.88,.47,1)],trigger=(33.2,9.7),hold=32,add=("box",10.3,24.,-5.7,4.9,3.4)),
+    "Scout":dict(file="Sniper",aim=None,toward=(1,.3,1),length=112.,trigger=(34.5,6.3),hold=31),
+    "Knife":dict(file="Knife",aim=(-Y,-X),tall=30.,trigger=(10.,10.3)),   # Held blade up.
+}
+def pieces(V,I):
+    """A number for every triangle: which connected piece it is in. Corners at the same place count as joined."""
+    _,w=np.unique(np.round(V/(np.ptp(V,0).max()*2e-5)).astype(np.int64),axis=0,return_inverse=True);T=w.reshape(-1)[I];n=np.arange(T.max()+1)
+    while True:
+        m=n[T].min(1);k=n.copy();np.minimum.at(k,T.reshape(-1),np.repeat(m,3));k=k[k]
+        if (k==n).all():return n[T[:,0]]
+        n=k
+def parts(j,b,skip):
+    out=[]
+    def go(i,P):
+        n=j["nodes"][i];M=P@matrix(n)
+        if "mesh" in n and not(skip and re.search(skip,n.get("name",""))):
+            for p in j["meshes"][n["mesh"]]["primitives"]:
+                A=p["attributes"];V=acc(j,b,A["POSITION"]).astype(float);I=acc(j,b,p["indices"]).reshape(-1,3).astype(int) if "indices" in p else np.arange(len(V)).reshape(-1,3)
+                if np.linalg.det(M[:3,:3])<0:I=I[:,::-1]
+                out.append(dict(V=V@M[:3,:3].T+M[:3,3],N=acc(j,b,A["NORMAL"]).astype(float)@np.linalg.inv(M[:3,:3]),UV=acc(j,b,A["TEXCOORD_0"]).astype(float) if "TEXCOORD_0" in A else np.zeros((len(V),2)),I=I,m=p.get("material",-1),name=n.get("name","")))
+        for c in n.get("children",[]):go(c,M)
+    for r in j["scenes"][j.get("scene",0)]["nodes"]:go(r,np.eye(4))
+    return out
+def fit(folder,name):
+    s=GUNS[name];j,b=load(pathlib.Path(folder)/(s["file"]+".glb"));P=parts(j,b,s.get("skip"));aim=s["aim"]
+    if aim is None:   # Lying at an angle: the long axis is the barrel.
+        A=np.concatenate([p["V"][p["I"]].mean(1) for p in P]);f=np.array(s["toward"],float);f/=np.linalg.norm(f)
+        for _ in range(12):   # Follow the thin front end only, or the stock would tilt it.
+            d=A@f;q=A[d>d.max()-np.ptp(d)*.14];g=np.linalg.svd(q-q.mean(0),full_matrices=False)[2][0];f=g*np.sign(g@f)
+        u=Y-f*(f@Y);aim=(f,u/np.linalg.norm(u))
+    f,u=(np.array(a,float) for a in aim);M=np.stack([-np.cross(f,u),f,u])   # Right-handed to Unreal's left-handed space.
+    for p in P:p["V"]=p["V"]@M.T;p["N"]=p["N"]@M.T;p["N"]/=np.linalg.norm(p["N"],axis=1,keepdims=True)+1e-9
+    A=np.concatenate([p["V"][p["I"]].reshape(-1,3) for p in P]);lo,hi=A.min(0),A.max(0)
+    if "drop" in s:
+        for p in P:
+            k=pieces(p["V"],p["I"]);out=np.zeros(len(k),bool)
+            for q in np.unique(k):
+                c=p["V"][p["I"][k==q]].reshape(-1,3);c=((c.min(0)+c.max(0))/2-lo)/(hi-lo);out[k==q]=any(a<=c[1]<=d and e<=c[2]<=g for a,e,d,g in s["drop"])
+            p["I"]=p["I"][~out]
+        P=[p for p in P if len(p["I"])]
+    A=np.concatenate([p["V"][p["I"]].reshape(-1,3) for p in P]);lo,hi=A.min(0),A.max(0);k=s["length"]/(hi-lo)[1] if "length" in s else s["tall"]/(hi-lo)[2]
+    nose=A[A[:,1]>hi[1]-.06*(hi-lo)[1]] if "length" in s else A;mid=np.array([(nose[:,0].min()+nose[:,0].max())/2,lo[1],lo[2]])   # Centred on the barrel.
+    for p in P:p["V"]=(p["V"]-mid)*k*np.array([s.get("wide",1),1,1])
+    if "trigger" in s:
+        for p in P:p["V"]+=np.array([0,FINGER[0]-s["trigger"][0],FINGER[1]-s["trigger"][1]])
+    P=[p for p in P if not("without" in s and p["m"]>=0 and s["without"] in j["materials"][p["m"]]["name"])]
+    if "add" in s:
+        kind,*q=s["add"];V=[];I=[]
+        if kind=="tube":
+            for (y0,r0),(y1,r1) in (((q[0],0),(q[0],q[3])),((q[0],q[3]),(q[1]-.2,q[3])),((q[1]-.2,q[3]),(q[1],q[3]-.2)),((q[1],q[3]-.2),(q[1],.5)),((q[1],.5),(q[1]-3,.45))):
+                n=len(V);a=np.arange(33)*2*np.pi/32;V+=[(r*np.sin(t),y,q[2]+r*np.cos(t)) for t in a for y,r in((y0,r0),(y1,r1))];I+=[t for i in range(32) for t in((n+2*i,n+2*i+2,n+2*i+1),(n+2*i+1,n+2*i+2,n+2*i+3))]
+        else:
+            y0,y1,z0,z1,h=q;side=[(-h,z0+.6),(-h+.6,z0),(h-.6,z0),(h,z0+.6),(h,z1),(-h,z1)]
+            for (xa,za),(xb,zb) in zip(side,side[1:]+side[:1]):n=len(V);V+=[(xa,y0,za),(xb,y0,zb),(xb,y1,zb),(xa,y1,za)];I+=[(n,n+1,n+2),(n,n+2,n+3)]
+            for y in(y0,y1):n=len(V);V+=[(x,y,z) for x,z in side];I+=[(n,n+i,n+i+1) if y==y1 else (n,n+i+1,n+i) for i in range(1,5)]
+        V=np.array(V,float);I=np.array(I);mid=V.mean(0) if kind=="box" else np.array([0,0,q[2]]);f=np.cross(V[I[:,1]]-V[I[:,0]],V[I[:,2]]-V[I[:,0]]);N=np.zeros_like(V)
+        for c in range(3):np.add.at(N,I[:,c],f)
+        N/=np.linalg.norm(N,axis=1,keepdims=True)+1e-9
+        # Every face looks outward, as in the models, where the file's own right-handed order counts.
+        P.append(dict(V=V,N=N,UV=np.zeros((len(V),2)),I=I,m=-1,name="Added",tint=(.018,.019,.021) if kind=="tube" else (.055,.058,.032),own=True))
+    return s,j,b,P
+def support(P,hold):
+    A=np.concatenate([(p["V"][p["I"]].reshape(-1,3)[None]*1.) for p in P],1)[0].reshape(-1,3,3)
+    A=np.concatenate([a*A[:,0]+c*A[:,1]+(1-a-c)*A[:,2] for a in np.arange(0,1.01,.2) for c in np.arange(0,1.01-a,.2)]);A=A[abs(A[:,1]-hold)<1.5];low=np.percentile(A[:,2],2);half=np.percentile(abs(A[A[:,2]<low+4][:,0]),90)
+    return min(0,half-4.7),hold-32.5,low+2.   # The clips fit a wider, lower handguard: half as wide as 2.9, its underside at -2.
+def save(name,j,b,P,hold=None,shade=1.):
+    out=ROOT/"ArtSource/.generated/Guns"/name;out.mkdir(parents=True,exist_ok=True)
+    for f in out.iterdir():f.unlink()   # This script's own earlier output.
+    looks={};most=1024 if len({p["m"] for p in P})>4 else 2048;v=[];t=[];n=[];f={};base=1
+    for p in P:
+        m=j["materials"][p["m"]] if p["m"]>=0 else {};q=m.get("pbrMetallicRoughness",{});slot=f"S{p['m']}" if p["m"]>=0 else p["name"]
+        if slot not in looks:
+            d=dict(tint=p.get("tint",q.get("baseColorFactor",[1]*4)[:3]),metal=q.get("metallicFactor",1.) if p["m"]>=0 else .6,rough=q.get("roughnessFactor",1.) if p["m"]>=0 else .5)
+            for kind,x in(("C",q.get("baseColorTexture")),("R",q.get("metallicRoughnessTexture")),("N",m.get("normalTexture"))):
+                if not x:continue
+                im=j["images"][j["textures"][x["index"]]["source"]];w=j["bufferViews"][im["bufferView"]];o=w.get("byteOffset",0);g=Image.open(io.BytesIO(b[o:o+w["byteLength"]])).convert("RGB")
+                if max(g.size)>most:g=g.resize([z*most//max(g.size) for z in g.size],Image.LANCZOS)
+                d[kind]=f"{slot}_{kind}.jpg";g.save(out/d[kind],quality=94,subsampling=0)
+            d["tint"]=[x*shade for x in d["tint"]];looks[slot]=d
+        v+=[f"v {x:.4f} {-y:.4f} {z:.4f}" for x,y,z in p["V"]];n+=[f"vn {x:.4f} {-y:.4f} {z:.4f}" for x,y,z in p["N"]];t+=[f"vt {x:.5f} {1-y:.5f}" for x,y in p["UV"]]   # The importer mirrors Y.
+        I=(p["I"][:,::-1] if p.get("own") else p["I"])+base;f.setdefault(slot,[]).extend("f "+" ".join(f"{c}/{c}/{c}" for c in r) for r in I);base+=len(p["V"])
+    (out/"Gun.obj").write_text("\n".join(v+t+n+[x for k in f for x in [f"usemtl {k}"]+f[k]])+"\n");(out/"look.json").write_text(json.dumps(looks,indent=1))
+    im=Image.new("RGBA",(512,192),(255,255,255,0));im.putalpha(view(P,512,192));im.save(ROOT/f"ArtSource/Operator/Guns/{name}.png")
+    A=np.concatenate([p["V"][p["I"]].reshape(-1,3) for p in P]);tip=A[A[:,1]>A[:,1].max()-1.5];print(name,sum(len(p["I"]) for p in P),"triangles, muzzle",round(A[:,1].max(),1),round((tip[:,2].min()+tip[:,2].max())/2,1),"back",round(A[:,1].min(),1),"materials",len(looks),"" if hold is None else "support "+",".join(f"{x:.1f}" for x in support(P,hold)),flush=True)
+def view(P,W,H,grid=False,edge=8):
+    """The outline from the side."""
+    A=np.concatenate([p["V"][p["I"]].reshape(-1,3) for p in P]);lo,hi=A.min(0),A.max(0);k=min((W-2*edge)/(hi-lo)[1],(H-2*edge)/(hi-lo)[2]);im=Image.new("L",(W*4,H*4));d=ImageDraw.Draw(im)
+    put=lambda v:((W/2+(v[...,1]-(lo+hi)[1]/2)*k)*4,(H/2-(v[...,2]-(lo+hi)[2]/2)*k)*4)
+    shade=Image.new("L",(W*4,H*4),90);e=ImageDraw.Draw(shade);T=np.concatenate([p["V"][p["I"]] for p in P]);n=np.cross(T[:,1]-T[:,0],T[:,2]-T[:,0]);n/=np.linalg.norm(n,axis=1,keepdims=True)+1e-9
+    for i in np.argsort(-T[:,:,0].mean(1)) if grid else range(len(T)):
+        x,y=put(T[i]);q=[(x[c],y[c]) for c in range(3)];d.polygon(q,fill=255)
+        if grid:e.polygon(q,fill=int(110+70*abs(n[i,0])+60*n[i,2]))
+    if not grid:return im.resize((W,H),Image.LANCZOS)
+    g=shade.resize((W,H),Image.LANCZOS).convert("RGB");d=ImageDraw.Draw(g)
+    for c in range(int(lo[1]),int(hi[1])+1):
+        if c%5==0:x=W/2+(c-(lo+hi)[1]/2)*k;d.line((x,0,x,H),fill=(255,60,60) if c==0 else (70,120,200) if c%10==0 else (75,85,105));d.text((x+2,1),str(c),fill=(255,255,0)) if c%10==0 or hi[1]-lo[1]<40 else 0
+    for c in range(int(lo[2])-1,int(hi[2])+1):
+        if c%5==0:y=H/2-(c-(lo+hi)[2]/2)*k;d.line((0,y,W,y),fill=(255,60,60) if c==0 else (70,120,200) if c%10==0 else (75,85,105));d.text((2,y+1),str(c),fill=(255,255,0))
+    return g
+if __name__=="__main__":
+    a=sys.argv[1:];folder=a.pop(0);grid=a.pop(1) if a[:1]==["-grid"] else None;a=[x for x in a if x!="-grid"] or list(GUNS)
+    if grid:
+        W,H=640,330;sheet=Image.new("RGB",(W*3,H*math.ceil(len(a)/3)))
+        for i,n in enumerate(a):
+            s,j,b,P=fit(folder,n);g=view(P,W,H,True);A=np.concatenate([p["V"][p["I"]].reshape(-1,3) for p in P]);ImageDraw.Draw(g).text((250,H-14),f"{n}  wide {A[:,0].min():.1f}..{A[:,0].max():.1f}",fill=(255,255,0));sheet.paste(g,(W*(i%3),H*(i//3)))
+        sheet.save(grid)
+    else:
+        for n in a:s,j,b,P=fit(folder,n);save(n,j,b,P,s.get("hold"),s.get("shade",1.))
