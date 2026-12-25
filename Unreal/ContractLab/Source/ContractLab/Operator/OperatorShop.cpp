@@ -18,7 +18,7 @@ namespace Shop=OperatorArmory;namespace OC=OperatorContracts;
 void AOperatorMatch::OpenShop(){
     // The bank is split evenly. What a team can't cover, it owes, and nobody has anything to spend.
     for(int32 T=0;T<2;++T)for(int32& P:Purse[T])P=FMath::Max(0,Bank[T])/Size;
-    for(APlayerState* P:State()->PlayerArray)if(auto* O=Cast<AOperatorPlayer>(P)){for(int32 I=0;I<2;++I)O->Paid[I]=0;for(uint8& N:O->NadeNew)N=0;}
+    for(APlayerState* P:State()->PlayerArray)if(auto* O=Cast<AOperatorPlayer>(P)){for(int32 I=0;I<2;++I)O->Paid[I]=0;for(uint8& N:O->NadeNew)N=0;O->bKitNew=false;}
     // Bots wait a moment when there are people on their team, so the perk can come out of the bank first.
     for(int32 T=0;T<2;++T){
         Deal[T]=0;bBotsShop[T]=true;bool Human=false;EachPlayer([&](AOperatorPlayer& P){if(P.Team==T){Human=true;P.Plan.Deal=0;P.Plan.Collected=0;P.Plan.bCredit=HasCredit(T);}});
@@ -73,6 +73,7 @@ void AOperatorMatch::Equip(const AOperatorPlayer* Who,AOperatorCharacter* C) con
 }
 int32 AOperatorMatch::PriceFor(const AOperatorCharacter* C,uint8 Item){
     if(Item<Shop::Guns){const auto* W=Shop::Gun(Item);return W?W->Price:0;}
+    if(Item==Shop::Toolkit)return C->bKit?0:Shop::KitPrice;
     if(Item>=Shop::Flash)return Shop::Nade(Item-Shop::Flash).Price;
     const int32 Plate=C->Armor<100?Shop::VestPrice:0;return Item==Shop::Vest?Plate:Plate+(C->bHelmet?0:Shop::HelmetPrice);
 }
@@ -81,6 +82,11 @@ bool AOperatorMatch::Purchase(AOperatorPlayer* Who,uint8 Item){
     if(!C||Item>=Shop::Items||S->Phase!=EOperatorPhase::Ready||!S->bLocked||Who->Team<0||!C->IsAlive())return false;
     const int32 T=Who->Team;int32& Cash=Purse[T][C->Seat%5];const int32 Price=PriceFor(C,Item);
     auto Pay=[&](int32 V){Cash-=V;Bank[T]-=V;};
+    if(Item==Shop::Toolkit){
+        if(C->bKit){if(!Who->bKitNew)return false;Pay(-Shop::KitPrice);--Sold[Item];}
+        else{if(Cash<Price)return false;Pay(Price);++Sold[Item];}
+        C->bKit=Who->bKitNew=!C->bKit;C->ForceNetUpdate();ShowMoney();return true;
+    }
     if(Item>=Shop::Flash){   // Up to the limit, then once more hands back what was bought just now.
         const int32 K=Item-Shop::Flash;uint8 &Has=Who->Nade[K],&New=Who->NadeNew[K];
         if(Has>=Shop::Nade(K).Most){if(!New)return false;Pay(-Price*New);Has-=New;Sold[Item]-=New;New=0;}
@@ -134,6 +140,7 @@ void AOperatorMatch::BotShop(AOperatorBot* Bot){
             Try({{P250,3},{Deagle,2},{Revolver,1}},Cash()>=1400?700:0);
     }
     if(!Purchase(PS,Shop::FullArmour))Purchase(PS,Shop::Vest);
+    if(!C->bKit&&FMath::FRand()<(Attacks?.25f:.5f))Purchase(PS,Shop::Toolkit);
     for(int32 I=0;I<2;++I){const int32 K=FMath::RandRange(0,3);if(PS->Nade[K]<Shop::Nade(K).Most&&Cash()>=Shop::Nade(K).Price+200&&FMath::FRand()<.6f)Purchase(PS,uint8(Shop::Flash+K));}
 }
 
@@ -199,7 +206,7 @@ void AOperatorHUD::DrawShop(const FOperatorPen& Pen,AOperatorController* PC,cons
         Pen.Box(X,Y0,Wide,38,Picked?Fade(Tint,.8f):FPen::Plate(.86f));Pen.Text(FString::FromInt(K+1),X+18,Y0+3,28,FPen::Ink(),.5f);Pen.Text(Col.Name,X+38,Y0+3,28,FPen::Ink());
         for(int32 R=0;R<Col.Num;++R){
             const uint8 Item=uint8(Col.First+R);const float Y=Y0+44+R*(High+6);const bool Gear=Item>=Shop::Guns;const auto* W=Gear?nullptr:Shop::Gun(Item);
-            const int32 Price=AOperatorMatch::PriceFor(C,Item);const int32 Kind=int32(Item)-Shop::Flash,Count=Kind>=0?C->Nades[Kind]:0;const bool Own=Kind>=0?Count>=Shop::Nade(Kind).Most:Gear?!Price:C->Gun->Held(Shop::SlotOf(Item))==Item,Ban=Known&&Known->Banned==Item&&!Own;
+            const int32 Price=AOperatorMatch::PriceFor(C,Item);const int32 Kind=Item==Shop::Toolkit?-1:int32(Item)-Shop::Flash,Count=Kind>=0?C->Nades[Kind]:0;const bool Own=Kind>=0?Count>=Shop::Nade(Kind).Most:Gear?!Price:C->Gun->Held(Shop::SlotOf(Item))==Item,Ban=Known&&Known->Banned==Item&&!Own;
             const bool Can=!Ban&&(Own||Wallet>=Price),On=Zone(X,Y,Wide,High,Item);if(On)Over=Item;
             Pen.Box(X,Y,Wide,High,FPen::Plate(Can?.82f:.58f));if(On&&Can)Pen.Box(X,Y,Wide,High,FLinearColor(1,1,1,.09f));if(Own)Pen.Frame(X,Y,Wide,High,Cash,3);
             const FLinearColor Ink=Can?FPen::Ink():Fade(FPen::Soft(),.6f);
@@ -212,6 +219,8 @@ void AOperatorHUD::DrawShop(const FOperatorPen& Pen,AOperatorController* PC,cons
                 else if(Kind==3){Pen.Box(CX-11,CY-8,22,34,Ink);Pen.Box(CX-5,CY-22,10,14,Ink);Pen.Triangle({CX-9,CY-20},{CX+9,CY-20},{CX+2,CY-38},Band);}
                 else{Pen.Box(CX-12,CY-16,24,42,Ink);Pen.Box(CX-12,CY-4,24,9,Band);Pen.Box(CX-7,CY-26,14,10,Ink);Pen.Line({CX+7,CY-24},{CX+19,CY-6},Ink,4);}
                 Pen.Text(FString::Printf(TEXT("%d of %d"),Count,int32(Shop::Nade(Kind).Most)),X+34,Y+74,21,Count?Cash:Fade(FPen::Soft(),.8f));
+            }else if(Item==Shop::Toolkit){   // A bag with a handle and a cross.
+                const float CX=X+Wide-50,CY=Y+70;Pen.Box(CX-28,CY-14,56,38,Ink);Pen.Frame(CX-12,CY-25,24,13,Ink,4);Pen.Box(CX-4,CY-6,8,22,FPen::Plate(1));Pen.Box(CX-11,CY+1,22,8,FPen::Plate(1));
             }else if(Gear){
                 const float CX=X+Wide-62,CY=Y+66;auto Quad=[&](FVector2D A,FVector2D B,FVector2D D,FVector2D E){Pen.Triangle(A,B,D,Ink);Pen.Triangle(A,D,E,Ink);};
                 Quad({CX-24,CY-20},{CX+24,CY-20},{CX+20,CY+26},{CX-20,CY+26});Pen.Box(CX-7,CY-21,14,10,FPen::Plate(1));
@@ -230,6 +239,11 @@ void AOperatorHUD::DrawShop(const FOperatorPen& Pen,AOperatorController* PC,cons
         Pen.Text(W->DisplayName.ToString(),DX+16,DY+8,34,FPen::Ink());Pen.Text(W->Pitch.ToString(),DX+16,DY+45,23,FPen::Alert(),0,false);
         const TPair<const TCHAR*,float> Bars[]={{TEXT("DAMAGE"),W->Damage/80},{TEXT("AGAINST ARMOUR"),W->Pierce},{TEXT("RATE"),W->RoundsPerMinute/900},{TEXT("RANGE"),(W->FalloffEnd-2500)/7000},{TEXT("SPEED"),(W->RunSpeed-440)/160}};
         for(int32 I=0;I<5;++I){Pen.Text(Bars[I].Key,DX+16,DY+80+I*26,19,FPen::Soft());Pen.Bar(DX+170,DY+88+I*26,DW-190,8,FMath::Clamp(Bars[I].Value,.03f,1.f),FPen::Ink());}
+    }else if(Over==Shop::Toolkit){
+        const bool Defends=GS&&PS->Team!=GS->Attack;Pen.Text(TEXT("Kit"),DX+16,DY+8,34,FPen::Ink());Pen.Text(TEXT("Every objective goes faster"),DX+16,DY+45,23,FPen::Alert(),0,false);
+        static const TCHAR* Say[2][3]={{TEXT("Plant and lift trophies in 40% less time"),TEXT("Holds fill 25% faster, with the VIP too"),TEXT("Read terminals and drops twice as fast")},{TEXT("Defuse in 5 seconds instead of 10"),TEXT("Take back a held site twice as fast"),TEXT("Destroy intel twice as fast, reach trophies further")}};
+        for(int32 I=0;I<3;++I)Pen.Text(Say[Defends][I],DX+16,DY+80+I*26,21,FPen::Ink(),0,false);
+        Pen.Text(TEXT("Dropped when you fall. Anyone can take it."),DX+16,DY+170,21,FPen::Soft(),0,false);
     }else if(Over>=Shop::Flash){
         const auto& N=Shop::Nade(Over-Shop::Flash);Pen.Text(N.Name,DX+16,DY+8,34,FPen::Ink());Pen.Text(N.Brief,DX+16,DY+45,22,FPen::Alert(),0,false);
         Pen.Text(FString::Printf(TEXT("Hold %s to see where it goes. Let go to throw."),N.Key),DX+16,DY+84,22,FPen::Ink(),0,false);Pen.Text(TEXT("Fire while holding cancels it."),DX+16,DY+110,22,FPen::Soft(),0,false);

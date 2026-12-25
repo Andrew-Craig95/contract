@@ -115,6 +115,7 @@ void AOperatorHUD::DrawVitals(const FPen& Pen,const AOperatorCharacter* C){
     Pen.Box(36,Y,270,78,FPen::Plate());Pen.Box(36,Y,5,78,FPen::Team(C->Team));
     Pen.Text(FString::FromInt(Health),56,Y+2,66,Vital);Pen.Text(TEXT("HEALTH"),292,Y+14,20,FPen::Soft(),1);Pen.Bar(152,Y+44,140,10,Health/100.f,Vital);
     if(C->Armor){Pen.Bar(152,Y+59,140,6,C->Armor/100.f,FLinearColor(.45f,.75f,1.f));if(C->bHelmet)Pen.Text(TEXT("+ HELMET"),152,Y+14,20,FLinearColor(.45f,.75f,1.f));}
+    if(C->bKit&&C->IsAlive()){Pen.Box(36,Y-38,62,32,FPen::Plate(.6f));Pen.Text(TEXT("KIT"),67,Y-36,22,FLinearColor(.42f,.92f,.52f),.5f);}
     int32 Shown=0;for(int32 K=3;K>=0;--K)if(C->Nades[K]&&C->IsAlive()){   // Only the ones carried, with their keys.
         const auto& N=OperatorArmory::Nade(K);const float NX=Pen.W-36-(++Shown)*92;const bool Held=C->NadeAim==K;
         Pen.Box(NX,Y-76,88,32,FPen::Plate(.6f));if(Held)Pen.Frame(NX,Y-76,88,32,FPen::Alert(),2);
@@ -177,7 +178,7 @@ void AOperatorHUD::DrawScore(const FPen& Pen,const AOperatorController* PC,const
     }
     if(GS->FuseSite>=0&&GS->FuseEnds>0){
         const float Fuse=FMath::Max(0.f,GS->FuseEnds-float(GS->GetServerWorldTimeSeconds()));
-        Status(FString::Printf(TEXT("BOMB AT %s  %s"),GS->FuseSite?TEXT("B"):TEXT("A"),Mate?TEXT("GUARD IT"):TEXT("DEFUSE IT")),FString::Printf(TEXT("%.0f s"),FMath::CeilToFloat(Fuse)),Fuse/55,FPen::Warn());
+        Status(FString::Printf(TEXT("BOMB AT %s  %s"),GS->FuseSite?TEXT("B"):TEXT("A"),Mate?TEXT("GUARD IT"):TEXT("DEFUSE IT")),FString::Printf(TEXT("%.0f s"),FMath::CeilToFloat(Fuse)),Fuse/OperatorContracts::Fuse,FPen::Warn());
     }else if(GS->Loose>=0)Status(Mate?TEXT("BRING THE TROPHY HOME"):TEXT("THE TROPHY IS STOLEN"),TEXT(""),0,Mate?FPen::Team(GS->Attack):FPen::Warn());
     for(int32 I=0;I<2;++I)if(GS->FuseSite<0&&Hot(PC,GS,I))
         Status(FString::Printf(TEXT("SITE %s  %s"),I?TEXT("B"):TEXT("A"),GS->Taking[I]==2?TEXT("CONTESTED"):Mate?TEXT("HOLDING"):TEXT("BEING HELD")),FString::Printf(TEXT("%d%%"),int32(GS->Capture[I])),GS->Capture[I]/100.f,SiteInk(PC,GS,I));

@@ -3,7 +3,7 @@
 
 namespace OperatorArmory {
 const FColumn& Column(int32 I){
-    static const FColumn All[Columns]={{TEXT("PISTOLS"),Glock,5},{TEXT("SMGS"),Mac10,4},{TEXT("RIFLES"),G36c,4},{TEXT("HEAVY"),M249,2},{TEXT("ARMOUR"),Vest,2},{TEXT("GRENADES"),Flash,4}};
+    static const FColumn All[Columns]={{TEXT("PISTOLS"),Glock,5},{TEXT("SMGS"),Mac10,4},{TEXT("RIFLES"),G36c,4},{TEXT("HEAVY"),M249,2},{TEXT("ARMOUR"),Vest,2},{TEXT("GEAR"),Flash,5}};
     return All[FMath::Clamp(I,0,Columns-1)];
 }
 const FNade& Nade(int32 Kind){
@@ -17,6 +17,7 @@ const FNade& Nade(int32 Kind){
 FString NameOf(uint8 Item){
     if(Item<Guns){const auto* W=Gun(Item);return W?W->DisplayName.ToString():TEXT("?");}
     if(Item==Knife)return TEXT("Knife");
+    if(Item==Toolkit)return TEXT("Kit");
     if(Item>=Items)return TEXT("?");
     return Item==Vest?TEXT("Vest"):Item==FullArmour?TEXT("Vest + helmet"):FString(Nade(Item-Flash).Name);
 }

@@ -137,7 +137,7 @@ void AOperatorCharacter::BeginPlay(){
 }
 void AOperatorCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-    DOREPLIFETIME(AOperatorCharacter,bLight);DOREPLIFETIME(AOperatorCharacter,Armor);DOREPLIFETIME(AOperatorCharacter,bHelmet);DOREPLIFETIME(AOperatorCharacter,Health);DOREPLIFETIME(AOperatorCharacter,Team);DOREPLIFETIME(AOperatorCharacter,Seat);DOREPLIFETIME(AOperatorCharacter,bFrozen);DOREPLIFETIME(AOperatorCharacter,bHauling);DOREPLIFETIME(AOperatorCharacter,bUnarmed);
+    DOREPLIFETIME(AOperatorCharacter,bLight);DOREPLIFETIME(AOperatorCharacter,Armor);DOREPLIFETIME(AOperatorCharacter,bHelmet);DOREPLIFETIME(AOperatorCharacter,bKit);DOREPLIFETIME(AOperatorCharacter,Health);DOREPLIFETIME(AOperatorCharacter,Team);DOREPLIFETIME(AOperatorCharacter,Seat);DOREPLIFETIME(AOperatorCharacter,bFrozen);DOREPLIFETIME(AOperatorCharacter,bHauling);DOREPLIFETIME(AOperatorCharacter,bUnarmed);
     DOREPLIFETIME_CONDITION(AOperatorCharacter,Nades,COND_OwnerOnly);DOREPLIFETIME_CONDITION(AOperatorCharacter,Prompt,COND_OwnerOnly);DOREPLIFETIME_CONDITION(AOperatorCharacter,PromptPart,COND_OwnerOnly);
 }
 bool AOperatorCharacter::IsViewed() const{

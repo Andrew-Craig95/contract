@@ -56,6 +56,7 @@ private:
     void Album();
     void OrgTour();
     void LootTour();
+    void KitTour();
     void MidTour();
     void ResetRange();
     void ToggleHelp(){bHelp=!bHelp;}

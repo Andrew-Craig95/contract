@@ -12,7 +12,7 @@ UCLASS()
 class CONTRACTLAB_API AOperatorItem : public AActor {
     GENERATED_BODY()
 public:
-    enum EKind : uint8 {Trophy,Bomb,Stash,Drop,Gun};
+    enum EKind : uint8 {Trophy,Bomb,Stash,Drop,Gun,Kit};
     AOperatorItem();
     virtual void Tick(float Dt) override;
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;

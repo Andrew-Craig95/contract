@@ -63,6 +63,8 @@ public:
 
     UPROPERTY(Replicated,BlueprintReadOnly) uint8 Armor=0;
     UPROPERTY(Replicated,BlueprintReadOnly) bool bHelmet=false;
+    /** Speeds up every objective, for either side. Left behind on death. */
+    UPROPERTY(Replicated,BlueprintReadOnly) bool bKit=false;
 
     /** Carried grenades, by AOperatorGrenade::EKind. */
     UPROPERTY(Replicated) uint8 Nades[4]={0,0,0,0};

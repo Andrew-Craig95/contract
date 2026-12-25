@@ -118,6 +118,7 @@ public:
     UPROPERTY(Replicated) bool bReady=false;
     // Server only. What they own: the main gun and the pistol. Lost on death.
     uint8 Own[2]={255,255},Before[2]={255,255};
+    bool bKitNew=false;                              // Bought this round, so it can be handed back.
     uint8 Nade[4]={0,0,0,0},NadeNew[4]={0,0,0,0};    // Grenades, and how many of them were bought this round.
     int32 Paid[2]={0,0};    // For what was bought this round, so it can be handed back.
     FString Note;
@@ -209,6 +210,7 @@ private:
     UPROPERTY() TObjectPtr<AOperatorItem> Bomb;
     UPROPERTY() TArray<TObjectPtr<AOperatorItem>> Caches;   // Stash A, stash B, drop.
     UPROPERTY() TArray<TObjectPtr<AOperatorItem>> Guns;      // Left on the ground.
+    UPROPERTY() TArray<TObjectPtr<AOperatorItem>> Kits;      // The same, for kits.
     TArray<FTransform> Starts[2],Posts[2][3][2];
     TArray<FVector> StashSpots[2],DropSpots;
     FVector Sites[2],Exits[2];
@@ -278,12 +280,14 @@ private:
     void Alive(int32 (&Count)[2]) const;
     void TickGoal(float Step);
     void TickHands(float Step);
+    /** Walking over a kit picks it up, whoever dropped it. */
+    void TickKits();
     void TickSides();
     void Use(AOperatorCharacter* C,EOperatorUse What);
     /** Puts a gun someone holds on the ground, with the rounds left in it. */
     AOperatorItem* Leave(AOperatorCharacter* Who,int32 Slot,const FVector& Where);
     EOperatorUse CanUse(const AOperatorCharacter* C) const;
-    float UseTime(EOperatorUse What,int32 Near) const;
+    float UseTime(EOperatorUse What,int32 Near,bool bKit) const;
     int32 SideOf(int32 Team) const;
     /** Attackers may change their minds. Bots do it on what their team has learned. */
     void Rethink();

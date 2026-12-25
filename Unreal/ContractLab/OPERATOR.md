@@ -72,7 +72,8 @@ Which site gets which is drawn at random with the offer. The goals are:
 - **Steal the trophy** and carry it out. It slows you to 60% and stops you jumping. `G` drops your gun, which
   gives you full movement back but leaves you unarmed; `G` again puts the trophy down. Its place shows on the
   defenders' radar every three seconds.
-- **Bomb**: plant, then guard it until it goes off. Defenders can defuse it.
+- **Bomb**: plant, then guard it for 45 seconds. Defusing takes 10 seconds, or 5 with a kit. The hard one takes longer to plant.
+  With no defenders left it goes off at once.
 - **VIP**: one player has to stay on the site. If they go down, that goal is gone, unless the Sixth Man brings them back.
 - **Hold** a site: plainly, without a shot or a running step, by keeping every defender away from it, or with three
   of you in the ring together (all who are left, once there are fewer).
@@ -123,6 +124,16 @@ Bot teammates hold off buying for a few seconds so there is money left for it.
 | Fuse | Plant in half the time, shorter fuse | Brick | Holds, planting and lifting take a third longer |
 | Madame Voss | A second VIP if the first falls | Mirage | The terminals describe the wrong site |
 | The Landlord | Holds fill a third faster | Longshot | Loud gunfire shows attackers on your radar |
+
+The kit ($400, last in column 6) helps either side with every objective. Whoever has one drops it when they fall, and anyone can
+walk over it to take it.
+
+| Attack | With a kit | Defence | With a kit |
+|---|---|---|---|
+| Plant, lift a trophy | 40% less time | Defuse | 5 seconds, not 10 |
+| Any hold, VIP included | Fills 25% faster | Drain a hold | Twice as fast |
+| Read a terminal or drop | Half the time | Destroy intel | Half the time |
+| | | Recover a dropped trophy | From twice as far |
 
 Grenades are column 6. Hold the key to see where one will go, let go to throw, or fire to cancel. What you don't throw
 you keep if you live. At the range they never run out.
@@ -198,7 +209,7 @@ Knife stabs use it too. Grenades don't need it.
 
 `Tools\CheckMatch.ps1` plays the start of a match on screen and again as a client of a dedicated
 server. `Tools\SimulateMatch.ps1 -Level 2` plays 48 bot-only rounds in a minute or two and reports
-round length, how rounds ended, and how each contract did. `CheckMatch.ps1 -Photos` photographs every layout, `-Tour Orgs` tries every Org Contract, and `-Tour Loot` the knife and picking up a gun. Bots show pacing problems, not competitive balance.
+round length, how rounds ended, and how each contract did. `CheckMatch.ps1 -Photos` photographs every layout, `-Tour Orgs` tries every Org Contract, `-Tour Kit -Job 8` times the bomb and kit, `-Tour Kit -Job 24` does it for a hold, and `-Tour Loot` the knife and picking up a gun. Bots show pacing problems, not competitive balance.
 
 The shopping list and artist briefs are in `ART_NEEDS.md`.
 

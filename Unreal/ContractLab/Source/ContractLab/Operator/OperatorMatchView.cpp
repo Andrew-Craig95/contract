@@ -199,6 +199,58 @@ void AOperatorController::LootTour(){
 #endif
 }
 
+void AOperatorController::KitTour(){
+#if !UE_BUILD_SHIPPING
+    // -OperatorKit=<folder> measures what a kit does. With -OperatorJob=8 on the bomb, with 24 on a hold.
+    static const bool Wanted=FParse::Value(FCommandLine::Get(),TEXT("OperatorKit="),CheckFolder);if(!Wanted)return;
+    static int32 Step=0,Good=0,Bad=0;static float At=0,From=0,Was=0,Bare=0;const float Now=GetWorld()->GetTimeSeconds();static TWeakObjectPtr<AOperatorCharacter> Foe;
+    auto* GS=GetWorld()->GetGameState<AOperatorState>();auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>();auto* PS=GetPlayerState<AOperatorPlayer>();auto* Me=Cast<AOperatorCharacter>(GetPawn());
+    if(!GS||!M||!PS||!Me||Now<At)return;
+    using namespace OperatorArmory;namespace OC=OperatorContracts;Me->DisableInput(this);
+    auto Check=[&](const FString& Name,bool Ok){(Ok?Good:Bad)++;UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK %s %s"),Ok?TEXT("PASS"):TEXT("FAIL"),*Name);};
+    auto Near=[&](const TCHAR* What,float Got,float Want,float Off){Check(FString::Printf(TEXT("%s: %.2f, expected %.2f"),What,Got,Want),FMath::Abs(Got-Want)<=Off);};
+    auto Go=[&](float Wait){++Step;At=Now+Wait;};
+    auto Put=[&](AOperatorCharacter* C,const FVector& Feet){C->TeleportTo(Feet+FVector(0,0,95),FRotator::ZeroRotator,false,true);C->GetCharacterMovement()->StopMovementImmediately();};
+    auto Bag=[&]{AOperatorItem* K=nullptr;for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)if(It->Kind==AOperatorItem::Kit&&!It->IsActorBeingDestroyed())K=*It;return K;};
+    const FVector Ring=M->Site(0)+FVector(-150,0,0),Away(FVector(GS->SiteAt[0])*FVector(.2f,.2f,0));
+    switch(Step){
+    case 0:if(!IsPlanning())break;M->Grant(PS->Team,20000);PlanKey(300);Go(.3f);break;
+    case 1:{if(!GS->bLocked)break;const int32 Had=PS->Plan.Wallet;
+        Check(TEXT("kit bought"),M->Purchase(PS,Toolkit)&&Me->bKit&&PS->Plan.Wallet==Had-KitPrice);Check(TEXT("kit handed back"),M->Purchase(PS,Toolkit)&&!Me->bKit&&PS->Plan.Wallet==Had);
+        M->Purchase(PS,Toolkit);Go(.4f);break;}
+    case 2:Shoot(TEXT("60-shop"));Go(.3f);break;
+    case 3:if(GS->Phase!=EOperatorPhase::Live)break;
+        for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It){It->bKit=false;if(*It==Me)continue;if(It->Controller)It->Controller->SetActorTickEnabled(false);It->GetCharacterMovement()->StopMovementImmediately();It->SetUsing(false);if(It->Team==1-PS->Team)Foe=*It;}
+        // Someone with a kit falls, and I walk over what they leave.
+        for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->Team==1-PS->Team&&*It!=Foe.Get()&&It->IsAlive()){It->bKit=true;It->TakeDamage(500,FDamageEvent(),nullptr,nullptr);Check(TEXT("the fallen lose their kit"),!It->bKit);break;}
+        Check(TEXT("and leave it on the ground"),Bag()!=nullptr);
+        if(auto* K=Bag()){const FVector P(K->At);Put(Me,P-FVector(190,0,0));SetControlRotation(FRotator(-38,0,0));}Go(.8f);break;
+    case 4:Shoot(TEXT("61-kit-on-the-ground"));Go(.3f);break;
+    case 5:Check(TEXT("not from two metres off"),!Me->bKit);if(auto* K=Bag())Put(Me,FVector(K->At));Go(.4f);break;
+    case 6:Check(TEXT("walking over it takes it"),Me->bKit&&!Bag());Me->bKit=false;Put(Me,Ring);Go(.5f);if(OC::GoalAt(0,PS->Plan.Job,0).Work!=EOperatorWork::Plant){Step=21;break;}Me->SetUsing(true);From=Now;break;
+    case 7:if(Me->Prompt==EOperatorUse::PlantBomb&&Me->PromptPart>=50){Near(TEXT("half a plant, no kit"),Now-From,OC::GoalAt(0,PS->Plan.Job,0).Arm/2,.35f);Me->SetUsing(false);Me->bKit=true;Go(.3f);}break;
+    case 8:Me->SetUsing(true);From=Now;Go(0);break;
+    case 9:if(GS->FuseSite>=0){Near(TEXT("plant with a kit"),Now-From,OC::GoalAt(0,PS->Plan.Job,0).Arm*.6f,.35f);Near(TEXT("fuse"),GS->FuseEnds-float(GS->GetServerWorldTimeSeconds()),OC::Fuse,.3f);Me->SetUsing(false);Put(Me,Away);Go(.2f);}else if(Now-From>12){Check(TEXT("planted"),false);Step=99;}break;
+    case 10:for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)if(It->Kind==AOperatorItem::Bomb&&Foe.IsValid())Put(Foe.Get(),FVector(It->At)-FVector(70,0,0));Go(.5f);break;
+    case 11:Foe->SetUsing(true);From=Now;SetViewTarget(Foe.Get());TourStep=1;Go(5.6f);break;
+    case 12:Check(TEXT("no kit: not done after 5.6 s"),GS->Phase==EOperatorPhase::Live&&GS->FuseSite>=0);Near(TEXT("part of a bare defuse"),Foe->PromptPart/100.f,5.5f/OC::DefuseBare,.06f);Shoot(TEXT("62-defuse-bare"));Go(.3f);break;
+    case 13:Foe->SetUsing(false);Foe->bKit=true;Go(.4f);break;
+    case 14:Foe->SetUsing(true);From=Now;Go(2);break;
+    case 15:Shoot(TEXT("63-defuse-kit"));Go(.1f);break;
+    case 16:if(GS->Phase!=EOperatorPhase::Live){Near(TEXT("defuse with a kit"),Now-From,OC::DefuseKit,.35f);Check(TEXT("defenders win"),GS->Reason==TEXT("Bomb defused")&&GS->Winner!=GS->Attack);Step=99;}else if(Now-From>7){Check(TEXT("defused"),false);Step=99;}break;
+    // A plain hold: how fast it fills and drains, with and without.
+    case 21:Was=GS->Capture[0];Go(3);break;
+    case 22:Bare=GS->Capture[0]-Was;Me->bKit=true;Was=GS->Capture[0];Go(3);break;
+    case 23:Near(TEXT("a hold fills faster"),(GS->Capture[0]-Was)/FMath::Max(1.f,Bare),1.25f,.12f);Shoot(TEXT("64-hold"));Put(Me,Away);Put(Foe.Get(),Ring);Go(.3f);break;
+    case 24:Was=GS->Capture[0];Go(1);break;
+    case 25:Bare=Was-GS->Capture[0];Foe->bKit=true;Was=GS->Capture[0];Go(1);break;
+    case 26:Near(TEXT("defenders take it back faster"),(Was-GS->Capture[0])/FMath::Max(1.f,Bare),2,.35f);Step=99;break;
+    default:UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK done pass=%d fail=%d"),Good,Bad);At=1e9f;ConsoleCommand(TEXT("quit"));
+    }
+#endif
+}
+
+
 void AOperatorController::MidTour(){
 #if !UE_BUILD_SHIPPING
     // -OperatorMid=<folder> photographs mid from every way in.

@@ -12,7 +12,7 @@ enum {Open,Tower,Catwalk,Keyhole,Bunker,Maze,Crossfire,Stage,Stacks,Trench};
 
 static const TArray<FOperatorBroker>& Attack(){
     auto Take=[](const TCHAR* Brief,int32 Pay,float Lift,bool bNear){return FOperatorGoal{Carry,Brief,Pay,Lift,0,bNear};};
-    auto Bomb=[](const TCHAR* Brief,int32 Pay,float Fuse){return FOperatorGoal{Plant,Brief,Pay,Fuse};};
+    auto Bomb=[](const TCHAR* Brief,int32 Pay,float Arm=3.5f){return FOperatorGoal{Plant,Brief,Pay,Fuse,0,false,0,Arm};};
     auto Stay=[](const TCHAR* Brief,int32 Pay,float For,uint8 Flags=0){return FOperatorGoal{Hold,Brief,Pay,For,Flags};};
     static const TArray<FOperatorBroker> All={
         {TEXT("Magpie"),TEXT("Thief"),{
@@ -24,13 +24,13 @@ static const TArray<FOperatorBroker>& Attack(){
             {TEXT("Inside Job"),{Stay(TEXT("Keep your VIP in the ring for 6 seconds"),15000,6,H::Vip),Take(TEXT("Spend 3 seconds lifting the trophy, then carry it to your base"),26000,3,false)}}},
             {TEXT("Light Fingers"),TEXT("Trophies lift twice as fast and barely slow you down"),3000}},
         {TEXT("Fuse"),TEXT("Demolition"),{
-            {TEXT("Short and Long"),{Bomb(TEXT("Plant the bomb and guard it for 30 seconds"),12500,30),Bomb(TEXT("Plant the bomb and guard it for 55 seconds"),22000,55)}},
-            {TEXT("Loud and Quiet"),{Bomb(TEXT("Plant the bomb and guard it for 35 seconds"),15000,35),Stay(TEXT("Hold the ring for 10 seconds. A shot or a running step starts it over"),24000,10,H::Quiet)}},
-            {TEXT("Slow Burn"),{Stay(TEXT("Hold the ring for 12 seconds"),12500,12),Bomb(TEXT("Plant the bomb and guard it for 50 seconds"),20000,50)}},
-            {TEXT("Hot Potato"),{Bomb(TEXT("Plant the bomb and guard it for 25 seconds"),12500,25),Stay(TEXT("Hold the ring for 12 seconds with three of you in it, or all who are left"),24000,12,H::Crew)}},
-            {TEXT("Two Wires"),{Bomb(TEXT("Plant the bomb and guard it for 35 seconds"),15000,35),Bomb(TEXT("Plant the bomb and guard it for 60 seconds"),24000,60)}},
-            {TEXT("Controlled Burn"),{Stay(TEXT("Keep every defender off the whole site for 10 seconds in total"),15000,10,H::Clear),Bomb(TEXT("Plant the bomb and guard it for 50 seconds"),20000,50)}}},
-            {TEXT("Short Fuse"),TEXT("Plant in half the time. The bomb goes off 10 seconds sooner"),3000}},
+            {TEXT("Short and Long"),{Bomb(TEXT("Plant the bomb and guard it for 45 seconds"),12500),Bomb(TEXT("Spend 7 seconds planting the bomb, then guard it for 45 seconds"),22000,7)}},
+            {TEXT("Loud and Quiet"),{Bomb(TEXT("Plant the bomb and guard it for 45 seconds"),15000),Stay(TEXT("Hold the ring for 10 seconds. A shot or a running step starts it over"),24000,10,H::Quiet)}},
+            {TEXT("Slow Burn"),{Stay(TEXT("Hold the ring for 12 seconds"),12500,12),Bomb(TEXT("Spend 7 seconds planting the bomb, then guard it for 45 seconds"),20000,7)}},
+            {TEXT("Hot Potato"),{Bomb(TEXT("Plant the bomb and guard it for 45 seconds"),12500),Stay(TEXT("Hold the ring for 12 seconds with three of you in it, or all who are left"),24000,12,H::Crew)}},
+            {TEXT("Two Wires"),{Bomb(TEXT("Plant the bomb and guard it for 45 seconds"),15000),Bomb(TEXT("Spend 9 seconds planting the bomb, then guard it for 45 seconds"),24000,9)}},
+            {TEXT("Controlled Burn"),{Stay(TEXT("Keep every defender off the whole site for 10 seconds in total"),15000,10,H::Clear),Bomb(TEXT("Spend 7 seconds planting the bomb, then guard it for 45 seconds"),20000,7)}}},
+            {TEXT("Short Fuse"),TEXT("Plant in half the time. The bomb goes off 5 seconds sooner"),3000}},
         {TEXT("Madame Voss"),TEXT("Fixer"),{
             {TEXT("House Call"),{Stay(TEXT("Keep your VIP in the ring for 5 seconds"),15000,5,H::Vip),Stay(TEXT("Keep your VIP in the ring for 12 seconds"),26000,12,H::Vip)}},
             {TEXT("Discretion"),{Stay(TEXT("Keep your VIP in the ring for 6 seconds"),15000,6,H::Vip),Stay(TEXT("Keep your VIP in the ring for 7 seconds without a shot or a running step"),28000,7,H::Vip|H::Quiet)}},

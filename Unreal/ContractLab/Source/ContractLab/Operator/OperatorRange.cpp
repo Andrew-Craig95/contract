@@ -126,7 +126,7 @@ void AOperatorController::PlayerTick(float Dt){
     Super::PlayerTick(Dt);
     if(IsLocalController()){if(GetWorld()->GetGameState<AOperatorState>())Watch();ShopTick();}
 #if !UE_BUILD_SHIPPING
-    if(IsLocalController()){RunCheck(Dt);Tour();Album();OrgTour();LootTour();MidTour();}
+    if(IsLocalController()){RunCheck(Dt);Tour();Album();OrgTour();LootTour();KitTour();MidTour();}
 #endif
 }
 

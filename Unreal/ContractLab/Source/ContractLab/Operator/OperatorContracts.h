@@ -30,6 +30,7 @@ struct FOperatorGoal {
     uint8 Flags=0;
     bool bNearExit=false;               // Hand over at mid instead of at base.
     int8 Layout=0;
+    float Arm=3.5f;                     // How long the bomb takes to plant.
 };
 /** Goal 0 is the easy one or the strong site, goal 1 the hard one or the weak site. */
 struct FOperatorJob {const TCHAR* Name;FOperatorGoal Goals[2];};
@@ -68,6 +69,8 @@ namespace OperatorContracts {
     enum EAttackPerk : uint8 {LightFingers,ShortFuse,BodyDouble,RushJob};
     enum EDefencePerk : uint8 {FloorPlates,Reinforced,TallTales,MuzzleWatch};
     constexpr int32 Orgs=3;
+    /** Seconds, as in Counter-Strike. A kit halves the defuse. */
+    constexpr float Fuse=45,DefuseBare=10,DefuseKit=5;
     enum EOrg : uint8 {Vanguard,Spectre,Grid};
     constexpr float DarkFor=8;
     CONTRACTLAB_API const FOperatorOrg& Org(int32 I);

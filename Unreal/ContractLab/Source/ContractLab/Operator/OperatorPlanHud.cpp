@@ -178,7 +178,7 @@ void AOperatorHUD::DrawPrompt(const FPen& Pen,const AOperatorCharacter* C){
         Pen.Box(X-Wide/2,Y,Wide,42,FPen::Plate(.72f));Pen.Box(X-Wide/2+8,Y+7,28,28,FPen::Ink());Pen.Text(TEXT("G"),X-Wide/2+22,Y+5,28,FLinearColor(.02f,.03f,.04f),.5f);Pen.Text(Say,X-Wide/2+50,Y+5,26,FPen::Ink());
     }
     if(C->Prompt==EOperatorUse::None)return;
-    FString Word=Words[int32(C->Prompt)];
+    FString Word=Words[int32(C->Prompt)];if(C->Prompt==EOperatorUse::Defuse)Word+=C->bKit?TEXT(" with your kit"):TEXT(" without a kit");
     if(C->Prompt==EOperatorUse::TakeGun){   // Say which one.
         const AOperatorItem* Best=nullptr;for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)if(It->Kind==AOperatorItem::Gun&&(!Best||FVector::DistSquared(It->Where(),C->GetActorLocation())<FVector::DistSquared(Best->Where(),C->GetActorLocation())))Best=*It;
         if(Best)Word=TEXT("take the ")+OperatorArmory::NameOf(Best->Site);

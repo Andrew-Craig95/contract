@@ -32,16 +32,16 @@ const TArray<FOperatorClause>& Clauses(int32 Side){
         {TEXT("Double Tap"),TEXT("Two kills within 8 seconds of each other"),Streak,2,0,0,2500,8},
         {TEXT("On the Dot"),TEXT("Three of you on one site between 20 and 30 seconds in"),Arrive,3,20,30,5000},
         {TEXT("Quick Work"),TEXT("Win the round inside 40 seconds"),Win,1,0,40,5000},
-        {TEXT("Untouched"),TEXT("Lose nobody in the first 20 seconds"),Intact,1,0,20,4000},
-        {TEXT("Marksmen"),TEXT("Three headshot kills this round"),Heads,3,0,0,4000}};
+        {TEXT("Untouched"),TEXT("Lose nobody in the first 12 seconds"),Intact,1,0,12,4000},
+        {TEXT("Marksmen"),TEXT("Two headshot kills this round"),Heads,2,0,0,4000}};
     static const TArray<FOperatorClause> Defence={
         {TEXT("First Blood"),TEXT("Get the first kill of the round, within 20 seconds"),FirstKill,1,0,20,2000},
         {TEXT("Shredder"),TEXT("Destroy a piece of their intel in the first 45 seconds"),Intel,1,0,45,2500},
         {TEXT("Double Tap"),TEXT("Two kills within 8 seconds of each other"),Streak,2,0,0,2500,8},
-        {TEXT("Closed Doors"),TEXT("Let nobody onto a site for the first 30 seconds"),Shut,1,0,30,4500},
+        {TEXT("Closed Doors"),TEXT("Let nobody onto a site for the first 20 seconds"),Shut,1,0,20,4500},
         {TEXT("Quick Work"),TEXT("Win the round inside 30 seconds"),Win,1,0,30,5000},
-        {TEXT("Untouched"),TEXT("Lose nobody in the first 20 seconds"),Intact,1,0,20,4000},
-        {TEXT("Marksmen"),TEXT("Three headshot kills this round"),Heads,3,0,0,4000}};
+        {TEXT("Untouched"),TEXT("Lose nobody in the first 12 seconds"),Intact,1,0,12,4000},
+        {TEXT("Marksmen"),TEXT("Two headshot kills this round"),Heads,2,0,0,4000}};
     return Side?Defence:Attack;
 }
 }

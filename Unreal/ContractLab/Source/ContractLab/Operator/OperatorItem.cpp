@@ -46,6 +46,7 @@ void AOperatorItem::OnRep_Kind(){
         // Site holds which gun it is.
         if(const auto* W=OperatorArmory::Gun(Site);W&&W->Model){Body->SetStaticMesh(W->Model);Body->SetRelativeLocationAndRotation(FVector(0,0,4),FRotator(0,0,90));}return;
     case Bomb:Shape(Extra,TEXT("Cube"),FVector(34,24,14),FVector(0,0,8));Shape(Body,TEXT("Cube"),FVector(12,8,4),FVector(0,0,16));Tint=FLinearColor(1,.08f,.04f);break;
+    case Kit:Shape(Extra,TEXT("Cube"),FVector(40,26,18),FVector(0,0,9));Shape(Body,TEXT("Cube"),FVector(42,8,20),FVector(0,0,9));Tint=FLinearColor(.3f,1.f,.4f);break;
     case Stash:Shape(Extra,TEXT("Cube"),FVector(46,34,104),FVector(0,0,52));Shape(Body,TEXT("Cube"),FVector(48,26,20),FVector(0,0,84));Tint=FLinearColor(.25f,.95f,1.f);break;
     default:Shape(Extra,TEXT("Cube"),FVector(74,52,42),FVector(0,0,21));Shape(Body,TEXT("Cylinder"),FVector(7,7,26),FVector(0,0,54));Tint=FLinearColor(1,.62f,.12f);
     }
