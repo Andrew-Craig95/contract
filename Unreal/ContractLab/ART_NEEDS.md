@@ -15,7 +15,7 @@ last 12 months and a Professional price above that
 | 2 | **Guns and knife.** Shapes made by a script | Buy |
 | 3 | **Gun animation.** Epic's one rifle and one pistol set, for all fifteen guns | Buy or hire, after the guns are chosen |
 | 4 | **The arena.** Boxes, trims, CC0 textures and props | Buy a kit, then hire someone to dress it |
-| 5 | **Gun sounds.** Made by a script | Buy |
+| 5 | **Sound, all of it.** Poor for now. Guns are a sliver of a free recording under scripted noise. Impacts, grenades, the bomb and hit sounds are fully scripted | Buy guns, explosions and impacts, then hire a sound designer to mix them |
 | 6 | **Contract people.** Names and text, no faces | Hire an illustrator |
 | 7 | **Small models.** Grenades, bomb, terminal, supply drop, trophy | Hire, along with 2 or 4 |
 | 8 | **Icons and logo.** Outlines made by a script | Hire, along with 6 |
