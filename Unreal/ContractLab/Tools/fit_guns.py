@@ -37,6 +37,38 @@ GUNS={
     "Scout":dict(file="Sniper",aim=None,toward=(1,.3,1),length=112.,trigger=(34.5,6.3),hold=31),
     "Knife":dict(file="Knife",aim=(-Y,-X),tall=30.,trigger=(10.,10.3)),   # Held blade up.
 }
+# The magazine, so that a reload can take it out: parts by name, or pieces whose middle lies in a box (back, bottom, front, top), cm.
+# The P250 has none, so a plain one is made: from (forward, up) at the bottom to the top.
+MAGS={"Glock":dict(box=(-7,-8,1,1)),"USP":dict(box=(-1,-1,1,1)),"P250":dict(made=(-1.2,-5.5,.4,3.)),"Deagle":dict(name="Magazine"),"MAC10":dict(name="Magazine"),"UMP":dict(name="mazagine",fill=(19.6,-10,15.6,2.6,.95,1.7,1.7)),"MP5":dict(box=(14,-11,20,1)),
+    "P90":dict(name="Magazine",above=True),"G36C":dict(box=(12,-8,19,-1)),"AK":dict(box=(14,-9,23,-2)),"M4":dict(name="magazine_ar|bullets"),"FAL":dict(name="Magazine",fill=(15.5,-5,15.5,5.6,1.2,3.3,0)),"M249":dict(box=(14,-4,20,2)),"Scout":dict(box=(10,1,14,3))}
+def split(name,P):
+    """The gun without its magazine, the magazine, and where a hand takes it."""
+    s=MAGS.get(name)
+    if not s:return P,[],None
+    body,mag=[],[]
+    for p in P:
+        k=pieces(p["V"],p["I"]);out=np.zeros(len(k),bool)
+        if "name" in s:out[:]=re.search(s["name"],p["name"]) is not None
+        for q in np.unique(k) if "box" in s else ():
+            c=p["V"][p["I"][k==q]].reshape(-1,3);c=(c.min(0)+c.max(0))/2;a,e,d,g=s["box"];out[k==q]=a<=c[1]<=d and e<=c[2]<=g
+        for keep,to in((~out,body),(out,mag)):
+            if keep.any():u,i=np.unique(p["I"][keep],return_inverse=True);to.append({**p,"V":p["V"][u],"N":p["N"][u],"UV":p["UV"][u],"I":i.reshape(-1,3)})
+    if "made" in s:
+        yb,zb,yt,zt=s["made"];V=[];I=[]
+        for lo,hi,w,d in((0,1,1.05,1.55),(-.05,.02,1.35,2.2)):   # The magazine, and its foot.
+            n=len(V);a,b=(np.array([yb,zb])+(np.array([yt,zt])-[yb,zb])*t for t in(lo,hi));V+=[(x,c[0]+y,c[1]) for c in(a,b) for x,y in((-w,-d),(w,-d),(w,d),(-w,d))]
+            I+=[(n+x,n+y,n+z) for x,y,z in((0,2,1),(0,3,2),(4,5,6),(4,6,7),(0,1,5),(0,5,4),(1,2,6),(1,6,5),(2,3,7),(2,7,6),(3,0,4),(3,4,7))]
+        V=np.array(V,float)[np.array(I)].reshape(-1,3);I=np.arange(len(V)).reshape(-1,3);f=np.cross(V[1::3]-V[::3],V[2::3]-V[::3]);N=np.repeat(f/np.linalg.norm(f,axis=1,keepdims=True),3,0);mid=V.mean(0)
+        N*=np.sign(((V-mid)*N).sum(1).mean());mag.append(dict(V=V,N=N,UV=np.zeros((len(V),2)),I=I,m=-1,name="Clip",tint=(.030,.032,.036),own=True))
+    if "fill" in s:   # Rounds in the open top, for a model that is a hollow shell: bottom and top (forward, up), half its width and depth, and its middle sideways.
+        yb,zb,yt,zt,w,d,x0=s["fill"];q=[(x0+x,y+e,z) for y,z in((yb,zb),(yt,zt)) for x,e in((-w,-d),(w,-d),(w,d),(-w,d))];I=[(0,2,1),(0,3,2),(4,5,6),(4,6,7),(0,1,5),(0,5,4),(1,2,6),(1,6,5),(2,3,7),(2,7,6),(3,0,4),(3,4,7)]
+        V=np.array(q,float)[np.array(I)].reshape(-1,3);f=np.cross(V[1::3]-V[::3],V[2::3]-V[::3]);N=np.repeat(f/np.linalg.norm(f,axis=1,keepdims=True),3,0);mag.append(dict(V=V,N=N,UV=np.zeros((len(V),2)),I=np.arange(len(V)).reshape(-1,3),m=-1,name="Clip",tint=(.20,.13,.05),own=True))
+    if not mag:raise RuntimeError("No magazine found on "+name)
+    A=np.concatenate([p["V"][p["I"]].reshape(-1,3) for p in mag]);lo,hi=A.min(0),A.max(0);z=(hi-lo)[2]
+    foot,top=(A[m].mean(0) for m in(A[:,2]<lo[2]+.25*z,A[:,2]>hi[2]-.25*z))
+    way=np.array([0,0,-1.]) if s.get("above") else (top-foot)*[0,1,1];way/=np.linalg.norm(way);mid=(lo+hi)/2
+    hold=np.array([mid[0],mid[1],hi[2]]) if s.get("above") else foot+way*(.6 if name in("Glock","USP","P250","Deagle") else min(3.,.18*z));hold[0]=mid[0]
+    print("   magazine",[p["name"] for p in mag],"size",(hi-lo).round(1));return body,mag,dict(at=hold.round(3).tolist(),way=way.round(4).tolist(),half=round(float((hi-lo)[0]/2),2))
 def pieces(V,I):
     """A number for every triangle: which connected piece it is in. Corners at the same place count as joined."""
     _,w=np.unique(np.round(V/(np.ptp(V,0).max()*2e-5)).astype(np.int64),axis=0,return_inverse=True);T=w.reshape(-1)[I];n=np.arange(T.max()+1)
@@ -99,10 +131,13 @@ def support(P,hold):
     A=np.concatenate([a*A[:,0]+c*A[:,1]+(1-a-c)*A[:,2] for a in np.arange(0,1.01,.2) for c in np.arange(0,1.01-a,.2)]);A=A[abs(A[:,1]-hold)<1.5];low=np.percentile(A[:,2],2);half=np.percentile(abs(A[A[:,2]<low+4][:,0]),90)
     return min(0,half-4.7),hold-32.5,low+2.   # The clips fit a wider, lower handguard: half as wide as 2.9, its underside at -2.
 def save(name,j,b,P,hold=None,shade=1.):
+    whole=P;P,mag,info=split(name,P)
     out=ROOT/"ArtSource/.generated/Guns"/name;out.mkdir(parents=True,exist_ok=True)
     for f in out.iterdir():f.unlink()   # This script's own earlier output.
-    looks={};most=1024 if len({p["m"] for p in P})>4 else 2048;v=[];t=[];n=[];f={};base=1
-    for p in P:
+    looks={};most=1024 if len({p["m"] for p in whole})>4 else 2048;v=[];t=[];n=[];f={};base=1
+    def file(to):(out/to).write_text("\n".join(v+t+n+[x for k in f for x in [f"usemtl {k}"]+f[k]])+"\n")
+    for i,p in enumerate(P+mag):
+        if i==len(P):file("Gun.obj");v=[];t=[];n=[];f={};base=1
         m=j["materials"][p["m"]] if p["m"]>=0 else {};q=m.get("pbrMetallicRoughness",{});slot=f"S{p['m']}" if p["m"]>=0 else p["name"]
         if slot not in looks:
             d=dict(tint=p.get("tint",q.get("baseColorFactor",[1]*4)[:3]),metal=q.get("metallicFactor",1.) if p["m"]>=0 else .6,rough=q.get("roughnessFactor",1.) if p["m"]>=0 else .5)
@@ -114,7 +149,10 @@ def save(name,j,b,P,hold=None,shade=1.):
             d["tint"]=[x*shade for x in d["tint"]];looks[slot]=d
         v+=[f"v {x:.4f} {-y:.4f} {z:.4f}" for x,y,z in p["V"]];n+=[f"vn {x:.4f} {-y:.4f} {z:.4f}" for x,y,z in p["N"]];t+=[f"vt {x:.5f} {1-y:.5f}" for x,y in p["UV"]]   # The importer mirrors Y.
         I=(p["I"][:,::-1] if p.get("own") else p["I"])+base;f.setdefault(slot,[]).extend("f "+" ".join(f"{c}/{c}/{c}" for c in r) for r in I);base+=len(p["V"])
-    (out/"Gun.obj").write_text("\n".join(v+t+n+[x for k in f for x in [f"usemtl {k}"]+f[k]])+"\n");(out/"look.json").write_text(json.dumps(looks,indent=1))
+    file("Mag.obj" if mag else "Gun.obj")
+    keep=ROOT/"ArtSource/Operator/mags.json";all=json.loads(keep.read_text()) if keep.exists() else {}
+    all.pop(name,None);all.update({name:info} if mag else {});keep.write_text("{\n"+",\n".join(json.dumps(k)+": "+json.dumps(all[k]) for k in sorted(all))+"\n}\n")
+    P=whole;(out/"look.json").write_text(json.dumps(looks,indent=1))
     im=Image.new("RGBA",(512,192),(255,255,255,0));im.putalpha(view(P,512,192));im.save(ROOT/f"ArtSource/Operator/Guns/{name}.png")
     A=np.concatenate([p["V"][p["I"]].reshape(-1,3) for p in P]);tip=A[A[:,1]>A[:,1].max()-1.5];print(name,sum(len(p["I"]) for p in P),"triangles, muzzle",round(A[:,1].max(),1),round((tip[:,2].min()+tip[:,2].max())/2,1),"back",round(A[:,1].min(),1),"materials",len(looks),"" if hold is None else "support "+",".join(f"{x:.1f}" for x in support(P,hold)),flush=True)
 def view(P,W,H,grid=False,edge=8):

@@ -46,7 +46,7 @@ def sounds():
 P=u.MaterialProperty;REDONE=set()
 def material(name,build,**props):
     path=f"{BASE}/Materials/{name}"
-    if name=="M_Person" and lib.does_asset_exist(path) and REBUILD&{"guns","people"} and name not in REDONE:   # In place: people and guns both hang on it.
+    if lib.does_asset_exist(path) and name not in REDONE and REBUILD&dict(M_Person={"guns","people"},M_Rim={"rim"}).get(name,set()):   # In place: people and guns both hang on it.
         REDONE.add(name);m=need(path);edit.delete_all_material_expressions(m);build(m);edit.recompile_material(m);lib.save_loaded_asset(m);return m
     if not fresh(path,"materials"):return need(path)
     m=tools.create_asset(name,BASE+"/Materials",u.Material,u.MaterialFactoryNew())
@@ -210,7 +210,10 @@ def scenery():
     def rim(m):
         f=edit.create_material_expression(m,u.MaterialExpressionFresnel,-900,0);f.set_editor_property("exponent",3.2);f.set_editor_property("base_reflect_fraction",.02)
         v=edit.create_material_expression(m,u.MaterialExpressionVectorParameter,-900,200);v.set_editor_property("parameter_name","Tint");v.set_editor_property("default_value",u.LinearColor(1,1,1,1))
-        x=edit.create_material_expression(m,u.MaterialExpressionMultiply,-500,0);link(f,x,"A");link(v,x,"B");to(x,P.MP_EMISSIVE_COLOR)
+        x=edit.create_material_expression(m,u.MaterialExpressionMultiply,-500,0);link(f,x,"A");link(v,x,"B")
+        # Strong enough to find someone across the yard, and all but gone at arm's length.
+        near=custom(m,"return lerp(.12,1,smoothstep(120,900,UV));",1,u.MaterialExpressionPixelDepth)
+        y=edit.create_material_expression(m,u.MaterialExpressionMultiply,-300,0);link(x,y,"A");link(near,y,"B");to(y,P.MP_EMISSIVE_COLOR)
     material("M_Rim",rim,shading_model=u.MaterialShadingModel.MSM_UNLIT,blend_mode=u.BlendMode.BLEND_ADDITIVE,used_with_skeletal_mesh=True)
     def mark(m):
         v=edit.create_material_expression(m,u.MaterialExpressionVectorParameter,-900,0);v.set_editor_property("parameter_name","Tint");v.set_editor_property("default_value",u.LinearColor(.72,.76,.78,1))
@@ -345,20 +348,25 @@ def armoury():
         if "guns" in REBUILD and lib.does_asset_exist(f"{BASE}/Guns/SM_{n}"):
             if not (real/"Gun.obj").exists():raise RuntimeError("Run Tools/fit_guns.py for "+n)
             lib.delete_asset(f"{BASE}/Guns/SM_{n}");lib.delete_asset(f"{BASE}/Guns/T_{n}")
+            if lib.does_asset_exist(f"{BASE}/Guns/SM_{n}_Mag"):lib.delete_asset(f"{BASE}/Guns/SM_{n}_Mag")
             if lib.does_directory_exist(folder):lib.delete_directory(folder)
         old=lib.does_asset_exist(f"{BASE}/Guns/SM_{n}");found=(real/"Gun.obj").exists();m=imported(real/"Gun.obj" if found else src/f"{n}.obj","SM_"+n,BASE+"/Guns",u.StaticMesh);t=imported(src/f"{n}.png","T_"+n,BASE+"/Guns",u.Texture2D)
-
+        clip=(real/"Mag.obj").exists() or lib.does_asset_exist(f"{BASE}/Guns/SM_{n}_Mag");c=imported(real/"Mag.obj",f"SM_{n}_Mag",BASE+"/Guns",u.StaticMesh) if clip else None
         if not old:
             mine=dress(real,folder,1.) if found else looks
-            for i,s in enumerate(m.static_materials):
-                k=str(s.material_slot_name);k=k if k in mine else next((q for q in sorted(mine,key=len,reverse=True) if q in k),None if found else "Black")
-                if not k:raise RuntimeError(f"No look for {s.material_slot_name} on {n}")
-                m.set_material(i,mine[k])
+            for x in (m,c):
+                for i,s in enumerate(x.static_materials if x else ()):
+                    k=str(s.material_slot_name);k=k if k in mine else next((q for q in sorted(mine,key=len,reverse=True) if q in k),None if found else "Black")
+                    if not k:raise RuntimeError(f"No look for {s.material_slot_name} on {n}")
+                    x.set_material(i,mine[k])
+                if x is c and x:lib.save_loaded_asset(x,False)
             t.set_editor_property("compression_settings",u.TextureCompressionSettings.TC_EDITOR_ICON);t.set_editor_property("mip_gen_settings",u.TextureMipGenSettings.TMGS_NO_MIPMAPS)
             b=m.get_bounding_box();u.log(f"OPERATOR gun {n} y {b.min.y:.1f}..{b.max.y:.1f} z {b.min.z:.1f}..{b.max.z:.1f} slots {[str(s.material_slot_name) for s in m.static_materials]}")
             lib.save_loaded_asset(m,False);lib.save_loaded_asset(t,False)
         g=json.loads((ROOT/"ArtSource/Operator/grips.json").read_text())[n];w=g["left"]   # From fit_grips.py.
-        return dict(model=m,icon=t,seat=u.Vector(*g["seat"]),left_hand=u.Transform(u.Vector(*w[:3]),u.Quat(*w[3:]).rotator(),u.Vector(1,1,1)),fingers=[u.Quat(*q) for q in g["fingers"]])
+        if clip:q=json.loads((ROOT/"ArtSource/Operator/mags.json").read_text())[n];mag=dict(magazine_model=c,mag_at=u.Vector(*q["at"]),mag_way=u.Vector(*q["way"]),mag_half=q["half"])
+        else:mag=dict(magazine_model=None)
+        return dict(**mag,model=m,icon=t,seat=u.Vector(*g["seat"]),left_hand=u.Transform(u.Vector(*w[:3]),u.Quat(*w[3:]).rotator(),u.Vector(1,1,1)),fingers=[u.Quat(*q) for q in g["fingers"]])
     V=u.Vector2D
     def climb(scale,first=.62,sway=1.,n=24):
         """Straight up at first, then left, right and left again. Every gun leans on its own part of it."""

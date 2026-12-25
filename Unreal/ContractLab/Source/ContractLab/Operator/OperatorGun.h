@@ -47,6 +47,8 @@ public:
     void SwapLast(){Swap(LastSlot);}
     /** Server only. */
     void Refill();
+    /** Uses up most of the magazine, so a reload can be looked at. */
+    void SpendForCheck(){if(Ammo.IsValidIndex(Slot))Ammo[Slot].Loaded=FMath::Min(Ammo[Slot].Loaded,1);}
     void Halt();
     /** Put away for a moment to throw something. */
     void Stow();

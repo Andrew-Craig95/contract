@@ -347,7 +347,8 @@ void AOperatorHUD::DrawMessages(const FPen& Pen,const AOperatorController* PC,co
         }
     }else if(Seen&&Seen!=Own)if(const auto* Who=Seen->GetPlayerState()){
         Pen.Text(TEXT("WATCHING"),X,Pen.H-100,18,FPen::Soft(),.5f);Pen.Text(Who->GetPlayerName(),X,Pen.H-86,42,FPen::Tone(Seen->Team),.5f);
-        Pen.Text(TEXT("E  next teammate"),X,Pen.H-40,20,FPen::Ink(),.5f,false);
+        int32 Mates=0;for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)Mates+=It->Team==Seen->Team&&It->IsAlive();
+        if(Mates>1)Pen.Text(TEXT("E  next teammate"),X,Pen.H-40,20,FPen::Ink(),.5f,false);
     }
 }
 

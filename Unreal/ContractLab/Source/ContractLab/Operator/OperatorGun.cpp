@@ -14,6 +14,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/DamageType.h"
 #include "GameFramework/PlayerController.h"
+#include "Misc/CommandLine.h"
 #include "Net/UnrealNetwork.h"
 #include "TimerManager.h"
 
@@ -29,6 +30,8 @@ UOperatorGun::UOperatorGun(){
 }
 void UOperatorGun::BeginPlay(){
     Super::BeginPlay();
+    // Only the scripted check wants the plain pair, because it knows their numbers.
+    if(GetOwner()->HasAuthority()&&Carried[0]==OperatorArmory::RangeRifle&&!FString(FCommandLine::Get()).Contains(TEXT("-OperatorCheck="))){Carried[0]=OperatorArmory::M4;Carried[1]=OperatorArmory::Glock;}
     Unpack();
     if(GetOwner()->HasAuthority())Refill();
     BeginSwap();

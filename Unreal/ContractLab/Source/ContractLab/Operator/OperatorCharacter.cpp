@@ -91,8 +91,8 @@ AOperatorCharacter::AOperatorCharacter(const FObjectInitializer& Init)
     Arms=Skeletal(TEXT("Arms"),Camera,NAME_None,true);
     ArmsGun=Skeletal(TEXT("ArmsGun"),Arms,Grip,true);
     BodyGun=Skeletal(TEXT("BodyGun"),Body,Grip,false);
-    for(int32 I=0;I<2;++I){
-        auto* C=CreateDefaultSubobject<UStaticMeshComponent>(I?TEXT("BodyModel"):TEXT("ArmsModel"));Models[I]=C;
+    for(int32 K=0;K<4;++K){
+        const int32 I=K%2;auto* C=CreateDefaultSubobject<UStaticMeshComponent>(K>1?(I?TEXT("BodyMag"):TEXT("ArmsMag")):I?TEXT("BodyModel"):TEXT("ArmsModel"));(K>1?Mags:Models)[I]=C;
         C->SetupAttachment(I?BodyGun:ArmsGun);C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         C->bOnlyOwnerSee=!I;C->bOwnerNoSee=I!=0;C->SetCastShadow(I!=0);
         C->SetFirstPersonPrimitiveType(I?EFirstPersonPrimitiveType::WorldSpaceRepresentation:EFirstPersonPrimitiveType::FirstPerson);
@@ -175,6 +175,7 @@ void AOperatorCharacter::OnWeaponChanged(){
         auto* M=I?BodyGun.Get():ArmsGun.Get();M->SetSkeletalMesh(W->Mesh);if(W->Skin)M->SetMaterial(0,W->Skin);else M->EmptyOverrideMaterials();
         // With a model of its own, the skeletal gun stays as an unseen holder.
         M->SetVisibility(!W->Model);Models[I]->SetStaticMesh(W->Model);Models[I]->SetVisibility(W->Model!=nullptr);Models[I]->SetRelativeLocation(W->Seat);
+        Mags[I]->SetStaticMesh(W->MagazineModel);Mags[I]->SetVisibility(W->MagazineModel!=nullptr);Mags[I]->SetRelativeLocation(W->Seat);
         MuzzleShift[I]=W->Model&&M->DoesSocketExist(Barrel)?M->GetSocketTransform(Barrel,RTS_Component).InverseTransformPosition(W->MuzzleAt+W->Seat):FVector::ZeroVector;
     }
 }
@@ -377,6 +378,10 @@ void AOperatorCharacter::Pose(float Dt){
     P.ShotAge=Gun->ShotAge();P.ReloadAge=Gun->ReloadAge();P.EquipAge=Gun->EquipAge();
     P.Grip=GripRest;P.Flinch=Flinch;P.FlinchAge=GetWorld()->GetTimeSeconds()-HurtAt;
     if(auto* A=Cast<UOperatorAnim>(GetMesh()->GetAnimInstance()))A->Pose=P;
+    if(W->MagazineModel){
+        bool Shown=true;const float Part=P.ReloadAge/W->ReloadTime;const FVector At=W->Seat+(Part>=0&&Part<1?W->MagMove(Part,Shown):FVector::ZeroVector);
+        for(auto& M:Mags){M->SetRelativeLocation(At);M->SetVisibility(Shown);}
+    }
     const bool Own=IsLocallyControlled()&&IsPlayerControlled();
     const bool Seen=Own||IsViewed();
     Arms->SetComponentTickEnabled(Seen);

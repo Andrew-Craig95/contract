@@ -25,6 +25,12 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Identity") TObjectPtr<USkeletalMesh> Mesh;
     /** Shown in place of Mesh, which then only holds it. Grip at the origin, barrel along +Y. */
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Look") TObjectPtr<UStaticMesh> Model;
+    /** The magazine, in the same place as on the gun. Without one, a reload plays the shared clip. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Look") TObjectPtr<UStaticMesh> MagazineModel;
+    /** Where a hand takes it, which way it goes in, and half its width. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Look") FVector MagAt=FVector::ZeroVector;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Look") FVector MagWay=FVector::UpVector;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Look") float MagHalf=1.5f;
     /** End of the barrel on Model, cm. */
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Look") FVector MuzzleAt=FVector::ZeroVector;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Look") TObjectPtr<UTexture2D> Icon;
@@ -107,6 +113,8 @@ public:
 
     float Interval() const{return 60.f/FMath::Max(30.f,RoundsPerMinute);}
     FVector2D Kick(int32 Shot) const;
+    /** Where the magazine is during a reload, from its place on the gun. T is the part of the reload that has passed. */
+    FVector MagMove(float T,bool& bShown) const;
     float DamageAt(float Distance,float ZoneScale) const;
     float Spread(float SpeedFraction,bool bAir,bool bCrouched,float Heat) const;
     /** Pattern position after a pause. Runs identically on the owner and the server. */

@@ -56,6 +56,21 @@ void AOperatorController::RunCheck(float Dt){
         else{Shoot(*(Name+TEXT("-other")));At=Now+.15f;}
         ++Step;return;
     }
+    // -OperatorReloads=<folder> follows the reload of several guns, in your own hands and on someone else.
+    if(static FString Film;CheckStep==-1&&FParse::Value(FCommandLine::Get(),TEXT("OperatorReloads="),Film)){
+        static int32 Step=0;static float At=3,Began=0;static TWeakObjectPtr<ACameraActor> Cam;auto* C=Cast<AOperatorCharacter>(GetPawn());auto* R=GetWorld()->GetAuthGameMode<AOperatorRange>();
+        if(!C||!R||Now<At)return;
+        using namespace OperatorArmory;static const uint8 Which[]={Glock,Usp,Deagle,Mac10,Ump,Mp5,P90,G36c,Ak,M4,Fal,M249,Scout};constexpr int32 Shots=7;static const float Parts[]={.10f,.20f,.26f,.42f,.475f,.60f,.71f};
+        const int32 Turn=Step/(Shots+1),K=Step%(Shots+1),I=Turn/2;const bool Other=Turn%2==1;if(I>=UE_ARRAY_COUNT(Which)){CheckStep=-2;ConsoleCommand(TEXT("quit"));return;}
+        CheckFolder=Film;C->DisableInput(this);bHelp=false;auto* D=R->Dummy(0);auto* W=Other?D:C;if(Other&&I!=9&&I!=0){Step+=Shots+1;return;}   // Two are enough from outside.
+        if(K==0){
+            if(GetHUD())GetHUD()->bShowHUD=false;C->TeleportTo(FVector(-1500,0,95),FRotator::ZeroRotator,false,true);SetControlRotation(FRotator::ZeroRotator);if(!Other)SetViewTarget(C);
+            const bool Side=SlotOf(Which[I])==1;static bool Ready=false;if(!Ready){W->Gun->Give(Side?None:Which[I],Side?Which[I]:Glock);Ready=true;At=Now+1.f;return;}Ready=false;
+            if(Other){if(!Cam.IsValid())Cam=GetWorld()->SpawnActor<ACameraActor>();const FVector P=D->GetActorLocation(),F=D->GetActorForwardVector(),S=D->GetActorRightVector();const FVector From=P+F*120-S*130+FVector(0,0,45);Cam->SetActorLocationAndRotation(From,(P+F*20+FVector(0,0,35)-From).Rotation());SetViewTarget(Cam.Get());}
+            W->Gun->SpendForCheck();W->Gun->Reload();Began=Now;
+        }else Shoot(*FString::Printf(TEXT("%02d-%s-%s-%d"),I,*Gun(Which[I])->DisplayName.ToString(),Other?TEXT("other"):TEXT("own"),K-1));
+        ++Step;At=Step%(Shots+1)?Began+Gun(Which[I])->ReloadTime*Parts[K]:Now+.5f;return;
+    }
     // -OperatorNades=<folder> throws one of each at the range, checks what it does and photographs it.
     if(static FString Nades;CheckStep==-1&&FParse::Value(FCommandLine::Get(),TEXT("OperatorNades="),Nades)){
         static int32 Step=0;static float At=5;static TWeakObjectPtr<AOperatorGrenade> G;auto* C=Cast<AOperatorCharacter>(GetPawn());auto* R=GetWorld()->GetAuthGameMode<AOperatorRange>();using N=AOperatorGrenade;

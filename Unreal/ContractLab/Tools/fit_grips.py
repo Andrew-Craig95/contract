@@ -57,9 +57,11 @@ class Field:
         side=(d*s.N[k]).sum(1);return np.where(side<-.35*r,-r,r)
 def gun(name):
     v=[];n=[];f=[]
-    for l in open(ROOT/"ArtSource/.generated/Guns"/name/"Gun.obj"):
-        if l[:2]=="v ":v.append([float(x) for x in l.split()[1:]])
-        elif l[0]=="f":f.append([int(x.split("/")[0])-1 for x in l.split()[1:]])
+    for part in("Gun","Mag"):
+        file=ROOT/"ArtSource/.generated/Guns"/name/(part+".obj");base=len(v)-1
+        for l in open(file) if file.exists() else ():
+            if l[:2]=="v ":v.append([float(x) for x in l.split()[1:]])
+            elif l[0]=="f":f.append([int(x.split("/")[0])+base for x in l.split()[1:]])
     V=np.array(v)*[1,-1,1];T=V[np.array(f)];c=T.reshape(-1,3)
     N=np.cross(T[:,1]-T[:,0],T[:,2]-T[:,0]);A=np.linalg.norm(N,axis=1);N/=A[:,None]+1e-12;N=-N   # Mirrored, so the winding is too.
     near=(T.max(1)>LOW).all(1)&(T.min(1)<LOW+SIZE*STEP).all(1);T,N,A=T[near],N[near],A[near];k=np.repeat(np.arange(len(T)),np.maximum(1,(A/2*14).astype(int)));r=np.random.default_rng(1).random((len(k),2));q=np.sqrt(r[:,:1]);u=r[:,1:]

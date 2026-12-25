@@ -84,11 +84,32 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
             P[I].SetRotation(FQuat::Slerp(P[I].GetRotation(),W.Fingers[(Right?15:0)+F*3+K],Weight).GetNormalized());
         }
     }
+    bool Reloading() const{return In.ReloadAge>=0&&In.ReloadAge<In.Weapon->ReloadTime;}
+    /** The left hand through a reload, on the gun: from its hold to the magazine, away and back with it, a slap on the bolt, home. */
+    FTransform Reach(const FCompactPose& P,const FTransform& Home) const{
+        const auto& W=*In.Weapon;const float T=In.ReloadAge/W.ReloadTime;const FVector Cue=W.ReloadCues;const bool Pistol=W.Grip==EOperatorGrip::Pistol,Above=W.MagWay.Z<0;
+        const auto Tip=Find(P,TEXT("middle_01_l")),A=Find(P,TEXT("index_01_l")),B=Find(P,TEXT("pinky_01_l"));if(Tip.GetInt()==INDEX_NONE||A.GetInt()==INDEX_NONE||B.GetInt()==INDEX_NONE)return Home;
+        // The hand's own directions: along the fingers, and across towards the thumb.
+        const FVector Along=P[Tip].GetTranslation().GetSafeNormal(),Raw=P[A].GetTranslation()-P[B].GetTranslation(),Across=(Raw-Along*(Raw|Along)).GetSafeNormal();
+        const FQuat Own=FRotationMatrix::MakeFromXY(Along,Across).ToQuat();
+        auto Palm=[&](const FVector& At,const FVector& Fingers,const FVector& Thumb,const FVector& Face,float Off){   // Palm on a point, facing along Face.
+            const FVector F=Fingers.GetSafeNormal(),S=(Thumb-F*(Thumb|F)).GetSafeNormal();
+            return FTransform(FRotationMatrix::MakeFromXY(F,S).ToQuat()*Own.Inverse(),At-F*8.5f-Face*(Off+2.4f));
+        };
+        bool Shown;const FVector Move=W.MagMove(T,Shown)+W.Seat;
+        // Left is +X here. From the left side, thumb towards the shooter. From above, over the top.
+        const FTransform Mag=Above?Palm(W.MagAt+Move,FVector(-1,.35f,-.1f),FVector(0,-1,0),FVector(0,0,-1),0):Palm(W.MagAt+Move,FVector(-.12f,.80f,.55f),FVector(0,-.55f,.8f),FVector(-1,0,0),W.MagHalf);
+        const FTransform Bolt=Palm(W.Seat+FVector(2.2f,7,8),FVector(-.1f,.75f,.65f),FVector(0,-.65f,.75f),FVector(-1,0,0),1.f+3*FMath::Clamp(FMath::Abs(T-Cue.Z)/.05f,0.f,1.f));
+        FTransform Now;Now.Blend(Home,Mag,Ease(T/FMath::Max(.05f,Cue.X-.02f)));
+        if(Pistol){FTransform To;To.Blend(Now,Home,Ease((T-Cue.Y-.05f)/.2f));return To;}
+        FTransform Slap,To;Slap.Blend(Now,Bolt,Ease((T-Cue.Y-.03f)/FMath::Max(.05f,Cue.Z-Cue.Y-.05f)));To.Blend(Slap,Home,Ease((T-Cue.Z-.02f)/.2f));return To;
+    }
     /** Put the left hand on the gun. Without a fitted grip, the reload clip's first frame holds the contact pose. */
     void Support(FPoseContext& Out) const{
         const auto& W=*In.Weapon;Close(Out.Pose,W,true,1);if(!W.ReloadClip)return;
         const bool Fitted=W.Fingers.Num()==30;float Weight=1;
-        if(In.ReloadAge>=0&&In.ReloadAge<W.ReloadTime){const float T=In.ReloadAge/W.ReloadTime;Weight=FMath::Max(1-Ease(T/.09f),Ease((T-.9f)/.1f));}
+        const bool Works=Fitted&&W.MagazineModel&&Reloading();
+        if(!Works&&Reloading()){const float T=In.ReloadAge/W.ReloadTime;Weight=FMath::Max(1-Ease(T/.09f),Ease((T-.9f)/.1f));}
         if(!In.bFirstPerson&&In.EquipAge<W.EquipTime)Weight*=Ease((In.EquipAge/W.EquipTime-.7f)/.3f);
         if(Weight<.01f)return;
         FPoseContext Touch(Out);Sample(W.ReloadClip,0,Touch);
@@ -96,7 +117,7 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
         const auto U=Find(P,TEXT("upperarm_l")),L=Find(P,TEXT("lowerarm_l")),H=Find(P,TEXT("hand_l"));
         if(U.GetInt()==INDEX_NONE||L.GetInt()==INDEX_NONE||H.GetInt()==INDEX_NONE)return;
         FTransform Upper=Component(P,U),Lower=Component(P,L),Hand=Component(P,H);
-        const FTransform Contact=(Fitted?W.LeftHand:Component(Touch.Pose,H).GetRelativeTransform(GunIn(Touch.Pose)))*GunIn(P);
+        const FTransform Contact=(Works?Reach(P,W.LeftHand):Fitted?W.LeftHand:Component(Touch.Pose,H).GetRelativeTransform(GunIn(Touch.Pose)))*GunIn(P);
         FTransform Goal;Goal.Blend(Hand,Contact,Weight);
         const FVector Elbow=Lower.GetLocation();
         AnimationCore::SolveTwoBoneIK(Upper,Lower,Hand,Elbow,Goal.GetLocation(),false,1,1);
@@ -108,6 +129,7 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
             if(Up.GetInt()==INDEX_NONE||(Up!=H&&!Below[Up.GetInt()]))continue;
             Below[I.GetInt()]=true;FTransform Finger;Finger.Blend(P[I],Touch.Pose[I],Weight);P[I]=Finger;
         }
+        if(Works){const float T=In.ReloadAge/W.ReloadTime;Weight=FMath::Max(1-Ease(T/.1f),Ease((T-.76f)/.16f));}   // The fitted fingers are for the hold only.
         Close(P,W,false,Weight);
     }
     /**
@@ -122,7 +144,17 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
         const FVector Drift=(Gun.GetLocation()-Held.GetLocation())*FVector(-.35f,.4f,.7f);
         const float Up=1-Ease(In.EquipAge/FMath::Max(.05f,In.Weapon->EquipTime));   // Raised from below on a swap.
         const FQuat Low(FVector::XAxisVector,FMath::DegreesToRadians(-38*Up));
-        const FTransform Wanted(Low*Swing,Drift+FVector(0,-4*Up,-24*Up));
+        float Busy=0;
+        FTransform Wanted(Low*Swing,Drift+FVector(0,-4*Up,-24*Up));
+        if(In.Weapon->MagazineModel&&Reloading()){
+            // Lifted and rolled, so the work on the magazine can be seen. It jolts as the magazine seats and as the bolt goes home.
+            const float T=In.ReloadAge/In.Weapon->ReloadTime,Show=Ease(T/.13f)*(1-Ease((T-.76f)/.2f));const bool Above=In.Weapon->MagWay.Z<0,Pistol=In.Weapon->Grip==EOperatorGrip::Pistol;
+            Busy=Show;
+            auto Jolt=[&](float At,float Size){const float S=(T-At)*In.Weapon->ReloadTime;return S<0?0:Size*FMath::Exp(-S*16)*FMath::Cos(S*30);};
+            const float Seat=Jolt(In.Weapon->ReloadCues.Y,1),Home=Jolt(In.Weapon->ReloadCues.Z,1);
+            const FQuat Tilt=FQuat(FVector::XAxisVector,FMath::DegreesToRadians((Above?-6:Pistol?24:15)*Show+2.2f*Seat))*FQuat(FVector::YAxisVector,FMath::DegreesToRadians((Above?14:-32)*Show+3.f*Home));
+            Wanted=FTransform(Tilt)*Wanted*FTransform(FVector((Pistol?3:5)*Show,(Pistol?-2:0)*Show,(Above?2:Pistol?5:9)*Show+1.1f*Seat));
+        }
         const FTransform Shift=Gun.Inverse()*Wanted;
         const TCHAR* Arm[2][3]={{TEXT("upperarm_l"),TEXT("lowerarm_l"),TEXT("hand_l")},{TEXT("upperarm_r"),TEXT("lowerarm_r"),TEXT("hand_r")}};
         FTransform Hands[2];FVector Elbows[2];
@@ -136,6 +168,8 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
         for(int32 S=0;S<2;++S){
             const auto U=Find(P,Arm[S][0]),L=Find(P,Arm[S][1]),H=Find(P,Arm[S][2]);
             FTransform Upper=Component(P,U),Lower=Component(P,L),Hand=Component(P,H);
+            // Busy with a magazine, the left arm comes from lower down, or the open end of its sleeve would show.
+            if(!S&&Busy>0){const FVector Drop=FVector(2,-12,-20)*Busy;for(auto* B:{&Upper,&Lower,&Hand})B->AddToTranslation(Drop);Elbows[S]=FMath::Lerp(Elbows[S],Upper.GetLocation()+FVector(12,10,-45),Busy);}
             AnimationCore::SolveTwoBoneIK(Upper,Lower,Hand,Elbows[S],Hands[S].GetLocation(),true,.97,1.35);
             Hand.SetRotation(Hands[S].GetRotation());Hand.SetLocation(Hands[S].GetLocation());
             Place(P,U,Upper);Place(P,L,Lower);Place(P,H,Hand);
@@ -174,9 +208,9 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
             const float T=In.EquipAge/W.EquipTime,Length=W.Equip->GetPlayLength();
             BlendIn(Pose,W.Equip,Length*FMath::Lerp(.35f,.95f,T),1-Ease((T-.65f)/.35f));
         }
-        if(W.ReloadClip&&In.ReloadAge>=0&&In.ReloadAge<W.ReloadTime){
-            const float T=In.ReloadAge/W.ReloadTime;
-            BlendIn(Pose,W.ReloadClip,T*W.ReloadClip->GetPlayLength(),Ease(T/.09f)*(1-Ease((T-.88f)/.12f)));
+        if(W.ReloadClip&&Reloading()&&!(In.bFirstPerson&&W.MagazineModel)){
+            const float T=In.ReloadAge/W.ReloadTime;   // With a magazine to handle, the shared clip only moves the body a little.
+            BlendIn(Pose,W.ReloadClip,T*W.ReloadClip->GetPlayLength(),Ease(T/.09f)*(1-Ease((T-.88f)/.12f))*(W.MagazineModel?.4f:1.f));
         }
     }
     virtual bool Evaluate(FPoseContext& Out) override{
