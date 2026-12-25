@@ -38,5 +38,6 @@ Original gun files are in `assets/models/src/`; the game uses the converted copi
 | Town and safe | Poly Haven: modular_urban_apartments_facade, modular_factory_facade, Drill_01, fancy_picture_frame_01, portable_generator, metal_tool_chest |
 | `cloth_nor.jpg` | Poly Haven: denim_fabric |
 | Sky (`sky.hdr`) | Poly Haven: kloofendal_48d_partly_cloudy_puresky |
+| Unreal shop guns and icons (`Unreal/ContractLab/ArtSource/Operator/Guns`) | Made for this project, generated from code |
 
 Rule for new assets: CC0 (fonts may use the Open Font License), and add a row here. Check the licence file inside the download as well as the web page.

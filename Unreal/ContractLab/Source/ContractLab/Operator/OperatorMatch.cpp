@@ -1,4 +1,6 @@
 #include "OperatorMatch.h"
+#include "OperatorArmory.h"
+#include "OperatorWeaponData.h"
 #include "OperatorBot.h"
 #include "OperatorCharacter.h"
 #include "OperatorFx.h"
@@ -62,7 +64,7 @@ void AOperatorState::Sound(ESound What,const FVector& At) const{
 }
 void AOperatorPlayer::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-    DOREPLIFETIME(AOperatorPlayer,Team);DOREPLIFETIME(AOperatorPlayer,Kills);DOREPLIFETIME(AOperatorPlayer,Deaths);
+    DOREPLIFETIME(AOperatorPlayer,Team);DOREPLIFETIME(AOperatorPlayer,bReady);DOREPLIFETIME(AOperatorPlayer,Kills);DOREPLIFETIME(AOperatorPlayer,Deaths);
     DOREPLIFETIME_CONDITION(AOperatorPlayer,Plan,COND_OwnerOnly);
 }
 void AOperatorPlayer::ClientNote_Implementation(const FString& Text){Note=Text;NoteAt=GetWorld()->GetTimeSeconds();}
@@ -77,15 +79,12 @@ AOperatorState* AOperatorMatch::State() const{return GetGameState<AOperatorState
 float AOperatorMatch::LiveFor() const{return GetWorld()->GetTimeSeconds()-LiveAt;}
 int32 AOperatorMatch::SideOf(int32 Team) const{return Team==State()->Attack?0:1;}
 FVector AOperatorMatch::Feet(const AOperatorCharacter* C){return C->GetActorLocation()-FVector(0,0,C->GetSimpleCollisionHalfHeight());}
-template<class T> void AOperatorMatch::EachPlayer(T&& Do) const{
-    for(auto It=GetWorld()->GetPlayerControllerIterator();It;++It)if(auto* PS=It->Get()?It->Get()->GetPlayerState<AOperatorPlayer>():nullptr;PS&&PS->Team>=0)Do(*PS);
-}
 void AOperatorMatch::Tell(int32 Team,const FString& Text) const{EachPlayer([&](AOperatorPlayer& P){if(P.Team==Team)P.ClientNote(Text);});}
 void AOperatorMatch::InitGame(const FString& Map,const FString& Options,FString& Error){
     Super::InitGame(Map,Options,Error);
     Size=FMath::Clamp(UGameplayStatics::GetIntOption(Options,TEXT("Size"),5),1,5);
     RoundTime=FMath::Clamp(UGameplayStatics::GetIntOption(Options,TEXT("Time"),ContractMatch::LiveSeconds),20,300);
-    PlanTime=FMath::Clamp(UGameplayStatics::GetIntOption(Options,TEXT("Plan"),18),3,60);LockTime=FMath::Min(5.f,PlanTime-1);
+    PlanTime=FMath::Clamp(UGameplayStatics::GetIntOption(Options,TEXT("Plan"),30),3,90);LockTime=PlanTime*.55f;
     Level=FMath::Clamp(UGameplayStatics::GetIntOption(Options,TEXT("Bots"),2),1,3);
 #if !UE_BUILD_SHIPPING
     // Bots only, as many rounds as asked, then a report. See Tools/SimulateMatch.ps1.
@@ -209,6 +208,8 @@ void AOperatorMatch::SetPhase(EOperatorPhase To,float For){auto* S=State();S->Ph
 // --- Planning -------------------------------------------------------------------------
 void AOperatorMatch::MakeOffers(){
     const int32 Round=State()->Round;
+    {using namespace OperatorArmory;static const uint8 Wanted[]={Ak,Ak,M4,M4,G36c,Fal,Ump,Mp5,Mac10,P90,Scout,M249};
+    for(int32 T=0;T<2;++T){Banned[T]=OC::None;BanOffer[T]=Wanted[FMath::RandRange(0,UE_ARRAY_COUNT(Wanted)-1)];}}
     for(int32 Side=0;Side<2;++Side)for(int32 B=0;B<4;++B){
         // Whoever was hired last round is out of money until the next one.
         if(Rested[Side][B]==Round){Offer[Side][B]=OC::None;continue;}
@@ -217,7 +218,7 @@ void AOperatorMatch::MakeOffers(){
         Offer[Side][B]=OC::Offer(B,Pick,FMath::RandBool());
     }
     EachPlayer([&](AOperatorPlayer& P){
-        const int32 Side=SideOf(P.Team);P.Plan=FOperatorPlan();P.Plan.Bank=Bank[P.Team];
+        const int32 Side=SideOf(P.Team);P.Plan=FOperatorPlan();P.Plan.Bank=Bank[P.Team];P.Plan.BanOffer=BanOffer[P.Team];P.bReady=false;
         for(int32 B=0;B<4;++B)P.Plan.Offers[B]=Offer[Side][B];
     });
 }
@@ -249,7 +250,8 @@ void AOperatorMatch::Lock(){
         // A team of bots spends spare money now and then.
         bool Human=false;EachPlayer([&](AOperatorPlayer& P){Human|=P.Team==Team;});
         uint8 Bought=0;EachPlayer([&](AOperatorPlayer& P){if(P.Team==Team)Bought|=P.Plan.Bought;});
-        if(!Human&&Bank[Team]>5000&&FMath::FRand()<.5f){const int32 I=FMath::RandRange(0,OC::Services-1);Bank[Team]-=OC::Service(I).Price;Bought=1<<I;}
+        if(!Human&&Bank[Team]>18000&&FMath::FRand()<.4f){const int32 I=FMath::RandRange(0,OC::Services-1);Bank[Team]-=OC::Service(I).Price;Bought=1<<I;}
+        if(Bought&(1<<OC::Embargo)){Banned[1-Team]=BanOffer[Team];EachPlayer([&](AOperatorPlayer& P){if(P.Team!=Team)P.Plan.Banned=BanOffer[Team];});}
         bRacket[1-Side]=(Bought&(1<<OC::Racket))!=0;
         EachPlayer([&](AOperatorPlayer& P){if(P.Team!=Team)P.Plan.bJammed=(Bought&(1<<OC::Jammer))!=0;else P.Plan.Job=Job[Side];});
     }
@@ -281,6 +283,7 @@ void AOperatorMatch::Lock(){
         const bool Attacking=T==S->Attack;const int32 Pick=FMath::RandRange(0,3);const float Mood=FMath::FRandRange(.55f,1.35f);int32 N=0;
         for(auto& B:Bots)if(B&&B->GetPlayerState<AOperatorPlayer>()->Team==T){B->NewRound(Attacking,Target,!Attacking?(Weak?Keep[Pick][N%5]:2-Keep[Pick][N%5]):Target?2-Go[Pick][N%5]:Go[Pick][N%5],Mood*FMath::FRandRange(.6f,1.4f),Level);++N;}
     }
+    OpenShop();
     S->ForceNetUpdate();
 }
 void AOperatorMatch::StartRound(){
@@ -296,6 +299,10 @@ void AOperatorMatch::StartRound(){
     TArray<AController*> Teams[2];
     for(FConstControllerIterator It=GetWorld()->GetControllerIterator();It;++It)
         if(auto* C=It->Get())if(const auto* PS=C->GetPlayerState<AOperatorPlayer>();PS&&PS->Team>=0)Teams[PS->Team].Add(C);
+    // A new half starts even, as does the whole match. Overtime guarantees a full buy.
+    const bool Fresh=S->Round==1||(SimRounds==0&&S->Round==ContractMatch::MaxRounds/2+1);
+    if(Fresh)for(int32 T=0;T<2;++T){Bank[T]=4000;Losses[T]=0;}
+    if(S->bOvertime)for(int32& B:Bank)B=FMath::Max(B,20000);
     for(int32 T=0;T<2;++T){
         TArray<FTransform> Places=Starts[T==S->Attack?0:1];for(int32 I=Places.Num()-1;I>0;--I)Places.Swap(I,FMath::RandRange(0,I));
         for(int32 I=0;I<Teams[T].Num();++I){
@@ -306,7 +313,10 @@ void AOperatorMatch::StartRound(){
                 P=GetWorld()->SpawnActor<AOperatorCharacter>(AOperatorCharacter::StaticClass(),At,How);if(!P)continue;
                 C->Possess(P);
             }
-            P->SetTeam(T,I);P->Revive(At);P->Gun->Rearm();P->bFrozen=true;P->SetUsing(false);
+            auto* PS=C->GetPlayerState<AOperatorPlayer>();
+            const bool Lived=P->IsAlive()&&!Fresh&&PS->Own[1]!=OC::None;   // Survivors keep what they carry.
+            if(!Lived){PS->Own[0]=OC::None;PS->Own[1]=OperatorArmory::Free(T==S->Attack);P->Armor=0;P->bHelmet=false;}
+            P->SetTeam(T,I);P->Revive(At);Equip(PS,P);P->bFrozen=true;P->SetUsing(false);
             const FRotator Face(0,At.Rotator().Yaw,0);
             C->SetControlRotation(Face);if(auto* PC=Cast<APlayerController>(C))PC->ClientSetRotation(Face);
         }
@@ -344,6 +354,7 @@ void AOperatorMatch::OnNoise(const AOperatorCharacter* Who){
 void AOperatorMatch::OnDown(AOperatorCharacter* Who,AController* By,bool bHead){
     auto* Lost=Who->GetPlayerState<AOperatorPlayer>();auto* Won_=By?By->GetPlayerState<AOperatorPlayer>():nullptr;auto* S=State();
     if(S->Phase==EOperatorPhase::Live){if(Lost)++Lost->Deaths;if(Won_&&Won_!=Lost)++Won_->Kills;}
+    if(const auto* K=By?Cast<AOperatorCharacter>(By->GetPawn()):nullptr;K&&Won_!=Lost)if(const uint8 G=K->Gun->Held(K->Gun->InHand());G<OperatorArmory::Guns)++GunKills[G];
     S->MulticastKill(Won_&&Won_!=Lost?Won_->GetPlayerName():FString(),Lost?Lost->GetPlayerName():FString(TEXT("?")),Won_?Won_->Team:-1,bHead);
     // Whatever they carried stays where they fell.
     for(AOperatorItem* I:{Trophies[0].Get(),Trophies[1].Get(),Bomb.Get()})if(I&&I->Carrier==Who){const FVector At=Grid.Snap(I->Where());I->Carrier=nullptr;I->At=At;I->ForceNetUpdate();}
@@ -354,7 +365,7 @@ void AOperatorMatch::DropKey(AOperatorCharacter* Who){
     auto* S=State();if(!Who||!Who->bHauling||!Who->IsAlive()||S->Phase!=EOperatorPhase::Live)return;
     if(!Who->bUnarmed){
         Who->Gun->Halt();Who->bUnarmed=true;Who->ForceNetUpdate();
-        auto* G=GetWorld()->SpawnActor<AOperatorItem>();G->PickAfter=GetWorld()->GetTimeSeconds()+1;G->Place(AOperatorItem::Gun,0,Grid.Snap(Feet(Who)));Guns.Add(G);return;
+        auto* G=GetWorld()->SpawnActor<AOperatorItem>();G->PickAfter=GetWorld()->GetTimeSeconds()+1;G->Place(AOperatorItem::Gun,Who->Gun->Held(Who->Gun->InHand()),Grid.Snap(Feet(Who)));Guns.Add(G);return;
     }
     if(S->Loose<0)return;auto* I=Trophies[S->Loose].Get();if(I->Carrier!=Who)return;
     I->At=Grid.Snap(Feet(Who)+Who->GetActorForwardVector()*45);I->Carrier=nullptr;I->PickAfter=GetWorld()->GetTimeSeconds()+1.5f;I->ForceNetUpdate();Who->bHauling=false;
@@ -500,9 +511,9 @@ void AOperatorMatch::EndRound(int32 Winner,const FString& Why,int32 AtSite){
     const bool bGoal=Attack&&AtSite>=0;
     for(int32 T=0;T<2;++T){
         // The contract pays when its job is done. Winning without it pays much less.
-        int32 Pay;if(T==Winner){Losses[T]=0;Pay=T==S->Attack?(bGoal?Goal(AtSite).Pay:1500):OC::GoalAt(1,Job[1],0).Pay;}
-        else Pay=1000+400*FMath::Min(++Losses[T],3);
-        Bank[T]=FMath::Min(16000,Bank[T]+Pay);
+        int32 Pay;if(T==Winner){Losses[T]=0;Pay=T==S->Attack?(bGoal?Goal(AtSite).Pay:11000):OC::GoalAt(1,Job[1],0).Pay;}
+        else Pay=7000+2000*FMath::Min(++Losses[T],4);
+        Bank[T]=FMath::Min(40000,Bank[T]+Pay);
         EachPlayer([&](AOperatorPlayer& P){if(P.Team==T){P.Plan.Bank=Bank[T];P.Plan.Seen=Job[1-SideOf(T)];}});
         Tell(T,FString::Printf(TEXT("%s  +$%d"),T!=Winner?TEXT("Loss payment"):T==S->Attack&&!bGoal?TEXT("Won without the contract"):TEXT("Contract paid"),Pay));
     }
@@ -590,6 +601,7 @@ void AOperatorMatch::Report(){
     auto Middle=[](TArray<float> V){V.Sort();return V.IsEmpty()?0.f:V[V.Num()/2];};
     float Stuck=0;int32 Kills=0;
     for(auto& B:Bots)if(B){Stuck+=B->StuckSeconds;Kills+=B->GetPlayerState<AOperatorPlayer>()->Kills;}
+    for(uint8 I=0;I<OperatorArmory::Items;++I)UE_LOG(LogTemp,Display,TEXT("OPERATOR_GUN %s|%d|%d"),I<OperatorArmory::Guns?*OperatorArmory::Gun(I)->DisplayName.ToString():I==OperatorArmory::Vest?TEXT("Vest"):TEXT("Vest + helmet"),Sold[I],GunKills[I]);
     UE_LOG(LogTemp,Display,TEXT("OPERATOR_SIM rounds=%d blue=%d orange=%d attack=%d median=%.1f contact=%.1f kills=%d opened=%d denied=%d stuck=%.1f bank=%d/%d"),
         State()->Round,State()->Blue,State()->Orange,AttackWins,Middle(Lengths),Middle(Contacts),Kills,Opened,Denied,Stuck,Bank[0],Bank[1]);
     bReady=false;FPlatformMisc::RequestExit(false);

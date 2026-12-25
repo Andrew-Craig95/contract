@@ -79,13 +79,15 @@ void AOperatorController::SetupInputComponent(){
     InputComponent->BindAction(TEXT("PracticeRunway"),IE_Pressed,this,&AOperatorController::ToggleHelp);
     InputComponent->BindAction(TEXT("SpectateNext"),IE_Pressed,this,&AOperatorController::UsePressed);
     InputComponent->BindAction(TEXT("SpectateNext"),IE_Released,this,&AOperatorController::UseReleased);
+    InputComponent->BindKey(EKeys::B,IE_Pressed,this,&AOperatorController::ShopToggle).bConsumeInput=false;
+    InputComponent->BindKey(EKeys::LeftMouseButton,IE_Pressed,this,&AOperatorController::ShopClick).bConsumeInput=false;
     InputComponent->BindKey(EKeys::G,IE_Pressed,this,&AOperatorController::DropPressed).bConsumeInput=false;
     // Planning. The same keys do their usual work once the round starts.
-    static const FKey Votes[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four},Buys[]={EKeys::Five,EKeys::Six,EKeys::Seven};
+    static const FKey Votes[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four},Buys[]={EKeys::Five,EKeys::Six,EKeys::Seven,EKeys::Eight};
     auto Planning=[this](){const auto* GS=GetWorld()->GetGameState<AOperatorState>();return GS&&GS->Phase==EOperatorPhase::Ready&&!GS->bLocked&&!bSettingsOpen;};
-    for(int32 I=0;I<7;++I){
+    for(int32 I=0;I<8;++I){
         FInputKeyBinding Key(FInputChord(I<4?Votes[I]:Buys[I-4]),IE_Pressed);Key.bConsumeInput=false;
-        Key.KeyDelegate.GetDelegateForManualSet().BindLambda([this,I,Planning](){if(!Planning())return;if(I<4)ServerVote(uint8(I));else ServerBuy(uint8(I-4));});
+        Key.KeyDelegate.GetDelegateForManualSet().BindLambda([this,I,Planning](){if(!Planning()){if(I<5)ShopKey(I);return;}if(I<4)ServerVote(uint8(I));else ServerBuy(uint8(I-4));});
         InputComponent->KeyBindings.Add(Key);
     }
 }
@@ -102,7 +104,7 @@ void AOperatorController::ResetRange(){
 }
 void AOperatorController::PlayerTick(float Dt){
     Super::PlayerTick(Dt);
-    if(IsLocalController()&&GetWorld()->GetGameState<AOperatorState>())Watch();
+    if(IsLocalController()){if(GetWorld()->GetGameState<AOperatorState>())Watch();ShopTick();}
 #if !UE_BUILD_SHIPPING
     if(IsLocalController()){RunCheck(Dt);Tour();Album();}
 #endif

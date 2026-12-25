@@ -52,9 +52,9 @@ struct FOperatorLayout {
     TArray<FOperatorPlace> Posts;       // Where defenders like to stand.
 };
 namespace OperatorContracts {
-    constexpr int32 Brokers=4,Services=3;
+    constexpr int32 Brokers=4,Services=4;
     constexpr uint8 None=255;
-    enum EService : uint8 {Wiretap,Racket,Jammer};
+    enum EService : uint8 {Wiretap,Racket,Jammer,Embargo};
     /** Side 0 is attack, 1 defence. */
     CONTRACTLAB_API const FOperatorBroker& Broker(int32 Side,int32 I);
     /** An offer in one byte: three bits job, two bits person, and bit 5 set when goal 0 is at site B. */

@@ -225,6 +225,7 @@ WAY=("Fwd","Fwd_Right","Right","Bwd_Right","Bwd","Bwd_Left","Left","Fwd_Left")
 def strides(fwd,right,back,left,bwd=None):return [u.Vector2D(*v) for v in (fwd,fwd,right,back,bwd or back,back,left,fwd)]
 TUNABLE=("automatic rounds_per_minute magazine reserve reload_time reload_commit equip_time run_speed damage head_scale limb_scale "
     "falloff_start falloff_end falloff_scale spread_standing spread_running spread_airborne spread_per_shot crouch_scale pattern "
+    "pierce zoom spread_hip quiet muzzle_at price pitch "
     "kick_speed recovery_speed pattern_reset view_offset view_turn view_kick loudness reload_cues").split()
 def weapon(name,**values):
     path=f"{BASE}/Weapons/{name}"
@@ -258,6 +259,75 @@ def weapons():
         pattern=[u.Vector2D(x,.95) for x in (0,.10,-.12,.14,-.08,.06)],kick_speed=48.,recovery_speed=9.,
         view_offset=u.Vector(43.,8.,-13.5),view_kick=u.Vector(2.2,2.2,1.6),loudness=.86,reload_cues=u.Vector(.17,.52,.70),
         walk_stride=strides((2,.610),(3,.937),(3,.596),(3,.078)),jog_stride=strides((2,.540),(2,.540),(2,.644),(2,.015),(2,.576)),**clips("Pistol"))
+
+def armoury():
+    """The shop. Shapes and icons come from Tools/make_guns.py."""
+    src=ROOT/"ArtSource/Operator/Guns"
+    def plain(rgb,rough,metal):   # Worn edges aren't modelled, so a painted sky gives the metal some life.
+        def b(m):
+            color(m,rgb);number(m,rough,P.MP_ROUGHNESS);number(m,metal,P.MP_METALLIC)
+            to(custom(m,f"float3 r=normalize(UV);float s=smoothstep(-.1,.9,r.z);return float3({rgb[0]},{rgb[1]},{rgb[2]})*(.16+s*{.5 if metal else .22});",3,u.MaterialExpressionReflectionVectorWS),P.MP_EMISSIVE_COLOR)
+        return b
+    if "guns" in REBUILD:
+        for n in ("Steel","Black","Dark","Wood","Tan","Glass","Rim"):lib.delete_asset(f"{BASE}/Materials/M_Gun{n}")
+    looks={n:material("M_Gun"+n,plain(*v)) for n,v in dict(Steel=((.20,.21,.23),.38,.5),Black=((.060,.064,.072),.5,0),Dark=((.022,.024,.028),.6,0),Wood=((.30,.12,.042),.48,0),Tan=((.36,.27,.165),.62,0),Glass=((.075,.082,.075),.12,.1),Rim=((.155,.16,.175),.42,.35)).items()}
+    ys={}
+    def shape(n):
+        if "guns" in REBUILD and lib.does_asset_exist(f"{BASE}/Guns/SM_{n}"):lib.delete_asset(f"{BASE}/Guns/SM_{n}");lib.delete_asset(f"{BASE}/Guns/T_{n}")
+        old=lib.does_asset_exist(f"{BASE}/Guns/SM_{n}");m=imported(src/f"{n}.obj","SM_"+n,BASE+"/Guns",u.StaticMesh);t=imported(src/f"{n}.png","T_"+n,BASE+"/Guns",u.Texture2D)
+        if not old:
+            for i,s in enumerate(m.static_materials):
+                k=next((k for k in looks if k in str(s.material_slot_name)),"Black");m.set_material(i,looks[k])
+            t.set_editor_property("compression_settings",u.TextureCompressionSettings.TC_EDITOR_ICON);t.set_editor_property("mip_gen_settings",u.TextureMipGenSettings.TMGS_NO_MIPMAPS)
+            b=m.get_bounding_box();u.log(f"OPERATOR gun {n} y {b.min.y:.1f}..{b.max.y:.1f} z {b.min.z:.1f}..{b.max.z:.1f} slots {[str(s.material_slot_name) for s in m.static_materials]}")
+            lib.save_loaded_asset(m,False);lib.save_loaded_asset(t,False)
+        return dict(model=m,icon=t)
+    V=u.Vector2D
+    def climb(scale,first=.62,sway=1.,n=24):
+        """Straight up at first, then left, right and left again. Every gun leans on its own part of it."""
+        import math
+        return [V(sway*scale*.36*math.sin(max(0,i-2)*.42)*min(1,i/6),scale*(first+(1.-first)*min(1,i/4) if i<8 else .47)) for i in range(n)]
+    hold=dict(DA_Rifle=need(f"{BASE}/Weapons/DA_Rifle"),DA_Pistol=need(f"{BASE}/Weapons/DA_Pistol"))
+    def add(n,label,price,pitch,muzzle,sound,pistol=False,**v):
+        base=hold["DA_Pistol" if pistol else "DA_Rifle"];same={k:base.get_editor_property(k) for k in "mesh grip idle fire reload_clip equip air walk jog walk_stride jog_stride".split()}
+        same.update(view_offset=u.Vector(43.,8.,-13.5) if pistol else u.Vector(35.,10.5,-19.5),reload_cues=u.Vector(.17,.52,.70) if pistol else u.Vector(.19,.49,.70))
+        same.update(shape(n));same.update(v)
+        weapon("DA_"+n,display_name=label,price=price,pitch=pitch,muzzle_at=u.Vector(0,*muzzle),close=[need(f"{BASE}/Audio/S_{sound}_Close_{i}") for i in range(1,5)],far=need(f"{BASE}/Audio/S_{sound}_Far"),**same)
+    one=lambda up,side=.1:[V(x*side,up) for x in (0,1,-1.2,1.4,-.8,.6)]
+    # Pistols. Any head shot without a helmet kills up close.
+    add("Glock","Glock",200,"Accurate on the move, big magazine",(14.7,8.8),"Pistol",True,automatic=False,rounds_per_minute=420.,magazine=20,reserve=120,reload_time=1.9,equip_time=.36,run_speed=580.,
+        damage=28.,head_scale=3.7,pierce=.48,falloff_start=900.,falloff_end=4000.,falloff_scale=.55,spread_standing=.28,spread_running=1.3,spread_airborne=4.,spread_per_shot=.2,pattern_reset=.3,pattern=one(.75),kick_speed=48.,recovery_speed=9.,view_kick=u.Vector(1.9,1.8,1.4),loudness=.8)
+    add("USP","USP",200,"Quiet, precise first shot",(34.,8.6),"Quiet",True,automatic=False,rounds_per_minute=370.,magazine=12,reserve=36,reload_time=2.1,equip_time=.4,run_speed=575.,quiet=True,
+        damage=34.,head_scale=3.1,pierce=.52,falloff_start=1300.,falloff_end=5000.,falloff_scale=.62,spread_standing=.10,spread_running=2.6,spread_airborne=5.,spread_per_shot=.2,pattern_reset=.3,pattern=one(.8),kick_speed=48.,recovery_speed=9.,view_kick=u.Vector(1.9,1.7,1.2),loudness=.42)
+    add("P250","P250",300,"Cheap, and gets through armour",(15.5,9.),"Pistol",True,automatic=False,rounds_per_minute=400.,magazine=13,reserve=39,reload_time=2.,equip_time=.38,run_speed=575.,
+        damage=38.,head_scale=2.9,pierce=.72,falloff_start=1000.,falloff_end=4200.,falloff_scale=.55,spread_standing=.2,spread_running=2.2,spread_airborne=5.,spread_per_shot=.24,pattern_reset=.32,pattern=one(1.),kick_speed=48.,recovery_speed=8.5,view_kick=u.Vector(2.2,2.2,1.6),loudness=.88)
+    add("Revolver","Revolver",600,"Two hits anywhere kill. Slow",(25.8,9.4),"Heavy",True,automatic=False,rounds_per_minute=105.,magazine=6,reserve=18,reload_time=3.1,equip_time=.55,run_speed=560.,
+        damage=78.,head_scale=2.4,limb_scale=.85,pierce=.84,falloff_start=1500.,falloff_end=6000.,falloff_scale=.75,spread_standing=.12,spread_running=4.,spread_airborne=7.,spread_per_shot=.7,pattern_reset=.45,pattern=one(3.2,.35),kick_speed=52.,recovery_speed=6.5,view_kick=u.Vector(4.2,6.,3.),loudness=1.)
+    add("Deagle","Deagle",700,"One head shot kills through a helmet at any range",(21.7,9.),"Heavy",True,automatic=False,rounds_per_minute=230.,magazine=7,reserve=35,reload_time=2.2,equip_time=.5,run_speed=555.,
+        damage=54.,head_scale=3.5,pierce=.86,falloff_start=1600.,falloff_end=7000.,falloff_scale=.72,spread_standing=.14,spread_running=4.4,spread_airborne=8.,spread_per_shot=1.1,pattern_reset=.5,pattern=one(2.6,.4),kick_speed=52.,recovery_speed=6.,view_kick=u.Vector(3.8,5.,2.6),loudness=1.)
+    # SMGs. Cheap, fast on foot, poor at range.
+    add("MAC10","MAC-10",1050,"Run and spray up close",(38.,9.),"SMG",rounds_per_minute=860.,magazine=32,reserve=96,reload_time=2.1,equip_time=.4,run_speed=600.,
+        damage=27.,head_scale=3.4,pierce=.55,falloff_start=700.,falloff_end=3200.,falloff_scale=.5,spread_standing=.55,spread_running=1.5,spread_airborne=2.6,spread_per_shot=.10,pattern=climb(.55),view_kick=u.Vector(1.7,.8,1.6),loudness=.85)
+    add("UMP","UMP-45",1200,"Hits hard, beats armour for little money",(36.,9.),"SMG",rounds_per_minute=580.,magazine=25,reserve=100,reload_time=2.6,equip_time=.5,run_speed=570.,
+        damage=37.,head_scale=2.9,pierce=.68,falloff_start=900.,falloff_end=3800.,falloff_scale=.5,spread_standing=.26,spread_running=2.,spread_airborne=4.,spread_per_shot=.09,pattern=climb(.72),view_kick=u.Vector(2.2,1.,1.3),loudness=.86)
+    add("MP5","MP5",1400,"Quiet and easy to control",(44.,9.),"Quiet",rounds_per_minute=750.,magazine=30,reserve=90,reload_time=2.3,equip_time=.45,run_speed=580.,quiet=True,
+        damage=28.,head_scale=3.6,pierce=.62,falloff_start=1000.,falloff_end=4000.,falloff_scale=.55,spread_standing=.2,spread_running=1.7,spread_airborne=3.6,spread_per_shot=.06,pattern=climb(.45),view_kick=u.Vector(1.5,.7,1.),loudness=.44)
+    add("P90","P90",2350,"Fifty rounds, fast, barely climbs",(37.,8.),"SMG",rounds_per_minute=880.,magazine=50,reserve=100,reload_time=3.1,equip_time=.5,run_speed=575.,
+        damage=26.,head_scale=3.2,pierce=.70,falloff_start=1000.,falloff_end=4200.,falloff_scale=.58,spread_standing=.3,spread_running=1.6,spread_airborne=3.4,spread_per_shot=.07,pattern=climb(.5,sway=1.3),view_kick=u.Vector(1.4,.7,1.1),loudness=.85)
+    # Rifles. The AK kills through helmets with one head shot; the M4 needs two but is steadier.
+    add("G36C","G36C",2000,"The budget rifle. Light and gentle",(46.5,9.),"Rifle",rounds_per_minute=700.,magazine=30,reserve=90,reload_time=2.3,equip_time=.5,run_speed=560.,
+        damage=30.,head_scale=3.5,pierce=.70,falloff_start=1300.,falloff_end=5500.,falloff_scale=.62,spread_standing=.18,spread_running=2.6,spread_airborne=5.5,spread_per_shot=.07,pattern=climb(.72),view_kick=u.Vector(2.1,.9,1.1),loudness=.95)
+    add("AK","AK-47",2700,"One head shot kills through a helmet. Kicks",(61.,9.6),"AK",rounds_per_minute=600.,magazine=30,reserve=90,reload_time=2.45,equip_time=.6,run_speed=540.,
+        damage=37.,head_scale=3.7,pierce=.79,falloff_start=2000.,falloff_end=8000.,falloff_scale=.8,spread_standing=.14,spread_running=3.4,spread_airborne=6.5,spread_per_shot=.085,pattern=climb(1.12,sway=1.25),view_kick=u.Vector(3.,1.4,1.5),loudness=1.)
+    add("M4","M4A1",2900,"Accurate and steady at every range",(60.,9.2),"Rifle",rounds_per_minute=660.,magazine=30,reserve=90,reload_time=2.5,equip_time=.55,run_speed=550.,
+        damage=33.,head_scale=3.3,pierce=.75,falloff_start=2000.,falloff_end=8000.,falloff_scale=.8,spread_standing=.10,spread_running=3.,spread_airborne=6.,spread_per_shot=.065,pattern=climb(.88),view_kick=u.Vector(2.5,1.05,1.2),loudness=1.)
+    add("FAL","FAL",3100,"Two body shots kill through armour",(73.,9.),"Heavy",automatic=False,rounds_per_minute=290.,magazine=20,reserve=60,reload_time=2.7,equip_time=.65,run_speed=530.,
+        damage=60.,head_scale=2.8,pierce=.86,falloff_start=2500.,falloff_end=9000.,falloff_scale=.85,spread_standing=.06,spread_running=4.2,spread_airborne=8.,spread_per_shot=.3,pattern_reset=.4,pattern=one(1.7,.25),view_kick=u.Vector(4.,2.2,1.6),loudness=1.)
+    # Heavy.
+    add("M249","M249",4000,"A hundred rounds. Crouch to steady it. Slow",(72.,10.6),"LMG",rounds_per_minute=760.,magazine=100,reserve=100,reload_time=5.2,equip_time=.95,run_speed=470.,
+        damage=33.,head_scale=3.2,pierce=.78,falloff_start=1800.,falloff_end=7500.,falloff_scale=.78,spread_standing=.42,spread_running=5.,spread_airborne=9.,spread_per_shot=.05,crouch_scale=.35,pattern=climb(.8,sway=1.4,n=40),view_kick=u.Vector(2.4,1.,1.6),loudness=1.)
+    add("Scout","Scout",1700,"Only a head shot kills, but it always does. Right mouse to scope",(72.,9.6),"Sniper",automatic=False,rounds_per_minute=50.,magazine=10,reserve=30,reload_time=2.9,equip_time=.7,run_speed=585.,zoom=3.6,spread_hip=2.6,
+        damage=76.,head_scale=2.6,pierce=.86,falloff_start=9000.,falloff_end=20000.,falloff_scale=.95,spread_standing=.02,spread_running=3.4,spread_airborne=3.,spread_per_shot=0.,pattern=one(2.2,.2),kick_speed=40.,view_kick=u.Vector(5.,3.,2.),loudness=1.)
 
 # --- Teams ---
 def roster():
@@ -478,5 +548,5 @@ def arena():
     v.set_editor_property("settings",s)
     close_map(u.OperatorMatch)
 
-sounds();materials();weapons();scenery();trophy();roster();range_map();arena()
+sounds();materials();weapons();scenery();armoury();trophy();roster();range_map();arena()
 u.log("OPERATOR content ready")

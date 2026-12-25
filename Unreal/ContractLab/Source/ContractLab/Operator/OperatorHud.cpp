@@ -1,4 +1,5 @@
 // Everything drawn over the game. Layout is in units of a 1080-high screen.
+#include "OperatorArmory.h"
 #include "OperatorCharacter.h"
 #include "OperatorGun.h"
 #include "OperatorItem.h"
@@ -40,24 +41,37 @@ void AOperatorHUD::DrawHUD(){
     // While spectating, the readouts belong to whoever is being watched.
     const auto* C=Cast<AOperatorCharacter>(PC->GetViewTarget());
     if(!C&&!GS)C=Cast<AOperatorCharacter>(PC->GetPawn());
-        const bool Choosing=GS&&GS->Phase==EOperatorPhase::Ready&&!GS->bLocked&&!PC->bScoreboard;
-    if(GS){if(!Choosing){DrawWorldMarks(Pen,PC,GS);DrawGoalMarks(Pen,PC,GS);}PaintRings(PC,GS);}
-    if(C){if(!Choosing)DrawAim(Pen,PC,C);DrawVitals(Pen,C);DrawPrompt(Pen,C);}
-    if(GS){if(!Choosing)DrawRadar(Pen,PC,GS);DrawScore(Pen,PC,GS);DrawFeed(Pen,PC,GS);if(Choosing)DrawPlanning(Pen,PC,GS);else{DrawContract(Pen,PC,GS);DrawMessages(Pen,PC,GS);}if(PC->bScoreboard||GS->Phase==EOperatorPhase::Finished)DrawBoard(Pen,PC,GS);return;}
+    const bool Buying=PC->bShopOpen;
+    const bool Choosing=GS&&GS->Phase==EOperatorPhase::Ready&&!GS->bLocked&&!PC->bScoreboard;
+    if(GS){if(!Choosing){if(!Buying){DrawWorldMarks(Pen,PC,GS);DrawGoalMarks(Pen,PC,GS);}}PaintRings(PC,GS);}
+    if(C){if(!Choosing&&!Buying)DrawAim(Pen,PC,C);DrawVitals(Pen,C);DrawPrompt(Pen,C);}
+    if(GS){if(!Choosing)DrawRadar(Pen,PC,GS);DrawScore(Pen,PC,GS);DrawFeed(Pen,PC,GS);if(Choosing)DrawPlanning(Pen,PC,GS);else{DrawContract(Pen,PC,GS);if(Buying)DrawShop(Pen,PC,GS);else DrawMessages(Pen,PC,GS);}if(PC->bScoreboard||GS->Phase==EOperatorPhase::Finished)DrawBoard(Pen,PC,GS);return;}
+    if(Buying){DrawShop(Pen,PC,nullptr);return;}
     if(C)Pen.Text(FString::Printf(TEXT("%.1f m/s"),C->GetVelocity().Size2D()/100),Pen.W/2,Pen.H-64,24,FPen::Soft(),.5f);
     if(!PC->bHelp)return;
-    const TCHAR* Lines[]={TEXT("WASD move   Space or wheel jump   Shift walk   Ctrl crouch"),TEXT("1 rifle   2 pistol   Q last   R reload"),TEXT("F8 incoming fire   T reset   F10 settings   F5 hide help")};
+    const TCHAR* Lines[]={TEXT("WASD move   Space or wheel jump   Shift walk   Ctrl crouch"),TEXT("1 rifle   2 pistol   Q last   R reload"),TEXT("B any gun   F8 incoming fire   T reset   F10 settings   F5 hide help")};
     for(int32 I=0;I<3;++I)Pen.Text(Lines[I],48,40+I*30,24,FPen::Ink(),0,false);
 }
 
 void AOperatorHUD::DrawAim(const FPen& Pen,const AOperatorController* PC,const AOperatorCharacter* C){
     const float X=Pen.W/2,Y=Pen.H/2,Now=GetWorld()->GetTimeSeconds();const auto* W=C->Gun->Weapon();
     if(C->IsAlive()&&!C->bUnarmed){
+        if(C->Gun->IsScoped()){   // Dark all round, with fine lines through the middle.
+            const float R=Pen.H*.46f;for(int32 I=0;I<72;++I){
+                const float A=I*PI/36,B=A+PI/36+.004f;const FVector2D P(X+FMath::Cos(A)*R,Y+FMath::Sin(A)*R),Q(X+FMath::Cos(B)*R,Y+FMath::Sin(B)*R),P2(X+FMath::Cos(A)*Pen.W,Y+FMath::Sin(A)*Pen.W),Q2(X+FMath::Cos(B)*Pen.W,Y+FMath::Sin(B)*Pen.W);
+                Pen.Triangle(P,P2,Q2,FLinearColor(0,0,0,1));Pen.Triangle(P,Q2,Q,FLinearColor(0,0,0,1));
+            }
+            const float Off=FMath::Tan(FMath::DegreesToRadians(C->Gun->SpreadNow()))/FMath::Tan(FMath::DegreesToRadians(PC->PlayerCameraManager->GetFOVAngle()*.5f))*Pen.W*.5f;
+            const float Soft=FMath::Clamp(1-Off/80,.25f,1.f);
+            Pen.Box(X-R,Y-.7f,2*R,1.4f,FLinearColor(0,0,0,Soft));Pen.Box(X-.7f,Y-R,1.4f,2*R,FLinearColor(0,0,0,Soft));Pen.Box(X-1.5f,Y-1.5f,3,3,FPen::Warn());
+        }else if(W&&W->Zoom>0){Pen.Box(X-2,Y-2,4,4,FPen::Ink());}   // No help aiming from the hip.
+        else{
         // The gap is the real spread cone, projected at the current field of view.
         const float Cone=FMath::Tan(FMath::DegreesToRadians(C->Gun->SpreadNow()))/FMath::Tan(FMath::DegreesToRadians(PC->Fov*.5f))*Pen.W*.5f;
         const float Gap=PC->bDynamicCrosshair?PC->CrosshairGap*.6f+Cone:PC->CrosshairGap,Len=PC->CrosshairSize,T=2,One=1/Pen.S;
         auto Arm=[&](float BX,float BY,float BW,float BH){Pen.Box(BX-One,BY-One,BW+2*One,BH+2*One,FLinearColor(0,0,0,.7f));Pen.Box(BX,BY,BW,BH,FPen::Ink());};
         Arm(X-Gap-Len,Y-T/2,Len,T);Arm(X+Gap,Y-T/2,Len,T);Arm(X-T/2,Y-Gap-Len,T,Len);Arm(X-T/2,Y+Gap,T,Len);
+        }
         if(W&&C->Gun->IsReloading()){
             Pen.Box(X-62,Y+56,124,8,FPen::Plate());Pen.Bar(X-60,Y+58,120,4,C->Gun->ReloadAge()/FMath::Max(.1f,W->ReloadTime),FPen::Ink());
         }else if(W&&C->Gun->Loaded()<=W->Magazine/5&&C->Gun->Spare()>0)Pen.Text(C->Gun->Loaded()?TEXT("LOW AMMO"):TEXT("RELOAD"),X,Y+52,22,FPen::Alert(),.5f);
@@ -88,6 +102,7 @@ void AOperatorHUD::DrawVitals(const FPen& Pen,const AOperatorCharacter* C){
     const float Y=Pen.H-118;const int32 Health=FMath::CeilToInt(C->Health);const FLinearColor Vital=Health<=30?FPen::Warn():FPen::Ink();
     Pen.Box(36,Y,270,78,FPen::Plate());Pen.Box(36,Y,5,78,FPen::Team(C->Team));
     Pen.Text(FString::FromInt(Health),56,Y+2,66,Vital);Pen.Text(TEXT("HEALTH"),292,Y+14,20,FPen::Soft(),1);Pen.Bar(152,Y+44,140,10,Health/100.f,Vital);
+    if(C->Armor){Pen.Bar(152,Y+59,140,6,C->Armor/100.f,FLinearColor(.45f,.75f,1.f));if(C->bHelmet)Pen.Text(TEXT("+ HELMET"),152,Y+14,20,FLinearColor(.45f,.75f,1.f));}
     const auto* G=C->Gun->Weapon();if(!G)return;
     if(C->bUnarmed){Pen.Box(Pen.W-306,Y,270,78,FPen::Plate());Pen.Text(TEXT("NO GUN"),Pen.W-171,Y+13,46,FPen::Alert(),.5f);return;}
     const float R=Pen.W-36;const int32 Rounds=C->Gun->Loaded();const bool Low=Rounds<=G->Magazine/5;
@@ -96,13 +111,12 @@ void AOperatorHUD::DrawVitals(const FPen& Pen,const AOperatorCharacter* C){
     Pen.Text(FString::Printf(TEXT("/ %d"),C->Gun->Spare()),R-162,Y+30,32,FPen::Soft());
     Pen.Text(C->Gun->IsReloading()?TEXT("RELOADING"):G->DisplayName.ToString().ToUpper(),R-14,Y+8,20,FPen::Soft(),1);
     // One tick a round, so the magazine reads without looking straight at it.
-    const float Tick=FMath::Min(6.f,254.f/G->Magazine);
-    for(int32 I=0;I<G->Magazine;++I)Pen.Box(R-262+I*Tick,Y+68,Tick-2,5,I<Rounds?(Low?FPen::Alert():FPen::Ink()):FLinearColor(1,1,1,.14f));
-    const bool Rifle=G->Grip==EOperatorGrip::Rifle;
+    const float Tick=FMath::Min(6.f,254.f/G->Magazine),Slim=FMath::Min(2.f,Tick*.35f);
+    for(int32 I=0;I<G->Magazine;++I)Pen.Box(R-262+I*Tick,Y+68,Tick-Slim,5,I<Rounds?(Low?FPen::Alert():FPen::Ink()):FLinearColor(1,1,1,.14f));
     for(int32 I=0;I<2;++I){
-        const bool On=(I==0)==Rifle;const float SX=R-270+I*137;
+        const auto* W=OperatorArmory::Gun(C->Gun->Held(I));const bool On=I==C->Gun->InHand();const float SX=R-270+I*137;
         Pen.Box(SX,Y-38,133,32,FPen::Plate(On?.7f:.4f));if(On)Pen.Box(SX,Y-9,133,3,FPen::Ink());
-        Pen.Text(I?TEXT("2  PISTOL"):TEXT("1  RIFLE"),SX+66,Y-37,22,On?FPen::Ink():Fade(FPen::Soft(),.7f),.5f);
+        Pen.Text(W?FString::Printf(TEXT("%d  %s"),I+1,*W->DisplayName.ToString().ToUpper()):FString(TEXT("1  --")),SX+66,Y-37,22,On?FPen::Ink():Fade(FPen::Soft(),.7f),.5f);
     }
 }
 

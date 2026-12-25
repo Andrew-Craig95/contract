@@ -63,10 +63,20 @@ public:
     void FireAt(const FVector& Target,bool bHarmless);
     /** One round for a computer player, through the same server rules as a person's. */
     bool BotShoot(const FVector& Aim,FVector2D& Kick);
-    /** Back to the first weapon with full ammunition. Server only. */
+    /** Back to the main weapon with full ammunition. Server only. */
     void Rearm();
+    /** Items from OperatorArmory, None for an empty first slot. Server only. */
+    void Give(uint8 First,uint8 Second);
+    uint8 Held(int32 I) const{return Carried[I&1];}
+    int32 InHand() const{return Slot;}
+    bool HasMain() const{return Weapons.IsValidIndex(0)&&Weapons[0];}
+    /** Looking through the scope. */
+    void Scope(bool bOn);
+    bool IsScoped() const{return bScoped;}
 private:
     UPROPERTY() TArray<TObjectPtr<UOperatorWeaponData>> Weapons;
+    UPROPERTY(ReplicatedUsing=OnRep_Carried) uint8 Carried[2]={200,201};   // The range's own pair.
+    bool bScoped=false;
     UPROPERTY(ReplicatedUsing=OnRep_Slot) uint8 Slot=0;
     UPROPERTY(Replicated) TArray<FOperatorAmmo> Ammo;
     UPROPERTY(ReplicatedUsing=OnRep_Reloading) bool bReloading=false;
@@ -87,14 +97,16 @@ private:
     bool IsOwn() const;
     void TryFire();
     void ApplyRecoil(float Dt);
-    FVector Aimed(const FVector& Aim,uint16 Id,float ShotHeat) const;
+    FVector Aimed(const FVector& Aim,uint16 Id,float ShotHeat,bool bAimed) const;
     bool Trace(const FVector& From,const FVector& Way,FHitResult& Hit) const;
     void ShowShot(const FVector& End,const FVector& Normal,EOperatorSurface Surface,bool bHit,bool bOwn);
     void BeginSwap();
     void CommitReload();
+    void Unpack();
+    UFUNCTION() void OnRep_Carried();
     UFUNCTION() void OnRep_Slot();
     UFUNCTION() void OnRep_Reloading();
-    UFUNCTION(Server,Reliable) void ServerFire(FVector_NetQuantizeNormal Aim,uint16 Id,uint8 FromSlot);
+    UFUNCTION(Server,Reliable) void ServerFire(FVector_NetQuantizeNormal Aim,uint16 Id,uint8 FromSlot,bool bAimed);
     UFUNCTION(Server,Reliable) void ServerReload();
     UFUNCTION(Server,Reliable) void ServerSwap(uint8 To);
     UFUNCTION(NetMulticast,Unreliable) void MulticastShot(const FOperatorShot& Shot);

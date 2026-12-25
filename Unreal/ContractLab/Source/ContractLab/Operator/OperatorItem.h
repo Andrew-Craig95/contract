@@ -31,7 +31,6 @@ public:
 private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Extra;
-    UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Rifle;
     UPROPERTY() TObjectPtr<UPointLightComponent> Glow;
     UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Look;
     float DingAt=0;

@@ -1,4 +1,5 @@
 // Spectating, and the scripted tour used by Tools/CheckMatch.ps1.
+#include "OperatorArmory.h"
 #include "OperatorCharacter.h"
 #include "OperatorGun.h"
 #include "OperatorMatch.h"
@@ -57,10 +58,17 @@ void AOperatorController::Tour(){
         const auto* PS=GetPlayerState<AOperatorPlayer>();const auto& P=PS->Plan;static const float Until=Now+3;if(P.Mine!=1&&Now<Until)break;int32 Offers=0;for(int32 I=0;I<4;++I)Offers+=P.Offers[I]!=OperatorContracts::None&&OperatorContracts::Person(P.Offers[I])==I;
         Check(TEXT("one offer from each person"),Offers==4);Check(TEXT("vote counted"),P.Mine==1&&P.Votes[1]==1);
         ServerBuy(OperatorContracts::Jammer);Snap(TEXT("01-planning"),.6f);break;}
-    case 2:if(GS->Phase==EOperatorPhase::Live){const auto& P=GetPlayerState<AOperatorPlayer>()->Plan;
-        Check(TEXT("bought from the bank"),P.Bank==4000-OperatorContracts::Service(OperatorContracts::Jammer).Price&&P.Bought==4);
+    case 2:{   // Buying: a vest for part of the share, a gun, and the gun back.
+        static int32 Part=0,Banked=0,Had=0;static float At=0;auto* Me=Cast<AOperatorCharacter>(GetPawn());const auto& Mine=GetPlayerState<AOperatorPlayer>()->Plan;
+        if(Part==0&&GS->bLocked&&GS->Phase==EOperatorPhase::Ready&&!Mine.Purse.IsEmpty()&&Me){Banked=Mine.Bank;Had=Mine.Wallet;int32 Sum=0;for(int32 P:Mine.Purse)Sum+=P;Check(TEXT("a fifth each"),Had==(4000-OperatorContracts::Service(OperatorContracts::Jammer).Price)/5&&FMath::Abs(Sum-Banked)<5);Check(TEXT("buy screen opens"),bShopOpen);ServerShop(OperatorArmory::P250);Part=1;At=Now+1;}
+        else if(Part==1&&(Now>At+2||(Now>At&&Me->Gun->Held(1)==OperatorArmory::P250&&Mine.Wallet==Had-300))){UE_LOG(LogTemp,Display,TEXT("OPERATOR_BUY held=%d wallet=%d had=%d waited=%.2f"),Me->Gun->Held(1),Mine.Wallet,Had,Now-At+1);Check(TEXT("gun bought"),Me->Gun->Held(1)==OperatorArmory::P250&&Mine.Wallet==Had-300);Shoot(TEXT("01b-buying"));Part=2;At=Now+.3f;}
+        else if(Part==2&&Now>At){ServerShop(OperatorArmory::P250);ServerShop(OperatorArmory::Ak);Part=3;At=Now+1;}
+        else if(Part==3&&Now>At){Check(TEXT("gun handed back"),Me->Gun->Held(1)==OperatorArmory::Glock&&Mine.Wallet==Had);Check(TEXT("can't overspend"),Me->Gun->Held(0)==OperatorArmory::None);ServerGive(uint8((Me->Seat+1)%5));Part=4;At=Now+1;}
+        else if(Part==4&&Now>At){Check(TEXT("money given"),Mine.Wallet==FMath::Max(0,Had-500));Part=5;}
+        if(GS->Phase==EOperatorPhase::Live){const auto& P=GetPlayerState<AOperatorPlayer>()->Plan;
+        Check(TEXT("bought from the bank"),Banked<=4000-OperatorContracts::Service(OperatorContracts::Jammer).Price&&P.Bought==4);
         Check(TEXT("their contract hidden"),P.Job!=OperatorContracts::None&&P.Seen==OperatorContracts::None);
-        Check(TEXT("sites built"),GS->Built[0]&&GS->Built[1]&&GS->Built[0]->Layout==GS->Layout[0]);Go(.1f);}break;
+        Check(TEXT("sites built"),GS->Built[0]&&GS->Built[1]&&GS->Built[0]->Layout==GS->Layout[0]);Check(TEXT("buy screen closed"),!bShopOpen);Go(.1f);}break;}
     case 3:Film(FVector(-3300,-100,5200),FVector(-150,0,0));Go(.4f);break;
     case 4:Snap(TEXT("02-overview"),.2f);break;
     case 5:Film(FVector(700,1500,210),FVector(1650,1800,90));Go(.4f);break;

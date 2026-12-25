@@ -61,6 +61,9 @@ public:
 
     UPROPERTY(ReplicatedUsing=OnRep_Health,BlueprintReadOnly) float Health=100.f;
 
+    UPROPERTY(Replicated,BlueprintReadOnly) uint8 Armor=0;
+    UPROPERTY(Replicated,BlueprintReadOnly) bool bHelmet=false;
+
     bool IsAlive() const{return Health>0;}
     /** -1 outside a match. Teammates can't hurt each other. */
     UPROPERTY(ReplicatedUsing=OnRep_Team) int8 Team=-1;
@@ -122,6 +125,9 @@ private:
     bool bFeetKnown=false,bFell=false,bUsing=false;
     UFUNCTION(Server,Reliable) void ServerUse(bool bOn);
     FTransform MeshRest,GripRest;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Models[2];   // The gun in your own hands, and on the body.
+    FVector MuzzleShift[2]={FVector::ZeroVector,FVector::ZeroVector};
+    float ScopeBlend=0;
 
     void Pose(float Dt);
     void MoveCamera(float Dt);
@@ -130,7 +136,7 @@ private:
     bool FloorBelow(FHitResult& Hit) const;
     void Forward(float V);void Right(float V);void Turn(float V);void Look(float V);
     void JumpPressed();void WalkOn();void WalkOff();void CrouchOn();void CrouchOff();
-    void FireOn();void FireOff();void ReloadKey();void Primary();void Sidearm();void Last();
+    void ScopeOn();void ScopeOff();void FireOn();void FireOff();void ReloadKey();void Primary();void Sidearm();void Last();
     UPROPERTY() TObjectPtr<class UPhysicsAsset> HitShape;
     UFUNCTION() void OnRep_Health(float Before);
     UFUNCTION() void OnRep_Team();

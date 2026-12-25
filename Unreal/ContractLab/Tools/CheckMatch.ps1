@@ -12,7 +12,7 @@ if(!$EngineRoot){
 if(!$EngineRoot){throw 'UE 5.9 was not found. Provide -EngineRoot.'}
 $Exe=Join-Path $EngineRoot 'Engine\Binaries\Win64\UnrealEditor.exe'
 $Out=Join-Path $Root "Saved\MatchCheck\$(Get-Date -Format 'yyyyMMdd-HHmmss')";New-Item -ItemType Directory -Force $Out | Out-Null
-$Map='/Game/Operator/Maps/Operator_Arena?Bots=3?Time=25?Plan=9';$Port=7792
+$Map='/Game/Operator/Maps/Operator_Arena?Bots=3?Time=25?Plan=13';$Port=7792
 $Common=@("`"$Project`"",'-game','-unattended','-nosplash','-NoVerifyGC')
 function Start-Game($Name,$Extra){Start-Process -FilePath $Exe -ArgumentList ($Common[0],$Extra[0]+$Common[1..9]+$Extra[1..20]+"-abslog=`"$Out\$Name.log`"" | ForEach-Object {$_}) -PassThru}
 $Running=@()

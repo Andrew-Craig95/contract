@@ -1,5 +1,7 @@
 // The contract side of the HUD: choosing one, what it asks for, and where its pieces are.
+#include "OperatorArmory.h"
 #include "OperatorCharacter.h"
+#include "OperatorWeaponData.h"
 #include "OperatorItem.h"
 #include "OperatorMatch.h"
 #include "OperatorPen.h"
@@ -10,7 +12,7 @@
 namespace {
 using FPen=FOperatorPen;namespace OC=OperatorContracts;
 FLinearColor Fade(FLinearColor C,float A){C.A*=A;return C;}
-FString Money(int32 V){return TEXT("$")+FText::AsNumber(V).ToString();}
+FString Money(int32 V){return (V<0?TEXT("-$"):TEXT("$"))+FText::AsNumber(FMath::Abs(V)).ToString();}
 const FLinearColor Cash(.42f,.92f,.52f),Raised(.24f,.62f,.86f,.85f);
 
 /** Breaks a line at spaces. Returns the height used. */
@@ -87,15 +89,16 @@ void AOperatorHUD::DrawPlanning(const FPen& Pen,const AOperatorController* PC,co
         Pen.Text(Side?Money(OC::GoalAt(1,O,0).Pay)+TEXT("  if you stop them"):FString(TEXT("Finish either one")),X+18,Y+High-42,Side?28:24,Side?Cash:FPen::Soft());
         const int32 Votes=Ours.Votes[I];if(Votes)Pen.Text(FString::Printf(TEXT("%d VOTE%s"),Votes,Votes>1?TEXT("S"):TEXT("")),X+Wide-18,Y+High-43,28,Tint,1);
     }
-    const float SY=Y+High+Gap,SW=(All-2*Gap)/3;
+    const float SY=Y+High+Gap,SW=(All-3*Gap)/4;
     for(int32 I=0;I<OC::Services;++I){
         const auto& V=OC::Service(I);const float X=X0+I*(SW+Gap);const bool Own=(Ours.Bought&(1<<I))!=0,Can=Ours.Bank>=V.Price;
-        Pen.Box(X,SY,SW,88,FPen::Plate(.86f));if(Own)Pen.Frame(X,SY,SW,88,Cash,3);
+        Pen.Box(X,SY,SW,98,FPen::Plate(.86f));if(Own)Pen.Frame(X,SY,SW,98,Cash,3);
         Pen.Box(X+14,SY+14,32,32,FLinearColor(1,1,1,Can||Own?.16f:.05f));Pen.Text(FString::FromInt(I+5),X+30,SY+13,30,Can||Own?FPen::Ink():Fade(FPen::Soft(),.5f),.5f);
         Pen.Text(V.Name,X+58,SY+11,30,Can||Own?FPen::Ink():FPen::Soft());Pen.Text(Own?FString(TEXT("BOUGHT")):Money(V.Price),X+SW-14,SY+11,30,Own||Can?Cash:FPen::Warn(),1);
-        Pen.Text(V.Brief,X+16,SY+52,21,FPen::Soft(),0,false);
+        FString Brief=V.Brief;if(I==OC::Embargo){const auto* W=OperatorArmory::Gun(Ours.BanOffer);Brief=Brief.Replace(TEXT("%s"),W?*W->DisplayName.ToString():TEXT("?"));}
+        Lines(Pen,Brief,X+16,SY+48,SW-28,20,FPen::Soft());
     }
-    Pen.Text(Side?TEXT("Blue is raised ground, white lines are walls. Attackers come from the top. Put more people on the weak site."):TEXT("You don't have to choose now. Read the round and go for whichever looks better."),Pen.W/2,SY+94,22,FPen::Ink(),.5f,false);
+    Pen.Text(Side?TEXT("Blue is raised ground, white lines are walls. Attackers come from the top. Put more people on the weak site."):TEXT("You don't have to choose now. Read the round and go for whichever looks better."),Pen.W/2,SY+104,22,FPen::Ink(),.5f,false);
 }
 
 void AOperatorHUD::DrawContract(const FPen& Pen,const AOperatorController* PC,const AOperatorState* GS){

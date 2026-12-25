@@ -1,4 +1,5 @@
 #include "OperatorGun.h"
+#include "OperatorArmory.h"
 #include "OperatorAudio.h"
 #include "OperatorBot.h"
 #include "OperatorCharacter.h"
@@ -17,7 +18,6 @@ namespace {
 constexpr float Reach=20000.f;
 constexpr float ArrivalSlack=.12f;  // Network jitter the server forgives, seconds.
 constexpr float PressBuffer=.09f;   // A click just before the gun is ready still counts.
-const TCHAR* Loadout[]={TEXT("/Game/Operator/Weapons/DA_Rifle.DA_Rifle"),TEXT("/Game/Operator/Weapons/DA_Pistol.DA_Pistol")};
 }
 UOperatorGun::UOperatorGun(){
     PrimaryComponentTick.bCanEverTick=true;
@@ -25,17 +25,20 @@ UOperatorGun::UOperatorGun(){
 }
 void UOperatorGun::BeginPlay(){
     Super::BeginPlay();
-    for(const TCHAR* Path:Loadout){
-        auto* W=LoadObject<UOperatorWeaponData>(nullptr,Path);
-        if(!W)UE_LOG(LogTemp,Error,TEXT("OPERATOR missing %s. Run Tools/SetupOperator.ps1"),Path);
-        Weapons.Add(W);
-    }
+    Unpack();
     if(GetOwner()->HasAuthority())Refill();
     BeginSwap();
 }
+void UOperatorGun::Unpack(){Weapons.Reset();for(const uint8 I:Carried)Weapons.Add(I==OperatorArmory::None?nullptr:OperatorArmory::Gun(I));}
+void UOperatorGun::OnRep_Carried(){Unpack();if(HasBegunPlay())BeginSwap();}
+void UOperatorGun::Give(uint8 First,uint8 Second){
+    const bool Same=Carried[0]==First&&Carried[1]==Second;Carried[0]=First;Carried[1]=Second;Unpack();
+    Slot=HasMain()?0:1;Refill();if(!Same)BeginSwap();
+}
+void UOperatorGun::Scope(bool bOn){const auto* W=Weapon();bScoped=bOn&&W&&W->Zoom>0&&!bReloading&&Me()->CanAct()&&!Me()->bUnarmed&&EquipAge()>=W->EquipTime*.5f;}
 void UOperatorGun::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-    DOREPLIFETIME(UOperatorGun,Slot);DOREPLIFETIME(UOperatorGun,bReloading);
+    DOREPLIFETIME(UOperatorGun,Carried);DOREPLIFETIME(UOperatorGun,Slot);DOREPLIFETIME(UOperatorGun,bReloading);
     DOREPLIFETIME_CONDITION(UOperatorGun,Ammo,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(UOperatorGun,Acknowledged,COND_OwnerOnly);
 }
@@ -53,7 +56,7 @@ float UOperatorGun::EquipAge() const{return Now()-SwapAt;}
 float UOperatorGun::ShotAge() const{return Now()-SeenShotAt;}
 float UOperatorGun::SpreadNow() const{
     const auto* W=Weapon();const auto* C=Me();if(!W||!C)return 0;
-    return W->Spread(C->GetVelocity().Size2D()/W->RunSpeed,C->GetCharacterMovement()->IsFalling(),C->bIsCrouched,W->Cool(Heat,Now()-LastShot));
+    return W->Spread(C->GetVelocity().Size2D()/W->RunSpeed,C->GetCharacterMovement()->IsFalling(),C->bIsCrouched,W->Cool(Heat,Now()-LastShot))+(bScoped?0:W->SpreadHip);
 }
 void UOperatorGun::Refill(){
     GetWorld()->GetTimerManager().ClearTimer(Loading);bReloading=false;
@@ -62,11 +65,11 @@ void UOperatorGun::Refill(){
     ServerHeat=0;
 }
 void UOperatorGun::Rearm(){
-    if(Slot!=0){Slot=0;OnRep_Slot();}
+    if(const uint8 Best=HasMain()?0:1;Slot!=Best){Slot=Best;OnRep_Slot();}
     Refill();
 }
 void UOperatorGun::Halt(){
-    bTrigger=false;QueuedUntil=-1;PendingKick=FVector2D::ZeroVector;
+    bTrigger=bScoped=false;QueuedUntil=-1;PendingKick=FVector2D::ZeroVector;
     if(GetOwner()->HasAuthority()){GetWorld()->GetTimerManager().ClearTimer(Loading);bReloading=false;}
 }
 
@@ -99,13 +102,13 @@ void UOperatorGun::TryFire(){
     LastShot=T;QueuedUntil=-1;
     const FVector Aim=C->GetControlRotation().Vector();
     const uint16 Id=Predicted.Request();
-    const FVector From=C->Eye(),Way=Aimed(Aim,Id,Heat);
+    const FVector From=C->Eye(),Way=Aimed(Aim,Id,Heat,bScoped);
     FHitResult Hit;const bool bHit=Trace(From,Way,Hit);
     ShowShot(bHit?Hit.ImpactPoint:From+Way*Reach,Hit.ImpactNormal,OperatorSurfaceOf(Hit),bHit,true);
     PendingKick+=W->Kick(FMath::FloorToInt(Heat));
     C->KickView(W->ViewKick);
     Heat+=1;
-    ServerFire(FVector_NetQuantizeNormal(Aim),Id,Slot);
+    ServerFire(FVector_NetQuantizeNormal(Aim),Id,Slot,bScoped);
 }
 void UOperatorGun::ApplyRecoil(float Dt){
     auto* C=Me();const auto* W=Weapon();
@@ -124,23 +127,23 @@ void UOperatorGun::ApplyRecoil(float Dt){
 void UOperatorGun::Reload(){
     const auto* W=Weapon();
     if(!W||!Me()->CanAct()||Me()->bUnarmed||bReloading||Loaded()>=W->Magazine||Spare()<=0||EquipAge()<W->EquipTime*.6f)return;
-    bTrigger=false;ServerReload();
+    bTrigger=bScoped=false;ServerReload();
 }
 void UOperatorGun::Swap(int32 To){
-    if(!Weapons.IsValidIndex(To)||To==Slot||!Me()->CanAct()||Me()->bUnarmed)return;
+    if(!Weapons.IsValidIndex(To)||!Weapons[To]||To==Slot||!Me()->CanAct()||Me()->bUnarmed)return;
     bTrigger=false;QueuedUntil=-1;ServerSwap(To);
 }
 void UOperatorGun::BeginSwap(){
-    SwapAt=Now();Heat=ServerHeat=0;NextCue=3;Predicted.Equip();PendingKick=FVector2D::ZeroVector;
+    bScoped=false;SwapAt=Now();Heat=ServerHeat=0;NextCue=3;Predicted.Equip();PendingKick=FVector2D::ZeroVector;
     if(auto* C=Me())C->OnWeaponChanged();
 }
 void UOperatorGun::OnRep_Slot(){LastSlot=1-FMath::Min<int32>(Slot,1);BeginSwap();if(auto* C=Me();C&&C->HasActorBegunPlay())C->Audio->Swap(IsOwn());}
 void UOperatorGun::OnRep_Reloading(){if(bReloading){ReloadAt=Now();NextCue=0;}else NextCue=3;}
 
 // --- Shared ----------------------------------------------------------------------------
-FVector UOperatorGun::Aimed(const FVector& Aim,uint16 Id,float ShotHeat) const{
+FVector UOperatorGun::Aimed(const FVector& Aim,uint16 Id,float ShotHeat,bool bAimed) const{
     const auto* C=Me();const auto* W=Weapon();
-    const float Angle=W->Spread(C->GetVelocity().Size2D()/W->RunSpeed,C->GetCharacterMovement()->IsFalling(),C->bIsCrouched,ShotHeat);
+    const float Angle=W->Spread(C->GetVelocity().Size2D()/W->RunSpeed,C->GetCharacterMovement()->IsFalling(),C->bIsCrouched,ShotHeat)+(bAimed?0:W->SpreadHip);
     const FRandomStream Dice(int32(Id)*7919+Slot*104729+17);
     return Dice.VRandCone(Aim,FMath::DegreesToRadians(Angle));
 }
@@ -168,7 +171,7 @@ void UOperatorGun::ShowShot(const FVector& End,const FVector& Normal,EOperatorSu
 }
 
 // --- Server ----------------------------------------------------------------------------
-void UOperatorGun::ServerFire_Implementation(FVector_NetQuantizeNormal Aim,uint16 Id,uint8 FromSlot){
+void UOperatorGun::ServerFire_Implementation(FVector_NetQuantizeNormal Aim,uint16 Id,uint8 FromSlot,bool bAimed){
     Acknowledged=Id;   // Refused requests are acknowledged too, so the ammo display recovers.
     auto* C=Me();const auto* W=Weapon();
     if(!C||!W||FromSlot!=Slot||!C->CanAct()||C->bUnarmed||bReloading||!Ammo.IsValidIndex(Slot)||Ammo[Slot].Loaded<=0)return;
@@ -185,12 +188,12 @@ void UOperatorGun::ServerFire_Implementation(FVector_NetQuantizeNormal Aim,uint1
     ServerCredit-=W->Interval();
     ServerHeat=W->Cool(ServerHeat,T-ServerLast);ServerLast=T;
     --Ammo[Slot].Loaded;
-    const FVector From=C->Eye(),Path=Aimed(Way,Id,ServerHeat);ServerHeat+=1;
+    const FVector From=C->Eye(),Path=Aimed(Way,Id,ServerHeat,bAimed&&W->Zoom>0);ServerHeat+=1;
     FHitResult Hit;const bool bHit=Trace(From,Path,Hit);
     FOperatorShot Shot;Shot.End=bHit?Hit.ImpactPoint:From+Path*Reach;Shot.Normal=Hit.ImpactNormal;
     Shot.Surface=uint8(OperatorSurfaceOf(Hit));Shot.bHit=bHit;
     MulticastShot(Shot);
-    AOperatorBot::Noise(C,6500);
+    AOperatorBot::Noise(C,W->bQuiet?2100:6500);
     if(auto* Victim=bHit?Cast<AOperatorCharacter>(Hit.GetActor()):nullptr;Victim&&Victim->IsAlive()){
         const float Zone=AOperatorCharacter::ZoneScale(Hit.BoneName,*W);
         const float Amount=W->DamageAt(Hit.Distance,Zone);
@@ -201,7 +204,7 @@ void UOperatorGun::ServerFire_Implementation(FVector_NetQuantizeNormal Aim,uint1
 bool UOperatorGun::BotShoot(const FVector& Aim,FVector2D& Kick){
     const auto* W=Weapon();if(!W||!GetOwner()->HasAuthority())return false;
     const int32 Before=Fired;const float Was=W->Cool(ServerHeat,Now()-ServerLast);
-    ServerFire_Implementation(FVector_NetQuantizeNormal(Aim),uint16(Acknowledged+1),Slot);
+    ServerFire_Implementation(FVector_NetQuantizeNormal(Aim),uint16(Acknowledged+1),Slot,true);
     Kick=W->Kick(FMath::FloorToInt(Was));
     return Fired!=Before;
 }
@@ -234,7 +237,7 @@ void UOperatorGun::CommitReload(){
     GetWorld()->GetTimerManager().SetTimer(Loading,FTimerDelegate::CreateWeakLambda(this,[this]{bReloading=false;OnRep_Reloading();}),W->ReloadTime*(1-W->ReloadCommit),false);
 }
 void UOperatorGun::ServerSwap_Implementation(uint8 To){
-    if(!Weapons.IsValidIndex(To)||To==Slot||!Me()->CanAct()||Me()->bUnarmed)return;
+    if(!Weapons.IsValidIndex(To)||!Weapons[To]||To==Slot||!Me()->CanAct()||Me()->bUnarmed)return;
     GetWorld()->GetTimerManager().ClearTimer(Loading);bReloading=false;NextCue=3;
     Slot=To;OnRep_Slot();
 }

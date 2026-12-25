@@ -19,7 +19,22 @@ public:
     bool bHelp=true;
     UFUNCTION(Server,Reliable) void ServerVote(uint8 Broker);
     UFUNCTION(Server,Reliable) void ServerBuy(uint8 Service);
+    UFUNCTION(Server,Reliable) void ServerShop(uint8 Item);
+    UFUNCTION(Server,Reliable) void ServerGive(uint8 Seat);
+    UFUNCTION(Server,Reliable) void ServerReady();
+    // The buy screen. Zones are what can be clicked, in pixels; the HUD fills them as it draws.
+    bool bShopOpen=false;
+    int32 ShopColumn=-1;
+    TArray<TPair<FBox2D,int32>> ShopZones;
+    bool CanShop() const;
 private:
+    bool bCouldShop=false,bShopCursor=false;
+    void ShopTick();
+    void ShopKey(int32 N);
+    void ShopClick();
+    void ShopToggle(){ShopColumn=-1;bShopOpen=!bShopOpen&&CanShop();}
+    /** A check script is playing. It must not move the real mouse. */
+    bool IsScripted() const{return TourStep!=-1||!CheckFolder.IsEmpty();}
     void UsePressed();
     void DropPressed();
     void UseReleased();
@@ -57,6 +72,7 @@ private:
     void DrawMessages(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
     void DrawBoard(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
     void DrawPlanning(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
+    void DrawShop(const FOperatorPen& Pen,AOperatorController* PC,const AOperatorState* GS);
     void DrawContract(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
     void DrawGoalMarks(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
     void DrawPrompt(const FOperatorPen& Pen,const AOperatorCharacter* C);

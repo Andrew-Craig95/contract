@@ -85,6 +85,12 @@ def echoes(x,taps,length):
 GUNS={ # recording, pitch, body Hz, body decay, crack Hz, crack gain, body gain, seconds
     "Rifle":("shot_medium.wav",1.00,(168,58),.070,3300,.95,.36,.34),
     "Pistol":("shot_light.wav",1.04,(205,84),.045,2900,.80,.26,.28),
+    "SMG":("shot_light.wav",1.16,(188,78),.042,3700,.95,.30,.24),
+    "AK":("shot_medium.wav",.88,(152,50),.082,2500,.85,.42,.36),
+    "Heavy":("shot_heavy.wav",.98,(138,46),.095,2350,.90,.48,.38),
+    "LMG":("shot_heavy.wav",1.14,(160,56),.065,3000,.90,.36,.32),
+    "Sniper":("shot_sniper.wav",.96,(122,38),.12,2900,1.0,.52,.42),
+    "Quiet":("shot_light.wav",.74,(150,70),.035,820,.45,.30,.18),
 }
 def gun(name,file,pitch,body,bt,crack,cg,bg,length):
     for v in range(4):

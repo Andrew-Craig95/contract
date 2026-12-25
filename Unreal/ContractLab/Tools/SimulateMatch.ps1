@@ -1,13 +1,13 @@
 # Plays bot-only rounds faster than real time, several games side by side, and adds up the results.
 [CmdletBinding()]
-param([string]$EngineRoot="$HOME\Epic Games\UE_5.9",[int]$Games=4,[int]$Rounds=12,[ValidateRange(1,3)][int]$Level=2,[int]$Seed=1)
+param([string]$EngineRoot="$HOME\Epic Games\UE_5.9",[int]$Games=4,[int]$Rounds=12,[ValidateRange(1,3)][int]$Level=2,[int]$Seed=1,[string]$Extra='')
 $ErrorActionPreference='Stop'
-$Root=Split-Path -Parent $PSScriptRoot;$Out=Join-Path $Root "Saved\OperatorSim\$(Get-Date -Format yyyyMMdd-HHmmss)-L$Level"
+$Root=Split-Path -Parent $PSScriptRoot;$Out=Join-Path $Root "Saved\OperatorSim\$(Get-Date -Format yyyyMMdd-HHmmss)-L$Level-S$Seed"
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Exe=Join-Path $EngineRoot 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
 $Running=foreach($G in 1..$Games){
     $Log=Join-Path $Out "game$G.log"
-    Start-Process $Exe -PassThru -WindowStyle Hidden -ArgumentList "`"$Root\ContractLab.uproject`" /Game/Operator/Maps/Operator_Arena?Bots=$Level -game -nullrhi -nosound -unattended -nosplash -BENCHMARK -UseFixedTimeStep -FPS=60 -LogCmds=`"LogTemp Verbose`" -OperatorSim=$Rounds -OperatorSeed=$($Seed*100+$G) `"-abslog=$Log`""
+    Start-Process $Exe -PassThru -WindowStyle Hidden -ArgumentList "`"$Root\ContractLab.uproject`" /Game/Operator/Maps/Operator_Arena?Bots=$Level -game $Extra -nullrhi -nosound -unattended -nosplash -BENCHMARK -UseFixedTimeStep -FPS=60 -LogCmds=`"LogTemp Verbose`" -OperatorSim=$Rounds -OperatorSeed=$($Seed*100+$G) `"-abslog=$Log`""
 }
 $Clock=[Diagnostics.Stopwatch]::StartNew()
 foreach($P in $Running){if(!$P.WaitForExit([Math]::Max(1,240000-$Clock.ElapsedMilliseconds))){Stop-Process -Id $P.Id -Force;Write-Host "Game $($P.Id) ran out of time"}}
@@ -23,5 +23,7 @@ $Data | Group-Object Why | Sort-Object Count -Descending | ForEach-Object {"  $(
 $Data | Group-Object Job | Sort-Object Name | ForEach-Object {"  {0,-18} {1,3} {2,4}% {3,4}% {4,4}%" -f $_.Name,$_.Count,[int](100*@($_.Group | Where-Object {$_.Win -eq $_.Attack}).Count/$_.Count),[int](100*@($_.Group | Where-Object {$_.Goal -eq 1}).Count/$_.Count),[int](100*@($_.Group | Where-Object {$_.Goal -eq 2}).Count/$_.Count)}
 'setup: rounds, defenders won'
 $Data | Group-Object Setup | Sort-Object Name | ForEach-Object {"  {0,-18} {1,3} {2,4}%" -f $_.Name,$_.Count,[int](100*@($_.Group | Where-Object {$_.Win -ne $_.Attack}).Count/$_.Count)}
+'shop: bought, kills, kills per purchase'
+Get-ChildItem $Out -Filter *.log | Select-String 'OPERATOR_GUN (.*)\|(-?\d+)\|(\d+)' | ForEach-Object {$M=$_.Matches[0].Groups;[pscustomobject]@{Name=$M[1].Value;Bought=[int]$M[2].Value;Kills=[int]$M[3].Value}} | Group-Object Name | ForEach-Object {$B=($_.Group | Measure-Object Bought -Sum).Sum;$K=($_.Group | Measure-Object Kills -Sum).Sum;"  {0,-14} {1,4} {2,4}  {3:0.00}" -f $_.Name,$B,$K,$(if($B -gt 0){$K/$B}else{0})}
 Get-ChildItem $Out -Filter *.log | Select-String 'OPERATOR_SIM (.*)$' | ForEach-Object {$_.Matches[0].Groups[1].Value}
 "wall time $([int]$Clock.Elapsed.TotalSeconds) s   logs $Out"

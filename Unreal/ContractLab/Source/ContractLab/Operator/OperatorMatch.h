@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/GameStateBase.h"
+#include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "ContractMatchRules.h"
 #include "OperatorContracts.h"
@@ -68,7 +69,11 @@ struct FOperatorPlan {
     UPROPERTY() uint8 SeenSites=0;                  // Bit per site whose layout is known.
     UPROPERTY() uint8 Bought=0;                     // Bit per service.
     UPROPERTY() bool bJammed=false;
-    UPROPERTY() int32 Bank=0;
+    UPROPERTY() int32 Bank=0;                       // Below zero when the team owes.
+    UPROPERTY() int32 Wallet=0;                     // This player's share, while buying.
+    UPROPERTY() TArray<int32> Purse;                // Everyone's, by seat. -1 for no such seat.
+    UPROPERTY() uint8 Banned=255;                   // A gun this team can't buy this round.
+    UPROPERTY() uint8 BanOffer=255;                 // The gun an embargo would take from the others.
     UPROPERTY() TObjectPtr<AOperatorCharacter> Vip;
     UPROPERTY() TArray<FVector_NetQuantize> Spotted;    // Where the other team stood at SpottedAt.
     UPROPERTY() float SpottedAt=-100;
@@ -83,6 +88,10 @@ public:
     UPROPERTY(Replicated) FOperatorPlan Plan;
     /** Short news for this player only, such as intel or money. */
     UFUNCTION(Client,Reliable) void ClientNote(const FString& Text);
+    UPROPERTY(Replicated) bool bReady=false;
+    // Server only. What they own: the main gun and the pistol. Lost on death.
+    uint8 Own[2]={255,255},Before[2]={255,255};
+    int32 Paid[2]={0,0};    // For what was bought this round, so it can be handed back.
     FString Note;
     float NoteAt=-100;
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
@@ -113,6 +122,11 @@ public:
     void OnNoise(const AOperatorCharacter* Who);
     void Vote(AOperatorPlayer* Who,int32 Broker);
     void Buy(AOperatorPlayer* Who,int32 Service);
+    /** A gun or armour, from the player's share. Again to undo. */
+    bool Purchase(AOperatorPlayer* Who,uint8 Item);
+    void GiveMoney(AOperatorPlayer* Who,int32 Seat);
+    void Ready(AOperatorPlayer* Who);
+    static int32 PriceFor(const AOperatorCharacter* C,uint8 Item);
     /** Sound is masked around here at the moment. */
     bool IsLoud(const FVector& At) const;
 
@@ -155,7 +169,13 @@ private:
 
     // This round's contracts. Side 0 attacks, 1 defends.
     uint8 Offer[2][4];int32 Rested[2][4];uint8 Job[2]={0,0};int32 Target=0;
-    int32 Bank[2],Losses[2];                    // By team.
+    int32 Bank[2],Losses[2],Purse[2][5]={};     // By team, then seat.
+    uint8 Banned[2]={255,255},BanOffer[2]={255,255};
+    int32 Sold[24]={},GunKills[24]={};
+    void OpenShop();
+    void ShowMoney();
+    void BotShop(AOperatorBot* Bot);
+    void Equip(const AOperatorPlayer* Who,AOperatorCharacter* C) const;
     float Capture[2]={0,0},NoiseAt=-10,PingAt=0,BlastAt=0,DropAt=0,PushUntil=0,LoudUntil[2]={0,0};
     bool bVipDown=false,bIntel=false,bRacket[2]={false,false};
     TWeakObjectPtr<AOperatorCharacter> Vip;
@@ -189,7 +209,10 @@ private:
     /** Attackers may change their minds. Bots do it on what their team has learned. */
     void Rethink();
     void Reveal(int32 ToSide);
-    template<class T> void EachPlayer(T&& Do) const;
+    /** Every person in a team. Bots aren't included. */
+    template<class T> void EachPlayer(T&& Do) const{
+        for(auto It=GetWorld()->GetPlayerControllerIterator();It;++It)if(auto* PS=It->Get()?It->Get()->template GetPlayerState<AOperatorPlayer>():nullptr;PS&&PS->Team>=0)Do(*PS);
+    }
     void Tell(int32 Team,const FString& Text) const;
     void Blast(const FVector& At,float Loud);
     void Report();

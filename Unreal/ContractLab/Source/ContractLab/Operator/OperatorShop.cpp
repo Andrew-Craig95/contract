@@ -1,0 +1,196 @@
+// Buying: the rules on the server, how bots spend, and the screen both sides share.
+#include "OperatorArmory.h"
+#include "OperatorBot.h"
+#include "OperatorCharacter.h"
+#include "OperatorGun.h"
+#include "OperatorMatch.h"
+#include "OperatorPen.h"
+#include "OperatorRange.h"
+#include "OperatorWeaponData.h"
+#include "CanvasItem.h"
+#include "Engine/Texture2D.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+
+namespace Shop=OperatorArmory;
+
+// --- Rules -----------------------------------------------------------------------------
+void AOperatorMatch::OpenShop(){
+    // The bank is split evenly. What a team can't cover, it owes, and nobody has anything to spend.
+    for(int32 T=0;T<2;++T)for(int32& P:Purse[T])P=FMath::Max(0,Bank[T])/Size;
+    for(APlayerState* P:State()->PlayerArray)if(auto* O=Cast<AOperatorPlayer>(P))for(int32 I=0;I<2;++I)O->Paid[I]=0;
+    for(auto& B:Bots)if(B)BotShop(B);
+    ShowMoney();
+}
+void AOperatorMatch::ShowMoney(){
+    EachPlayer([&](AOperatorPlayer& P){
+        const auto* C=Cast<AOperatorCharacter>(P.GetPawn());
+        P.Plan.Bank=Bank[P.Team];P.Plan.Purse.SetNum(5);for(int32 I=0;I<5;++I)P.Plan.Purse[I]=I<Size?Purse[P.Team][I]:-1;
+        P.Plan.Wallet=C?Purse[P.Team][C->Seat%5]:0;
+    });
+}
+void AOperatorMatch::Equip(const AOperatorPlayer* Who,AOperatorCharacter* C) const{
+    C->Gun->Give(Who->Own[0],Who->Own[1]);C->ForceNetUpdate();
+}
+int32 AOperatorMatch::PriceFor(const AOperatorCharacter* C,uint8 Item){
+    if(Item<Shop::Guns){const auto* W=Shop::Gun(Item);return W?W->Price:0;}
+    const int32 Plate=C->Armor<100?Shop::VestPrice:0;return Item==Shop::Vest?Plate:Plate+(C->bHelmet?0:Shop::HelmetPrice);
+}
+bool AOperatorMatch::Purchase(AOperatorPlayer* Who,uint8 Item){
+    auto* S=State();auto* C=Who?Cast<AOperatorCharacter>(Who->GetPawn()):nullptr;
+    if(!C||Item>=Shop::Items||S->Phase!=EOperatorPhase::Ready||!S->bLocked||Who->Team<0||!C->IsAlive())return false;
+    const int32 T=Who->Team;int32& Cash=Purse[T][C->Seat%5];const int32 Price=PriceFor(C,Item);
+    auto Pay=[&](int32 V){Cash-=V;Bank[T]-=V;};
+    if(Item>=Shop::Guns){
+        if(!Price||Cash<Price)return false;
+        Pay(Price);C->Armor=100;if(Item==Shop::FullArmour)C->bHelmet=true;++Sold[Item];C->ForceNetUpdate();ShowMoney();return true;
+    }
+    const int32 I=Shop::SlotOf(Item);
+    if(Who->Own[I]==Item){   // Pressing it again hands it back, if it was bought just now.
+        if(!Who->Paid[I])return false;
+        Pay(-Who->Paid[I]);Who->Own[I]=Who->Before[I];Who->Paid[I]=0;--Sold[Item];Equip(Who,C);ShowMoney();return true;
+    }
+    if(Item==Banned[T]){Who->ClientNote(TEXT("They paid to keep that one off the market this round"));return false;}
+    if(Cash+Who->Paid[I]<Price)return false;
+    if(!Who->Paid[I])Who->Before[I]=Who->Own[I];else --Sold[Who->Own[I]];
+    Pay(Price-Who->Paid[I]);Who->Paid[I]=Price;Who->Own[I]=Item;++Sold[Item];Equip(Who,C);ShowMoney();return true;
+}
+void AOperatorMatch::GiveMoney(AOperatorPlayer* Who,int32 Seat){
+    auto* S=State();const auto* C=Who?Cast<AOperatorCharacter>(Who->GetPawn()):nullptr;
+    if(!C||S->Phase!=EOperatorPhase::Ready||!S->bLocked||Who->Team<0||Seat<0||Seat>=Size||Seat==C->Seat)return;
+    int32& From=Purse[Who->Team][C->Seat%5];const int32 Sum=FMath::Min(From,Shop::GiveStep);if(Sum<=0)return;
+    From-=Sum;Purse[Who->Team][Seat]+=Sum;
+    for(auto& B:Bots)if(B)if(const auto* O=Cast<AOperatorCharacter>(B->GetPawn());O&&O->Team==Who->Team&&O->Seat==Seat)BotShop(B);
+    EachPlayer([&](AOperatorPlayer& P){if(const auto* O=Cast<AOperatorCharacter>(P.GetPawn());O&&P.Team==Who->Team&&O->Seat==Seat)P.ClientNote(FString::Printf(TEXT("%s gave you $%d"),*Who->GetPlayerName(),Sum));});
+    ShowMoney();
+}
+void AOperatorMatch::Ready(AOperatorPlayer* Who){
+    auto* S=State();if(!Who||S->Phase!=EOperatorPhase::Ready||!S->bLocked)return;
+    Who->bReady=true;bool All=true;EachPlayer([&](AOperatorPlayer& P){All&=P.bReady;});
+    if(All&&S->Left()>2)S->EndsAt=S->GetServerWorldTimeSeconds()+2;
+}
+void AOperatorMatch::BotShop(AOperatorBot* Bot){
+    auto* PS=Bot->GetPlayerState<AOperatorPlayer>();auto* C=Cast<AOperatorCharacter>(Bot->GetPawn());if(!PS||!C||PS->Team<0)return;
+    auto Cash=[&]{return Purse[PS->Team][C->Seat%5];};
+    auto Try=[&](std::initializer_list<TPair<uint8,int32>> List,int32 Keep){   // Picks by weight among what it can pay for.
+        int32 Sum=0;for(const auto& P:List)if(P.Key!=Banned[PS->Team]&&PriceFor(C,P.Key)+Keep<=Cash())Sum+=P.Value;
+        if(!Sum)return false;int32 Roll=FMath::RandRange(1,Sum);
+        for(const auto& P:List)if(P.Key!=Banned[PS->Team]&&PriceFor(C,P.Key)+Keep<=Cash()&&(Roll-=P.Value)<=0)return Purchase(PS,P.Key);
+        return false;
+    };
+    const bool Attacks=!SideOf(PS->Team);
+    if(PS->Own[0]==Shop::None||(PS->Own[0]<=Shop::P90&&Cash()>4500)){
+        using namespace OperatorArmory;
+        // On a thin round a team holds back together, so that the next one is worth something.
+        const int32 Even=FMath::Max(0,Bank[PS->Team])/Size;const bool Save=Even<1700&&Losses[PS->Team]>0&&State()->Round%2==0;
+        const bool Long=FMath::FRand()<.1f;
+        if(!Save&&!(Long&&Try({{Scout,1}},700))&&!Try({{Ak,Attacks?6:2},{M4,Attacks?2:6},{Fal,1},{M249,1},{G36c,2},{P90,1}},1000)&&!Try({{G36c,5},{Ak,1},{Ump,2},{Mp5,2},{Mac10,2}},700)&&!Try({{Ump,3},{Mp5,3},{Mac10,3}},700)&&FMath::FRand()<.5f)
+            Try({{P250,3},{Deagle,2},{Revolver,1}},Cash()>=1400?700:0);
+    }
+    if(!Purchase(PS,Shop::FullArmour))Purchase(PS,Shop::Vest);
+}
+
+// --- Keys ------------------------------------------------------------------------------
+bool AOperatorController::CanShop() const{
+    const auto* C=Cast<AOperatorCharacter>(GetPawn());if(!C||!C->IsAlive()||bSettingsOpen||bScoreboard)return false;
+    const auto* GS=GetWorld()->GetGameState<AOperatorState>();return !GS||(GS->Phase==EOperatorPhase::Ready&&GS->bLocked);
+}
+void AOperatorController::ShopTick(){
+    const auto* GS=GetWorld()->GetGameState<AOperatorState>();
+    const bool Now=CanShop();if(GS&&Now&&!bCouldShop){bShopOpen=true;ShopColumn=-1;}   // Opens by itself in a match.
+    bCouldShop=Now;if(!Now&&bShopOpen){bShopOpen=false;ShopColumn=-1;}
+    const bool Show=bShopOpen||bSettingsOpen;
+    if(Show==bShopCursor)return;
+    bShopCursor=Show;if(bSettingsOpen)return;   // The settings screen looks after its own cursor.
+    bShowMouseCursor=Show;
+    if(Show){FInputModeGameAndUI Mode;Mode.SetHideCursorDuringCapture(false);SetInputMode(Mode);int32 X=0,Y=0;GetViewportSize(X,Y);if(!GetWorld()->IsNetMode(NM_DedicatedServer)&&X>0&&!IsScripted())SetMouseLocation(X/2,int32(Y*.6f));}
+    else SetInputMode(FInputModeGameOnly());
+}
+void AOperatorController::ShopKey(int32 N){
+    if(!bShopOpen)return;
+    if(ShopColumn<0){if(N<Shop::Columns)ShopColumn=N;return;}
+    const auto& Col=Shop::Column(ShopColumn);if(N<Col.Num)ServerShop(uint8(Col.First+N));
+    ShopColumn=-1;
+}
+void AOperatorController::ShopClick(){
+    float X=0,Y=0;if(!bShopOpen||!GetMousePosition(X,Y))return;
+    for(const auto& Z:ShopZones)if(Z.Key.IsInsideOrOn(FVector2D(X,Y))){
+        if(Z.Value<100)ServerShop(uint8(Z.Value));else if(Z.Value<200)ServerGive(uint8(Z.Value-100));else {bShopOpen=false;ServerReady();}
+        return;
+    }
+}
+void AOperatorController::ServerShop_Implementation(uint8 Item){
+    if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())M->Purchase(GetPlayerState<AOperatorPlayer>(),Item);
+    else if(auto* C=Cast<AOperatorCharacter>(GetPawn());C&&GetWorld()->GetAuthGameMode<AOperatorRange>()&&Item<Shop::Guns){   // Free at the range.
+        const bool Side=Shop::SlotOf(Item)==1;C->Gun->Give(Side?C->Gun->Held(0):Item,Side?Item:C->Gun->Held(1));if(Side)C->Gun->Swap(1);
+    }
+}
+void AOperatorController::ServerGive_Implementation(uint8 Seat){if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())M->GiveMoney(GetPlayerState<AOperatorPlayer>(),Seat);}
+void AOperatorController::ServerReady_Implementation(){if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())M->Ready(GetPlayerState<AOperatorPlayer>());}
+
+// --- Screen ----------------------------------------------------------------------------
+void AOperatorHUD::DrawShop(const FOperatorPen& Pen,AOperatorController* PC,const AOperatorState* GS){
+    using FPen=FOperatorPen;const FLinearColor Cash(.42f,.92f,.52f);
+    auto Fade=[](FLinearColor C,float A){C.A*=A;return C;};auto Money=[](int32 V){return (V<0?TEXT("-$"):TEXT("$"))+FText::AsNumber(FMath::Abs(V)).ToString();};
+    const auto* C=Cast<AOperatorCharacter>(PC->GetPawn());if(!C)return;
+    const auto* PS=PC->GetPlayerState<AOperatorPlayer>();const auto* Known=PS&&GS?&PS->Plan:nullptr;const int32 Wallet=Known?Known->Wallet:99999;
+    const FLinearColor Tint=GS?FPen::Team(PS->Team):FPen::Ink();
+    const float Gap=10,Wide=248,High=106,All=5*Wide+4*Gap,X0=Pen.W/2-All/2+(GS?92:0),Y0=300;
+    FVector2D Mouse(-1,-1);{float MX=0,MY=0;if(PC->GetMousePosition(MX,MY))Mouse=FVector2D(MX,MY)/Pen.S;}
+    PC->ShopZones.Reset();
+    auto Zone=[&](float X,float Y,float W,float H,int32 Id){PC->ShopZones.Add({FBox2D(FVector2D(X,Y)*Pen.S,FVector2D(X+W,Y+H)*Pen.S),Id});return Mouse.X>=X&&Mouse.X<=X+W&&Mouse.Y>=Y&&Mouse.Y<=Y+H;};
+    Pen.Box(X0,Y0-92,All,78,FPen::Plate(.86f));Pen.Box(X0,Y0-92,All,4,Tint);
+    Pen.Text(TEXT("BUY"),X0+20,Y0-90,64,Tint);
+    Pen.Text(GS?TEXT("Your fifth of the team bank"):TEXT("Everything is free at the range"),X0+130,Y0-80,30,FPen::Ink());
+    Pen.Text(TEXT("Click, or press a column then a row. Again to undo. B closes."),X0+130,Y0-47,22,FPen::Soft(),0,false);
+    if(Known){Pen.Text(TEXT("YOU HAVE"),X0+All-20,Y0-86,18,FPen::Soft(),1);Pen.Text(Money(Wallet),X0+All-20,Y0-70,46,Cash,1);
+        Pen.Text(Known->Bank<0?TEXT("TEAM OWES"):TEXT("TEAM BANK"),X0+All-190,Y0-86,18,FPen::Soft(),1);Pen.Text(Money(FMath::Abs(Known->Bank)),X0+All-190,Y0-70,46,Known->Bank<0?FPen::Warn():FPen::Ink(),1);}
+    int32 Over=-1;
+    for(int32 K=0;K<Shop::Columns;++K){
+        const auto& Col=Shop::Column(K);const float X=X0+K*(Wide+Gap);const bool Picked=PC->ShopColumn==K;
+        Pen.Box(X,Y0,Wide,38,Picked?Fade(Tint,.8f):FPen::Plate(.86f));Pen.Text(FString::FromInt(K+1),X+18,Y0+3,28,FPen::Ink(),.5f);Pen.Text(Col.Name,X+38,Y0+3,28,FPen::Ink());
+        for(int32 R=0;R<Col.Num;++R){
+            const uint8 Item=uint8(Col.First+R);const float Y=Y0+44+R*(High+6);const bool Gear=Item>=Shop::Guns;const auto* W=Gear?nullptr:Shop::Gun(Item);
+            const int32 Price=AOperatorMatch::PriceFor(C,Item);const bool Own=Gear?!Price:C->Gun->Held(Shop::SlotOf(Item))==Item,Ban=Known&&Known->Banned==Item&&!Own;
+            const bool Can=!Ban&&(Own||Wallet>=Price),On=Zone(X,Y,Wide,High,Item);if(On)Over=Item;
+            Pen.Box(X,Y,Wide,High,FPen::Plate(Can?.82f:.58f));if(On&&Can)Pen.Box(X,Y,Wide,High,FLinearColor(1,1,1,.09f));if(Own)Pen.Frame(X,Y,Wide,High,Cash,3);
+            const FLinearColor Ink=Can?FPen::Ink():Fade(FPen::Soft(),.6f);
+            if(W&&W->Icon){
+                const float IW=170,IH=IW*.375f;FCanvasTileItem Art(FVector2D(X+Wide-IW-10,Y+36)*Pen.S,W->Icon->GetResource(),FVector2D(IW,IH)*Pen.S,Fade(Ink,Can?.92f:.5f));
+                Art.BlendMode=SE_BLEND_Translucent;Canvas->DrawItem(Art);
+            }else if(Gear){
+                const float CX=X+Wide-62,CY=Y+66;auto Quad=[&](FVector2D A,FVector2D B,FVector2D D,FVector2D E){Pen.Triangle(A,B,D,Ink);Pen.Triangle(A,D,E,Ink);};
+                Quad({CX-24,CY-20},{CX+24,CY-20},{CX+20,CY+26},{CX-20,CY+26});Pen.Box(CX-7,CY-21,14,10,FPen::Plate(1));
+                if(Item==Shop::FullArmour){const float HX=CX-62;Quad({HX-20,CY+8},{HX-13,CY-14},{HX+13,CY-14},{HX+20,CY+8});Pen.Box(HX-20,CY+8,9,14,Ink);Pen.Box(HX+11,CY+8,9,14,Ink);}
+            }
+            Pen.Text(FString::FromInt(R+1),X+10,Y+74,22,Fade(FPen::Soft(),.8f));
+            Pen.Text(W?W->DisplayName.ToString():Item==Shop::Vest?TEXT("Vest"):TEXT("Vest + helmet"),X+12,Y+5,28,Ink);
+            Pen.Text(Ban?FString(TEXT("BANNED")):Own?FString(TEXT("YOURS")):GS?Money(Price):FString(),X+Wide-12,Y+7,25,Ban||!Can?FPen::Warn():Cash,1);
+        }
+    }
+    // What the one under the mouse is for.
+    const float DX=X0+3*(Wide+Gap),DY=Y0+44+2*(High+6)+6,DW=2*Wide+Gap;
+    Pen.Box(DX,DY,DW,218,FPen::Plate(.86f));
+    const uint8 Shown=Over>=0?uint8(Over):C->Gun->Held(C->Gun->InHand());
+    if(const auto* W=Over<Shop::Guns?Shop::Gun(Shown):nullptr){
+        Pen.Text(W->DisplayName.ToString(),DX+16,DY+8,34,FPen::Ink());Pen.Text(W->Pitch.ToString(),DX+16,DY+45,23,FPen::Alert(),0,false);
+        const TPair<const TCHAR*,float> Bars[]={{TEXT("DAMAGE"),W->Damage/80},{TEXT("AGAINST ARMOUR"),W->Pierce},{TEXT("RATE"),W->RoundsPerMinute/900},{TEXT("RANGE"),(W->FalloffEnd-2500)/7000},{TEXT("SPEED"),(W->RunSpeed-440)/160}};
+        for(int32 I=0;I<5;++I){Pen.Text(Bars[I].Key,DX+16,DY+80+I*26,19,FPen::Soft());Pen.Bar(DX+170,DY+88+I*26,DW-190,8,FMath::Clamp(Bars[I].Value,.03f,1.f),FPen::Ink());}
+    }else if(Over>=Shop::Guns){
+        Pen.Text(Over==Shop::Vest?TEXT("Vest"):TEXT("Vest + helmet"),DX+16,DY+8,34,FPen::Ink());
+        Pen.Text(Over==Shop::Vest?TEXT("Body and arm shots do less"):TEXT("Head shots too, though the AK, Deagle and"),DX+16,DY+45,23,FPen::Alert(),0,false);
+        if(Over!=Shop::Vest)Pen.Text(TEXT("other big rounds still kill"),DX+16,DY+70,23,FPen::Alert(),0,false);
+        Pen.Text(TEXT("Wears down with every hit. Yours to keep while you live."),DX+16,DY+104,22,FPen::Soft(),0,false);
+    }
+    if(!Known)return;
+    const float MY=Y0+44+5*(High+6)+4,MW=(All-190-4*Gap)/4;int32 N=0;
+    for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It){
+        if(It->Team!=PS->Team||*It==C||!Known->Purse.IsValidIndex(It->Seat)||Known->Purse[It->Seat]<0||N>3)continue;
+        const float X=X0+N++*(MW+Gap);const bool Can=Wallet>0,On=Zone(X+MW-88,MY+10,78,32,100+It->Seat);
+        Pen.Box(X,MY,MW,52,FPen::Plate(.82f));Pen.Text(It->GetPlayerState()?It->GetPlayerState()->GetPlayerName().Left(10):FString(),X+12,MY+4,22,FPen::Ink());
+        const auto* W=Shop::Gun(It->Gun->Held(0)!=Shop::None?It->Gun->Held(0):It->Gun->Held(1));Pen.Text(Money(Known->Purse[It->Seat]),X+12,MY+27,19,Cash);
+        if(W)Pen.Text(W->DisplayName.ToString(),X+MW-96,MY+27,18,FPen::Soft(),1);
+        Pen.Box(X+MW-88,MY+10,78,32,Can?FLinearColor(1,1,1,On?.3f:.15f):FLinearColor(1,1,1,.05f));Pen.Text(TEXT("GIVE $500"),X+MW-49,MY+14,19,Can?FPen::Ink():Fade(FPen::Soft(),.6f),.5f);
+    }
+    const bool On=Zone(X0+All-190,MY,190,52,200);Pen.Box(X0+All-190,MY,190,52,Fade(Tint,On?1.f:.75f));Pen.Text(PS->bReady?TEXT("WAITING"):TEXT("READY"),X0+All-95,MY+9,34,FPen::Ink(),.5f);
+}

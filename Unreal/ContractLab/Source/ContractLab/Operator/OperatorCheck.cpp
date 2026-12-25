@@ -2,6 +2,7 @@
 // measurements, and saves screenshots for a person to review.
 #include "OperatorRange.h"
 #if !UE_BUILD_SHIPPING
+#include "OperatorArmory.h"
 #include "OperatorAudio.h"
 #include "OperatorCharacter.h"
 #include "OperatorGun.h"
@@ -26,6 +27,21 @@ void AOperatorController::Shoot(const TCHAR* Name){FScreenshotRequest::RequestSc
 
 void AOperatorController::RunCheck(float Dt){
     const float Now=GetWorld()->GetTimeSeconds();
+    // -OperatorGuns=<folder> photographs every gun in the shop, in your own hands and on someone else.
+    if(static FString Guns;CheckStep==-1&&FParse::Value(FCommandLine::Get(),TEXT("OperatorGuns="),Guns)){
+        static int32 Step=0;static float At=3;static TWeakObjectPtr<ACameraActor> Cam;auto* C=Cast<AOperatorCharacter>(GetPawn());auto* R=GetWorld()->GetAuthGameMode<AOperatorRange>();
+        if(!C||!R||Now<At)return;
+        CheckFolder=Guns;C->DisableInput(this);bHelp=false;const int32 I=Step/4;if(I>=OperatorArmory::Guns+1){CheckStep=-2;ConsoleCommand(TEXT("quit"));return;}
+        auto* D=R->Dummy(0);const FString Name=I<OperatorArmory::Guns?FString::Printf(TEXT("%02d-%s"),I,*OperatorArmory::Gun(uint8(I))->DisplayName.ToString()):FString(TEXT("99-shop"));
+        if(I==OperatorArmory::Guns){if(Step%4==0){SetViewTarget(C);bShopOpen=true;At=Now+.4f;}else if(Step%4==1){Shoot(*Name);At=Now+.4f;}++Step;return;}
+        if(Step%4==0){SetViewTarget(C);C->TeleportTo(FVector(-1500,0,95),FRotator::ZeroRotator,false,true);SetControlRotation(FRotator::ZeroRotator);const bool Side=OperatorArmory::SlotOf(uint8(I))==1;
+            for(auto* W:{C,D})W->Gun->Give(Side?OperatorArmory::None:uint8(I),Side?uint8(I):OperatorArmory::Glock);At=Now+1.1f;}
+        else if(Step%4==1){Shoot(*(Name+TEXT("-own")));At=Now+.15f;}
+        else if(Step%4==2){if(!Cam.IsValid())Cam=GetWorld()->SpawnActor<ACameraActor>();const FVector P=D->GetActorLocation(),F=D->GetActorForwardVector(),S=D->GetActorRightVector();
+            const FVector From=P+F*110+S*170+FVector(0,0,45);Cam->SetActorLocationAndRotation(From,(P+F*20+FVector(0,0,35)-From).Rotation());SetViewTarget(Cam.Get());At=Now+.25f;}
+        else{Shoot(*(Name+TEXT("-other")));At=Now+.15f;}
+        ++Step;return;
+    }
     if(CheckStep==-1){
         FString Folder;
         if(!FParse::Value(FCommandLine::Get(),TEXT("OperatorCheck="),Folder)){CheckStep=-2;return;}

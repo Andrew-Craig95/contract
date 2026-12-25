@@ -137,7 +137,7 @@ void UOperatorAudio::Shot(const UOperatorWeaponData& W,const FVector& Muzzle,boo
     TWeakObjectPtr<const UOperatorWeaponData> Data(&W);
     Later(Distance/SpeedOfSound,[this,Report,Muzzle,Pitch,Loud,Away,Room,Data]{
         Placed(Report,Muzzle,OtherShot*Loud*(1-.8f*Away),Pitch,GunSpace,ShotVoices);
-        if(Data.IsValid())Placed(Data->Far,Muzzle,OtherShot*Loud*(.25f+.75f*Away),Vary(.02f),FarSpace,TailVoices);
+        if(Data.IsValid()&&!Data->bQuiet)Placed(Data->Far,Muzzle,OtherShot*Loud*(.25f+.75f*Away),Vary(.02f),FarSpace,TailVoices);
         Placed(Room>.5f?TailIn:TailOut,Muzzle,Tail*.8f*Loud,Vary(.03f),FarSpace,TailVoices);
     });
 }

@@ -9,6 +9,8 @@ class USoundBase;
 
 UENUM(BlueprintType)
 enum class EOperatorGrip : uint8 { Rifle, Pistol };
+class UStaticMesh;
+class UTexture2D;
 
 /**
  * Everything that makes one gun feel different from another.
@@ -21,6 +23,14 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Identity") FText DisplayName;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Identity") EOperatorGrip Grip=EOperatorGrip::Rifle;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Identity") TObjectPtr<USkeletalMesh> Mesh;
+    /** Shown in place of Mesh, which then only holds it. Grip at the origin, barrel along +Y. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Look") TObjectPtr<UStaticMesh> Model;
+    /** End of the barrel on Model, cm. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Look") FVector MuzzleAt=FVector::ZeroVector;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Look") TObjectPtr<UTexture2D> Icon;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Shop") int32 Price=0;
+    /** Why anyone would buy it, in a few words. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Shop") FText Pitch;
     /** Finish worn over the mesh. Empty keeps its own. */
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Look") TObjectPtr<class UMaterialInterface> Skin;
 
@@ -37,6 +47,8 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Damage") float Damage=38.f;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Damage") float HeadScale=2.8f;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Damage") float LimbScale=.82f;
+    /** Share of the damage that gets through armour. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Damage",meta=(ClampMin=0,ClampMax=1)) float Pierce=.75f;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Damage",meta=(Units="cm")) float FalloffStart=1500.f;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Damage",meta=(Units="cm")) float FalloffEnd=8000.f;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Damage") float FalloffScale=.76f;
@@ -47,6 +59,9 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Accuracy") float SpreadAirborne=6.f;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Accuracy") float SpreadPerShot=.07f;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Accuracy") float CrouchScale=.75f;
+    /** Magnification of the scope, 0 without one. SpreadHip is added while not looking through it. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Accuracy") float Zoom=0;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Accuracy") float SpreadHip=0;
 
     /** Per-shot kick in degrees. X is right, Y is up. The last six entries repeat. */
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Recoil") TArray<FVector2D> Pattern;
@@ -77,6 +92,8 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Audio") TArray<TObjectPtr<USoundBase>> Close;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Audio") TObjectPtr<USoundBase> Far;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Audio") float Loudness=1.f;
+    /** Suppressed: heard from a third of the distance. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Audio") bool bQuiet=false;
     /** Reload cue times as a fraction of the reload: magazine out, magazine in, bolt. */
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Audio") FVector ReloadCues=FVector(.19f,.49f,.70f);
 

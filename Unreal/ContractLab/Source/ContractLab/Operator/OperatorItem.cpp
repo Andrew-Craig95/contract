@@ -1,4 +1,6 @@
 #include "OperatorItem.h"
+#include "OperatorArmory.h"
+#include "OperatorWeaponData.h"
 #include "OperatorCharacter.h"
 #include "OperatorMatch.h"
 #include "Components/CapsuleComponent.h"
@@ -41,9 +43,8 @@ void AOperatorItem::OnRep_Kind(){
         Body->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Operator/Items/SM_Trophy.SM_Trophy")));Tint=FLinearColor(1.f,.72f,.25f);
         Glow->SetLightColor(Tint);Glow->SetAttenuationRadius(300);Glow->SetRelativeLocation(FVector(0,0,95));return;
     case Gun:
-        if(!Rifle){Rifle=NewObject<USkeletalMeshComponent>(this);Rifle->SetupAttachment(RootComponent);Rifle->SetCollisionEnabled(ECollisionEnabled::NoCollision);Rifle->RegisterComponent();}
-        Rifle->SetSkeletalMesh(LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/Weapons/Rifle/Meshes/SKM_Rifle.SKM_Rifle")));Rifle->SetRelativeLocationAndRotation(FVector(0,0,6),FRotator(0,0,90));
-        if(auto* Skin=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Operator/Materials/M_RifleFinish.M_RifleFinish")))Rifle->SetMaterial(0,Skin);return;
+        // Site holds which gun it is.
+        if(const auto* W=OperatorArmory::Gun(Site);W&&W->Model){Body->SetStaticMesh(W->Model);Body->SetRelativeLocationAndRotation(FVector(0,0,4),FRotator(0,0,90));}return;
     case Bomb:Shape(Extra,TEXT("Cube"),FVector(34,24,14),FVector(0,0,8));Shape(Body,TEXT("Cube"),FVector(12,8,4),FVector(0,0,16));Tint=FLinearColor(1,.08f,.04f);break;
     case Stash:Shape(Extra,TEXT("Cube"),FVector(46,34,104),FVector(0,0,52));Shape(Body,TEXT("Cube"),FVector(48,26,20),FVector(0,0,84));Tint=FLinearColor(.25f,.95f,1.f);break;
     default:Shape(Extra,TEXT("Cube"),FVector(74,52,42),FVector(0,0,21));Shape(Body,TEXT("Cylinder"),FVector(7,7,26),FVector(0,0,54));Tint=FLinearColor(1,.62f,.12f);

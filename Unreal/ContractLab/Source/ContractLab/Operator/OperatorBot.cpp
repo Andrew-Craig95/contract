@@ -93,7 +93,7 @@ void AOperatorBot::Sense(float Step){
             const float Flick=FMath::Abs(FRotator::NormalizeAxis((BestAt-Eye).Rotation().Yaw-GetControlRotation().Yaw));
             const float A=FMath::FRandRange(0.f,2*PI),Off=Skill.Miss*FMath::FRandRange(.55f,1.25f)*(.7f+Flick/50);
             Slip=FVector2D(FMath::Cos(A),FMath::Sin(A)*.6f)*Off;
-            Target=Best;bHead=FMath::FRand()<Skill.HeadShare;BurstLeft=0;FireAt=Now+FMath::FRandRange(.02f,.09f);StrafeUntil=0;
+            Target=Best;bHead=C->Gun->Weapon()&&C->Gun->Weapon()->Zoom>0?FMath::FRand()<.6f:FMath::FRand()<Skill.HeadShare;BurstLeft=0;FireAt=Now+FMath::FRandRange(.02f,.09f);StrafeUntil=0;
             if(Match())Match()->OnContact();
         }
     }
@@ -187,7 +187,7 @@ void AOperatorBot::Engage(float Dt,FVector& Travel){
     Steer(Spot+(Target->GetVelocity()-C->GetVelocity())*(1.5f/Skill.Hand),Skill.Hand,Dt);
     C->DoWalk(false);
     if(G->Loaded()<=0&&!G->IsReloading()){
-        if(W->Grip==EOperatorGrip::Rifle)G->Swap(1);else G->Reload();
+        if(G->InHand()==0)G->Swap(1);else G->Reload();
     }
     const FVector Side=FRotationMatrix(FRotator(0,GetControlRotation().Yaw,0)).GetUnitAxis(EAxis::Y);
     const bool Busy=G->IsReloading()||G->EquipAge()<W->EquipTime;
@@ -239,7 +239,7 @@ void AOperatorBot::Roam(float Dt,FVector& Travel){
     const float Now=GetWorld()->GetTimeSeconds();
     Slip*=FMath::Exp(-Dt*3);
     if(!G->IsReloading()&&(ThreatAge>1.1f||G->Loaded()<=0)){
-        if(W->Grip==EOperatorGrip::Pistol)G->Swap(0);
+        if(G->InHand()==1&&G->HasMain())G->Swap(0);
         else if(G->Loaded()<W->Magazine*.4f)G->Reload();
     }
     Answer();
