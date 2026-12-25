@@ -45,8 +45,19 @@ public:
     UPROPERTY(Replicated) FVector_NetQuantize Tracked; // Where that trophy was at its last ping.
     UPROPERTY(Replicated) int8 Winner=-1;       // Of the last round, or the match once finished.
     UPROPERTY(Replicated) FString Reason;
+    UPROPERTY(Replicated) float BlackAt=0;      // Server time the lights go out, 0 without a blackout.
+    UPROPERTY(Replicated) int8 BlackBy=-1;
+    /** How dark it is, 0 to 1. */
+    float Dark() const;
+    AOperatorState(){PrimaryActorTick.bCanEverTick=true;}
+    virtual void Tick(float Dt) override;
     TArray<FOperatorKill> Feed;
     UPROPERTY() TObjectPtr<AOperatorSite> Built[2];
+private:
+    struct FLamp{TWeakObjectPtr<USceneComponent> Light;float Full,Low;};
+    TArray<FLamp> Lamps;
+    float ShownDark=0;
+public:
 
     float Left() const{return FMath::Max(0.f,EndsAt-float(GetServerWorldTimeSeconds()));}
     void SetLayout(int32 A,int32 B){Layout[0]=uint8(A);Layout[1]=uint8(B);OnRep_Layout();}
@@ -81,6 +92,18 @@ struct FOperatorPlan {
     UPROPERTY() TObjectPtr<AOperatorCharacter> Vip;
     UPROPERTY() TArray<FVector_NetQuantize> Spotted;    // Where the other team stood at SpottedAt.
     UPROPERTY() float SpottedAt=-100;
+    UPROPERTY() uint8 Org=255;                      // The Org Contract, 255 for none.
+    UPROPERTY() uint8 Kit=0;                        // Sixth Man: light, medium, full.
+    UPROPERTY() uint8 OrgState=0;                   // 0 waiting, 1 on its way at OrgAt, 2 spent.
+    UPROPERTY() float OrgAt=0;
+    UPROPERTY() uint8 Swept[2]={0,0};               // How many of them were at each site at SweptAt.
+    UPROPERTY() float SweptAt=-100;
+    UPROPERTY() uint8 Clauses[2]={0,0};             // The two on offer.
+    UPROPERTY() uint8 Clause=0;                     // Which of them was chosen.
+    UPROPERTY() uint8 ClauseState=0;                // 0 not started, 1 running, 2 done, 3 missed.
+    UPROPERTY() uint8 ClauseHave=0;
+    UPROPERTY() float ClauseFrom=0;                 // Server times, 0 for no limit.
+    UPROPERTY() float ClauseTo=0;
 };
 UCLASS()
 class CONTRACTLAB_API AOperatorPlayer : public APlayerState {
@@ -133,6 +156,14 @@ public:
     void Ready(AOperatorPlayer* Who);
     /** Takes the contract person's perk, paid now or on credit. */
     bool TakePerk(AOperatorPlayer* Who,bool bLater);
+    /** Books an Org Contract, swaps it for another or cancels it. */
+    bool TakeOrg(AOperatorPlayer* Who,int32 What,int32 Kit);
+    bool FireOrg(int32 Team);
+    void PickClause(AOperatorPlayer* Who,int32 I);
+    bool IsDark() const;
+    /** For check scripts. */
+    void Rig(int32 Team,int32 Org,int32 Kit){Orgs[Team]={uint8(Org),uint8(Kit),0,0};ShowOrg(Team);}
+    void Grant(int32 Team,int32 Money){Bank[Team]=Money;ShowMoney();}
     static int32 PriceFor(const AOperatorCharacter* C,uint8 Item);
     bool IsLive() const{return State()&&State()->Phase==EOperatorPhase::Live;}
     uint8 Blame=255;                            // What is doing damage, when it isn't the gun in hand.
@@ -188,6 +219,26 @@ private:
     TMap<TWeakObjectPtr<AOperatorCharacter>,float> Marked;   // Attackers a perk is showing to the defenders.
     int32 PerkUse[8][4]={};                     // For the report: taken, won, on credit, credit won.
     bool HasPerk(int32 Side,int32 Person) const;
+    // Org Contracts and Timed Clauses, by team. See OperatorOrg.cpp.
+    struct FOrg{uint8 What=255,Kit=0,State=0;float At=0;};
+    struct FBet{uint8 Offer[2]={0,3},Pick=0,State=0,Have=0;float From=0,To=0;TArray<float> Kills;};
+    FOrg Orgs[2];FBet Bets[2];
+    TWeakObjectPtr<AController> Returning[2];
+    int32 OrgUse[3][3]={},BetUse[2][8][2]={};   // For the report: taken, won, used. Taken, done.
+    void OfferOrgs();
+    void LockOrgs(int32 Team,bool bHuman);
+    void ShowOrg(int32 Team);
+    void ShowBet(int32 Team);
+    void TickOrgs();
+    void Fallen(AOperatorCharacter* Who);
+    void Deploy(int32 Team);
+    const FOperatorClause& Clause(int32 Team) const;
+    void StartBets();
+    void TickBets();
+    void EndBets(int32 Winner);
+    void SettleBet(int32 Team,bool bWon);
+    void Feat(int32 Team,EOperatorFeat What);
+    void BetOnKill(int32 By,int32 Down,bool bHead);
     bool HasCredit(int32 Team) const;
     bool Settle(int32 Team,bool bLater);
     void SendBotsShopping(int32 Team);

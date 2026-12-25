@@ -10,6 +10,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/GameStateBase.h"
+#include "GameFramework/PlayerInput.h"
 #include "GameFramework/PlayerState.h"
 
 AOperatorRange::AOperatorRange(){
@@ -84,10 +85,22 @@ void AOperatorController::SetupInputComponent(){
     InputComponent->BindKey(EKeys::G,IE_Pressed,this,&AOperatorController::DropPressed).bConsumeInput=false;
     // Planning. The same keys do their usual work once the round starts.
     static const FKey Votes[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four},Buys[]={EKeys::Five,EKeys::Six,EKeys::Seven,EKeys::Eight};
-    auto Planning=[this](){const auto* GS=GetWorld()->GetGameState<AOperatorState>();return GS&&GS->Phase==EOperatorPhase::Ready&&!GS->bLocked&&!bSettingsOpen;};
+    // F1 to F3 are view modes in development builds. Here they are the Org Contracts.
+    if(PlayerInput)PlayerInput->DebugExecBindings.RemoveAll([](const FKeyBind& B){return B.Key==EKeys::F1||B.Key==EKeys::F2||B.Key==EKeys::F3;});
+    static const FKey More[]={EKeys::F1,EKeys::F2,EKeys::F3,EKeys::Nine,EKeys::Zero,EKeys::F};
+    for(int32 I=0;I<6;++I){
+        FInputKeyBinding Key(FInputChord(More[I]),IE_Pressed);Key.bConsumeInput=false;
+        Key.KeyDelegate.GetDelegateForManualSet().BindLambda([this,I](){
+            if(I==5){if(!bSettingsOpen)ServerFireOrg();return;}
+            const auto* PS=GetPlayerState<AOperatorPlayer>();if(!IsPlanning()||!PS)return;
+            // The first key steps through the three kits.
+            if(!I){const bool Has=PS->Plan.Org==OperatorContracts::Vanguard;PlanKey(320+(Has?FMath::Min(2,PS->Plan.Kit+1):0));}else PlanKey(I<3?322+I:327+I);
+        });
+        InputComponent->KeyBindings.Add(Key);
+    }
     for(int32 I=0;I<8;++I){
         FInputKeyBinding Key(FInputChord(I<4?Votes[I]:Buys[I-4]),IE_Pressed);Key.bConsumeInput=false;
-        Key.KeyDelegate.GetDelegateForManualSet().BindLambda([this,I,Planning](){if(!Planning()){if(I<6)ShopKey(I);else if(bShopOpen)ServerPerk(I==7);return;}if(I<4)ServerVote(uint8(I));else ServerBuy(uint8(I-4));});
+        Key.KeyDelegate.GetDelegateForManualSet().BindLambda([this,I](){if(!IsPlanning()){if(I<6)ShopKey(I);else if(bShopOpen)ServerPerk(I==7);return;}if(I<4)ServerVote(uint8(I));else ServerBuy(uint8(I-4));});
         InputComponent->KeyBindings.Add(Key);
     }
 }
@@ -98,6 +111,13 @@ void AOperatorController::UsePressed(){
 void AOperatorController::UseReleased(){if(auto* C=Cast<AOperatorCharacter>(GetPawn()))C->SetUsing(false);}
 void AOperatorController::ServerVote_Implementation(uint8 Broker){if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())M->Vote(GetPlayerState<AOperatorPlayer>(),Broker);}
 void AOperatorController::ServerBuy_Implementation(uint8 Service){if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())M->Buy(GetPlayerState<AOperatorPlayer>(),Service);}
+bool AOperatorController::IsPlanning() const{const auto* GS=GetWorld()->GetGameState<AOperatorState>();const auto* PS=GetPlayerState<AOperatorPlayer>();return GS&&PS&&PS->Team>=0&&GS->Phase==EOperatorPhase::Ready&&!GS->bLocked&&!bSettingsOpen;}
+void AOperatorController::PlanKey(int32 Z){
+    if(Z<310)ServerVote(uint8(Z-300));else if(Z<320)ServerBuy(uint8(Z-310));else if(Z<323)ServerBook(OperatorContracts::Vanguard,uint8(Z-320));else if(Z<330)ServerBook(uint8(Z-322),0);else ServerClause(uint8(Z-330));
+}
+void AOperatorController::ServerBook_Implementation(uint8 What,uint8 Kit){if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())M->TakeOrg(GetPlayerState<AOperatorPlayer>(),What,Kit);}
+void AOperatorController::ServerClause_Implementation(uint8 I){if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())M->PickClause(GetPlayerState<AOperatorPlayer>(),I);}
+void AOperatorController::ServerFireOrg_Implementation(){if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())if(const auto* C=Cast<AOperatorCharacter>(GetPawn());C&&C->IsAlive()&&C->Team>=0)M->FireOrg(C->Team);}
 void AOperatorController::ToggleShooter(){if(auto* R=GetWorld()->GetAuthGameMode<AOperatorRange>())R->bShooterActive=!R->bShooterActive;}
 void AOperatorController::ResetRange(){
     if(auto* R=GetWorld()->GetAuthGameMode<AOperatorRange>()){R->ResetAll();if(auto* C=Cast<AOperatorCharacter>(GetPawn());C&&C->IsAlive())C->Gun->Refill();}
@@ -106,7 +126,7 @@ void AOperatorController::PlayerTick(float Dt){
     Super::PlayerTick(Dt);
     if(IsLocalController()){if(GetWorld()->GetGameState<AOperatorState>())Watch();ShopTick();}
 #if !UE_BUILD_SHIPPING
-    if(IsLocalController()){RunCheck(Dt);Tour();Album();}
+    if(IsLocalController()){RunCheck(Dt);Tour();Album();OrgTour();}
 #endif
 }
 

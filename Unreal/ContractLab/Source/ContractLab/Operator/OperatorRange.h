@@ -23,6 +23,12 @@ public:
     UFUNCTION(Server,Reliable) void ServerGive(uint8 Seat);
     UFUNCTION(Server,Reliable) void ServerReady();
     UFUNCTION(Server,Reliable) void ServerPerk(bool bLater);
+    UFUNCTION(Server,Reliable) void ServerBook(uint8 What,uint8 Kit);
+    UFUNCTION(Server,Reliable) void ServerClause(uint8 I);
+    UFUNCTION(Server,Reliable) void ServerFireOrg();
+    /** Voting is open. The whole screen can be clicked, or used with keys. */
+    bool IsPlanning() const;
+    void PlanKey(int32 Zone);
     // The buy screen. Zones are what can be clicked, in pixels; the HUD fills them as it draws.
     bool bShopOpen=false;
     int32 ShopColumn=-1;
@@ -48,6 +54,7 @@ private:
     int32 TourStep=-1;
     void Tour();
     void Album();
+    void OrgTour();
     void ResetRange();
     void ToggleHelp(){bHelp=!bHelp;}
     // Scripted check, enabled with -OperatorCheck=<folder>. See Tools/CheckOperator.ps1.
@@ -72,7 +79,7 @@ private:
     void DrawFeed(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
     void DrawMessages(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
     void DrawBoard(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
-    void DrawPlanning(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
+    void DrawPlanning(const FOperatorPen& Pen,AOperatorController* PC,const AOperatorState* GS);
     void DrawShop(const FOperatorPen& Pen,AOperatorController* PC,const AOperatorState* GS);
     void DrawContract(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
     void DrawGoalMarks(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);

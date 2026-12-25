@@ -126,6 +126,42 @@ void AOperatorController::Tour(){
 #endif
 }
 
+void AOperatorController::OrgTour(){
+#if !UE_BUILD_SHIPPING
+    // -OperatorOrgs=<folder> uses every Org Contract and a clause in one round, and photographs them.
+    static const bool Wanted=FParse::Value(FCommandLine::Get(),TEXT("OperatorOrgs="),CheckFolder);if(!Wanted)return;
+    static int32 Step=0,Good=0,Bad=0;static float At=0;const float Now=GetWorld()->GetTimeSeconds();
+    auto* GS=GetWorld()->GetGameState<AOperatorState>();auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>();auto* PS=GetPlayerState<AOperatorPlayer>();auto* Me=Cast<AOperatorCharacter>(GetPawn());
+    if(!GS||!M||!PS||!Me||Now<At)return;
+    namespace OC=OperatorContracts;const auto& P=PS->Plan;Me->DisableInput(this);
+    auto Check=[&](const TCHAR* Name,bool Ok){(Ok?Good:Bad)++;UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK %s %s"),Ok?TEXT("PASS"):TEXT("FAIL"),Name);};
+    auto Everyone=[&](bool Hurt){for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)It->SetCanBeDamaged(Hurt);};
+    auto Go=[&](float Wait){++Step;At=Now+Wait;};
+    switch(Step){
+    case 0:if(!IsPlanning())break;M->Grant(PS->Team,16000);Go(.3f);break;
+    case 1:PlanKey(320);Check(TEXT("light kit booked"),P.Org==OC::Vanguard&&P.Kit==0&&P.Bank==13500);PlanKey(322);Check(TEXT("upgrade charges the difference"),P.Kit==2&&P.Bank==8500);
+        PlanKey(324);Check(TEXT("only one at a time"),P.Org==OC::Grid&&P.Bank==13000);PlanKey(324);Check(TEXT("cancelled and refunded"),P.Org==OC::None&&P.Bank==16000);
+        PlanKey(322);PlanKey(331);Check(TEXT("clause chosen"),P.Clause==1&&P.ClauseState==0);PlanKey(300);Go(.4f);break;
+    case 2:Shoot(TEXT("20-planning"));Go(.3f);break;
+    case 3:if(GS->Phase!=EOperatorPhase::Live)break;Check(TEXT("no change after the vote"),!M->TakeOrg(PS,OC::Spectre,0));Check(TEXT("clause running"),P.ClauseState==1);Everyone(false);Go(1);break;
+    case 4:Shoot(TEXT("21-live"));Go(.3f);break;
+    case 5:Me->SetCanBeDamaged(true);Me->TakeDamage(500,FDamageEvent(),nullptr,nullptr);Check(TEXT("first to fall is called back"),!Me->IsAlive()&&P.OrgState==1);Go(2.5f);break;
+    case 6:Shoot(TEXT("22-sixth-man-coming"));Go(4.2f);break;
+    case 7:Me->SetCanBeDamaged(false);Check(TEXT("back in the round"),Me->IsAlive()&&Me->CanAct()&&GetViewTarget()==Me);
+        Check(TEXT("full kit"),Me->Gun->Held(0)==(GS->Attack==PS->Team?OperatorArmory::Ak:OperatorArmory::M4)&&Me->Armor==100&&Me->bHelmet);Check(TEXT("once only"),P.OrgState==2);Go(.6f);break;
+    case 8:Shoot(TEXT("23-sixth-man-back"));M->Rig(PS->Team,OC::Spectre,0);Check(TEXT("sweep fires"),M->FireOrg(PS->Team)&&!M->FireOrg(PS->Team));Go(2.6f);break;
+    case 9:{int32 Count[2]={0,0};for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->IsAlive()&&It->Team==1-PS->Team)for(int32 I=0;I<2;++I)Count[I]+=FVector::Dist2D(It->GetActorLocation(),GS->SiteAt[I])<900;
+        Check(TEXT("sweep counts both sites"),P.SweptAt>0&&FMath::Abs(Count[0]-P.Swept[0])<=1&&FMath::Abs(Count[1]-P.Swept[1])<=1);Shoot(TEXT("24-sweep"));Go(.3f);break;}
+    case 10:M->Rig(PS->Team,OC::Grid,0);M->FireOrg(PS->Team);Check(TEXT("warning before the dark"),GS->Dark()==0&&GS->BlackAt>0);Go(4);break;
+    case 11:Check(TEXT("dark"),GS->Dark()>.9f&&M->IsDark());Shoot(TEXT("25-blackout-ours"));Go(.3f);break;
+    case 12:GS->BlackBy=int8(1-PS->Team);Go(.3f);break;
+    case 13:Shoot(TEXT("26-blackout-theirs"));Go(7);break;
+    case 14:Check(TEXT("light again"),GS->Dark()==0);Shoot(TEXT("27-after"));Go(.4f);break;
+    default:UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK done pass=%d fail=%d"),Good,Bad);At=1e9f;ConsoleCommand(TEXT("quit"));
+    }
+#endif
+}
+
 void AOperatorController::Album(){
 #if !UE_BUILD_SHIPPING
     // -OperatorAlbum=<folder> photographs every site layout from both teams' side.

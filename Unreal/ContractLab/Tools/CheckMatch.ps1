@@ -1,7 +1,7 @@
 # Plays the start of a match by script: once on screen with screenshots, and once as a client of a
-# separate dedicated server with added delay. Checks spectating, round changes and what reaches the client.
+# separate dedicated server with added delay. -Tour Orgs runs only the script for that part of the game. Checks spectating, round changes and what reaches the client.
 [CmdletBinding()]
-param([string]$EngineRoot,[switch]$NoNetwork,[switch]$Photos,[int]$Lag=40,[int]$TimeoutSeconds=140)
+param([string]$EngineRoot,[switch]$NoNetwork,[switch]$Photos,[string]$Tour,[int]$Lag=40,[int]$TimeoutSeconds=140)
 $ErrorActionPreference='Stop'
 $Root=Split-Path -Parent $PSScriptRoot;$Project=Join-Path $Root 'ContractLab.uproject'
 if(!$EngineRoot){
@@ -17,11 +17,12 @@ $Common=@("`"$Project`"",'-game','-unattended','-nosplash','-NoVerifyGC')
 function Start-Game($Name,$Extra){Start-Process -FilePath $Exe -ArgumentList ($Common[0],$Extra[0]+$Common[1..9]+$Extra[1..20]+"-abslog=`"$Out\$Name.log`"" | ForEach-Object {$_}) -PassThru}
 $Running=@()
 try{
+    if($Tour){$NoNetwork=$true;$Solo=Start-Game 'solo' @($Map,'-windowed','-ResX=1600','-ResY=900','-ForceRes',"-Operator$Tour=`"$Out`"");$Running+=$Solo;$Wait=@($Solo)}else{
     $Solo=Start-Game 'solo' @($Map,'-windowed','-ResX=1600','-ResY=900','-ForceRes','-OperatorDrop','-OperatorJob=0',"-OperatorTour=`"$Out`"");$Running+=$Solo
     $Layouts=Start-Game 'layouts' @($Map,'-nullrhi','-nosound','-OperatorLayouts');$Running+=$Layouts
     $Wait=@($Solo,$Layouts)
     # Every site layout, and the defenders' own screens.
-    if($Photos){$Album=Start-Game 'photos' @($Map,'-windowed','-ResX=1600','-ResY=900','-ForceRes','-nosound','-OperatorDefend',"-OperatorAlbum=`"$Out\photos`"");$Running+=$Album;$Wait+=$Album}
+    if($Photos){$Album=Start-Game 'photos' @($Map,'-windowed','-ResX=1600','-ResY=900','-ForceRes','-nosound','-OperatorDefend',"-OperatorAlbum=`"$Out\photos`"");$Running+=$Album;$Wait+=$Album}}
     if(!$NoNetwork){
         $Running+=Start-Game 'host' @($Map,'-server','-OperatorDrop','-OperatorJob=0','-nullrhi','-nosound',"-port=$Port")
         $Until=(Get-Date).AddSeconds(60)
@@ -37,9 +38,10 @@ foreach($Name in @('solo')+$(if(!$NoNetwork){'client'})){
     Write-Host "== $Name";$Lines | ForEach-Object {Write-Host "  $_"}
     if(!($Lines -match 'done pass=\d+ fail=0$')){$Bad++}
 }
+if(!$Tour){
 $Lines=@(Select-String -LiteralPath "$Out\layouts.log" -Pattern 'OPERATOR_LAYOUT.*(unreachable|done).*' | ForEach-Object {$_.Matches[0].Value})
 Write-Host '== site layouts';$Lines | ForEach-Object {Write-Host "  $_"}
-if(!($Lines -match 'done bad=0$')){$Bad++}
+if(!($Lines -match 'done bad=0$')){$Bad++}}
 foreach($Log in Get-ChildItem $Out -Filter *.log){
     $E=Select-String -LiteralPath $Log.FullName -Pattern ': Error: |OPERATOR missing|Ensure condition failed|Failed to compile Material|usage flag' | Where-Object {$_.Line -notmatch 'OPERATOR_CHECK'} | Select-Object -First 8
     if($E){Write-Host "-- $($Log.Name)";$E | ForEach-Object {Write-Host "  $($_.Line)"}}

@@ -25,6 +25,10 @@ $Data | Group-Object Job | Sort-Object Name | ForEach-Object {"  {0,-18} {1,3} {
 $Data | Group-Object Setup | Sort-Object Name | ForEach-Object {"  {0,-18} {1,3} {2,4}%" -f $_.Name,$_.Count,[int](100*@($_.Group | Where-Object {$_.Win -ne $_.Attack}).Count/$_.Count)}
 'shop: bought, kills, kills per purchase'
 Get-ChildItem $Out -Filter *.log | Select-String 'OPERATOR_GUN (.*)\|(-?\d+)\|(\d+)' | ForEach-Object {$M=$_.Matches[0].Groups;[pscustomobject]@{Name=$M[1].Value;Bought=[int]$M[2].Value;Kills=[int]$M[3].Value}} | Group-Object Name | ForEach-Object {$B=($_.Group | Measure-Object Bought -Sum).Sum;$K=($_.Group | Measure-Object Kills -Sum).Sum;"  {0,-14} {1,4} {2,4}  {3:0.00}" -f $_.Name,$B,$K,$(if($B -gt 0){$K/$B}else{0})}
+'org: taken, won, used'
+Get-ChildItem $Out -Filter *.log | Select-String 'OPERATOR_ORG (.*)\|(\d+)\|(\d+)\|(\d+)' | ForEach-Object {$M=$_.Matches[0].Groups;[pscustomobject]@{Name=$M[1].Value;T=[int]$M[2].Value;W=[int]$M[3].Value;U=[int]$M[4].Value}} | Group-Object Name | ForEach-Object {$T=($_.Group | Measure-Object T -Sum).Sum;"  {0,-14} {1,3} {2,4}% {3,3}" -f $_.Name,$T,$(if($T){[int](100*($_.Group | Measure-Object W -Sum).Sum/$T)}else{0}),($_.Group | Measure-Object U -Sum).Sum}
+'clause: taken, done'
+Get-ChildItem $Out -Filter *.log | Select-String 'OPERATOR_CLAUSE (.*)\|(\d+)\|(\d+)' | ForEach-Object {$M=$_.Matches[0].Groups;[pscustomobject]@{Name=$M[1].Value;T=[int]$M[2].Value;D=[int]$M[3].Value}} | Group-Object Name | ForEach-Object {$T=($_.Group | Measure-Object T -Sum).Sum;"  {0,-16} {1,3} {2,4}%" -f $_.Name,$T,$(if($T){[int](100*($_.Group | Measure-Object D -Sum).Sum/$T)}else{0})}
 'grenades: thrown by bots'
 Get-ChildItem $Out -Filter *.log | Select-String 'OPERATOR_NADE (.*)\|(\d+)' | ForEach-Object {[pscustomobject]@{Name=$_.Matches[0].Groups[1].Value;N=[int]$_.Matches[0].Groups[2].Value}} | Group-Object Name | ForEach-Object {"  {0,-14} {1,3}" -f $_.Name,($_.Group | Measure-Object N -Sum).Sum}
 'perk: taken, won, on credit'

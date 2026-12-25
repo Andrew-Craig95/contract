@@ -40,6 +40,13 @@ struct FOperatorBroker {const TCHAR* Name;const TCHAR* Trade;TArray<FOperatorJob
 /** Things a team can buy with its bank before a round. */
 struct FOperatorService {const TCHAR* Name;const TCHAR* Brief;int32 Price;};
 
+/** One of these a round, locked in with the vote. Only the Sixth Man comes in three sizes. */
+struct FOperatorOrg {const TCHAR* Name;const TCHAR* House;const TCHAR* Brief;int32 Price[3];};
+/** What a Timed Clause asks for. */
+enum class EOperatorFeat : uint8 {FirstKill,Streak,Heads,Intel,Arrive,Win,Intact,Shut};
+/** From and To are seconds into the round, 0 for no limit. Span is how close together a streak has to be. */
+struct FOperatorClause {const TCHAR* Name;const TCHAR* Brief;EOperatorFeat What;uint8 Need;float From,To;int32 Pay;float Span=0;};
+
 struct FOperatorPiece {
     enum EKind : uint8 {Wall,Crate,Container,Deck,Ramp} Kind;
     // In site space: X runs from the attackers' side to the defenders', Y away from mid. Heights from the floor.
@@ -60,6 +67,12 @@ namespace OperatorContracts {
     // Whose perk is whose.
     enum EAttackPerk : uint8 {LightFingers,ShortFuse,BodyDouble,RushJob};
     enum EDefencePerk : uint8 {FloorPlates,Reinforced,TallTales,MuzzleWatch};
+    constexpr int32 Orgs=3;
+    enum EOrg : uint8 {Vanguard,Spectre,Grid};
+    constexpr float DarkFor=8;
+    CONTRACTLAB_API const FOperatorOrg& Org(int32 I);
+    CONTRACTLAB_API const TCHAR* KitName(int32 I);
+    CONTRACTLAB_API const TArray<FOperatorClause>& Clauses(int32 Side);
     /** A team this far under gets no more credit. */
     constexpr int32 CreditFloor=-10000;
     /** Side 0 is attack, 1 defence. */

@@ -75,10 +75,11 @@ void AOperatorBot::Sense(float Step){
     auto* C=Me();const float Now=GetWorld()->GetTimeSeconds();
     const FVector Look=GetControlRotation().Vector(),Eye=C->Eye();
     if(Now<BlindUntil){bVisible=false;Target.Reset();Candidate.Reset();Awareness=0;return;}
+    const bool Dim=Match()&&Match()->IsDark();
     AOperatorCharacter* Best=nullptr;FVector BestAt=FVector::ZeroVector;float BestScore=1e9f,BestRate=0;
     for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It){
         auto* O=*It;if(O==C||!O->IsAlive()||C->IsFriend(O))continue;
-        const FVector Way=O->GetActorLocation()-Eye;const float D=Way.Size();
+        const FVector Way=O->GetActorLocation()-Eye;const float D=Way.Size();if(Dim&&D>1500)continue;
         const float Angle=FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Way/FMath::Max(D,1.f),Look),-1.,1.)));
         if(Angle>(O==Target?85.f:62.f)&&D>220)continue;
         FVector At;if(!Sees(O,At))continue;
@@ -86,7 +87,7 @@ void AOperatorBot::Sense(float Step){
         if(Score>=BestScore)continue;
         Best=O;BestAt=At;BestScore=Score;
         // Centre of view, close and moving is noticed first.
-        BestRate=(Angle<18?1.25f:.7f)*FMath::Clamp(1.35f-D/5500,.55f,1.35f)*(O->GetVelocity().Size2D()>200?1.15f:.9f)*(bThreat?1.4f:1.f);
+        BestRate=(Angle<18?1.25f:.7f)*FMath::Clamp(1.35f-D/5500,.55f,1.35f)*(O->GetVelocity().Size2D()>200?1.15f:.9f)*(bThreat?1.4f:1.f)*(Dim?.6f:1.f);
     }
     if(Best!=Candidate.Get()){Candidate=Best;Awareness=0;}
     if(Best){

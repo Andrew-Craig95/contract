@@ -167,6 +167,12 @@ void AOperatorHUD::DrawScore(const FPen& Pen,const AOperatorController* PC,const
         Pen.Box(X-190,Row,380,52,FPen::Plate(.78f));Pen.Box(X-190,Row,5,52,Tint);
         Pen.Text(Word,X-174,Row+3,28,Tint);Pen.Text(Right,X+178,Row+3,28,FPen::Ink(),1);Pen.Bar(X-174,Row+38,352,8,Part,Tint);Row+=58;
     };
+    const float Time=float(GS->GetServerWorldTimeSeconds());
+    if(const float Dusk=GS->BlackAt>0?GS->BlackAt+OperatorContracts::DarkFor-Time:0;Dusk>0)Status(Time<GS->BlackAt?TEXT("LIGHTS OUT"):TEXT("BLACKOUT"),FString::Printf(TEXT("%.0f s"),FMath::CeilToFloat(Time<GS->BlackAt?GS->BlackAt-Time:Dusk)),FMath::Min(1.f,Dusk/OperatorContracts::DarkFor),FLinearColor(.62f,.70f,1.f));
+    if(const auto* P=PlanOf(PC)){
+        if(Time-P->SweptAt<5)Status(FString::Printf(TEXT("THEY HAVE  A %d   B %d"),P->Swept[0],P->Swept[1]),TEXT("SWEEP"),1-(Time-P->SweptAt)/5,FPen::Alert());
+        if(P->Org==OperatorContracts::Vanguard&&P->OrgState==1)Status(TEXT("SIXTH MAN"),FString::Printf(TEXT("%.0f s"),FMath::CeilToFloat(FMath::Max(0.f,P->OrgAt-Time))),1-(P->OrgAt-Time)/6,FPen::Team(Mine));
+    }
     if(GS->FuseSite>=0&&GS->FuseEnds>0){
         const float Fuse=FMath::Max(0.f,GS->FuseEnds-float(GS->GetServerWorldTimeSeconds()));
         Status(FString::Printf(TEXT("BOMB AT %s  %s"),GS->FuseSite?TEXT("B"):TEXT("A"),Mate?TEXT("GUARD IT"):TEXT("DEFUSE IT")),FString::Printf(TEXT("%.0f s"),FMath::CeilToFloat(Fuse)),Fuse/55,FPen::Warn());
@@ -179,7 +185,8 @@ void AOperatorHUD::DrawWorldMarks(const FPen& Pen,const AOperatorController* PC,
     if(GS->Phase==EOperatorPhase::Waiting)return;
     const auto* PS=PC->GetPlayerState<AOperatorPlayer>();const int32 Mine=PS?PS->Team:-1;
     const FVector From=PC->PlayerCameraManager->GetCameraLocation();const FVector2D Mid(Pen.W/2,Pen.H/2);
-    for(int32 I=0;I<2;++I){
+    const bool Cut=GS->BlackBy>=0&&GS->BlackBy!=Mine&&GS->Dark()>0;   // A blackout takes the site markers from the other side.
+    for(int32 I=0;I<2&&!Cut;++I){
         const FVector At=FVector(GS->SiteAt[I])+FVector(0,0,190);FVector P=Project(At);
         const bool Loud=Hot(PC,GS,I);
         if(const auto* Known=PlanOf(PC);Known&&Attacks(PC,GS)&&Known->Job!=OperatorContracts::None&&OperatorContracts::GoalAt(0,Known->Job,I).Work==EOperatorWork::Carry&&GS->Loose<0&&GS->Phase==EOperatorPhase::Live)continue;   // The trophy has its own marker.
@@ -227,7 +234,7 @@ void AOperatorHUD::DrawRadar(const FPen& Pen,const AOperatorController* PC,const
     auto Spot=[&](const FVector2D& P){return FVector2D(X0+Wide/2+(P.Y-Core.Y)*Scale*Way,Y0+High/2-(P.X-Core.X)*Scale*Way);};
     Pen.Box(X0-8,Y0-8,Wide+16,High+16,FPen::Plate(.6f));
     const auto* Mind=PlanOf(PC);
-    if(Mind&&Mind->bJammed&&GS->Phase==EOperatorPhase::Live){Pen.Text(TEXT("JAMMED"),X0+Wide/2,Y0+High/2-26,46,FPen::Warn(),.5f);return;}
+    if(const bool Cut=GS->BlackBy>=0&&GS->BlackBy!=Mine&&GS->Dark()>0;Mind&&(Cut||Mind->bJammed)&&GS->Phase==EOperatorPhase::Live){Pen.Text(Cut?TEXT("NO POWER"):TEXT("JAMMED"),X0+Wide/2,Y0+High/2-26,46,FPen::Warn(),.5f);return;}
     for(const auto& W:Walls){
         const FVector2D A=Spot(W.Key.Min),B=Spot(W.Key.Max);
         Pen.Box(FMath::Min(A.X,B.X),FMath::Min(A.Y,B.Y),FMath::Max(2.,FMath::Abs(A.X-B.X)),FMath::Max(2.,FMath::Abs(A.Y-B.Y)),W.Value?FLinearColor(.42f,.48f,.53f,.75f):FLinearColor(.42f,.48f,.53f,.32f));
@@ -241,7 +248,8 @@ void AOperatorHUD::DrawRadar(const FPen& Pen,const AOperatorController* PC,const
             Pen.Box(FMath::Min(A.X,B.X),FMath::Min(A.Y,B.Y),FMath::Max(2.,FMath::Abs(A.X-B.X)),FMath::Max(2.,FMath::Abs(A.Y-B.Y)),Up?FLinearColor(.24f,.62f,.86f,.55f):FLinearColor(.50f,.57f,.62f,Q.Z1>200?.8f:.42f));
         }
         Pen.Diamond(P.X,P.Y,330*Scale*1.15f,Fade(SiteInk(PC,GS,I),Hot(PC,GS,I)?.75f:.16f));Pen.Text(I?TEXT("B"):TEXT("A"),P.X,P.Y-15,28,FPen::Ink(),.5f);
-        if(Mind&&GS->bLocked&&!Known)Pen.Text(TEXT("unknown"),P.X,P.Y+11,17,FPen::Soft(),.5f,false);
+        if(Mind&&GS->Phase==EOperatorPhase::Live&&float(GS->GetServerWorldTimeSeconds())-Mind->SweptAt<5){Pen.Box(P.X-17,P.Y+12,34,34,FPen::Team(1-Mine));Pen.Text(FString::FromInt(Mind->Swept[I]),P.X,P.Y+10,34,FPen::Ink(),.5f);}
+        else if(Mind&&GS->bLocked&&!Known)Pen.Text(TEXT("unknown"),P.X,P.Y+11,17,FPen::Soft(),.5f,false);
     }
     if(Mind&&GS->Phase==EOperatorPhase::Live)if(const float Age=float(GS->GetServerWorldTimeSeconds())-Mind->SpottedAt;Age<8)
         for(const auto& At:Mind->Spotted){const FVector2D E=Spot(FVector2D(At));Pen.Diamond(E.X,E.Y,8,Fade(FLinearColor(0,0,0),1-Age/10));Pen.Diamond(E.X,E.Y,6,Fade(FPen::Team(1-Mine),1-Age/10));}

@@ -33,7 +33,7 @@ void AOperatorState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
     DOREPLIFETIME(AOperatorState,bOvertime);DOREPLIFETIME(AOperatorState,bLastPush);DOREPLIFETIME(AOperatorState,SiteAt);DOREPLIFETIME(AOperatorState,Layout);
     DOREPLIFETIME(AOperatorState,Capture);DOREPLIFETIME(AOperatorState,Taking);DOREPLIFETIME(AOperatorState,FuseEnds);DOREPLIFETIME(AOperatorState,FuseSite);
     DOREPLIFETIME(AOperatorState,Exit);DOREPLIFETIME(AOperatorState,Loose);DOREPLIFETIME(AOperatorState,Tracked);
-    DOREPLIFETIME(AOperatorState,Winner);DOREPLIFETIME(AOperatorState,Reason);
+    DOREPLIFETIME(AOperatorState,Winner);DOREPLIFETIME(AOperatorState,Reason);DOREPLIFETIME(AOperatorState,BlackAt);DOREPLIFETIME(AOperatorState,BlackBy);
 }
 void AOperatorState::MulticastKill_Implementation(const FString& By,const FString& Down,int8 ByTeam,bool bHead){
     Feed.Add({By,Down,ByTeam,bHead,GetWorld()->GetTimeSeconds()});if(Feed.Num()>5)Feed.RemoveAt(0);
@@ -222,6 +222,7 @@ void AOperatorMatch::MakeOffers(){
         const int32 Side=SideOf(P.Team);P.Plan=FOperatorPlan();P.Plan.Bank=Bank[P.Team];P.Plan.BanOffer=BanOffer[P.Team];P.bReady=false;
         for(int32 B=0;B<4;++B)P.Plan.Offers[B]=Offer[Side][B];
     });
+    OfferOrgs();
 }
 void AOperatorMatch::Vote(AOperatorPlayer* Who,int32 B){
     auto* S=State();if(!Who||S->Phase!=EOperatorPhase::Ready||S->bLocked||B<0||B>3||Who->Team<0||Offer[SideOf(Who->Team)][B]==OC::None)return;
@@ -252,6 +253,7 @@ void AOperatorMatch::Lock(){
         bool Human=false;EachPlayer([&](AOperatorPlayer& P){Human|=P.Team==Team;});
         uint8 Bought=0;EachPlayer([&](AOperatorPlayer& P){if(P.Team==Team)Bought|=P.Plan.Bought;});
         if(!Human&&Bank[Team]>18000&&FMath::FRand()<.4f){const int32 I=FMath::RandRange(0,OC::Services-1);Bank[Team]-=OC::Service(I).Price;Bought=1<<I;}
+        LockOrgs(Team,Human);
         if(Bought&(1<<OC::Embargo)){Banned[1-Team]=BanOffer[Team];EachPlayer([&](AOperatorPlayer& P){if(P.Team!=Team)P.Plan.Banned=BanOffer[Team];});}
         bRacket[1-Side]=(Bought&(1<<OC::Racket))!=0;
         EachPlayer([&](AOperatorPlayer& P){if(P.Team!=Team)P.Plan.bJammed=(Bought&(1<<OC::Jammer))!=0;else P.Plan.Job=Job[Side];});
@@ -328,7 +330,7 @@ void AOperatorMatch::StartRound(){
 void AOperatorMatch::GoLive(){
     for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)It->bFrozen=false;
     LiveAt=NextTick=GetWorld()->GetTimeSeconds();PingAt=0;BlastAt=LiveAt+6;DropAt=LiveAt+FMath::FRandRange(18.f,30.f);
-    SetPhase(EOperatorPhase::Live,RoundTime);
+    SetPhase(EOperatorPhase::Live,RoundTime);StartBets();
 }
 
 // --- Playing --------------------------------------------------------------------------
@@ -359,6 +361,7 @@ void AOperatorMatch::OnDown(AOperatorCharacter* Who,AController* By,bool bHead){
     if(S->Phase==EOperatorPhase::Live){if(Lost)++Lost->Deaths;if(Won_&&Won_!=Lost)++Won_->Kills;}
     if(const auto* K=By?Cast<AOperatorCharacter>(By->GetPawn()):nullptr;K&&Won_!=Lost)if(const uint8 G=Blame!=255?Blame:K->Gun->Held(K->Gun->InHand());G<OperatorArmory::Items)++GunKills[G];
     S->MulticastKill(Won_&&Won_!=Lost?Won_->GetPlayerName():FString(),Lost?Lost->GetPlayerName():FString(TEXT("?")),Won_?Won_->Team:-1,bHead);
+    if(Who->Team>=0){BetOnKill(Won_&&Won_!=Lost?Won_->Team:-1,Who->Team,bHead);if(S->Phase==EOperatorPhase::Live)Fallen(Who);}
     // Whatever they carried stays where they fell.
     for(AOperatorItem* I:{Trophies[0].Get(),Trophies[1].Get(),Bomb.Get()})if(I&&I->Carrier==Who){const FVector At=Grid.Snap(I->Where());I->Carrier=nullptr;I->At=At;I->ForceNetUpdate();}
     Who->bHauling=false;
@@ -413,7 +416,7 @@ void AOperatorMatch::Use(AOperatorCharacter* C,EOperatorUse What){
     case EOperatorUse::Defuse:
         Bomb->bPlanted=false;S->FuseEnds=0;S->MulticastSound(AOperatorState::Defused,Me);EndRound(C->Team,TEXT("Bomb defused"));break;
     case EOperatorUse::OpenStash:{
-        ++Opened;const auto It=Caches.IndexOfByPredicate([&](const auto& I){return I->Kind==AOperatorItem::Stash&&I->bOpen&&FVector::Dist2D(I->At,Me)<170;});if(It==INDEX_NONE)break;
+        Feat(C->Team,EOperatorFeat::Intel);        ++Opened;const auto It=Caches.IndexOfByPredicate([&](const auto& I){return I->Kind==AOperatorItem::Stash&&I->bOpen&&FVector::Dist2D(I->At,Me)<170;});if(It==INDEX_NONE)break;
         Caches[It]->bOpen=false;S->MulticastSound(AOperatorState::Money,Me);
         const int32 About=Caches[It]->Site;const bool Lie=HasPerk(1,OC::TallTales);const int32 Told=Lie?1-About:About;
         EachPlayer([&](AOperatorPlayer& P){if(P.Team==C->Team){if(!(P.Plan.SeenSites&(1<<About))&&Lie)P.Plan.Fooled|=1<<About;P.Plan.SeenSites|=1<<About;P.ClientNote(FString::Printf(TEXT("Intel: site %s is %s, their %s site"),About?TEXT("B"):TEXT("A"),*FString(Layout(Told).Name).ToLower(),OC::GoalIndex(Job[1],Told)?TEXT("weak"):TEXT("strong")));}});
@@ -423,6 +426,7 @@ void AOperatorMatch::Use(AOperatorCharacter* C,EOperatorUse What){
         TArray<FVector_NetQuantize> Seen;for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->IsAlive()&&It->Controller&&It->Team==1-C->Team)Seen.Add(It->GetActorLocation());
         EachPlayer([&](AOperatorPlayer& P){if(P.Team==C->Team){P.Plan.Spotted=Seen;P.Plan.SpottedAt=S->GetServerWorldTimeSeconds();P.ClientNote(TEXT("Intel: every defender marked on your radar"));}});break;}
     case EOperatorUse::Deny:
+        Feat(C->Team,EOperatorFeat::Intel);
         for(int32 I=0;I<3;++I)if(Caches[I]->bOpen&&FVector::Dist2D(Caches[I]->At,Me)<170){
             ++Denied;Caches[I]->bOpen=false;S->MulticastSound(AOperatorState::Defused,Me);Tell(C->Team,TEXT("Intel destroyed"));Tell(1-C->Team,TEXT("They destroyed some of your intel"));break;}
         break;
@@ -522,6 +526,7 @@ void AOperatorMatch::TickGoal(float Step){
 }
 void AOperatorMatch::EndRound(int32 Winner,const FString& Why,int32 AtSite){
     auto* S=State();if(S->Phase!=EOperatorPhase::Live)return;
+    EndBets(Winner);for(int32 T=0;T<2;++T)if(Orgs[T].What!=OC::None)OrgUse[Orgs[T].What][1]+=T==Winner;
     S->Winner=int8(Winner);S->Reason=Why;
     if(Winner==0)++S->Blue;else if(Winner==1)++S->Orange;
     int32 Count[2];Alive(Count);const bool Attack=Winner==S->Attack;
@@ -573,7 +578,7 @@ void AOperatorMatch::Tick(float Dt){
 #endif
         if(Now<NextTick)break;
         const float Step=FMath::Clamp(Now-NextTick+.1f,.1f,.4f);NextTick=Now+.1f;
-        TickSides();TickHands(Step);if(S->Phase!=EOperatorPhase::Live)break;
+        TickSides();TickOrgs();TickBets();TickHands(Step);if(S->Phase!=EOperatorPhase::Live)break;
         TickGoal(Step);if(S->Phase!=EOperatorPhase::Live)break;
         const int32 A=S->Attack;int32 Count[2];Alive(Count);const bool Fuse=S->FuseSite>=0;
         if(!Count[1-A])EndRound(Count[A]||Fuse?A:1-A,TEXT("Defenders eliminated"));
@@ -628,6 +633,8 @@ void AOperatorMatch::Report(){
     for(uint8 I=0;I<OperatorArmory::Items;++I)UE_LOG(LogTemp,Display,TEXT("OPERATOR_GUN %s|%d|%d"),*OperatorArmory::NameOf(I),Sold[I],GunKills[I]);
     for(int32 K=0;K<4;++K)UE_LOG(LogTemp,Display,TEXT("OPERATOR_NADE %s|%d"),OperatorArmory::Nade(K).Name,Thrown[K]);
     for(int32 I=0;I<8;++I)UE_LOG(LogTemp,Display,TEXT("OPERATOR_PERK %s|%d|%d|%d|%d"),OC::Broker(I/4,I%4).Perk.Name,PerkUse[I][0],PerkUse[I][1],PerkUse[I][2],PerkUse[I][3]);
+    for(int32 I=0;I<3;++I)UE_LOG(LogTemp,Display,TEXT("OPERATOR_ORG %s|%d|%d|%d"),OC::Org(I).Name,OrgUse[I][0],OrgUse[I][1],OrgUse[I][2]);
+    for(int32 A=0;A<2;++A)for(int32 I=0;I<OC::Clauses(A).Num();++I)UE_LOG(LogTemp,Display,TEXT("OPERATOR_CLAUSE %s %s|%d|%d"),A?TEXT("D"):TEXT("A"),OC::Clauses(A)[I].Name,BetUse[A][I][0],BetUse[A][I][1]);
     UE_LOG(LogTemp,Display,TEXT("OPERATOR_SIM rounds=%d blue=%d orange=%d attack=%d median=%.1f contact=%.1f kills=%d opened=%d denied=%d stuck=%.1f bank=%d/%d"),
         State()->Round,State()->Blue,State()->Orange,AttackWins,Middle(Lengths),Middle(Contacts),Kills,Opened,Denied,Stuck,Bank[0],Bank[1]);
     bReady=false;FPlatformMisc::RequestExit(false);

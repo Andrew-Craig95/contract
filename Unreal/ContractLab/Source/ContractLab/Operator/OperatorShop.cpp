@@ -146,7 +146,7 @@ void AOperatorController::ShopTick(){
     const auto* GS=GetWorld()->GetGameState<AOperatorState>();
     const bool Now=CanShop();if(GS&&Now&&!bCouldShop){bShopOpen=true;ShopColumn=-1;}   // Opens by itself in a match.
     bCouldShop=Now;if(!Now&&bShopOpen){bShopOpen=false;ShopColumn=-1;}
-    const bool Show=bShopOpen||bSettingsOpen;
+    const bool Show=bShopOpen||bSettingsOpen||IsPlanning();
     if(Show==bShopCursor)return;
     bShopCursor=Show;if(bSettingsOpen)return;   // The settings screen looks after its own cursor.
     bShowMouseCursor=Show;
@@ -160,9 +160,9 @@ void AOperatorController::ShopKey(int32 N){
     ShopColumn=-1;
 }
 void AOperatorController::ShopClick(){
-    float X=0,Y=0;if(!bShopOpen||!GetMousePosition(X,Y))return;
+    float X=0,Y=0;if((!bShopOpen&&!IsPlanning())||!GetMousePosition(X,Y))return;
     for(const auto& Z:ShopZones)if(Z.Key.IsInsideOrOn(FVector2D(X,Y))){
-        if(Z.Value<100)ServerShop(uint8(Z.Value));else if(Z.Value<200)ServerGive(uint8(Z.Value-100));else if(Z.Value>200)ServerPerk(Z.Value==202);else {bShopOpen=false;ServerReady();}
+        if(Z.Value>=300)PlanKey(Z.Value);else if(Z.Value<100)ServerShop(uint8(Z.Value));else if(Z.Value<200)ServerGive(uint8(Z.Value-100));else if(Z.Value>200)ServerPerk(Z.Value==202);else {bShopOpen=false;ServerReady();}
         return;
     }
 }
