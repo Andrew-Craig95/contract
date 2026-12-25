@@ -352,6 +352,13 @@ void AOperatorCharacter::MoveCamera(float Dt){
 }
 void AOperatorCharacter::CalcCamera(float Dt,FMinimalViewInfo& Out){
     Super::CalcCamera(Dt,Out);
+    if(!IsAlive()&&bFell){
+        const FVector From=GetMesh()->GetBoneLocation(TEXT("spine_03"))+FVector(0,0,25),Back=FRotator(-32,(IsLocallyControlled()?GetControlRotation():GetActorRotation()).Yaw,0).Vector();
+        FHitResult Hit;FCollisionQueryParams Q(TEXT("Down"),false,this);const FVector To=From-Back*230;
+        const bool Wall=GetWorld()->SweepSingleByObjectType(Hit,From,To,FQuat::Identity,FCollisionObjectQueryParams(ECC_WorldStatic),FCollisionShape::MakeSphere(14),Q);
+        const float Ease=FMath::InterpEaseInOut(0.f,1.f,FMath::Clamp(float(GetWorld()->GetTimeSeconds()-FellAt)/.7f,0.f,1.f),2.f);
+        Out.Location=FMath::Lerp(Out.Location,Wall?Hit.Location:To,Ease);Out.Rotation=FQuat::Slerp(Out.Rotation.Quaternion(),Back.Rotation().Quaternion(),Ease).Rotator();
+    }
     Out.PerspectiveNearClipPlane=3.f;   // The default 10 cm cuts into the stock and forearm.
 }
 void AOperatorCharacter::Pose(float Dt){
@@ -461,7 +468,7 @@ void AOperatorCharacter::OnRep_Health(float Before){
     else if(Before<=0)Revive(GetActorTransform());
 }
 void AOperatorCharacter::Fall(const FVector& Push){
-    if(bFell)return;bFell=true;
+    if(bFell)return;bFell=true;FellAt=GetWorld()->GetTimeSeconds();
     Gun->Halt();
     GetCharacterMovement()->StopMovementImmediately();GetCharacterMovement()->DisableMovement();
     GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);

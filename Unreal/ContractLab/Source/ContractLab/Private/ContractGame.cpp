@@ -650,8 +650,10 @@ void AContractController::TickValidation(){
     };
     if(GetWorld()->GetMapName().Contains(TEXT("Contract_Menu"))){
         if(ValidationStep==0&&FrontEndWidget.IsValid())Capture(TEXT("menu"));
-        else if(ValidationStep==1){ToggleSettings();ValidationNext=Now+.4f;++ValidationStep;}
-        else if(ValidationStep==2&&bSettingsOpen){Capture(TEXT("settings"));ValidationStep=-1;}
+        else if(ValidationStep==1||ValidationStep==3){MenuPage=ValidationStep==1?1:2;ValidationNext=Now+.4f;++ValidationStep;}
+        else if(ValidationStep==2||ValidationStep==4)Capture(MenuPage==1?TEXT("menu-how"):TEXT("menu-credits"));
+        else if(ValidationStep==5){ToggleSettings();ValidationNext=Now+.4f;++ValidationStep;}
+        else if(ValidationStep==6&&bSettingsOpen){Capture(TEXT("settings"));ValidationStep=-1;}
         return;
     }
     auto* Operator=Cast<AContractCharacter>(GetPawn());

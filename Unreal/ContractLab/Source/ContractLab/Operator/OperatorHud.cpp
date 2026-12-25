@@ -45,7 +45,10 @@ void AOperatorHUD::DrawHUD(){
     if(!C&&!GS)C=Cast<AOperatorCharacter>(PC->GetPawn());
     const bool Buying=PC->bShopOpen;
     if(const float White=C?C->DazzleNow():0;White>0)Pen.Box(0,0,Pen.W,Pen.H,FLinearColor(.96f,.97f,1,White));
+    const bool Reading=GS&&(GS->bBriefing||PC->bGuide)&&!PC->bScoreboard;
+    if(Reading){DrawGuide(Pen,PC,GS);return;}
     const bool Choosing=GS&&GS->Phase==EOperatorPhase::Ready&&!GS->bLocked&&!PC->bScoreboard;
+    if(Choosing||Buying)Pen.Box(0,0,Pen.W,Pen.H,FLinearColor(.004f,.008f,.013f,.72f));   // The world steps back while there is something to read.
     if(GS){if(!Choosing){if(!Buying&&!PC->bScoreboard){DrawWorldMarks(Pen,PC,GS);DrawGoalMarks(Pen,PC,GS);}}PaintRings(PC,GS);}
     if(C){if(!Choosing&&!Buying)DrawAim(Pen,PC,C);if(!Choosing)DrawVitals(Pen,PC,C,!Buying);DrawPrompt(Pen,C);}
     if(GS){if(!Choosing)DrawRadar(Pen,PC,GS);DrawScore(Pen,PC,GS);DrawFeed(Pen,PC,GS);if(Choosing)DrawPlanning(Pen,PC,GS);else{DrawContract(Pen,PC,GS);if(Buying)DrawShop(Pen,PC,GS);else DrawMessages(Pen,PC,GS);}if(PC->bScoreboard||GS->Phase==EOperatorPhase::Finished)DrawBoard(Pen,PC,GS);return;}
@@ -116,6 +119,7 @@ void AOperatorHUD::DrawVitals(const FPen& Pen,const AOperatorController* PC,cons
     const float Mid=Pen.W/2,Y=Pen.H-86;const FLinearColor Tone=FPen::Tone(C->Team),Dim=Fade(FPen::Ink(),.68f);
     for(int32 I=0;I<15;++I)Pen.Box(0,Pen.H-150+I*10,Pen.W,10,FLinearColor(0,0,0,.03f*I));   // A soft floor, so the figures read over anything.
     if(const auto* P=PlanOf(PC)){Pen.Text(P->Bank<0?TEXT("TEAM OWES"):TEXT("TEAM BANK"),36,Y-2,17,FPen::Soft());Pen.Text(TEXT("$")+FText::AsNumber(FMath::Abs(P->Bank)).ToString(),36,Y+14,46,P->Bank<0?FPen::Warn():Tone);}
+    if(!C->IsAlive()&&C!=PC->GetPawn())return;   // Watching someone who is down: there is nothing to read.
     const int32 Health=FMath::CeilToInt(C->Health);const FLinearColor Vital=Health<=30?FPen::Warn():Tone;
     Pen.Text(FString::FromInt(Health),Mid-262,Y,62,Vital,.5f);Pen.Bar(Mid-302,Y+64,80,5,Health/100.f,Vital);
     if(C->Armor){
@@ -200,7 +204,7 @@ void AOperatorHUD::DrawScore(const FPen& Pen,const AOperatorController* PC,const
 }
 
 void AOperatorHUD::DrawWorldMarks(const FPen& Pen,const AOperatorController* PC,const AOperatorState* GS){
-    if(GS->Phase==EOperatorPhase::Waiting)return;
+    if(GS->Phase!=EOperatorPhase::Live&&GS->Phase!=EOperatorPhase::Ready)return;
     const auto* PS=PC->GetPlayerState<AOperatorPlayer>();const int32 Mine=PS?PS->Team:-1;
     const FVector From=PC->PlayerCameraManager->GetCameraLocation();const FVector2D Mid(Pen.W/2,Pen.H/2);
     const bool Cut=GS->BlackBy>=0&&GS->BlackBy!=Mine&&GS->Dark()>0;   // A blackout takes the site markers from the other side.

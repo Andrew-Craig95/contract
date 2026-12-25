@@ -17,6 +17,7 @@ public:
     virtual void PlayerTick(float Dt) override;
     virtual void SetupInputComponent() override;
     bool bHelp=true;
+    bool bGuide=false;   // The rules, opened again by hand.
     UFUNCTION(Server,Reliable) void ServerVote(uint8 Broker);
     UFUNCTION(Server,Reliable) void ServerBuy(uint8 Service);
     UFUNCTION(Server,Reliable) void ServerShop(uint8 Item);
@@ -59,7 +60,8 @@ private:
     void KitTour();
     void MidTour();
     void ResetRange();
-    void ToggleHelp(){bHelp=!bHelp;}
+    void ToggleHelp(){bHelp=!bHelp;bGuide=!bGuide;}
+    void GoOn();
     // Scripted check, enabled with -OperatorCheck=<folder>. See Tools/CheckOperator.ps1.
     int32 CheckStep=-1,CheckPass=0,CheckFail=0;
     float CheckAt=0,CheckValue=0,CheckMark=0;
@@ -83,6 +85,7 @@ private:
     void DrawMessages(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
     void DrawBoard(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
     void DrawPlanning(const FOperatorPen& Pen,AOperatorController* PC,const AOperatorState* GS);
+    void DrawGuide(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
     void DrawShop(const FOperatorPen& Pen,AOperatorController* PC,const AOperatorState* GS);
     void DrawContract(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
     void DrawGoalMarks(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);

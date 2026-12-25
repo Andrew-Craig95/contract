@@ -1,4 +1,5 @@
 #include "ContractHUD.h"
+#include "../Operator/OperatorPen.h"
 #include "ContractLobby.h"
 #include "ContractCharacter.h"
 #include "ContractGame.h"
@@ -34,16 +35,16 @@ void AContractHUD::BeginPlay(){
     }
 }
 void AContractHUD::Label(const FString& V,float X,float Y,float Scale,FLinearColor C){
-    DrawText(V,C,X*LayoutScale,Y*LayoutScale,GEngine->GetSmallFont(),Scale*LayoutScale,false);
+    const FOperatorPen Pen(Canvas);const float K=LayoutScale/Pen.S;Pen.Text(V,X*K,(Y-3)*K,20*Scale*K,C);
 }
 void AContractHUD::Rect(float X,float Y,float W,float H,FLinearColor C){if(W>0&&H>0)DrawRect(C,X*LayoutScale,Y*LayoutScale,W*LayoutScale,H*LayoutScale);}
 void AContractHUD::Line(float X1,float Y1,float X2,float Y2,FLinearColor C,float Thickness){DrawLine(X1*LayoutScale,Y1*LayoutScale,X2*LayoutScale,Y2*LayoutScale,C,Thickness*LayoutScale);}
 void AContractHUD::Hit(float X,float Y,float W,float H,FName Name){AddHitBox(FVector2D(X*LayoutScale,Y*LayoutScale),FVector2D(W*LayoutScale,H*LayoutScale),Name,true);}
 void AContractHUD::Right(const FString& V,float X,float Y,float Scale,FLinearColor C){
-    float TW=0,TH=0;GetTextSize(V,TW,TH,GEngine->GetSmallFont(),Scale*LayoutScale);Label(V,X-TW/LayoutScale,Y,Scale,C);
+    const FOperatorPen Pen(Canvas);const float K=LayoutScale/Pen.S;Pen.Text(V,X*K,(Y-3)*K,20*Scale*K,C,1);
 }
 void AContractHUD::Center(const FString& V,float X,float Y,float Scale,FLinearColor C){
-    float TW=0,TH=0;GetTextSize(V,TW,TH,GEngine->GetSmallFont(),Scale*LayoutScale);Label(V,X-TW/(2*LayoutScale),Y,Scale,C);
+    const FOperatorPen Pen(Canvas);const float K=LayoutScale/Pen.S;Pen.Text(V,X*K,(Y-3)*K,20*Scale*K,C,.5f);
 }
 void AContractHUD::Panel(float X,float Y,float W,float H,FLinearColor Accent){
     Rect(X,Y,W,H,Ink);Rect(X,Y,W,1,Edge);Rect(X,Y,3,H,Accent);

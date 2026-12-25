@@ -127,6 +127,7 @@ private:
     TSharedPtr<SWidget> FrontEndWidget;
     TSharedPtr<SEditableTextBox> JoinAddress;
     FString MenuError;
+    int32 MenuPage=0;   // 1 how to play, 2 credits, 3 older modes.
     int32 BotLevel=2;
     bool bClassicControl=false;
     bool bBuyCursor=false;
@@ -141,6 +142,7 @@ private:
     int32 SmokeRound=-1,DuelStep=0;
     float SmokeNext=0.f;
     void ShowFrontEnd();
+    void SetMenuScene();
     void RemoveFrontEnd();
     TWeakObjectPtr<AContractCharacter> Spectating;
 };

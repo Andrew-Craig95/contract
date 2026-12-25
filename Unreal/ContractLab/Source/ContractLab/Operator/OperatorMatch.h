@@ -31,6 +31,7 @@ public:
     UPROPERTY(Replicated) int32 Orange=0;
     UPROPERTY(Replicated) int8 Attack=0;        // Team on the attack.
     UPROPERTY(Replicated) bool bLocked=false;   // Votes are in.
+    UPROPERTY(Replicated) bool bBriefing=false; // The rules are up, before the first vote.
     UPROPERTY(Replicated) bool bOvertime=false; // The match is past twelve rounds.
     UPROPERTY(Replicated) bool bLastPush=false; // Time is out but the goal is still in progress.
     UPROPERTY(Replicated) FVector_NetQuantize SiteAt[2];
@@ -211,7 +212,7 @@ public:
     static FVector Feet(const AOperatorCharacter* C);
 private:
     int32 Size=5,Level=2,SimRounds=0,ForceJob=-1,ForceSetup=-1;
-    float PlanTime=16,LockTime=4,RoundTime=ContractMatch::LiveSeconds,OverTime=6;
+    float PlanTime=16,LockTime=4,BriefTime=0,RoundTime=ContractMatch::LiveSeconds,OverTime=6;
     float LiveAt=0,GoAt=0,FirstContact=-1,NextTick=0;
     bool bReady=false;
     UPROPERTY() TArray<TObjectPtr<AOperatorBot>> Bots;

@@ -34,6 +34,13 @@ It copies the mannequin and guns from your own UE 5.9 install, so those files st
 | Who each player looks like | `OperatorRoster.h` |
 | Scripted check | `OperatorCheck` |
 
+## First minutes
+
+The front menu (`ContractFrontEnd.cpp`) stands one soldier of each team behind the buttons and holds the rules and the credits.
+A match opens on a page of rules, up to 45 seconds, over as soon as everyone presses Space. `?Brief=` sets the time and `?Plan=`
+alone turns it off, so scripted checks don't wait. F5 brings the page back at any time. When everyone has voted and pressed
+Space the vote closes early, and the same button closes the shop. The credits page has to list every CC-BY author in `CREDITS.md`.
+
 ## Tuning without a rebuild
 
 Open any gun in `/Game/Operator/Weapons`, such as `DA_AK`. (`DA_Rifle` and `DA_Pistol` are the range's starting pair.) Useful first stops:

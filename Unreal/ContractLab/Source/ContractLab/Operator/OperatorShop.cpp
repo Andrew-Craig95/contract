@@ -117,9 +117,10 @@ void AOperatorMatch::GiveMoney(AOperatorPlayer* Who,int32 Seat){
     ShowMoney();
 }
 void AOperatorMatch::Ready(AOperatorPlayer* Who){
-    auto* S=State();if(!Who||S->Phase!=EOperatorPhase::Ready||!S->bLocked)return;
-    Who->bReady=true;bool All=true;EachPlayer([&](AOperatorPlayer& P){All&=P.bReady;});
-    if(All&&S->Left()>2)S->EndsAt=S->GetServerWorldTimeSeconds()+2;
+    // Three waits end early once everyone says so: the rules, the vote and the shop.
+    auto* S=State();if(!Who||S->Phase!=EOperatorPhase::Ready||(!S->bBriefing&&!S->bLocked&&Who->Plan.Mine>3))return;
+    Who->bReady=true;bool All=true;EachPlayer([&](AOperatorPlayer& P){All&=P.bReady;});if(!All)return;
+    const float Rest=S->bBriefing?0:S->bLocked?2:LockTime;if(S->Left()>Rest){S->EndsAt=S->GetServerWorldTimeSeconds()+Rest;S->ForceNetUpdate();}
 }
 void AOperatorMatch::BotShop(AOperatorBot* Bot){
     auto* PS=Bot->GetPlayerState<AOperatorPlayer>();auto* C=Cast<AOperatorCharacter>(Bot->GetPawn());if(!PS||!C||PS->Team<0)return;
@@ -153,7 +154,7 @@ void AOperatorController::ShopTick(){
     const auto* GS=GetWorld()->GetGameState<AOperatorState>();
     const bool Now=CanShop();if(GS&&Now&&!bCouldShop){bShopOpen=true;ShopColumn=-1;}   // Opens by itself in a match.
     bCouldShop=Now;if(!Now&&bShopOpen){bShopOpen=false;ShopColumn=-1;}
-    const bool Show=bShopOpen||bSettingsOpen||IsPlanning();
+    const bool Show=bShopOpen||bSettingsOpen||IsPlanning()||(GS&&(GS->bBriefing||bGuide));
     if(Show==bShopCursor)return;
     bShopCursor=Show;if(bSettingsOpen)return;   // The settings screen looks after its own cursor.
     bShowMouseCursor=Show;
@@ -167,9 +168,11 @@ void AOperatorController::ShopKey(int32 N){
     ShopColumn=-1;
 }
 void AOperatorController::ShopClick(){
+    if(bGuide){bGuide=false;return;}
+    if(const auto* GS=GetWorld()->GetGameState<AOperatorState>();GS&&GS->bBriefing){if(!bSettingsOpen)ServerReady();return;}
     float X=0,Y=0;if((!bShopOpen&&!IsPlanning())||!GetMousePosition(X,Y))return;
     for(const auto& Z:ShopZones)if(Z.Key.IsInsideOrOn(FVector2D(X,Y))){
-        if(Z.Value>=300)PlanKey(Z.Value);else if(Z.Value<100)ServerShop(uint8(Z.Value));else if(Z.Value<200)ServerGive(uint8(Z.Value-100));else if(Z.Value>200)ServerPerk(Z.Value==202);else {bShopOpen=false;ServerReady();}
+        if(Z.Value==400)ServerReady();else if(Z.Value>=300)PlanKey(Z.Value);else if(Z.Value<100)ServerShop(uint8(Z.Value));else if(Z.Value<200)ServerGive(uint8(Z.Value-100));else if(Z.Value>200)ServerPerk(Z.Value==202);else {bShopOpen=false;ServerReady();}
         return;
     }
 }
@@ -184,6 +187,12 @@ void AOperatorController::ServerPerk_Implementation(bool bLater){if(auto* M=GetW
 void AOperatorController::ServerReady_Implementation(){if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())M->Ready(GetPlayerState<AOperatorPlayer>());}
 
 // --- Screen ----------------------------------------------------------------------------
+/** Shots to take someone down up close, worked out the way TakeDamage does it. */
+static int32 ShotsToKill(const UOperatorWeaponData& W,float Zone,bool bArmoured){
+    float Health=100,Plate=bArmoured?100:0;int32 N=0;
+    while(Health>0&&N<30){float D=W.DamageAt(0,Zone);if(Plate>0){const float In=D*W.Pierce;if(Zone<=1)Plate=FMath::FloorToFloat(FMath::Max(0.f,Plate-(D-In)*.6f));D=In;}Health-=D;++N;}
+    return N;
+}
 void AOperatorHUD::DrawShop(const FOperatorPen& Pen,AOperatorController* PC,const AOperatorState* GS){
     using FPen=FOperatorPen;const FLinearColor Cash(.42f,.92f,.52f);
     auto Fade=[](FLinearColor C,float A){C.A*=A;return C;};auto Money=[](int32 V){return (V<0?TEXT("-$"):TEXT("$"))+FText::AsNumber(FMath::Abs(V)).ToString();};
@@ -197,9 +206,13 @@ void AOperatorHUD::DrawShop(const FOperatorPen& Pen,AOperatorController* PC,cons
     Pen.Box(X0,Y0-92,All,78,FPen::Plate(.86f));Pen.Box(X0,Y0-92,All,4,Tint);
     Pen.Text(TEXT("BUY"),X0+20,Y0-90,64,Tint);
     Pen.Text(GS?TEXT("Your fifth of the team bank"):TEXT("Everything is free at the range"),X0+130,Y0-80,30,FPen::Ink());
-    Pen.Text(TEXT("Click, or press a column then a row. Press it again to hand it back. B closes."),X0+130,Y0-47,22,FPen::Soft(),0,false);
+    Pen.Text(TEXT("Click, or press a column then a row. Again hands it back. B closes."),X0+130,Y0-47,23,FPen::Soft(),0,false);
     if(Known){Pen.Text(TEXT("YOU HAVE"),X0+All-20,Y0-86,18,FPen::Soft(),1);Pen.Text(Money(Wallet),X0+All-20,Y0-70,46,Cash,1);
-        Pen.Text(Known->Bank<0?TEXT("TEAM OWES"):TEXT("TEAM BANK"),X0+All-190,Y0-86,18,FPen::Soft(),1);Pen.Text(Money(FMath::Abs(Known->Bank)),X0+All-190,Y0-70,46,Known->Bank<0?FPen::Warn():FPen::Ink(),1);}
+        Pen.Text(Known->Bank<0?TEXT("TEAM OWES"):TEXT("TEAM BANK"),X0+All-190,Y0-86,18,FPen::Soft(),1);Pen.Text(Money(FMath::Abs(Known->Bank)),X0+All-190,Y0-70,46,Known->Bank<0?FPen::Warn():FPen::Ink(),1);
+        // What a loss would leave, so nobody spends the next round by accident.
+        const bool Reset=GS->Round==ContractMatch::RoundsPerHalf||GS->Round==ContractMatch::MaxRounds;const int32 Owed=Known->Deal==2&&Known->Job!=OC::None?OC::Broker(PS->Team==GS->Attack?0:1,OC::Person(Known->Job)).Perk.IfLost():0;
+        const int32 Next=FMath::Max(0,FMath::Min(40000,Known->Bank+7000+2000*FMath::Min(int32(GS->LossRow[PS->Team&1])+1,4))-Owed)/5;
+        Pen.Text(TEXT("IF YOU LOSE, NEXT ROUND"),X0+All-370,Y0-86,18,FPen::Soft(),1);Pen.Text(Reset?FString(TEXT("Fresh start")):Money(Next)+TEXT(" each"),X0+All-370,Y0-66,34,FPen::Ink(),1);}
     int32 Over=-1;
     for(int32 K=0;K<Shop::Columns;++K){
         const auto& Col=Shop::Column(K);const float X=X0+K*(Wide+Gap);const bool Picked=PC->ShopColumn==K;
@@ -208,10 +221,10 @@ void AOperatorHUD::DrawShop(const FOperatorPen& Pen,AOperatorController* PC,cons
             const uint8 Item=uint8(Col.First+R);const float Y=Y0+44+R*(High+6);const bool Gear=Item>=Shop::Guns;const auto* W=Gear?nullptr:Shop::Gun(Item);
             const int32 Price=AOperatorMatch::PriceFor(C,Item);const int32 Kind=Item==Shop::Toolkit?-1:int32(Item)-Shop::Flash,Count=Kind>=0?C->Nades[Kind]:0;const bool Own=Kind>=0?Count>=Shop::Nade(Kind).Most:Gear?!Price:C->Gun->Held(Shop::SlotOf(Item))==Item,Ban=Known&&Known->Banned==Item&&!Own;
             const bool Can=!Ban&&(Own||Wallet>=Price),On=Zone(X,Y,Wide,High,Item);if(On)Over=Item;
-            Pen.Box(X,Y,Wide,High,FPen::Plate(Can?.82f:.58f));if(On&&Can)Pen.Box(X,Y,Wide,High,FLinearColor(1,1,1,.09f));if(Own)Pen.Frame(X,Y,Wide,High,Cash,3);
-            const FLinearColor Ink=Can?FPen::Ink():Fade(FPen::Soft(),.6f);
+            Pen.Box(X,Y,Wide,High,Can?FLinearColor(.055f,.072f,.088f,.96f):FLinearColor(.022f,.029f,.036f,.96f));if(On&&Can)Pen.Box(X,Y,Wide,High,FLinearColor(1,1,1,.09f));if(Own)Pen.Frame(X,Y,Wide,High,Cash,3);
+            const FLinearColor Ink=Can?FPen::Ink():Fade(FPen::Soft(),.8f);
             if(W&&W->Icon){
-                const float IW=170,IH=IW*.375f;FCanvasTileItem Art(FVector2D(X+Wide-IW-10,Y+36)*Pen.S,W->Icon->GetResource(),FVector2D(IW,IH)*Pen.S,Fade(Ink,Can?.92f:.5f));
+                const float IW=170,IH=IW*.375f;FCanvasTileItem Art(FVector2D(X+Wide-IW-10,Y+36)*Pen.S,W->Icon->GetResource(),FVector2D(IW,IH)*Pen.S,Fade(Ink,Can?1.f:.55f));
                 Art.BlendMode=SE_BLEND_Translucent;Canvas->DrawItem(Art);
             }else if(Kind>=0){
                 Pen.Grenade(X+Wide-46,Y+68,Kind,Ink,Can?1:.5f);
@@ -230,12 +243,14 @@ void AOperatorHUD::DrawShop(const FOperatorPen& Pen,AOperatorController* PC,cons
     }
     // What the one under the mouse is for.
     const float DX=X0+3*(Wide+Gap),DY=Y0+44+2*(High+6)+6,DW=2*Wide+Gap;
-    Pen.Box(DX,DY,DW,218,FPen::Plate(.86f));
+    Pen.Box(DX,DY,DW,218,FLinearColor(.055f,.072f,.088f,.96f));Pen.Box(DX,DY,DW,3,Tint);
     const uint8 Shown=Over>=0?uint8(Over):C->Gun->Held(C->Gun->IsBlade()?(C->Gun->HasMain()?0:1):C->Gun->InHand());
     if(const auto* W=Over<Shop::Guns?Shop::Gun(Shown):nullptr){
         Pen.Text(W->DisplayName.ToString(),DX+16,DY+8,34,FPen::Ink());Pen.Text(W->Pitch.ToString(),DX+16,DY+45,23,FPen::Alert(),0,false);
-        const TPair<const TCHAR*,float> Bars[]={{TEXT("DAMAGE"),W->Damage/80},{TEXT("AGAINST ARMOUR"),W->Pierce},{TEXT("RATE"),W->RoundsPerMinute/900},{TEXT("RANGE"),(W->FalloffEnd-2500)/7000},{TEXT("SPEED"),(W->RunSpeed-440)/160}};
-        for(int32 I=0;I<5;++I){Pen.Text(Bars[I].Key,DX+16,DY+80+I*26,19,FPen::Soft());Pen.Bar(DX+170,DY+88+I*26,DW-190,8,FMath::Clamp(Bars[I].Value,.03f,1.f),FPen::Ink());}
+        auto Shots=[&](float Zone,const TCHAR* Worn){const int32 A=ShotsToKill(*W,Zone,false),B=ShotsToKill(*W,Zone,true);return FString::Printf(TEXT("%d shot%s"),A,A>1?TEXT("s"):TEXT(""))+(B==A?FString(TEXT(", armour or not")):FString::Printf(TEXT(", %d through a %s"),B,Worn));};
+        const TPair<const TCHAR*,FString> Facts[]={{TEXT("KILLS, BODY"),Shots(1,TEXT("vest"))},{TEXT("KILLS, HEAD"),Shots(W->HeadScale,TEXT("helmet"))},{TEXT("FIRES"),FString::Printf(TEXT("%.1f a second%s"),W->RoundsPerMinute/60,W->bAutomatic?TEXT(", automatic"):TEXT(""))},
+            {TEXT("ROUNDS"),FString::Printf(TEXT("%d, with %d spare"),W->Magazine,W->Reserve)},{TEXT("RUN SPEED"),FString::Printf(TEXT("%.1f m/s"),W->RunSpeed/100)}};
+        for(int32 I=0;I<5;++I){Pen.Text(Facts[I].Key,DX+16,DY+80+I*26,20,FPen::Soft());Pen.Text(Facts[I].Value,DX+150,DY+77+I*26,24,FPen::Ink());}
     }else if(Over==Shop::Toolkit){
         const bool Defends=GS&&PS->Team!=GS->Attack;Pen.Text(TEXT("Kit"),DX+16,DY+8,34,FPen::Ink());Pen.Text(TEXT("Every objective goes faster"),DX+16,DY+45,23,FPen::Alert(),0,false);
         static const TCHAR* Say[2][3]={{TEXT("Plant and lift trophies in 40% less time"),TEXT("Holds fill 25% faster, with the VIP too"),TEXT("Read terminals and drops twice as fast")},{TEXT("Defuse in 5 seconds instead of 10"),TEXT("Take back a held site twice as fast"),TEXT("Destroy intel twice as fast, reach trophies further")}};

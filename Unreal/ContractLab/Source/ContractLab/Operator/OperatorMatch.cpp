@@ -28,7 +28,7 @@ namespace OC=OperatorContracts;
 // --- What everyone sees ---------------------------------------------------------------
 void AOperatorState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-    DOREPLIFETIME(AOperatorState,Phase);DOREPLIFETIME(AOperatorState,EndsAt);DOREPLIFETIME(AOperatorState,Round);
+    DOREPLIFETIME(AOperatorState,Phase);DOREPLIFETIME(AOperatorState,bBriefing);DOREPLIFETIME(AOperatorState,EndsAt);DOREPLIFETIME(AOperatorState,Round);
     DOREPLIFETIME(AOperatorState,Blue);DOREPLIFETIME(AOperatorState,Orange);DOREPLIFETIME(AOperatorState,Attack);DOREPLIFETIME(AOperatorState,bLocked);
     DOREPLIFETIME(AOperatorState,bOvertime);DOREPLIFETIME(AOperatorState,bLastPush);DOREPLIFETIME(AOperatorState,SiteAt);DOREPLIFETIME(AOperatorState,Layout);
     DOREPLIFETIME(AOperatorState,Capture);DOREPLIFETIME(AOperatorState,Taking);DOREPLIFETIME(AOperatorState,FuseEnds);DOREPLIFETIME(AOperatorState,FuseSite);
@@ -85,12 +85,14 @@ void AOperatorMatch::InitGame(const FString& Map,const FString& Options,FString&
     Super::InitGame(Map,Options,Error);
     Size=FMath::Clamp(UGameplayStatics::GetIntOption(Options,TEXT("Size"),5),1,5);
     RoundTime=FMath::Clamp(UGameplayStatics::GetIntOption(Options,TEXT("Time"),ContractMatch::LiveSeconds),20,300);
-    PlanTime=FMath::Clamp(UGameplayStatics::GetIntOption(Options,TEXT("Plan"),30),3,90);LockTime=PlanTime*.55f;
+    PlanTime=FMath::Clamp(UGameplayStatics::GetIntOption(Options,TEXT("Plan"),40),3,90);LockTime=PlanTime*.55f;
+    // Time to read the rules, once, before the first vote. Everyone pressing on ends it early.
+    BriefTime=FMath::Clamp(UGameplayStatics::GetIntOption(Options,TEXT("Brief"),UGameplayStatics::HasOption(Options,TEXT("Plan"))?0:45),0,120);
     Level=FMath::Clamp(UGameplayStatics::GetIntOption(Options,TEXT("Bots"),2),1,3);
 #if !UE_BUILD_SHIPPING
     // Bots only, as many rounds as asked, then a report. See Tools/SimulateMatch.ps1.
     if(FParse::Value(FCommandLine::Get(),TEXT("OperatorSim="),SimRounds)){
-        PlanTime=.6f;LockTime=.3f;OverTime=.4f;int32 Seed=1;FParse::Value(FCommandLine::Get(),TEXT("OperatorSeed="),Seed);
+        PlanTime=.6f;LockTime=.3f;BriefTime=0;OverTime=.4f;int32 Seed=1;FParse::Value(FCommandLine::Get(),TEXT("OperatorSeed="),Seed);
         FMath::RandInit(Seed);FMath::SRandInit(Seed);
     }
     FParse::Value(FCommandLine::Get(),TEXT("OperatorJob="),ForceJob);FParse::Value(FCommandLine::Get(),TEXT("OperatorSetup="),ForceSetup);
@@ -249,7 +251,7 @@ void AOperatorMatch::Buy(AOperatorPlayer* Who,int32 I){
     EachPlayer([&](AOperatorPlayer& P){if(P.Team==T&&&P!=Who)P.ClientNote(FString::Printf(TEXT("%s bought %s"),*Who->GetPlayerName(),OC::Service(I).Name));});
 }
 void AOperatorMatch::Lock(){
-    auto* S=State();S->bLocked=true;
+    auto* S=State();S->bLocked=true;EachPlayer([](AOperatorPlayer& P){P.bReady=false;});
     for(int32 Side=0;Side<2;++Side){
         const int32 Team=Side?1-S->Attack:S->Attack;int32 Count[4]={},Best=-1;
         EachPlayer([&](AOperatorPlayer& P){if(P.Team==Team&&P.Plan.Mine<4)++Count[P.Plan.Mine];});
@@ -337,7 +339,7 @@ void AOperatorMatch::StartRound(){
             C->SetControlRotation(Face);if(auto* PC=Cast<APlayerController>(C))PC->ClientSetRotation(Face);
         }
     }
-    MakeOffers();SetPhase(EOperatorPhase::Ready,PlanTime);
+    MakeOffers();S->bBriefing=BriefTime>0;SetPhase(EOperatorPhase::Ready,S->bBriefing?BriefTime:PlanTime);BriefTime=0;
 }
 void AOperatorMatch::GoLive(){
     for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)It->bFrozen=false;
@@ -601,7 +603,7 @@ void AOperatorMatch::EndRound(int32 Winner,const FString& Why,int32 AtSite){
         if(Deal[T]){auto& Use=PerkUse[SideOf(T)*4+OC::Person(Job[SideOf(T)])];Use[1]+=T==Winner;Use[3]+=T==Winner&&Deal[T]==2;}
         EachPlayer([&](AOperatorPlayer& P){if(P.Team==T)P.Plan.Collected=Owed;});
         EachPlayer([&](AOperatorPlayer& P){if(P.Team==T){P.Plan.Bank=Bank[T];P.Plan.Seen=Job[1-SideOf(T)];}});
-        Tell(T,FString::Printf(TEXT("%s  +$%d"),T!=Winner?TEXT("Loss payment"):T==S->Attack&&!bGoal?TEXT("Won without the contract"):TEXT("Contract paid"),Pay)+(Owed?FString::Printf(TEXT("   %s takes $%d"),Man.Name,Owed):FString()));
+        Tell(T,FString::Printf(TEXT("%s  +$%s"),T!=Winner?TEXT("Loss payment"):T==S->Attack&&!bGoal?TEXT("Won without the contract"):TEXT("Contract paid"),*FText::AsNumber(Pay).ToString())+(Owed?FString::Printf(TEXT("   %s takes $%s"),Man.Name,*FText::AsNumber(Owed).ToString()):FString()));
     }
     for(int32 T=0;T<2;++T)S->LossRow[T]=uint8(FMath::Min(Losses[T],4));
     if(Winner>=0){using W=AOperatorState;const auto Has=[&](const TCHAR* V){return Why.Contains(V);};
@@ -623,7 +625,9 @@ void AOperatorMatch::Tick(float Dt){
     switch(S->Phase){
     case EOperatorPhase::Waiting:if(Now>1&&(SimRounds>0||GetNumPlayers()>0))StartRound();break;
     case EOperatorPhase::Ready:
-        if(!S->bLocked){
+        if(S->bBriefing){
+            if(S->Left()<=0){S->bBriefing=false;EachPlayer([](AOperatorPlayer& P){P.bReady=false;});SetPhase(EOperatorPhase::Ready,PlanTime);}
+        }else if(!S->bLocked){
             // No need to wait once every person has voted.
             int32 People=0,Voted=0;EachPlayer([&](AOperatorPlayer& P){++People;Voted+=P.Plan.Mine<4;});
             if(People>1&&Voted==People&&S->Left()>LockTime+3)S->EndsAt=S->GetServerWorldTimeSeconds()+LockTime+3;

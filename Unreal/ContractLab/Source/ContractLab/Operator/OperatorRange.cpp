@@ -82,13 +82,14 @@ void AOperatorController::SetupInputComponent(){
     InputComponent->BindAction(TEXT("PracticeRunway"),IE_Pressed,this,&AOperatorController::ToggleHelp);
     InputComponent->BindAction(TEXT("SpectateNext"),IE_Pressed,this,&AOperatorController::UsePressed);
     InputComponent->BindAction(TEXT("SpectateNext"),IE_Released,this,&AOperatorController::UseReleased);
+    InputComponent->BindKey(EKeys::SpaceBar,IE_Pressed,this,&AOperatorController::GoOn).bConsumeInput=false;
     InputComponent->BindKey(EKeys::B,IE_Pressed,this,&AOperatorController::ShopToggle).bConsumeInput=false;
     InputComponent->BindKey(EKeys::LeftMouseButton,IE_Pressed,this,&AOperatorController::ShopClick).bConsumeInput=false;
     InputComponent->BindKey(EKeys::G,IE_Pressed,this,&AOperatorController::DropPressed).bConsumeInput=false;
     // Planning. The same keys do their usual work once the round starts.
     static const FKey Votes[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four},Buys[]={EKeys::Five,EKeys::Six,EKeys::Seven,EKeys::Eight};
     // F1 to F3 are view modes in development builds. Here they are the Org Contracts.
-    if(PlayerInput)PlayerInput->DebugExecBindings.RemoveAll([](const FKeyBind& B){return B.Key==EKeys::F1||B.Key==EKeys::F2||B.Key==EKeys::F3;});
+    if(PlayerInput)PlayerInput->DebugExecBindings.RemoveAll([](const FKeyBind& B){return B.Key==EKeys::F1||B.Key==EKeys::F2||B.Key==EKeys::F3||B.Key==EKeys::F5;});
     static const FKey More[]={EKeys::F1,EKeys::F2,EKeys::F3,EKeys::Nine,EKeys::Zero,EKeys::F};
     for(int32 I=0;I<6;++I){
         FInputKeyBinding Key(FInputChord(More[I]),IE_Pressed);Key.bConsumeInput=false;
@@ -113,7 +114,11 @@ void AOperatorController::UsePressed(){
 void AOperatorController::UseReleased(){if(auto* C=Cast<AOperatorCharacter>(GetPawn()))C->SetUsing(false);}
 void AOperatorController::ServerVote_Implementation(uint8 Broker){if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())M->Vote(GetPlayerState<AOperatorPlayer>(),Broker);}
 void AOperatorController::ServerBuy_Implementation(uint8 Service){if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())M->Buy(GetPlayerState<AOperatorPlayer>(),Service);}
-bool AOperatorController::IsPlanning() const{const auto* GS=GetWorld()->GetGameState<AOperatorState>();const auto* PS=GetPlayerState<AOperatorPlayer>();return GS&&PS&&PS->Team>=0&&GS->Phase==EOperatorPhase::Ready&&!GS->bLocked&&!bSettingsOpen;}
+bool AOperatorController::IsPlanning() const{const auto* GS=GetWorld()->GetGameState<AOperatorState>();const auto* PS=GetPlayerState<AOperatorPlayer>();return GS&&PS&&PS->Team>=0&&GS->Phase==EOperatorPhase::Ready&&!GS->bLocked&&!GS->bBriefing&&!bSettingsOpen;}
+void AOperatorController::GoOn(){
+    const auto* GS=GetWorld()->GetGameState<AOperatorState>();if(!GS||bSettingsOpen)return;
+    if(bGuide)bGuide=false;else if(GS->bBriefing||IsPlanning())ServerReady();
+}
 void AOperatorController::PlanKey(int32 Z){
     if(Z<310)ServerVote(uint8(Z-300));else if(Z<320)ServerBuy(uint8(Z-310));else if(Z<323)ServerBook(OperatorContracts::Vanguard,uint8(Z-320));else if(Z<330)ServerBook(uint8(Z-322),0);else ServerClause(uint8(Z-330));
 }

@@ -23,7 +23,7 @@ function Start-Game($Name,$Extra){Start-Process -FilePath $Exe -ArgumentList ($(
 $Running=@()
 try{
     if($Tour){$NoNetwork=$true;$Solo=Start-Game 'solo' @($Map,'-windowed','-ResX=1600','-ResY=900','-ForceRes',$(if($Job -ge 0){"-OperatorJob=$Job"}elseif($Tour -eq 'Orgs'){'-OperatorJob=5'}else{'-nosplash'}),"-Operator$Tour=`"$Out`"");$Running+=$Solo;$Wait=@($Solo)}else{
-    $Solo=Start-Game 'solo' @($Map,'-windowed','-ResX=1600','-ResY=900','-ForceRes','-OperatorDrop','-OperatorJob=0',"-OperatorTour=`"$Out`"");$Running+=$Solo
+    $Solo=Start-Game 'solo' @("$Map`?Brief=30",'-windowed','-ResX=1600','-ResY=900','-ForceRes','-OperatorDrop','-OperatorJob=0',"-OperatorTour=`"$Out`"");$Running+=$Solo
     $Layouts=Start-Game 'layouts' @($Map,'-nullrhi','-nosound','-OperatorLayouts');$Running+=$Layouts
     $Wait=@($Solo,$Layouts)
     # Every site layout, and the defenders' own screens.

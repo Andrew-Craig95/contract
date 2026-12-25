@@ -58,7 +58,7 @@ struct FOperatorPen {
         if(V.IsEmpty())return 0;
         const FSlateFontInfo Font=Face(Size,bBold);const float Wide=Measure(V,Size,bBold);
         FCanvasTextItem Item(FVector2D(FMath::RoundToFloat((X-Wide*Align)*S),FMath::RoundToFloat(Y*S)),FText::FromString(V),Font,C);
-        Item.EnableShadow(FLinearColor(0,0,0,.75f*C.A),FVector2D(1,1)*FMath::Max(1.f,1.4f*S));
+        if(C.GetLuminance()>.12f)Item.EnableShadow(FLinearColor(0,0,0,.75f*C.A),FVector2D(1,1)*FMath::Max(1.f,1.4f*S));
         Item.BlendMode=SE_BLEND_Translucent;Canvas->DrawItem(Item);return Wide;
     }
     float Measure(const FString& V,float Size,bool bBold=true) const{

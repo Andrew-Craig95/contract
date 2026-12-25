@@ -134,7 +134,7 @@ void AOperatorMatch::SettleBet(int32 T,bool bWon){
     B.State=bWon?2:3;ShowBet(T);if(!bWon)return;
     ++BetUse[SideOf(T)][B.Offer[B.Pick]][1];Bank[T]=FMath::Min(40000,Bank[T]+C.Pay);
     EachPlayer([&](AOperatorPlayer& P){if(P.Team==T)P.Plan.Bank=Bank[T];});
-    Tell(T,FString::Printf(TEXT("%s done.  +$%d"),C.Name,C.Pay));Tell(1-T,FString::Printf(TEXT("They pulled off %s for $%d"),C.Name,C.Pay));State()->MulticastSound(AOperatorState::Money,FVector::ZeroVector);
+    Tell(T,FString::Printf(TEXT("%s done.  +$%s"),C.Name,*FText::AsNumber(C.Pay).ToString()));Tell(1-T,FString::Printf(TEXT("They pulled off %s for $%s"),C.Name,*FText::AsNumber(C.Pay).ToString()));State()->MulticastSound(AOperatorState::Money,FVector::ZeroVector);
 }
 void AOperatorMatch::Feat(int32 T,EOperatorFeat What){
     if(T<0||State()->Phase!=EOperatorPhase::Live)return;

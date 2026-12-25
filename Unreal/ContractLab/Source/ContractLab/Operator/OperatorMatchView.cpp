@@ -54,7 +54,10 @@ void AOperatorController::Tour(){
     auto Check=[&](const TCHAR* Name,bool Ok){(Ok?Good:Bad)++;UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK %s %s"),Ok?TEXT("PASS"):TEXT("FAIL"),Name);};
     auto Go=[&](float Wait){++Step;TourAt=Now+Wait;};
     switch(Step){
-    case 0:ServerVote(1);Go(1.2f);break;
+    case 0:{static int32 Page=0;   // The rules first, where they are on.
+        if(GS->bBriefing){if(Page==0){Page=1;TourAt=Now+.8f;}else if(Page==1){Shoot(TEXT("00-rules"));Page=2;TourAt=Now+.4f;}else if(Page==2){Page=3;Check(TEXT("no vote during the rules"),!IsPlanning());ServerReady();}break;}
+        if(HasAuthority())Check(TEXT("rules end when everyone has read them"),Page==3&&IsPlanning()&&GS->Left()>10);
+        ServerVote(1);Go(1.2f);break;}
     case 1:{
         const auto* PS=GetPlayerState<AOperatorPlayer>();const auto& P=PS->Plan;static const float Until=Now+3;if(P.Mine!=1&&Now<Until)break;int32 Offers=0;for(int32 I=0;I<4;++I)Offers+=P.Offers[I]!=OperatorContracts::None&&OperatorContracts::Person(P.Offers[I])==I;
         Check(TEXT("one offer from each person"),Offers==4);Check(TEXT("vote counted"),P.Mine==1&&P.Votes[1]==1);

@@ -140,6 +140,7 @@ private:
     float JumpUntil=-1,NextJump=0;
     uint64 FlashFrame=0;
     bool bFeetKnown=false,bFell=false,bUsing=false;
+    float FellAt=-10;
     UFUNCTION(Server,Reliable) void ServerUse(bool bOn);
     UFUNCTION(Client,Reliable) void ClientDazzle(float Power);
     struct FPast{float At;FTransform Body;};TArray<FPast> Past;
