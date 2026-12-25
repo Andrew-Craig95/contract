@@ -78,7 +78,9 @@ public:
 
     /** Where the grip sits in front of the eye, cm. X forward, Y right, Z up. */
     /** Moves the left hand from where the shared clips hold a gun to where this one is held, cm in the gun's own space. */
-    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="View") FVector Support=FVector::ZeroVector;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="View") FVector Seat=FVector::ZeroVector;      // Where this model sits in the right hand.
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="View") FTransform LeftHand;                         // The left wrist, measured on the model.
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="View") TArray<FQuat> Fingers;                       // Left then right: thumb, index, middle, ring, pinky, three bones each. Tools/fit_grips.py works these out.
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="View") FVector ViewOffset=FVector(35.f,10.5f,-19.5f);
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="View") FRotator ViewTurn=FRotator::ZeroRotator;
     /** Visual gun kick only. X back in cm, Y climb in degrees, Z random roll in degrees. */

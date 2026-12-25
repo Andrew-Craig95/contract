@@ -174,8 +174,8 @@ void AOperatorCharacter::OnWeaponChanged(){
     for(int32 I=0;I<2;++I){
         auto* M=I?BodyGun.Get():ArmsGun.Get();M->SetSkeletalMesh(W->Mesh);if(W->Skin)M->SetMaterial(0,W->Skin);else M->EmptyOverrideMaterials();
         // With a model of its own, the skeletal gun stays as an unseen holder.
-        M->SetVisibility(!W->Model);Models[I]->SetStaticMesh(W->Model);Models[I]->SetVisibility(W->Model!=nullptr);
-        MuzzleShift[I]=W->Model&&M->DoesSocketExist(Barrel)?M->GetSocketTransform(Barrel,RTS_Component).InverseTransformPosition(W->MuzzleAt):FVector::ZeroVector;
+        M->SetVisibility(!W->Model);Models[I]->SetStaticMesh(W->Model);Models[I]->SetVisibility(W->Model!=nullptr);Models[I]->SetRelativeLocation(W->Seat);
+        MuzzleShift[I]=W->Model&&M->DoesSocketExist(Barrel)?M->GetSocketTransform(Barrel,RTS_Component).InverseTransformPosition(W->MuzzleAt+W->Seat):FVector::ZeroVector;
     }
 }
 

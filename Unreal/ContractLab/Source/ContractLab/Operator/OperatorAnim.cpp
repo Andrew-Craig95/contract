@@ -67,7 +67,7 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
 
     FTransform GunIn(const FCompactPose& P) const{
         const auto Hand=Find(P,TEXT("hand_r"));
-        return Hand.GetInt()==INDEX_NONE?FTransform::Identity:In.Grip*Component(P,Hand);
+        return Hand.GetInt()==INDEX_NONE?FTransform::Identity:FTransform(In.Weapon->Seat)*In.Grip*Component(P,Hand);
     }
     /** Rotate a bone, and everything below it, in component space. */
     static void Turn(FCompactPose& P,FCompactPoseBoneIndex I,const FQuat& By){
@@ -75,10 +75,19 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
         const FQuat Parent=ParentOf(P,I).GetRotation();
         P[I].SetRotation((Parent.Inverse()*By*Parent*P[I].GetRotation()).GetNormalized());
     }
-    /** Put the left hand on the gun. The reload clip's first frame holds the true contact pose. */
+    /** Close the fingers of one hand the way they were fitted to this gun. */
+    static void Close(FCompactPose& P,const UOperatorWeaponData& W,bool Right,float Weight){
+        if(W.Fingers.Num()!=30||Weight<.01f)return;
+        static const TCHAR* Names[]={TEXT("thumb"),TEXT("index"),TEXT("middle"),TEXT("ring"),TEXT("pinky")};
+        for(int32 F=0;F<5;++F)for(int32 K=0;K<3;++K){
+            const auto I=Find(P,*FString::Printf(TEXT("%s_0%d_%s"),Names[F],K+1,Right?TEXT("r"):TEXT("l")));if(I.GetInt()==INDEX_NONE)continue;
+            P[I].SetRotation(FQuat::Slerp(P[I].GetRotation(),W.Fingers[(Right?15:0)+F*3+K],Weight).GetNormalized());
+        }
+    }
+    /** Put the left hand on the gun. Without a fitted grip, the reload clip's first frame holds the contact pose. */
     void Support(FPoseContext& Out) const{
-        const auto& W=*In.Weapon;if(!W.ReloadClip)return;
-        float Weight=1;
+        const auto& W=*In.Weapon;Close(Out.Pose,W,true,1);if(!W.ReloadClip)return;
+        const bool Fitted=W.Fingers.Num()==30;float Weight=1;
         if(In.ReloadAge>=0&&In.ReloadAge<W.ReloadTime){const float T=In.ReloadAge/W.ReloadTime;Weight=FMath::Max(1-Ease(T/.09f),Ease((T-.9f)/.1f));}
         if(!In.bFirstPerson&&In.EquipAge<W.EquipTime)Weight*=Ease((In.EquipAge/W.EquipTime-.7f)/.3f);
         if(Weight<.01f)return;
@@ -87,7 +96,7 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
         const auto U=Find(P,TEXT("upperarm_l")),L=Find(P,TEXT("lowerarm_l")),H=Find(P,TEXT("hand_l"));
         if(U.GetInt()==INDEX_NONE||L.GetInt()==INDEX_NONE||H.GetInt()==INDEX_NONE)return;
         FTransform Upper=Component(P,U),Lower=Component(P,L),Hand=Component(P,H);
-        const FTransform Contact=Component(Touch.Pose,H).GetRelativeTransform(GunIn(Touch.Pose))*FTransform(W.Support)*GunIn(P);
+        const FTransform Contact=(Fitted?W.LeftHand:Component(Touch.Pose,H).GetRelativeTransform(GunIn(Touch.Pose)))*GunIn(P);
         FTransform Goal;Goal.Blend(Hand,Contact,Weight);
         const FVector Elbow=Lower.GetLocation();
         AnimationCore::SolveTwoBoneIK(Upper,Lower,Hand,Elbow,Goal.GetLocation(),false,1,1);
@@ -99,6 +108,7 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
             if(Up.GetInt()==INDEX_NONE||(Up!=H&&!Below[Up.GetInt()]))continue;
             Below[I.GetInt()]=true;FTransform Finger;Finger.Blend(P[I],Touch.Pose[I],Weight);P[I]=Finger;
         }
+        Close(P,W,false,Weight);
     }
     /**
      * First person is framed by the gun, not the head: at rest it sits on the component origin

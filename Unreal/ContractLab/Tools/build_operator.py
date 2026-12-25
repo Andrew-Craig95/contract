@@ -253,7 +253,7 @@ def strides(fwd,right,back,left,bwd=None):return [u.Vector2D(*v) for v in (fwd,f
 TUNABLE=("automatic rounds_per_minute magazine reserve reload_time reload_commit equip_time run_speed damage head_scale limb_scale "
     "falloff_start falloff_end falloff_scale spread_standing spread_running spread_airborne spread_per_shot crouch_scale pattern "
     "pierce zoom spread_hip quiet muzzle_at price pitch "
-    "kick_speed recovery_speed pattern_reset support view_offset view_turn view_kick loudness reload_cues").split()
+    "kick_speed recovery_speed pattern_reset view_offset view_turn view_kick loudness reload_cues").split()
 def weapon(name,**values):
     path=f"{BASE}/Weapons/{name}"
     if lib.does_asset_exist(path):
@@ -357,7 +357,8 @@ def armoury():
             t.set_editor_property("compression_settings",u.TextureCompressionSettings.TC_EDITOR_ICON);t.set_editor_property("mip_gen_settings",u.TextureMipGenSettings.TMGS_NO_MIPMAPS)
             b=m.get_bounding_box();u.log(f"OPERATOR gun {n} y {b.min.y:.1f}..{b.max.y:.1f} z {b.min.z:.1f}..{b.max.z:.1f} slots {[str(s.material_slot_name) for s in m.static_materials]}")
             lib.save_loaded_asset(m,False);lib.save_loaded_asset(t,False)
-        return dict(model=m,icon=t)
+        g=json.loads((ROOT/"ArtSource/Operator/grips.json").read_text())[n];w=g["left"]   # From fit_grips.py.
+        return dict(model=m,icon=t,seat=u.Vector(*g["seat"]),left_hand=u.Transform(u.Vector(*w[:3]),u.Quat(*w[3:]).rotator(),u.Vector(1,1,1)),fingers=[u.Quat(*q) for q in g["fingers"]])
     V=u.Vector2D
     def climb(scale,first=.62,sway=1.,n=24):
         """Straight up at first, then left, right and left again. Every gun leans on its own part of it."""
@@ -382,27 +383,27 @@ def armoury():
     add("Deagle","Deagle",700,"One head shot kills through a helmet at any range",(21.1,6.9),"Heavy",True,automatic=False,rounds_per_minute=230.,magazine=7,reserve=35,reload_time=2.2,equip_time=.5,run_speed=555.,
         damage=54.,head_scale=3.5,pierce=.86,falloff_start=1600.,falloff_end=7000.,falloff_scale=.72,spread_standing=.14,spread_running=4.4,spread_airborne=8.,spread_per_shot=1.1,pattern_reset=.5,pattern=one(2.6,.4),kick_speed=52.,recovery_speed=6.,view_kick=u.Vector(3.8,5.,2.6),loudness=1.)
     # SMGs. Cheap, fast on foot, poor at range.
-    add("MAC10","MAC-10",1050,"Run and spray up close",(20.,7.7),"SMG",support=u.Vector(-1.4,-20.5,5.4),rounds_per_minute=860.,magazine=32,reserve=96,reload_time=2.1,equip_time=.4,run_speed=600.,
+    add("MAC10","MAC-10",1050,"Run and spray up close",(20.,7.7),"SMG",rounds_per_minute=860.,magazine=32,reserve=96,reload_time=2.1,equip_time=.4,run_speed=600.,
         damage=27.,head_scale=3.4,pierce=.55,falloff_start=700.,falloff_end=3200.,falloff_scale=.5,spread_standing=.55,spread_running=1.5,spread_airborne=2.6,spread_per_shot=.10,pattern=climb(.55),view_kick=u.Vector(1.7,.8,1.6),loudness=.85)
-    add("UMP","UMP-45",1200,"Hits hard, beats armour for little money",(39.2,8.4),"SMG",support=u.Vector(-0.5,-8.7,6.1),rounds_per_minute=580.,magazine=25,reserve=100,reload_time=2.6,equip_time=.5,run_speed=570.,
+    add("UMP","UMP-45",1200,"Hits hard, beats armour for little money",(39.2,8.4),"SMG",rounds_per_minute=580.,magazine=25,reserve=100,reload_time=2.6,equip_time=.5,run_speed=570.,
         damage=37.,head_scale=2.9,pierce=.68,falloff_start=900.,falloff_end=3800.,falloff_scale=.5,spread_standing=.26,spread_running=2.,spread_airborne=4.,spread_per_shot=.09,pattern=climb(.72),view_kick=u.Vector(2.2,1.,1.3),loudness=.86)
-    add("MP5","MP5",1400,"Quiet and easy to control",(30.7,10.1),"Quiet",support=u.Vector(-4.1,-11.,9.6),view_offset=u.Vector(35.,10.5,-22.5),rounds_per_minute=750.,magazine=30,reserve=90,reload_time=2.3,equip_time=.45,run_speed=580.,quiet=True,
+    add("MP5","MP5",1400,"Quiet and easy to control",(30.7,10.1),"Quiet",view_offset=u.Vector(35.,10.5,-22.5),rounds_per_minute=750.,magazine=30,reserve=90,reload_time=2.3,equip_time=.45,run_speed=580.,quiet=True,
         damage=28.,head_scale=3.6,pierce=.62,falloff_start=1000.,falloff_end=4000.,falloff_scale=.55,spread_standing=.2,spread_running=1.7,spread_airborne=3.6,spread_per_shot=.06,pattern=climb(.45),view_kick=u.Vector(1.5,.7,1.),loudness=.44)
-    add("P90","P90",2350,"Fifty rounds, fast, barely climbs",(25.4,5.2),"SMG",support=u.Vector(-2.8,-20.5,4.5),rounds_per_minute=880.,magazine=50,reserve=100,reload_time=3.1,equip_time=.5,run_speed=575.,
+    add("P90","P90",2350,"Fifty rounds, fast, barely climbs",(25.4,5.2),"SMG",rounds_per_minute=880.,magazine=50,reserve=100,reload_time=3.1,equip_time=.5,run_speed=575.,
         damage=26.,head_scale=3.2,pierce=.70,falloff_start=1000.,falloff_end=4200.,falloff_scale=.58,spread_standing=.3,spread_running=1.6,spread_airborne=3.4,spread_per_shot=.07,pattern=climb(.5,sway=1.3),view_kick=u.Vector(1.4,.7,1.1),loudness=.85)
     # Rifles. The AK kills through helmets with one head shot; the M4 needs two but is steadier.
-    add("G36C","G36C",2000,"The budget rifle. Light and gentle",(44.7,6.),"Rifle",support=u.Vector(-2.2,-1.5,4.8),rounds_per_minute=700.,magazine=30,reserve=90,reload_time=2.3,equip_time=.5,run_speed=560.,
+    add("G36C","G36C",2000,"The budget rifle. Light and gentle",(44.7,6.),"Rifle",rounds_per_minute=700.,magazine=30,reserve=90,reload_time=2.3,equip_time=.5,run_speed=560.,
         damage=30.,head_scale=3.5,pierce=.70,falloff_start=1300.,falloff_end=5500.,falloff_scale=.62,spread_standing=.18,spread_running=2.6,spread_airborne=5.5,spread_per_shot=.07,pattern=climb(.72),view_kick=u.Vector(2.1,.9,1.1),loudness=.95)
-    add("AK","AK-47",2700,"One head shot kills through a helmet. Kicks",(59.9,7.1),"AK",support=u.Vector(-3.2,-2.5,6.4),rounds_per_minute=600.,magazine=30,reserve=90,reload_time=2.45,equip_time=.6,run_speed=540.,
+    add("AK","AK-47",2700,"One head shot kills through a helmet. Kicks",(59.9,7.1),"AK",rounds_per_minute=600.,magazine=30,reserve=90,reload_time=2.45,equip_time=.6,run_speed=540.,
         damage=37.,head_scale=3.7,pierce=.79,falloff_start=2000.,falloff_end=8000.,falloff_scale=.8,spread_standing=.14,spread_running=3.4,spread_airborne=6.5,spread_per_shot=.085,pattern=climb(1.12,sway=1.25),view_kick=u.Vector(3.,1.4,1.5),loudness=1.)
-    add("M4","M4A1",2900,"Accurate and steady at every range",(53.4,9.7),"Rifle",support=u.Vector(-1.6,-1.5,8.6),rounds_per_minute=660.,magazine=30,reserve=90,reload_time=2.5,equip_time=.55,run_speed=550.,
+    add("M4","M4A1",2900,"Accurate and steady at every range",(53.4,9.7),"Rifle",rounds_per_minute=660.,magazine=30,reserve=90,reload_time=2.5,equip_time=.55,run_speed=550.,
         damage=33.,head_scale=3.3,pierce=.75,falloff_start=2000.,falloff_end=8000.,falloff_scale=.8,spread_standing=.10,spread_running=3.,spread_airborne=6.,spread_per_shot=.065,pattern=climb(.88),view_kick=u.Vector(2.5,1.05,1.2),loudness=1.)
-    add("FAL","FAL",3100,"Two body shots kill through armour",(75.4,8.),"Heavy",support=u.Vector(-2.4,.5,7.7),automatic=False,rounds_per_minute=290.,magazine=20,reserve=60,reload_time=2.7,equip_time=.65,run_speed=530.,
+    add("FAL","FAL",3100,"Two body shots kill through armour",(75.4,8.),"Heavy",automatic=False,rounds_per_minute=290.,magazine=20,reserve=60,reload_time=2.7,equip_time=.65,run_speed=530.,
         damage=60.,head_scale=2.8,pierce=.86,falloff_start=2500.,falloff_end=9000.,falloff_scale=.85,spread_standing=.06,spread_running=4.2,spread_airborne=8.,spread_per_shot=.3,pattern_reset=.4,pattern=one(1.7,.25),view_kick=u.Vector(4.,2.2,1.6),loudness=1.)
     # Heavy.
-    add("M249","M249",4000,"A hundred rounds. Crouch to steady it. Slow",(63.5,11.5),"LMG",support=u.Vector(-2.,-.5,6.7),view_offset=u.Vector(35.,11.5,-24.),rounds_per_minute=760.,magazine=100,reserve=100,reload_time=5.2,equip_time=.95,run_speed=470.,
+    add("M249","M249",4000,"A hundred rounds. Crouch to steady it. Slow",(63.5,11.5),"LMG",view_offset=u.Vector(35.,11.5,-24.),rounds_per_minute=760.,magazine=100,reserve=100,reload_time=5.2,equip_time=.95,run_speed=470.,
         damage=33.,head_scale=3.2,pierce=.78,falloff_start=1800.,falloff_end=7500.,falloff_scale=.78,spread_standing=.42,spread_running=5.,spread_airborne=9.,spread_per_shot=.05,crouch_scale=.35,pattern=climb(.8,sway=1.4,n=40),view_kick=u.Vector(2.4,1.,1.6),loudness=1.)
-    add("Scout","Scout",1700,"Only a head shot kills, but it always does. Right mouse to scope",(82.2,6.2),"Sniper",support=u.Vector(-1.9,-1.5,5.1),automatic=False,rounds_per_minute=50.,magazine=10,reserve=30,reload_time=2.9,equip_time=.7,run_speed=585.,zoom=3.6,spread_hip=2.6,
+    add("Scout","Scout",1700,"Only a head shot kills, but it always does. Right mouse to scope",(82.2,6.2),"Sniper",automatic=False,rounds_per_minute=50.,magazine=10,reserve=30,reload_time=2.9,equip_time=.7,run_speed=585.,zoom=3.6,spread_hip=2.6,
         damage=76.,head_scale=2.6,pierce=.86,falloff_start=9000.,falloff_end=20000.,falloff_scale=.95,spread_standing=.02,spread_running=3.4,spread_airborne=3.,spread_per_shot=0.,pattern=one(2.2,.2),kick_speed=40.,view_kick=u.Vector(5.,3.,2.),loudness=1.)
 
     add("Knife","Knife",0,"Fast on your feet. One stab in the back kills",(24.,3.),"Swing",True,automatic=False,rounds_per_minute=100.,magazine=1,reserve=0,equip_time=.35,run_speed=620.,melee=150.,back_stab=180.,quiet=True,
@@ -412,27 +413,32 @@ def armoury():
 PEOPLE={"SWAT":"Assault","FSB":"Warden"}   # Folder under ArtSource/.generated/People, made by fit_character.py, and the name here.
 def skinned(file,folder,name):
     path=f"{folder}/{name}"
-    if lib.does_asset_exist(path):lib.delete_asset(path)
-    p=u.InterchangeGenericAssetsPipeline();s=p.get_editor_property("common_skeletal_meshes_and_animations_properties");s.set_editor_property("skeleton",need("/Game/Characters/Mannequins/Meshes/SK_Mannequin"))
+    if lib.does_asset_exist(path):
+        u.SystemLibrary.collect_garbage()
+        if not lib.delete_asset(path):raise RuntimeError("Could not replace "+path)
+        u.SystemLibrary.collect_garbage()
+    p=u.InterchangeGenericAssetsPipeline();p.set_editor_property("asset_name",name);p.set_editor_property("use_source_name_for_asset",True)   # Land on the final name: a rename onto a replaced asset is refused.
+    s=p.get_editor_property("common_skeletal_meshes_and_animations_properties");s.set_editor_property("skeleton",need("/Game/Characters/Mannequins/Meshes/SK_Mannequin"))
     m=p.get_editor_property("mesh_pipeline");m.set_editor_property("import_static_meshes",False);m.set_editor_property("create_physics_asset",False)
     p.get_editor_property("animation_pipeline").set_editor_property("import_animations",False)
     p.get_editor_property("material_pipeline").set_editor_property("import_materials",False);p.get_editor_property("material_pipeline").get_editor_property("texture_pipeline").set_editor_property("import_textures",False)
     a=u.ImportAssetParameters();a.set_editor_property("is_automated",True);a.set_editor_property("replace_existing",True);a.set_editor_property("override_pipelines",[u.SoftObjectPath(p.get_path_name())])
     before=set(lib.list_assets(folder));u.InterchangeManager.get_interchange_manager_scripted().import_asset(folder,u.InterchangeManager.create_source_data(str(file)),a)
-    got=[x for x in lib.list_assets(folder) if x not in before];mesh=[x for x in got if isinstance(lib.load_asset(x),u.SkeletalMesh)]
-    if len(mesh)!=1:raise RuntimeError(f"Import {file}: {got}")
-    if mesh[0].split(".")[0]!=path and not lib.rename_asset(mesh[0].split(".")[0],path):raise RuntimeError("Rename "+path)
+    stray=[x for x in lib.list_assets(folder) if x not in before and x.split(".")[0]!=path]
+    if stray:raise RuntimeError(f"Import {file}: {stray}")
     return need(path)
 def people():
     source=ROOT/"ArtSource/.generated/People"
     for file,name in PEOPLE.items():
         folder=f"{BASE}/People/{name}"
-        if lib.does_asset_exist(f"{folder}/SKM_{name}") and "people" not in REBUILD:continue
+        if lib.does_asset_exist(f"{folder}/SKM_{name}") and not {"people","arms"}&set(REBUILD):continue   # "arms" alone leaves the bodies as they are.
+        whole="people" in REBUILD or not lib.does_asset_exist(f"{folder}/SKM_{name}")
         if not (source/file/"look.json").exists():raise RuntimeError("Run Tools/fit_character.py for "+file)
-        mats=dress(source/file,folder,.3,True)
+        mats=dress(source/file,folder,.3) if whole else {};hands=dress(source/"Hands"/file,folder+"/Arms",.3,True)   # Hands and sleeves for first person are their own, finer model.
         for part,asset in(("Body",f"SKM_{name}"),("Arms",f"SKM_{name}_Arms")):
-            mesh=skinned(source/file/f"{part}.glb",folder,asset);slots=[]
-            for m in mesh.get_editor_property("materials"):m.set_editor_property("material_interface",mats[str(m.get_editor_property("material_slot_name"))]);slots.append(m)
+            if part=="Body" and not whole:continue
+            mesh=skinned(source/("Hands" if part=="Arms" else file)/f"{part}.glb",folder,asset);slots=[];look=hands if part=="Arms" else mats
+            for m in mesh.get_editor_property("materials"):m.set_editor_property("material_interface",look[str(m.get_editor_property("material_slot_name"))]);slots.append(m)
             mesh.set_editor_property("materials",slots);mesh.set_editor_property("physics_asset",need("/Game/Characters/Mannequins/Rigs/PA_Mannequin"))
             lods=u.get_editor_subsystem(u.SkeletalMeshEditorSubsystem).regenerate_lod(mesh,3,True,False) if part=="Body" else None
             lib.save_loaded_asset(mesh,False);b=mesh.get_bounds();u.log(f"OPERATOR person {asset} slots={len(slots)} lods={lods} centre={b.origin} half={b.box_extent}")

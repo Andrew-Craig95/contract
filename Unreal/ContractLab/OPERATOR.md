@@ -53,8 +53,11 @@ eye heights and the jump buffer are on `AOperatorCharacter`. Sound levels are on
 
 ## Adding a gun
 
-Add its shape to `Tools/make_guns.py`, its stats and price to `armoury()` in `Tools/build_operator.py`, and a line to
-`OperatorArmory`. Run `make_guns.py`, then `SetupOperator.ps1 -Rebuild guns`. `Tools\PhotoGuns.ps1` photographs every
+Add its model to `GUNS` in `Tools/fit_guns.py`, its stats and price to `armoury()` in `Tools/build_operator.py`, and a line to
+`OperatorArmory`. Run `fit_guns.py`, then `fit_grips.py`, then `SetupOperator.ps1 -Rebuild guns,weapons`.
+`fit_grips.py` closes both hands on the model and writes `ArtSource/Operator/grips.json`: where the gun sits in the right
+hand, where the left wrist goes, and how every finger bends. First-person hands and sleeves come from `make_hands.py`
+(`-Rebuild arms`). `Tools\PhotoGuns.ps1` photographs every
 gun in first person, on a dummy, and on the buy screen. `-Nades` throws one of each instead and checks what it does. Run it alone: while shaders compile, guns show up plain grey.
 
 ## The match

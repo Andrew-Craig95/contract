@@ -57,6 +57,7 @@ Original gun files are in `assets/models/src/`; the game uses the converted copi
 | `Unreal/ContractLab/Content/Operator/Guns`: M249 | "M249 light machine gun" by AK (https://sketchfab.com/skaf13), CC-BY 4.0: https://sketchfab.com/3d-models/m249-light-machine-gun-75cacc16a52640c7adb100d7294da244. Resized, some parts removed |
 | `Unreal/ContractLab/Content/Operator/Guns`: Scout | "USMC M40A5 Sniper" by Urpo (https://sketchfab.com/Urpo), CC-BY 4.0: https://sketchfab.com/3d-models/usmc-m40a5-sniper-f724d89f40db46b0afce2b57ac6d4823. Resized, some parts removed |
 | `Unreal/ContractLab/Content/Operator/Guns`: Knife | "M9 Bayonet" by NeverSleep (https://sketchfab.com/neversleep), CC-BY 4.0: https://sketchfab.com/3d-models/m9-bayonet-c77b0d56a69f47f89bc5e11ce7c7388c. Resized, some parts removed |
+| `Unreal/ContractLab/Content/Operator/People/*/SKM_*_Arms` | Hands from Epic's UE5 mannequin, for use with Unreal Engine. Sleeves, fabric and glove textures made for this project |
 | Unreal gun icons, the USP's silencer and the M249's ammunition box | Made for this project |
 | `Unreal/ContractLab/ArtSource/Operator/Guns/*.obj` | Made for this project, generated from code. Stand-ins, no longer in the game |
 
