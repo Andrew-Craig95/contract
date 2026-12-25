@@ -33,6 +33,14 @@ void AContractController::ShowFrontEnd(){
             SNew(SBorder).BorderImage(Brush).BorderBackgroundColor(Panel).Padding(28)[
                 SNew(SVerticalBox)
                 +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,6)[SNew(STextBlock).Text(FText::FromString(TEXT("DEPLOY"))).Font(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"),24)).ColorAndOpacity(Gold)]
+                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,7)[SNew(SButton).ContentPadding(FMargin(14,13)).Text(FText::FromString(TEXT("PLAY CONTRACT VS BOTS    /    5 v 5")))
+                    .OnClicked_Lambda([Weak](){if(auto* C=Weak.Get())UGameplayStatics::OpenLevel(C,FName(TEXT("/Game/Operator/Maps/Operator_Arena")),true,FString::Printf(TEXT("Bots=%d"),C->BotLevel));return FReply::Handled();})]
+                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,12)[
+                    SNew(SHorizontalBox)
+                    +SHorizontalBox::Slot().FillWidth(1)[SNew(SButton).ContentPadding(FMargin(14,11)).Text(FText::FromString(TEXT("HOST CONTRACT"))).OnClicked_Lambda([Weak](){if(auto* C=Weak.Get())UGameplayStatics::OpenLevel(C,FName(TEXT("/Game/Operator/Maps/Operator_Arena")),true,FString::Printf(TEXT("listen?Bots=%d"),C->BotLevel));return FReply::Handled();})]
+                    +SHorizontalBox::Slot().FillWidth(1).Padding(6,0,0,0)[SNew(SButton).ContentPadding(FMargin(14,11)).Text(FText::FromString(TEXT("FIRING RANGE"))).OnClicked_Lambda([Go](){return Go(TEXT("/Game/Operator/Maps/Operator_Range"),TEXT(""));})]
+                ]
+                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,5)[SNew(STextBlock).Text(FText::FromString(TEXT("OLDER MODES"))).Font(SmallFont).ColorAndOpacity(Muted)]
                 +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,10)[SNew(SButton).ContentPadding(FMargin(12,9))
                     .Text_Lambda([Weak](){return FText::FromString(Weak.IsValid()&&Weak->bClassicControl?
                         TEXT("MODE    /    CONTROL     •     Hold a site for 12s    >"):

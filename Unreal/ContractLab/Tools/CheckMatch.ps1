@@ -1,7 +1,8 @@
 # Plays the start of a match by script: once on screen with screenshots, and once as a client of a
 # separate dedicated server with added delay. -Tour Orgs runs only the script for that part of the game. Checks spectating, round changes and what reaches the client.
+# -Package <folder> plays a packaged build instead of the editor's copy. That one can't be a dedicated server, so it plays alone.
 [CmdletBinding()]
-param([string]$EngineRoot,[switch]$NoNetwork,[switch]$Photos,[string]$Tour,[int]$Job=-1,[int]$Lag=40,[int]$TimeoutSeconds=140)
+param([string]$EngineRoot,[switch]$NoNetwork,[switch]$Photos,[string]$Tour,[int]$Job=-1,[string]$Package,[int]$Lag=40,[int]$TimeoutSeconds=140)
 $ErrorActionPreference='Stop'
 $Root=Split-Path -Parent $PSScriptRoot;$Project=Join-Path $Root 'ContractLab.uproject'
 if(!$EngineRoot){
@@ -11,10 +12,14 @@ if(!$EngineRoot){
 }
 if(!$EngineRoot){throw 'UE 5.9 was not found. Provide -EngineRoot.'}
 $Exe=Join-Path $EngineRoot 'Engine\Binaries\Win64\UnrealEditor.exe'
+if($Package){
+    $Exe=Get-ChildItem $Package -Filter 'ContractLab*.exe' -File -Recurse | Where-Object {$_.FullName -match 'Binaries\\Win64'} | Select-Object -First 1 -ExpandProperty FullName
+    if(!$Exe){throw "No packaged game in $Package"};$NoNetwork=$true
+}
 $Out=Join-Path $Root "Saved\MatchCheck\$(Get-Date -Format 'yyyyMMdd-HHmmss')$(if($Job -ge 0){"-job$Job"})";New-Item -ItemType Directory -Force $Out | Out-Null
 $Map='/Game/Operator/Maps/Operator_Arena?Bots=3?Time=25?Plan=13';$Port=7792
 $Common=@("`"$Project`"",'-game','-unattended','-nosplash','-NoVerifyGC')
-function Start-Game($Name,$Extra){Start-Process -FilePath $Exe -ArgumentList ($Common[0],$Extra[0]+$Common[1..9]+$Extra[1..20]+"-abslog=`"$Out\$Name.log`"" | ForEach-Object {$_}) -PassThru}
+function Start-Game($Name,$Extra){Start-Process -FilePath $Exe -ArgumentList ($(if(!$Package){$Common[0]}),$Extra[0]+$(if($Package){$Common[2..9]}else{$Common[1..9]})+$Extra[1..20]+"-abslog=`"$Out\$Name.log`"" | Where-Object {$_}) -PassThru}
 $Running=@()
 try{
     if($Tour){$NoNetwork=$true;$Solo=Start-Game 'solo' @($Map,'-windowed','-ResX=1600','-ResY=900','-ForceRes',$(if($Job -ge 0){"-OperatorJob=$Job"}elseif($Tour -eq 'Orgs'){'-OperatorJob=5'}else{'-nosplash'}),"-Operator$Tour=`"$Out`"");$Running+=$Solo;$Wait=@($Solo)}else{

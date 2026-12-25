@@ -29,7 +29,7 @@ $UAT=Join-Path $EngineRoot "Engine\Build\BatchFiles\RunUAT.bat"
 if(!(Test-Path $UAT)){throw "RunUAT not found. Verify Unreal install."}
 $Out=Join-Path $Root "Dist\Contract-Alpha"
 New-Item -ItemType Directory -Force $Out | Out-Null
-$Maps="/Game/Maps/Contract_Menu+/Game/Maps/RifleDuel_Pressroom_Art+/Game/Maps/MovementLab_Art+/Game/Maps/Takeover_Depot_Art+/Game/Maps/MovementLab_Industry+/Game/Maps/Takeover_Depot"
+$Maps="/Game/Maps/Contract_Menu+/Game/Operator/Maps/Operator_Arena+/Game/Operator/Maps/Operator_Range+/Game/Maps/RifleDuel_Pressroom_Art+/Game/Maps/MovementLab_Art+/Game/Maps/Takeover_Depot_Art+/Game/Maps/MovementLab_Industry+/Game/Maps/Takeover_Depot"
 if($ExtraMap){
     $MapFile=Join-Path $Root ("Content"+$ExtraMap.Substring(5)+".umap")
     if(!(Test-Path $MapFile)){throw "Custom map not found $ExtraMap"}
