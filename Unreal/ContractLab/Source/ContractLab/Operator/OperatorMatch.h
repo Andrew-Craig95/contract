@@ -142,6 +142,7 @@ public:
     AOperatorMatch();
     virtual void InitGame(const FString& Map,const FString& Options,FString& Error) override;
     virtual void StartPlay() override;
+    virtual void ChangeName(AController* Who,const FString& To,bool bLater) override;
     virtual void Tick(float Dt) override;
     virtual void HandleStartingNewPlayer_Implementation(APlayerController* PC) override;
 
@@ -180,7 +181,11 @@ public:
     float Radius(int32 I) const{return Layout(I).Radius;}
     FVector RingSpot(int32 I) const;
     /** With the VIP down, only eliminating the defenders wins. */
-    bool Hunting() const{return bVipDown;}
+    /** The VIP is gone and no other goal is left. */
+    bool Hunting() const{return bVipDown&&NeedsVip(0)&&NeedsVip(1);}
+    bool NeedsVip(int32 I) const{return Goal(I).Work==EOperatorWork::Hold&&Goal(I).Flags&OperatorHold::Vip;}
+    bool IsVipDown() const{return bVipDown;}
+    AOperatorCharacter* TheVip() const{return Vip.Get();}
     FVector HuntSpot() const;
     int32 GoalSite() const{return Target;}
     /** Attackers take ground first, then move onto the site together. */

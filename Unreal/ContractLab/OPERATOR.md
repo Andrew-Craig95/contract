@@ -73,7 +73,7 @@ Which site gets which is drawn at random with the offer. The goals are:
   gives you full movement back but leaves you unarmed; `G` again puts the trophy down. Its place shows on the
   defenders' radar every three seconds.
 - **Bomb**: plant, then guard it until it goes off. Defenders can defuse it.
-- **VIP**: one player has to stay on the site. If they go down, only eliminating the defenders wins.
+- **VIP**: one player has to stay on the site. If they go down, that goal is gone, unless the Sixth Man brings them back.
 - **Hold** a site: plainly, without a shot or a running step, by keeping every defender away from it, or with three
   of you in the ring together (all who are left, once there are fewer).
 
@@ -199,6 +199,8 @@ Knife stabs use it too. Grenades don't need it.
 `Tools\CheckMatch.ps1` plays the start of a match on screen and again as a client of a dedicated
 server. `Tools\SimulateMatch.ps1 -Level 2` plays 48 bot-only rounds in a minute or two and reports
 round length, how rounds ended, and how each contract did. `CheckMatch.ps1 -Photos` photographs every layout, `-Tour Orgs` tries every Org Contract, and `-Tour Loot` the knife and picking up a gun. Bots show pacing problems, not competitive balance.
+
+The shopping list and artist briefs are in `ART_NEEDS.md`.
 
 ## Not done yet
 

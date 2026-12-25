@@ -101,6 +101,7 @@ void AOperatorHUD::DrawPlanning(const FPen& Pen,AOperatorController* PC,const AO
         FString Brief=V.Brief;if(I==OC::Embargo){const auto* W=OperatorArmory::Gun(Ours.BanOffer);Brief=Brief.Replace(TEXT("%s"),W?*W->DisplayName.ToString():TEXT("?"));}
         Lines(Pen,Brief,X+16,SY+48,SW-28,20,FPen::Soft());
     }
+    Pen.Box(X0,SY+260,All,32,FPen::Plate(.7f));
     Pen.Text(Side?TEXT("Blue is raised ground, white lines are walls. Attackers come from the top. Put more people on the weak site."):TEXT("You don't have to choose now. Read the round and go for whichever looks better."),Pen.W/2,SY+264,22,FPen::Ink(),.5f,false);
     // One Org Contract, and one of two Timed Clauses.
     const float OY=SY+138,OW=(All-4*Gap)/5;

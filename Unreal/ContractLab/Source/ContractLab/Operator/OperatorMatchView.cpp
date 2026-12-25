@@ -149,7 +149,7 @@ void AOperatorController::OrgTour(){
     case 5:Me->SetCanBeDamaged(true);Me->TakeDamage(500,FDamageEvent(),nullptr,nullptr);Check(TEXT("first to fall is called back"),!Me->IsAlive()&&P.OrgState==1);Go(2.5f);break;
     case 6:Shoot(TEXT("22-sixth-man-coming"));Go(4.2f);break;
     case 7:Me->SetCanBeDamaged(false);Check(TEXT("back in the round"),Me->IsAlive()&&Me->CanAct()&&GetViewTarget()==Me);
-        Check(TEXT("full kit"),Me->Gun->Held(0)==(GS->Attack==PS->Team?OperatorArmory::Ak:OperatorArmory::M4)&&Me->Armor==100&&Me->bHelmet);Check(TEXT("once only"),P.OrgState==2);Go(.6f);break;
+        Check(TEXT("full kit"),Me->Gun->Held(0)==(GS->Attack==PS->Team?OperatorArmory::Ak:OperatorArmory::M4)&&Me->Armor==100&&Me->bHelmet);Check(TEXT("once only"),P.OrgState==2);if(M->TheVip()==Me)Check(TEXT("still the VIP"),!M->IsVipDown());Go(.6f);break;
     case 8:Shoot(TEXT("23-sixth-man-back"));M->Rig(PS->Team,OC::Spectre,0);Check(TEXT("sweep fires"),M->FireOrg(PS->Team)&&!M->FireOrg(PS->Team));Go(2.6f);break;
     case 9:{int32 Count[2]={0,0};for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->IsAlive()&&It->Team==1-PS->Team)for(int32 I=0;I<2;++I)Count[I]+=FVector::Dist2D(It->GetActorLocation(),GS->SiteAt[I])<900;
         Check(TEXT("sweep counts both sites"),P.SweptAt>0&&FMath::Abs(Count[0]-P.Swept[0])<=1&&FMath::Abs(Count[1]-P.Swept[1])<=1);Shoot(TEXT("24-sweep"));Go(.3f);break;}

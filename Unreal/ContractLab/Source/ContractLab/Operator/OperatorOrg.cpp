@@ -22,7 +22,7 @@ const FOperatorOrg& Org(int32 I){
         {TEXT("Blackout"),TEXT("Grid"),TEXT("Press F in the round: 8 seconds of dusk, and their radar goes down"),{3000,0,0}}};
     return All[FMath::Clamp(I,0,Orgs-1)];
 }
-const TCHAR* KitName(int32 I){static const TCHAR* All[]={TEXT("Light"),TEXT("Medium"),TEXT("Full")};return All[FMath::Clamp(I,0,2)];}
+const TCHAR* KitName(int32 I){static const TCHAR* All[]={TEXT("Light"),TEXT("Mid"),TEXT("Full")};return All[FMath::Clamp(I,0,2)];}
 const TArray<FOperatorClause>& Clauses(int32 Side){
     using enum EOperatorFeat;
     // The first three are the easy ones. A team is offered one of those and one of the rest.
@@ -90,8 +90,9 @@ void AOperatorMatch::Deploy(int32 T){
     C->Revive(*At);Equip(PS,C);C->bFrozen=false;C->SetUsing(false);
     const FRotator Face(0,At->Rotator().Yaw,0);By->SetControlRotation(Face);if(auto* PC=Cast<APlayerController>(By))PC->ClientSetRotation(Face);
     if(auto* B=Cast<AOperatorBot>(By))B->NewRound(!Side,Target,Side?(Target?2:0):Target?2:0,1,Level);
+    const bool Was=C==Vip.Get()&&bVipDown;if(Was)bVipDown=false;
     ++OrgUse[OC::Vanguard][2];State()->MulticastSound(AOperatorState::Alert,FVector::ZeroVector);
-    Tell(T,FString::Printf(TEXT("%s is back in"),*PS->GetPlayerName()));Tell(1-T,TEXT("Their Sixth Man is in the round"));
+    Tell(T,PS->GetPlayerName()+(Was?TEXT(" is back in, and still the VIP"):TEXT(" is back in")));Tell(1-T,TEXT("Their Sixth Man is in the round"));
 }
 void AOperatorMatch::TickOrgs(){
     auto* S=State();const float Now=S->GetServerWorldTimeSeconds();

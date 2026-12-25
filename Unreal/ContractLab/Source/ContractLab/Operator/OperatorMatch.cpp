@@ -146,6 +146,15 @@ void AOperatorMatch::StartPlay(){
 #endif
     NewMatch();
 }
+void AOperatorMatch::ChangeName(AController* Who,const FString& To,bool bLater){
+    // Without an online account the engine adds a long code to the computer's name.
+    FString Name=To,Head,Code;if(Name.Split(TEXT("-"),&Head,&Code,ESearchCase::IgnoreCase,ESearchDir::FromEnd)&&Code.Len()>=10&&!Head.IsEmpty())Name=Head;
+    const FString Base=Name.Left(16);Name=Base;
+    // The kill feed goes by name, so no two may be the same.
+    auto Taken=[&]{for(const APlayerState* P:GameState->PlayerArray)if(P&&Who&&P!=Who->PlayerState&&P->GetPlayerName()==Name)return true;return false;};
+    for(int32 I=2;I<20&&GameState&&Taken();++I)Name=FString::Printf(TEXT("%s %d"),*Base,I);
+    Super::ChangeName(Who,Name,bLater);
+}
 void AOperatorMatch::NewMatch(){
     auto* S=State();S->Blue=S->Orange=S->Round=0;
     for(int32 I=0;I<2;++I){Bank[I]=4000;Losses[I]=0;for(int32 B=0;B<4;++B){Rested[I][B]=0;Offer[I][B]=OC::None;}}
@@ -371,7 +380,10 @@ void AOperatorMatch::OnDown(AOperatorCharacter* Who,AController* By,bool bHead){
     if(Vip.Get()==Who&&S->Phase==EOperatorPhase::Live){
         AOperatorCharacter* Next=nullptr;if(!bDoubled&&HasPerk(0,OC::BodyDouble))for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(*It!=Who&&It->Team==Who->Team&&It->IsAlive()&&It->Controller&&(!Next||It->IsPlayerControlled()))Next=*It;
         if(Next){bDoubled=true;Vip=Next;EachPlayer([&](AOperatorPlayer& P){if(P.Team==S->Attack){P.Plan.Vip=Next;P.ClientNote(P.GetPawn()==Next?FString(TEXT("You are the VIP now")):TEXT("The VIP is now ")+Next->GetPlayerState()->GetPlayerName());}});}
-        else{bVipDown=true;Tell(S->Attack,TEXT("The VIP is down. Eliminate the defenders"));Tell(1-S->Attack,TEXT("Their VIP is down"));}
+        else{
+            bVipDown=true;const bool Back=Orgs[S->Attack].State==1&&Returning[S->Attack].Get()==Who->Controller,Other=!NeedsVip(0)||!NeedsVip(1);
+            if(Other&&!Back&&NeedsVip(Target))Target=1-Target;   // Bots turn to the goal that's left.
+            Tell(S->Attack,Back?TEXT("The VIP is down, but back in 6 seconds"):Other?FString::Printf(TEXT("The VIP is down. Only %s is left"),NeedsVip(0)?TEXT("B"):TEXT("A")):FString(TEXT("The VIP is down. Eliminate the defenders")));Tell(1-S->Attack,TEXT("Their VIP is down"));}
     }
 }
 AOperatorItem* AOperatorMatch::Leave(AOperatorCharacter* Who,int32 Slot,const FVector& Where){

@@ -17,7 +17,7 @@ $Common=@("`"$Project`"",'-game','-unattended','-nosplash','-NoVerifyGC')
 function Start-Game($Name,$Extra){Start-Process -FilePath $Exe -ArgumentList ($Common[0],$Extra[0]+$Common[1..9]+$Extra[1..20]+"-abslog=`"$Out\$Name.log`"" | ForEach-Object {$_}) -PassThru}
 $Running=@()
 try{
-    if($Tour){$NoNetwork=$true;$Solo=Start-Game 'solo' @($Map,'-windowed','-ResX=1600','-ResY=900','-ForceRes',"-Operator$Tour=`"$Out`"");$Running+=$Solo;$Wait=@($Solo)}else{
+    if($Tour){$NoNetwork=$true;$Solo=Start-Game 'solo' @($Map,'-windowed','-ResX=1600','-ResY=900','-ForceRes',$(if($Tour -eq 'Orgs'){'-OperatorJob=5'}else{'-nosplash'}),"-Operator$Tour=`"$Out`"");$Running+=$Solo;$Wait=@($Solo)}else{
     $Solo=Start-Game 'solo' @($Map,'-windowed','-ResX=1600','-ResY=900','-ForceRes','-OperatorDrop','-OperatorJob=0',"-OperatorTour=`"$Out`"");$Running+=$Solo
     $Layouts=Start-Game 'layouts' @($Map,'-nullrhi','-nosound','-OperatorLayouts');$Running+=$Layouts
     $Wait=@($Solo,$Layouts)
