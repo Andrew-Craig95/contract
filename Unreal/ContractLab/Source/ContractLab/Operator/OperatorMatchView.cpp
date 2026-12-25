@@ -199,6 +199,24 @@ void AOperatorController::LootTour(){
 #endif
 }
 
+void AOperatorController::MidTour(){
+#if !UE_BUILD_SHIPPING
+    // -OperatorMid=<folder> photographs mid from every way in.
+    static const bool Wanted=FParse::Value(FCommandLine::Get(),TEXT("OperatorMid="),CheckFolder);if(!Wanted)return;
+    static int32 Step=0;static float At=2;static TWeakObjectPtr<ACameraActor> Cam;const float Now=GetWorld()->GetTimeSeconds();
+    if(Now<At||!GetPawn())return;
+    struct FView{const TCHAR* Name;FVector From,To;};
+    static const FView Views[]={
+        {TEXT("40-west-gate"),{-1840,-330,164},{0,-200,120}},{TEXT("41-inside-the-gate"),{-1080,-300,164},{100,-250,130}},{TEXT("42-ramp"),{-1150,390,164},{-300,390,200}},{TEXT("43-on-the-walkway"),{-700,460,304},{300,440,120}},
+        {TEXT("44-room"),{-340,160,164},{200,-60,130}},{TEXT("45-window"),{-60,-60,164},{-400,-500,90}},{TEXT("46-east-gate"),{1040,330,164},{0,150,120}},{TEXT("47-east-half"),{880,400,164},{100,-150,120}},{TEXT("48-from-the-a-link"),{285,900,164},{200,0,120}},{TEXT("49-from-the-b-link"),{-150,-950,164},{-60,0,140}},{TEXT("50-above"),{-1300,-1000,1500},{-150,0,0}}};
+    if(!Cam.IsValid()){Cam=GetWorld()->SpawnActor<ACameraActor>();if(GetHUD())GetHUD()->bShowHUD=false;}
+    if(Step/2>=UE_ARRAY_COUNT(Views)){UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK done pass=0 fail=0"));At=1e9f;ConsoleCommand(TEXT("quit"));return;}
+    const auto& V=Views[Step/2];TourStep=1;bShopOpen=false;SetViewTarget(Cam.Get());
+    if(Step%2==0){Cam->SetActorLocationAndRotation(V.From,(V.To-V.From).Rotation());At=Now+.5f;}else{Shoot(V.Name);At=Now+.25f;}
+    ++Step;
+#endif
+}
+
 void AOperatorController::Album(){
 #if !UE_BUILD_SHIPPING
     // -OperatorAlbum=<folder> photographs every site layout from both teams' side.

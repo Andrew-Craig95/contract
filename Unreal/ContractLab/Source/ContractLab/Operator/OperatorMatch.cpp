@@ -138,6 +138,7 @@ void AOperatorMatch::StartPlay(){
                 for(const auto& P:Layout(I).Posts)Try(OC::Place(I,Sites[I],P.X,P.Y,P.Z),FString::Printf(TEXT("post %d-%d"),I,N++));
                 for(const auto& S:StashSpots[I])Try(S,TEXT("stash"));Try(Exits[I],TEXT("exit"));
             }
+            for(const auto& D:DropSpots)Try(D,TEXT("drop"));for(int32 T=0;T<2;++T)for(const auto& G:Posts[T][1])for(const auto& P:G)Try(Grid.Snap(P.GetLocation()),TEXT("mid post"));
             UE_LOG(LogTemp,Display,TEXT("OPERATOR_LAYOUT %s ground=%d measured in %.0f ms"),OC::Layouts()[L].Name,Grid.FreeCells(),Took);
         }
         UE_LOG(LogTemp,Display,TEXT("OPERATOR_LAYOUTS done bad=%d"),Bad);bReady=false;FPlatformMisc::RequestExit(false);return;

@@ -56,6 +56,7 @@ private:
     void Album();
     void OrgTour();
     void LootTour();
+    void MidTour();
     void ResetRange();
     void ToggleHelp(){bHelp=!bHelp;}
     // Scripted check, enabled with -OperatorCheck=<folder>. See Tools/CheckOperator.ps1.

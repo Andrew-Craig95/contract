@@ -505,10 +505,33 @@ def arena():
     # A main: two staggered walls, so nobody sees the whole lane.
     wall("A_Main_1",-900,1200,-850,1700,"M_WallA");wall("A_Main_2",250,1680,300,2150,"M_WallA")
     crate("A_Main_Crate",-270,2060,150,120)
-    # Mid: offset entrances and a container in the middle.
+    # Mid: offset entrances, a control room in the middle, a raised walkway towards A and a broken-up lane towards B.
     wall("Mid_West",-1900,-150,-1860,520);wall("Mid_East",960,-520,1000,120)
-    container("Mid_Container",-300,-150,120,150,250,"M_Steel")
-    crate("Mid_Crate_W",-980,400,140,105);crate("Mid_Crate_E",710,-430,140,105)
+    # The room's doors are offset, so nobody sees straight through. Its window watches the south lane.
+    X0,X1,Y0,Y1,T,R=-380,260,-170,250,20,340
+    for n,r in dict(W1=(X0,Y0,X0+T,100),W2=(X0,225,X0+T,Y1),E1=(X1-T,Y0,X1,-145),E2=(X1-T,-20,X1,Y1),N=(X0,Y1-T,X1,Y1),S1=(X0,Y0,-190,Y0+T),S2=(70,Y0,X1,Y0+T)).items():wall("Mid_Room_"+n,*r,m="M_Plaster",h=R)
+    box("Mid_Sill",(-190,Y0,0),(70,Y0+T,108),"M_Plaster","stone").tags=["Step_stone","Plan"];box("Mid_Window_Top",(-190,Y0,232),(70,Y0+T,R),"M_Plaster","stone")
+    box("Mid_Door_W",(X0,100,232),(X0+T,225,R),"M_Plaster","stone");box("Mid_Door_E",(X1-T,-145,232),(X1,-20,R),"M_Plaster","stone")
+    look("Mid_Ledge",-200,Y0-8,106,80,Y0+T+8,113,"M_Trim");look("Mid_Head",-200,Y0-8,226,80,Y0+T+8,234,"M_Trim")
+    for n,x,a,b in (("W",X0,100,225),("E",X1-T,-145,-20)):
+        look(f"Mid_Frame_{n}",x-7,a-9,226,x+T+7,b+9,236,"M_Trim")
+        for k,y in enumerate((a,b)):look(f"Mid_Jamb_{n}{k}",x-7,y-7,0,x+T+7,y+7,232,"M_Trim")
+    box("Mid_Roof",(X0-14,Y0-14,R),(X1+14,Y1+14,R+18),"M_Steel","metal");look("Mid_Floor",X0+T,Y0+T,-1,X1-T,Y1-T,1.5,"M_Slab")
+    ceiling_light(90,-60,40,R-2);crate("Mid_Room_Crate",190,180,80,80)
+    # The walkway: up a ramp from the west, down one in the east, with staggered cover on top.
+    DK=140;box("Mid_Deck",(-760,Y1+8,0),(-180,520,DK),"M_Steel","metal")
+    def ramp(n,low,high):
+        run=abs(high-low);a=math.atan2(DK,run);size=math.hypot(run,DK);t=16;s=1 if high>low else -1
+        cx=(low+high)/2+s*math.sin(a)*t/2;cz=DK/2-math.cos(a)*t/2
+        box(n,(cx-size/2,Y1+8,cz-t/2),(cx+size/2,520,cz+t/2),"M_Steel","metal",(s*math.degrees(a),0,0))
+        look(n+"_Edge",min(low,high),Y1+2,0,max(low,high),Y1+8,14,"M_Trim")
+    ramp("Mid_Ramp_W",-1080,-760);ramp("Mid_Ramp_E",140,-180)
+    look("Mid_Deck_Lip",-760,Y1+2,DK-10,-180,Y1+8,DK+1,"M_Trim")
+    for n,x0,y0,x1,y1 in (("1",-600,Y1+8,-500,395),("2",-330,400,-230,520)):
+        a=box("Mid_Deck_Box_"+n,(x0,y0,DK),(x1,y1,DK+118),"M_Container","metal");a.tags=["Step_metal","Plan"];look(f"Mid_Deck_Trim_{n}",x0-3,y0-3,DK+108,x1+3,y1+3,DK+121,"M_Trim")
+    # Screens that shorten the long looks from either gate, and low cover.
+    wall("Mid_Screen_S",380,-520,420,-300);wall("Mid_Screen_E",560,-40,600,300);wall("Mid_Screen_W",-1180,-190,-1140,190)
+    crate("Mid_Crate_W",-720,-420,120,105);crate("Mid_Crate_E",710,-430,140,105);crate("Mid_Crate_N",-1640,420,140,105)
     # Site A. What stands inside either site comes from the defenders' contract, in OperatorContracts.cpp.
     wall("A_South_1",1000,1200,1160,1240,"M_WallA");wall("A_South_2",1420,1200,2480,1240,"M_WallA");wall("A_South_3",2800,1200,3100,1240,"M_WallA")
     wall("A_Back",2380,1700,2420,2600,"M_WallA");wall("A_Screen",900,2300,940,2600,"M_WallA")
@@ -562,13 +585,14 @@ def arena():
     sign("A",(2374,2230,235),180,190);sign("B",(2374,-2230,225),180,170)
     for word,y in (("A  >",850),("<  B",-850)):sign(word,(-1908,y,230),180,150)
     sign("A",(1290,1192,312),-90,80);sign("A",(2640,1192,312),-90,80);sign("B",(1280,-1192,312),90,80);sign("B",(2640,-1192,312),90,80)
+    sign("MID",(-388,-35,285),180,75);sign("MID",(268,115,285),0,75)
     def post(side,lane,depth,*spots):
         for i,(x,y,yaw) in enumerate(spots):
             t=spawn(u.TargetPoint,(x,y,90),(0,yaw,0));t.tags=["Post",side,f"Lane_{lane}",f"Depth_{depth}"];t.set_actor_label(f"Post_{side}_{lane}_{depth}_{i}")
     post("Attack",0,0,(-1400,1900,0),(-1250,1450,0));post("Attack",0,1,(-50,1400,0),(120,1900,-60),(-500,1850,0))
-    post("Attack",1,0,(-1300,-350,0),(-1250,100,0));post("Attack",1,1,(-420,320,0),(-160,-700,-90),(280,450,60))
+    post("Attack",1,0,(-1300,-350,0),(-1250,100,0));post("Attack",1,1,(-650,470,0),(-160,-700,-90),(280,450,60),(-100,60,-20))
     post("Attack",2,0,(-1400,-2350,0),(-1250,-1850,0));post("Attack",2,1,(-50,-1800,0),(20,-2400,30),(-500,-2100,0))
-    post("Defend",1,0,(1100,350,180),(1500,-420,150),(1450,300,190),(700,200,180))
+    post("Defend",1,0,(1100,350,180),(1500,-420,150),(1450,300,190),(700,200,180),(180,60,180))
     outdoors(1.35,2.)   # Lit shadows, so nobody disappears in them.
     f=spawn(u.ExponentialHeightFog,(0,0,0)).component
     for k,v in dict(fog_density=.012,fog_height_falloff=.05,start_distance=5200.,fog_max_opacity=.75).items():f.set_editor_property(k,v)

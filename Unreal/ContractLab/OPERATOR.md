@@ -176,6 +176,10 @@ Hit volumes stay the mannequin's for everyone, so no operator is harder to hit.
 
 ## Maps
 
+The arena's mid has three ways through. The control room in the centre has offset doors and a window over the south lane, which
+leads to B. The walkway along the north wall is 1.4 m up with staggered cover, and its east ramp comes down by the link to A.
+Defenders enter from the east gate, attackers from the west one, each behind a screen. `CheckMatch.ps1 -Tour Mid` photographs it.
+
 Set the level's game mode to `OperatorRange`. Tag floors and walls `Step_metal`, `Step_wood`,
 `Step_cobble` or `Step_stone` for footsteps and impacts. A TargetPoint tagged `Dummy`, a behaviour
 (`Still`, `Strafe`, `Crouch`, `Shooter`) and lastly an order such as `Order_06` becomes a target.
