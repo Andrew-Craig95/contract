@@ -699,6 +699,13 @@ bool AOperatorMatch::Errand(const AOperatorBot* Bot,FVector& Where,bool& bUse) c
         if(Loose){Where=Grid.Snap(FVector(S->Tracked));return FVector::Dist2D(Me,Where)>120;}
     }
     if(!C->bKit)for(const auto& K:Kits)if(K&&FVector::Dist2D(K->At,Me)<600&&Nearest(K->At)){Where=Grid.Snap(K->At);return true;}
+    // With a bet on it, one bot goes out of its way: whoever has the shortest walk to any of it.
+    if(const int32 T=C->Team;Bets[T].State==1&&Clause(T).What==EOperatorFeat::Intel&&!C->bHauling&&Bomb->Carrier!=C&&Vip.Get()!=C&&Alarm(!SideOf(T))<0){
+        const AOperatorItem* Best=nullptr;const AOperatorCharacter* Who=nullptr;float Least=4500;
+        for(const auto& B:Bots)if(B)if(const auto* O=Cast<AOperatorCharacter>(B->GetPawn());O&&O->IsAlive()&&C->IsFriend(O)&&!O->bHauling&&Bomb->Carrier!=O&&Vip.Get()!=O)
+            for(const auto& I:Caches)if(I->bOpen)if(const float D=FVector::Dist2D(I->At,Feet(O));D<Least){Least=D;Best=I;Who=O;}
+        if(Best&&Who==C){Beside(Best);return true;}
+    }
     // Pick up intel and money when it's on the way.
     if(!S->bLastPush&&(SideOf(C->Team)||!Going())&&Alarm(!SideOf(C->Team))<0)for(const auto& I:Caches)if(I->bOpen&&FVector::Dist2D(I->At,Me)<(SideOf(C->Team)?900:1100)&&Nearest(I->At)){Beside(I);return true;}
     return false;
