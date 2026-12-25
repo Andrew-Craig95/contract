@@ -48,6 +48,9 @@ public:
     /** Server only. */
     void Refill();
     void Halt();
+    /** Put away for a moment to throw something. */
+    void Stow();
+    bool IsStowed() const{return EquipAge()<.35f;}
 
     const UOperatorWeaponData* Weapon() const;
     int32 Loaded() const;

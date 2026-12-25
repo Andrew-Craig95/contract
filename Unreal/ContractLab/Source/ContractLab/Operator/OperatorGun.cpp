@@ -73,9 +73,12 @@ void UOperatorGun::Halt(){
     if(GetOwner()->HasAuthority()){GetWorld()->GetTimerManager().ClearTimer(Loading);bReloading=false;}
 }
 
+void UOperatorGun::Stow(){Halt();SwapAt=Now();Settle={};}
+
 // --- Owner -----------------------------------------------------------------------------
 void UOperatorGun::Press(){
     if(Me()->bUnarmed)return;
+    if(Me()->NadeAim>=0){Me()->NadeAim=-1;return;}   // Changed their mind about the grenade.
     bTrigger=true;QueuedUntil=Now()+PressBuffer;
     if(Loaded()<=0&&!bReloading&&Me()->CanAct()){
         Me()->Audio->DryFire();bTrigger=false;QueuedUntil=-1;Reload();return;

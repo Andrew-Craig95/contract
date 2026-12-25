@@ -1,4 +1,6 @@
 #include "OperatorCharacter.h"
+#include "OperatorArmory.h"
+#include "OperatorGrenade.h"
 #include "OperatorAnim.h"
 #include "OperatorAudio.h"
 #include "OperatorBot.h"
@@ -130,12 +132,13 @@ void AOperatorCharacter::BeginPlay(){
         Flinches.Add(LoadObject<UAnimSequence>(nullptr,*FString::Printf(TEXT("/Game/Characters/Mannequins/Anims/Rifle/HitReact/MM_HitReact_%s.MM_HitReact_%s"),N,N)));
     Super::BeginPlay();
     if(auto* Fx=GetWorld()->GetSubsystem<UOperatorFx>())Fx->Ready();
+    if(HasAuthority()&&!GetWorld()->GetAuthGameMode<AOperatorMatch>())for(int32 K=0;K<4;++K)Nades[K]=OperatorArmory::Nade(K).Most;
     OnWeaponChanged();
 }
 void AOperatorCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(AOperatorCharacter,bLight);DOREPLIFETIME(AOperatorCharacter,Armor);DOREPLIFETIME(AOperatorCharacter,bHelmet);DOREPLIFETIME(AOperatorCharacter,Health);DOREPLIFETIME(AOperatorCharacter,Team);DOREPLIFETIME(AOperatorCharacter,Seat);DOREPLIFETIME(AOperatorCharacter,bFrozen);DOREPLIFETIME(AOperatorCharacter,bHauling);DOREPLIFETIME(AOperatorCharacter,bUnarmed);
-    DOREPLIFETIME_CONDITION(AOperatorCharacter,Prompt,COND_OwnerOnly);DOREPLIFETIME_CONDITION(AOperatorCharacter,PromptPart,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AOperatorCharacter,Nades,COND_OwnerOnly);DOREPLIFETIME_CONDITION(AOperatorCharacter,Prompt,COND_OwnerOnly);DOREPLIFETIME_CONDITION(AOperatorCharacter,PromptPart,COND_OwnerOnly);
 }
 bool AOperatorCharacter::IsViewed() const{
     if(GetNetMode()==NM_DedicatedServer)return false;
@@ -172,6 +175,30 @@ void AOperatorCharacter::OnWeaponChanged(){
     }
 }
 
+// --- Grenades --------------------------------------------------------------------------
+void AOperatorCharacter::ReadyNade(int32 Kind){if(CanAct()&&InputAllowed()&&Nades[Kind&3]>0&&!Gun->IsStowed()){NadeAim=Kind&3;Gun->Release();}}
+void AOperatorCharacter::ThrowNade(){
+    const int32 Kind=NadeAim;NadeAim=-1;
+    if(Kind<0||!CanAct()||!InputAllowed()||!Nades[Kind])return;
+    Gun->Stow();KickView(FVector(-1.6f,.6f,-1.2f));ServerThrow(uint8(Kind),GetControlRotation().Vector());
+}
+void AOperatorCharacter::ServerThrow_Implementation(uint8 Kind,FVector_NetQuantizeNormal Aim){
+    if(Kind>=4||!CanAct()||!Nades[Kind])return;
+    const auto* Match=GetWorld()->GetAuthGameMode<AOperatorMatch>();if(Match&&!Match->IsLive())return;
+    if(Match){--Nades[Kind];if(auto* PS=GetPlayerState<AOperatorPlayer>())PS->Nade[Kind]=Nades[Kind];}   // The range never runs out.
+    Gun->Stow();AOperatorGrenade::Throw(this,Kind,Aim);
+}
+void AOperatorCharacter::Dazzle(float Power){
+    if(auto* Bot=Cast<AOperatorBot>(Controller)){if(Power>.15f)Bot->Blind(Power*3);}
+    DazzleAt=GetWorld()->GetTimeSeconds();DazzlePower=Power;
+    if(IsPlayerControlled()&&!IsLocallyControlled())ClientDazzle(Power);
+}
+void AOperatorCharacter::ClientDazzle_Implementation(float Power){DazzleAt=GetWorld()->GetTimeSeconds();DazzlePower=Power;}
+float AOperatorCharacter::DazzleNow() const{
+    const float Age=GetWorld()->GetTimeSeconds()-DazzleAt,Full=1.8f*DazzlePower,Fade=1.7f*DazzlePower;
+    return IsAlive()&&DazzlePower>0?FMath::Min(1.f,DazzlePower*1.5f)*FMath::Clamp(1-(Age-Full)/FMath::Max(Fade,.05f),0.f,1.f):0;
+}
+
 // --- Input -----------------------------------------------------------------------------
 void AOperatorCharacter::SetupPlayerInputComponent(UInputComponent* I){
     Super::SetupPlayerInputComponent(I);
@@ -186,6 +213,12 @@ void AOperatorCharacter::SetupPlayerInputComponent(UInputComponent* I){
     I->BindAction(TEXT("Reload"),IE_Pressed,this,&Me::ReloadKey);
     I->BindAction(TEXT("Rifle"),IE_Pressed,this,&Me::Primary);I->BindAction(TEXT("Pistol"),IE_Pressed,this,&Me::Sidearm);
     I->BindAction(TEXT("PreviousWeapon"),IE_Pressed,this,&Me::Last);
+    static const FKey Keys[]={EKeys::Z,EKeys::C,EKeys::X,EKeys::V};   // Hold to see where it will go, let go to throw.
+    for(int32 K=0;K<4;++K){
+        FInputKeyBinding Down(FInputChord(Keys[K]),IE_Pressed),Up(FInputChord(Keys[K]),IE_Released);Down.bConsumeInput=Up.bConsumeInput=false;
+        Down.KeyDelegate.GetDelegateForManualSet().BindLambda([this,K](){ReadyNade(K);});Up.KeyDelegate.GetDelegateForManualSet().BindLambda([this,K](){if(NadeAim==K)ThrowNade();});
+        I->KeyBindings.Add(Down);I->KeyBindings.Add(Up);
+    }
 }
 bool AOperatorCharacter::InputAllowed() const{const auto* PC=Cast<AOperatorController>(Controller);return !PC||(!PC->bSettingsOpen&&!PC->bShopOpen);}
 void AOperatorCharacter::Forward(float V){if(Controller&&CanAct()&&InputAllowed())AddMovementInput(FRotator(0,GetControlRotation().Yaw,0).Vector(),V);}
@@ -376,6 +409,10 @@ float AOperatorCharacter::TakeDamage(float Amount,const FDamageEvent& Event,ACon
     if(Shooter&&Shooter!=this&&IsFriend(Shooter))return 0;
     FVector Way=GetActorForwardVector()*-1;FName Bone=TEXT("spine_03");
     if(Event.IsOfType(FPointDamageEvent::ClassID)){const auto& P=static_cast<const FPointDamageEvent&>(Event);Way=P.ShotDirection;Bone=P.HitInfo.BoneName;}
+    if(Event.IsOfType(FRadialDamageEvent::ClassID)){
+        Way=(GetActorLocation()-static_cast<const FRadialDamageEvent&>(Event).Origin).GetSafeNormal();
+        if(Armor>0){Armor=uint8(FMath::Max(0.f,Armor-Amount*.25f));Amount*=.62f;if(!Armor)bHelmet=false;}
+    }
     // Armour covers the body and arms, a helmet the head, nothing the legs. It wears down as it works.
     if(Armor>0&&Shooter&&Event.IsOfType(FPointDamageEvent::ClassID)&&Shooter->Gun->Weapon()){
         const FString N=Bone.ToString();const bool Head=N.StartsWith(TEXT("head"))||N.StartsWith(TEXT("neck"));
@@ -429,5 +466,5 @@ void AOperatorCharacter::Revive(const FTransform& At){
     if(HasAuthority()){SetActorTransform(At,false,nullptr,ETeleportType::ResetPhysics);Health=100;bHauling=bUnarmed=bLight=false;Gun->Refill();ForceNetUpdate();}
     GetCharacterMovement()->SetMovementMode(MOVE_Walking);
     Arms->SetVisibility(true,true);OnWeaponChanged();for(auto& C:FlashCards)C->SetVisibility(false);
-    bFell=bFeetKnown=false;FallSpeed=LandPenalty=StepSmooth=0;HurtAt=-10;
+    bFell=bFeetKnown=false;FallSpeed=LandPenalty=StepSmooth=0;HurtAt=-10;DazzlePower=0;NadeAim=-1;
 }

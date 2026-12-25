@@ -95,6 +95,7 @@ public:
     UPROPERTY(Replicated) bool bReady=false;
     // Server only. What they own: the main gun and the pistol. Lost on death.
     uint8 Own[2]={255,255},Before[2]={255,255};
+    uint8 Nade[4]={0,0,0,0},NadeNew[4]={0,0,0,0};    // Grenades, and how many of them were bought this round.
     int32 Paid[2]={0,0};    // For what was bought this round, so it can be handed back.
     FString Note;
     float NoteAt=-100;
@@ -133,6 +134,9 @@ public:
     /** Takes the contract person's perk, paid now or on credit. */
     bool TakePerk(AOperatorPlayer* Who,bool bLater);
     static int32 PriceFor(const AOperatorCharacter* C,uint8 Item);
+    bool IsLive() const{return State()&&State()->Phase==EOperatorPhase::Live;}
+    uint8 Blame=255;                            // What is doing damage, when it isn't the gun in hand.
+    int32 Thrown[4]={0,0,0,0};
     /** Sound is masked around here at the moment. */
     bool IsLoud(const FVector& At) const;
 

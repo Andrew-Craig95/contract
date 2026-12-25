@@ -32,6 +32,10 @@ public:
     /** Attackers work up a lane to their site. Defenders hold a lane and answer a takeover. */
     void NewRound(bool bInAttack,int32 InSite,int32 InLane,float InPatience,int32 Level);
     void Hurt(AOperatorCharacter* By);
+    /** Can't see for this long. */
+    void Blind(float For);
+    /** A grenade went off. Everyone on the other side in earshot notices. */
+    static void Bang(const AOperatorCharacter* By,const FVector& At,float Radius);
     void Hear(const FVector& At,float Doubt);
     static void Noise(const AOperatorCharacter* Who,float Radius);
 
@@ -70,4 +74,8 @@ private:
     void Answer();
     FVector Corner(const FVector& Toward) const;
     FVector Ahead(const FVector& End) const;
+    float BlindUntil=0,ThrowAt=0;
+    void ThinkThrow();
+    /** Finds a throw that ends near a spot. */
+    bool Lob(const FVector& To,FVector& Aim) const;
 };

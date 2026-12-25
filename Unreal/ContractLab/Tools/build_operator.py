@@ -68,7 +68,7 @@ def custom(m,code,size,source=u.MaterialExpressionTextureCoordinate,**more):
     for n in ["UV",*more]:
         c=u.CustomInput();c.set_editor_property("input_name",n);pins.append(c)
     e.set_editor_property("inputs",pins);e.set_editor_property("code",code)
-    e.set_editor_property("output_type",u.CustomMaterialOutputType.CMOT_FLOAT1 if size==1 else u.CustomMaterialOutputType.CMOT_FLOAT3)
+    e.set_editor_property("output_type",u.CustomMaterialOutputType.CMOT_FLOAT1 if size==1 else u.CustomMaterialOutputType.CMOT_FLOAT4 if size==4 else u.CustomMaterialOutputType.CMOT_FLOAT3)
     link(edit.create_material_expression(m,source,-900,0),e,"UV")
     for n,x in more.items():link(x,e,n)
     return e
@@ -92,6 +92,33 @@ def materials():
         f=edit.create_material_expression(m,u.MaterialExpressionScalarParameter,-900,400);f.set_editor_property("parameter_name","Fade");f.set_editor_property("default_value",.5)
         to(t,P.MP_EMISSIVE_COLOR);to(custom(m,(NOISE%"UV.xy*5")+"float r=length(UV.xy-.5)*2;return saturate(pow(saturate(1-r),1.4)*(.55+.9*n))*Fade;",1,Fade=f),P.MP_OPACITY)
     material("M_Dust",dust,shading_model=u.MaterialShadingModel.MSM_UNLIT,blend_mode=u.BlendMode.BLEND_TRANSLUCENT,two_sided=True)
+    def scalar(m,name,v):e=edit.create_material_expression(m,u.MaterialExpressionScalarParameter,-900,400);e.set_editor_property("parameter_name",name);e.set_editor_property("default_value",v);return e
+    def node(m,cls):return edit.create_material_expression(m,cls,-900,600)
+    # Smoke is marched through a sphere, so it has real depth and nobody sees through it from a lucky angle.
+    def smoke(m):
+        mid=edit.create_material_expression(m,u.MaterialExpressionVectorParameter,-900,200);mid.set_editor_property("parameter_name","Middle");mid.set_editor_property("default_value",u.LinearColor(0,0,0,1))
+        e=custom(m,"""if(Face>0)return 0;
+struct FCloud{float h(float3 p){p=frac(p*.3183+.1);p*=17;return frac(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n(float3 x){float3 i=floor(x),f=frac(x);f=f*f*(3-2*f);return lerp(lerp(lerp(h(i),h(i+float3(1,0,0)),f.x),lerp(h(i+float3(0,1,0)),h(i+float3(1,1,0)),f.x),f.y),lerp(lerp(h(i+float3(0,0,1)),h(i+float3(1,0,1)),f.x),lerp(h(i+float3(0,1,1)),h(i+1),f.x),f.y),f.z);}} C;
+float3 ro=Cam-Middle.xyz,rd=normalize(UV-Cam);float b=dot(ro,rd),h=b*b-dot(ro,ro)+Size*Size*1.2;if(h<0)return 0;h=sqrt(h);
+float t0=max(-b-h,0),t1=min(-b+h,length(UV-Cam)*Deep/max(Near,1));if(t1<=t0)return 0;
+const int N=26;float dt=(t1-t0)/N,T=1,lit=0,j=frac(sin(dot(rd.xy*917+rd.z*311,float2(12.9898,78.233)))*43758.5);
+for(int k=0;k<N;k++){float3 p=ro+rd*(t0+dt*(k+j));float r=length(p)/Size;
+float n=C.n(p/74+float3(Now*.05,0,-Now*.13)+40)*.62+C.n(p/27+float3(0,Now*.08,-Now*.2)+90)*.38;
+float d=saturate((.86-r+(n-.5)*.62)*4)*smoothstep(1.09,.98,r),a=1-exp(-d*dt*.04);
+lit+=T*a*lerp(.30,.92,saturate(.42+p.z/Size*.42+(n-.5)*1.1));T*=1-a;}
+return float4(lit/max(1-T,.001)*float3(.74,.78,.82)*Tone,(1-T)*Thick);""",4,u.MaterialExpressionWorldPosition,Cam=node(m,u.MaterialExpressionCameraPositionWS),Middle=mid,Size=scalar(m,"Size",300),Thick=scalar(m,"Thick",1),Tone=scalar(m,"Tone",1),Deep=node(m,u.MaterialExpressionSceneDepth),Near=node(m,u.MaterialExpressionPixelDepth),Now=node(m,u.MaterialExpressionTime),Face=node(m,u.MaterialExpressionTwoSidedSign))
+        for prop,on in((P.MP_EMISSIVE_COLOR,"rgb"),(P.MP_OPACITY,"a")):
+            k=edit.create_material_expression(m,u.MaterialExpressionComponentMask,-300,0)
+            for ch in "rgba":k.set_editor_property(ch,ch in on)
+            link(e,k);to(k,prop)
+    material("M_Smoke",smoke,shading_model=u.MaterialShadingModel.MSM_UNLIT,blend_mode=u.BlendMode.BLEND_TRANSLUCENT,two_sided=True,disable_depth_test=True)
+    def fire(m):
+        to(custom(m,"""struct FFlame{float h(float2 p){return frac(sin(dot(p,float2(127.1,311.7)))*43758.5453);}float n(float2 x){float2 i=floor(x),f=frac(x);f=f*f*(3-2*f);return lerp(lerp(h(i),h(i+float2(1,0)),f.x),lerp(h(i+float2(0,1)),h(i+1),f.x),f.y);}} C;
+float2 p=float2((UV.x-.5)*2,1-UV.y);float t=Now*1.5+Seed*3;float a=C.n(p*float2(2.1,2.4)-float2(-Seed*7,t*1.6)),b=C.n(p*float2(4.6,4.2)-float2(Seed*5,t*2.7));
+float w=(1-p.y)*.8+.06,f=saturate(1-abs(p.x+(a-.5)*.9*p.y)/w)*saturate(1.2-p.y-b*.62)*1.5*smoothstep(0,.05,p.y);
+return float3(4.2,1.15,.16)*f*f+float3(2.6,1.9,.7)*pow(f,5);""",3,Now=node(m,u.MaterialExpressionTime),Seed=scalar(m,"Seed",0)),P.MP_EMISSIVE_COLOR)
+    material("M_Fire",fire,**glow)
     def hole(m):
         color(m,(.018,.017,.016),P.MP_BASE_COLOR);number(m,.95,P.MP_ROUGHNESS)
         to(custom(m,(NOISE%"UV.xy*9")+"float r=length(UV.xy-.5)*2+(n-.5)*.3;return saturate(smoothstep(.46,.32,r)+.42*smoothstep(1,.35,r)*(.4+n));",1),P.MP_OPACITY)

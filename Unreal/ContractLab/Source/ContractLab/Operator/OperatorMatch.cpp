@@ -4,6 +4,7 @@
 #include "OperatorBot.h"
 #include "OperatorCharacter.h"
 #include "OperatorFx.h"
+#include "OperatorGrenade.h"
 #include "OperatorGun.h"
 #include "OperatorItem.h"
 #include "OperatorRange.h"
@@ -293,6 +294,7 @@ void AOperatorMatch::StartRound(){
     S->Attack=int8(SimRounds>0||S->bOvertime?Past%2:ContractMatch::Attacker(Past));
     for(int32 I=0;I<2;++I){Capture[I]=0;S->Capture[I]=S->Taking[I]=0;LoudUntil[I]=0;}
     for(auto& G:Guns)if(G)G->Destroy();
+    for(TActorIterator<AOperatorGrenade> It(GetWorld());It;++It)It->Destroy();
     Guns.Reset();Marked.Reset();bDoubled=false;MarkAt=0;bIntel=false;Hands.Reset();NoiseAt=-10;PushUntil=0;
     FillTeams();FirstContact=-1;
     GoAt=FMath::FRand()<.25f?FMath::FRandRange(8.f,14.f):FMath::FRandRange(18.f,42.f);   // Sometimes a rush.
@@ -315,7 +317,7 @@ void AOperatorMatch::StartRound(){
             }
             auto* PS=C->GetPlayerState<AOperatorPlayer>();
             const bool Lived=P->IsAlive()&&!Fresh&&PS->Own[1]!=OC::None;   // Survivors keep what they carry.
-            if(!Lived){PS->Own[0]=OC::None;PS->Own[1]=OperatorArmory::Free(T==S->Attack);P->Armor=0;P->bHelmet=false;}
+            if(!Lived){PS->Own[0]=OC::None;PS->Own[1]=OperatorArmory::Free(T==S->Attack);P->Armor=0;P->bHelmet=false;for(uint8& N:PS->Nade)N=0;}
             P->SetTeam(T,I);P->Revive(At);Equip(PS,P);P->bFrozen=true;P->SetUsing(false);
             const FRotator Face(0,At.Rotator().Yaw,0);
             C->SetControlRotation(Face);if(auto* PC=Cast<APlayerController>(C))PC->ClientSetRotation(Face);
@@ -355,7 +357,7 @@ void AOperatorMatch::OnNoise(const AOperatorCharacter* Who,float Radius_){
 void AOperatorMatch::OnDown(AOperatorCharacter* Who,AController* By,bool bHead){
     auto* Lost=Who->GetPlayerState<AOperatorPlayer>();auto* Won_=By?By->GetPlayerState<AOperatorPlayer>():nullptr;auto* S=State();
     if(S->Phase==EOperatorPhase::Live){if(Lost)++Lost->Deaths;if(Won_&&Won_!=Lost)++Won_->Kills;}
-    if(const auto* K=By?Cast<AOperatorCharacter>(By->GetPawn()):nullptr;K&&Won_!=Lost)if(const uint8 G=K->Gun->Held(K->Gun->InHand());G<OperatorArmory::Guns)++GunKills[G];
+    if(const auto* K=By?Cast<AOperatorCharacter>(By->GetPawn()):nullptr;K&&Won_!=Lost)if(const uint8 G=Blame!=255?Blame:K->Gun->Held(K->Gun->InHand());G<OperatorArmory::Items)++GunKills[G];
     S->MulticastKill(Won_&&Won_!=Lost?Won_->GetPlayerName():FString(),Lost?Lost->GetPlayerName():FString(TEXT("?")),Won_?Won_->Team:-1,bHead);
     // Whatever they carried stays where they fell.
     for(AOperatorItem* I:{Trophies[0].Get(),Trophies[1].Get(),Bomb.Get()})if(I&&I->Carrier==Who){const FVector At=Grid.Snap(I->Where());I->Carrier=nullptr;I->At=At;I->ForceNetUpdate();}
@@ -623,7 +625,8 @@ void AOperatorMatch::Report(){
     auto Middle=[](TArray<float> V){V.Sort();return V.IsEmpty()?0.f:V[V.Num()/2];};
     float Stuck=0;int32 Kills=0;
     for(auto& B:Bots)if(B){Stuck+=B->StuckSeconds;Kills+=B->GetPlayerState<AOperatorPlayer>()->Kills;}
-    for(uint8 I=0;I<OperatorArmory::Items;++I)UE_LOG(LogTemp,Display,TEXT("OPERATOR_GUN %s|%d|%d"),I<OperatorArmory::Guns?*OperatorArmory::Gun(I)->DisplayName.ToString():I==OperatorArmory::Vest?TEXT("Vest"):TEXT("Vest + helmet"),Sold[I],GunKills[I]);
+    for(uint8 I=0;I<OperatorArmory::Items;++I)UE_LOG(LogTemp,Display,TEXT("OPERATOR_GUN %s|%d|%d"),*OperatorArmory::NameOf(I),Sold[I],GunKills[I]);
+    for(int32 K=0;K<4;++K)UE_LOG(LogTemp,Display,TEXT("OPERATOR_NADE %s|%d"),OperatorArmory::Nade(K).Name,Thrown[K]);
     for(int32 I=0;I<8;++I)UE_LOG(LogTemp,Display,TEXT("OPERATOR_PERK %s|%d|%d|%d|%d"),OC::Broker(I/4,I%4).Perk.Name,PerkUse[I][0],PerkUse[I][1],PerkUse[I][2],PerkUse[I][3]);
     UE_LOG(LogTemp,Display,TEXT("OPERATOR_SIM rounds=%d blue=%d orange=%d attack=%d median=%.1f contact=%.1f kills=%d opened=%d denied=%d stuck=%.1f bank=%d/%d"),
         State()->Round,State()->Blue,State()->Orange,AttackWins,Middle(Lengths),Middle(Contacts),Kills,Opened,Denied,Stuck,Bank[0],Bank[1]);

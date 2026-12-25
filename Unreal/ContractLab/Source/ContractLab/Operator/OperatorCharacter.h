@@ -64,6 +64,17 @@ public:
     UPROPERTY(Replicated,BlueprintReadOnly) uint8 Armor=0;
     UPROPERTY(Replicated,BlueprintReadOnly) bool bHelmet=false;
 
+    /** Carried grenades, by AOperatorGrenade::EKind. */
+    UPROPERTY(Replicated) uint8 Nades[4]={0,0,0,0};
+    int32 NadeAim=-1;                       // The one held ready, while its key is down.
+    void ReadyNade(int32 Kind);
+    void ThrowNade();
+    UFUNCTION(Server,Reliable) void ServerThrow(uint8 Kind,FVector_NetQuantizeNormal Aim);
+    /** Blinded by a flash, 0 to 1. Server only. */
+    void Dazzle(float Power);
+    float DazzleAt=-100,DazzlePower=0;
+    float DazzleNow() const;
+
     bool IsAlive() const{return Health>0;}
     /** -1 outside a match. Teammates can't hurt each other. */
     UPROPERTY(ReplicatedUsing=OnRep_Team) int8 Team=-1;
@@ -125,6 +136,7 @@ private:
     uint64 FlashFrame=0;
     bool bFeetKnown=false,bFell=false,bUsing=false;
     UFUNCTION(Server,Reliable) void ServerUse(bool bOn);
+    UFUNCTION(Client,Reliable) void ClientDazzle(float Power);
     FTransform MeshRest,GripRest;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Models[2];   // The gun in your own hands, and on the body.
     FVector MuzzleShift[2]={FVector::ZeroVector,FVector::ZeroVector};

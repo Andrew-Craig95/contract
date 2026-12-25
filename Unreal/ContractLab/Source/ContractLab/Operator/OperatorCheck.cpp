@@ -5,6 +5,7 @@
 #include "OperatorArmory.h"
 #include "OperatorAudio.h"
 #include "OperatorCharacter.h"
+#include "OperatorGrenade.h"
 #include "OperatorGun.h"
 #include "OperatorWeaponData.h"
 #include "Camera/CameraActor.h"
@@ -42,6 +43,37 @@ void AOperatorController::RunCheck(float Dt){
         else{Shoot(*(Name+TEXT("-other")));At=Now+.15f;}
         ++Step;return;
     }
+    // -OperatorNades=<folder> throws one of each at the range, checks what it does and photographs it.
+    if(static FString Nades;CheckStep==-1&&FParse::Value(FCommandLine::Get(),TEXT("OperatorNades="),Nades)){
+        static int32 Step=0;static float At=5;static TWeakObjectPtr<AOperatorGrenade> G;auto* C=Cast<AOperatorCharacter>(GetPawn());auto* R=GetWorld()->GetAuthGameMode<AOperatorRange>();using N=AOperatorGrenade;
+        if(!C||!R||Now<At)return;
+        CheckFolder=Nades;C->DisableInput(this);bHelp=false;auto* D=R->Dummy(0);
+        auto Go=[&](const FVector& To,float Pitch,float Yaw=0){C->TeleportTo(To,FRotator(0,Yaw,0),false,true);SetControlRotation(FRotator(Pitch,Yaw,0));};
+        const FVector Home(-1500,0,95);auto Newest=[&]{G=nullptr;for(TActorIterator<N> It(GetWorld());It;++It)if(!G.IsValid()||It->Born>G->Born)G=*It;};
+        auto Put=[&](uint8 Kind,const FVector& Where){G=N::Throw(C,Kind,FVector::ForwardVector);G->From=Where;G->Speed=FVector(0,0,-1);};
+        switch(Step++){
+        case 0:Go(Home,4);C->ReadyNade(N::Smoke);At=Now+.4f;break;
+        case 1:Expect(C->NadeAim==N::Smoke,TEXT("smoke held ready"));Shoot(TEXT("01-aim"));At=Now+.3f;break;
+        case 2:C->ThrowNade();At=Now+.3f;break;
+        case 3:Newest();Expect(G.IsValid()&&G->Gone==0,TEXT("smoke in the air"));At=Now+4;break;
+        case 4:Expect(G.IsValid()&&G->Gone>0,TEXT("smoke went off"));if(G.IsValid())Expect(N::Blocks(GetWorld(),C->Eye(),FVector(G->At)+(FVector(G->At)-C->Eye()).GetSafeNormal2D()*900+FVector(0,0,100))&&!N::Blocks(GetWorld(),C->Eye(),C->Eye()+FVector(0,3000,0)),TEXT("smoke blocks sight, only through it"));Shoot(TEXT("02-smoke"));At=Now+.3f;break;
+        case 5:if(G.IsValid())Go(FVector(G->At)+FVector(-420,0,95),0);At=Now+.4f;break;
+        case 6:Shoot(TEXT("03-smoke-close"));At=Now+.3f;break;
+        case 7:if(G.IsValid())Go(FVector(G->At)+FVector(0,0,95),0);At=Now+.4f;break;
+        case 8:Shoot(TEXT("04-smoke-inside"));At=Now+.3f;break;
+        case 9:Go(Home+FVector(0,-700,0),-4,-20);C->ReadyNade(N::Fire);C->ThrowNade();At=Now+3;break;
+        case 10:Newest();Expect(G.IsValid()&&G->Kind==N::Fire&&G->Gone>0,TEXT("fire lit"));Shoot(TEXT("05-fire"));At=Now+.3f;break;
+        case 11:C->Health=100;if(G.IsValid())Go(FVector(G->At)+FVector(0,0,95),0);At=Now+1;break;
+        case 12:Expect(C->Health<85&&C->Health>40,FString::Printf(TEXT("standing in fire for a second leaves %.0f"),C->Health));C->Health=100;Go(D->GetActorLocation()+FVector(-900,200,0),0,-12);D->Health=100;Put(N::Frag,D->GetActorLocation()+FVector(-160,0,-60));At=Now+1.74f;break;
+        case 13:Shoot(TEXT("06-frag"));Expect(D->Health<75&&D->Health>0,FString::Printf(TEXT("frag nearby leaves %.0f"),D->Health));Expect(C->Health>=100,TEXT("frag out of reach is harmless"));At=Now+1;break;
+        case 14:Go(Home,0);Put(N::Flash,Home+FVector(700,0,60));At=Now+1.7f;break;
+        case 15:Expect(C->DazzleNow()>.9f,TEXT("flash in view blinds"));Shoot(TEXT("07-flash"));At=Now+2.6f;break;
+        case 16:Shoot(TEXT("08-flash-fading"));At=Now+2;break;
+        case 17:Expect(C->DazzleNow()<=0,TEXT("sight returns"));Go(Home,0,180);Put(N::Flash,Home+FVector(700,0,60));At=Now+1.7f;break;
+        case 18:Expect(C->DazzlePower<.3f,TEXT("looking away saves you"));UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK done pass=%d fail=%d"),CheckPass,CheckFail);CheckStep=-2;ConsoleCommand(TEXT("quit"));break;
+        }
+        return;
+    }
     if(CheckStep==-1){
         FString Folder;
         if(!FParse::Value(FCommandLine::Get(),TEXT("OperatorCheck="),Folder)){CheckStep=-2;return;}
@@ -78,6 +110,10 @@ void AOperatorController::RunCheck(float Dt){
         case 7:C->Gun->Release();Next(1);break;
         case 8:{const int32 Shown=C->Gun->ShotsFired()-int32(CheckMark),Spent=int32(CheckValue)-C->Gun->Loaded();
             Expect(Shown>=9&&Shown==Spent,FString::Printf(TEXT("full-auto burst: client showed %d, server spent %d"),Shown,Spent));Next(.1f);break;}
+        case 9:SetControlRotation(FRotator(5,0,0));Expect(C->Nades[AOperatorGrenade::Flash]>0,TEXT("client knows its grenades"));C->ReadyNade(AOperatorGrenade::Flash);C->ThrowNade();Next(.5f);break;
+        case 10:{AOperatorGrenade* G=nullptr;for(TActorIterator<AOperatorGrenade> It(GetWorld());It;++It)G=*It;
+            Expect(G&&FVector::Dist(G->GetActorLocation(),G->From)>200,TEXT("client sees its throw fly"));Next(1.7f);break;}
+        case 11:Expect(C->DazzleAt>0&&C->DazzlePower>.3f,FString::Printf(TEXT("server's flash reached the client, power %.2f"),C->DazzlePower));Next(.1f);break;
         default:UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK client done pass=%d fail=%d"),CheckPass,CheckFail);CheckStep=-2;ConsoleCommand(TEXT("quit"));
         }
         return;

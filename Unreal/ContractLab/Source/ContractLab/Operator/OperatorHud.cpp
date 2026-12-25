@@ -1,6 +1,7 @@
 // Everything drawn over the game. Layout is in units of a 1080-high screen.
 #include "OperatorArmory.h"
 #include "OperatorCharacter.h"
+#include "OperatorGrenade.h"
 #include "OperatorGun.h"
 #include "OperatorItem.h"
 #include "OperatorMatch.h"
@@ -42,6 +43,7 @@ void AOperatorHUD::DrawHUD(){
     const auto* C=Cast<AOperatorCharacter>(PC->GetViewTarget());
     if(!C&&!GS)C=Cast<AOperatorCharacter>(PC->GetPawn());
     const bool Buying=PC->bShopOpen;
+    if(const float White=C?C->DazzleNow():0;White>0)Pen.Box(0,0,Pen.W,Pen.H,FLinearColor(.96f,.97f,1,White));
     const bool Choosing=GS&&GS->Phase==EOperatorPhase::Ready&&!GS->bLocked&&!PC->bScoreboard;
     if(GS){if(!Choosing){if(!Buying){DrawWorldMarks(Pen,PC,GS);DrawGoalMarks(Pen,PC,GS);}}PaintRings(PC,GS);}
     if(C){if(!Choosing&&!Buying)DrawAim(Pen,PC,C);DrawVitals(Pen,C);DrawPrompt(Pen,C);}
@@ -55,6 +57,16 @@ void AOperatorHUD::DrawHUD(){
 
 void AOperatorHUD::DrawAim(const FPen& Pen,const AOperatorController* PC,const AOperatorCharacter* C){
     const float X=Pen.W/2,Y=Pen.H/2,Now=GetWorld()->GetTimeSeconds();const auto* W=C->Gun->Weapon();
+    if(C->NadeAim>=0&&C->IsAlive()){   // Where the grenade would go, bounces and all.
+        FVector P,V;AOperatorGrenade::Launch(C,C->GetControlRotation().Vector(),P,V);bool Ground=false,Hit=false;const FLinearColor Ink=FPen::Alert();
+        const float Fuse=C->NadeAim==AOperatorGrenade::Flash?1.5f:C->NadeAim==AOperatorGrenade::Frag?1.7f:2.4f;
+        for(int32 I=0;I<Fuse/AOperatorGrenade::StepTime&&!Ground;++I){
+            AOperatorGrenade::Step(GetWorld(),P,V,Ground,Hit);const FVector Q=Project(P);if(Q.Z<=0)continue;
+            if(Hit)Pen.Diamond(Q.X/Pen.S,Q.Y/Pen.S,6,FPen::Ink());else if(I%4==0){Pen.Diamond(Q.X/Pen.S,Q.Y/Pen.S,6,FLinearColor(0,0,0,.6f));Pen.Diamond(Q.X/Pen.S,Q.Y/Pen.S,4,Ink);}
+            if(Hit&&C->NadeAim==AOperatorGrenade::Fire&&V.Z>=0)break;
+        }
+        const FVector Q=Project(P);if(Q.Z>0){Pen.Diamond(Q.X/Pen.S,Q.Y/Pen.S,11,FLinearColor(0,0,0,.7f));Pen.Diamond(Q.X/Pen.S,Q.Y/Pen.S,8,Ink);}
+    }
     if(C->IsAlive()&&!C->bUnarmed){
         if(C->Gun->IsScoped()){   // Dark all round, with fine lines through the middle.
             const float R=Pen.H*.46f;for(int32 I=0;I<72;++I){
@@ -103,6 +115,11 @@ void AOperatorHUD::DrawVitals(const FPen& Pen,const AOperatorCharacter* C){
     Pen.Box(36,Y,270,78,FPen::Plate());Pen.Box(36,Y,5,78,FPen::Team(C->Team));
     Pen.Text(FString::FromInt(Health),56,Y+2,66,Vital);Pen.Text(TEXT("HEALTH"),292,Y+14,20,FPen::Soft(),1);Pen.Bar(152,Y+44,140,10,Health/100.f,Vital);
     if(C->Armor){Pen.Bar(152,Y+59,140,6,C->Armor/100.f,FLinearColor(.45f,.75f,1.f));if(C->bHelmet)Pen.Text(TEXT("+ HELMET"),152,Y+14,20,FLinearColor(.45f,.75f,1.f));}
+    int32 Shown=0;for(int32 K=3;K>=0;--K)if(C->Nades[K]&&C->IsAlive()){   // Only the ones carried, with their keys.
+        const auto& N=OperatorArmory::Nade(K);const float NX=Pen.W-36-(++Shown)*92;const bool Held=C->NadeAim==K;
+        Pen.Box(NX,Y-76,88,32,FPen::Plate(.6f));if(Held)Pen.Frame(NX,Y-76,88,32,FPen::Alert(),2);
+        Pen.Text(N.Key,NX+8,Y-75,22,FPen::Alert());Pen.Text(FString(N.Name).ToUpper()+(C->Nades[K]>1?FString::Printf(TEXT(" %d"),C->Nades[K]):FString()),NX+25,Y-73,19,FPen::Ink());
+    }
     const auto* G=C->Gun->Weapon();if(!G)return;
     if(C->bUnarmed){Pen.Box(Pen.W-306,Y,270,78,FPen::Plate());Pen.Text(TEXT("NO GUN"),Pen.W-171,Y+13,46,FPen::Alert(),.5f);return;}
     const float R=Pen.W-36;const int32 Rounds=C->Gun->Loaded();const bool Low=Rounds<=G->Magazine/5;

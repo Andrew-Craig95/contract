@@ -1,6 +1,7 @@
 #include "OperatorBot.h"
 #include "OperatorAudio.h"
 #include "OperatorCharacter.h"
+#include "OperatorGrenade.h"
 #include "OperatorGun.h"
 #include "OperatorMatch.h"
 #include "OperatorWeaponData.h"
@@ -66,13 +67,14 @@ bool AOperatorBot::Sees(const AOperatorCharacter* Other,FVector& Where) const{
     const FName Head(TEXT("head")),Chest(TEXT("spine_03"));
     for(const FName Bone:{bHead?Head:Chest,bHead?Chest:Head,FName(TEXT("calf_l")),FName(TEXT("calf_r"))}){
         const FVector P=Other->GetMesh()->GetBoneLocation(Bone)+(Bone==Head?FVector(0,0,6):FVector::ZeroVector);
-        if(!GetWorld()->LineTraceTestByObjectType(Eye,P,Walls,Query)){Where=P;return true;}
+        if(!GetWorld()->LineTraceTestByObjectType(Eye,P,Walls,Query)){Where=P;return !AOperatorGrenade::Blocks(GetWorld(),Eye,P);}
     }
     return false;
 }
 void AOperatorBot::Sense(float Step){
     auto* C=Me();const float Now=GetWorld()->GetTimeSeconds();
     const FVector Look=GetControlRotation().Vector(),Eye=C->Eye();
+    if(Now<BlindUntil){bVisible=false;Target.Reset();Candidate.Reset();Awareness=0;return;}
     AOperatorCharacter* Best=nullptr;FVector BestAt=FVector::ZeroVector;float BestScore=1e9f,BestRate=0;
     for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It){
         auto* O=*It;if(O==C||!O->IsAlive()||C->IsFriend(O))continue;
@@ -132,6 +134,34 @@ void AOperatorBot::Noise(const AOperatorCharacter* Who,float Radius){
     }
 }
 
+void AOperatorBot::Blind(float For){BlindUntil=GetWorld()->GetTimeSeconds()+For;bVisible=false;Target.Reset();}
+void AOperatorBot::Bang(const AOperatorCharacter* By,const FVector& At,float Radius){
+    for(TActorIterator<AOperatorBot> It(By->GetWorld());It;++It)if(const auto* C=It->Me();C&&C->IsAlive()&&!C->IsFriend(By)&&FVector::Dist(C->GetActorLocation(),At)<Radius*.4f)It->Hear(By->GetActorLocation(),420);
+}
+bool AOperatorBot::Lob(const FVector& To,FVector& Aim) const{
+    const auto* C=Me();const float Yaw=(To-C->Eye()).Rotation().Yaw;float Best=260;
+    for(float Pitch=-8;Pitch<=48;Pitch+=7){
+        const FVector Way=FRotator(Pitch,Yaw,0).Vector();FVector P,V;AOperatorGrenade::Launch(C,Way,P,V);bool Ground=false,Hit=false;
+        for(int32 I=0;I<100&&!Ground;++I)AOperatorGrenade::Step(GetWorld(),P,V,Ground,Hit);
+        if(const float Off=FVector::Dist(P,To+FVector(0,0,10));Off<Best){Best=Off;Aim=Way;}
+    }
+    return Best<260;
+}
+void AOperatorBot::ThinkThrow(){
+    auto* C=Me();const float Now=GetWorld()->GetTimeSeconds();using G=AOperatorGrenade;
+    if(bVisible||Now<BlindUntil||C->bUnarmed||!(C->Nades[0]|C->Nades[1]|C->Nades[2]|C->Nades[3]))return;
+    FVector To;int32 Kind=-1;const FVector Here=C->GetActorLocation();
+    auto First=[&](std::initializer_list<int32> List){for(const int32 K:List)if(C->Nades[K])return K;return -1;};
+    const int32 Hot=Match()->Alarm(bAttack);
+    if(!bAttack&&Hot>=0&&FVector::Dist2D(Here,Match()->Site(Hot))<2100&&FMath::FRand()<.5f){To=Match()->Site(Hot);Kind=First({G::Fire,G::Frag,G::Flash});}   // Push them off the ring.
+    else if(bThreat&&ThreatAge<4&&FVector::Dist2D(Here,Threat)>600&&FVector::Dist2D(Here,Threat)<2100&&FMath::FRand()<.35f){To=Threat-FVector(0,0,85);Kind=First({G::Frag,G::Flash,G::Fire});}
+    else if(bAttack&&bHome&&FVector::Dist2D(Here,Match()->Site(Site))>800&&FVector::Dist2D(Here,Match()->Site(Site))<2100&&FMath::FRand()<.3f){To=Match()->Site(Site)+FVector(350,0,0);Kind=First({G::Smoke,G::Flash});}   // Cover the way in.
+    if(Kind<0)return;
+    ThrowAt=Now+.6f;FVector Aim;if(!Lob(To,Aim))return;
+    if(Kind==G::Frag||Kind==G::Fire)for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->IsAlive()&&C->IsFriend(*It)&&FVector::Dist(It->GetActorLocation(),To)<380)return;
+    ThrowAt=Now+FMath::FRandRange(2.5f,5.f);C->ServerThrow(uint8(Kind),Aim);if(Match())++Match()->Thrown[Kind];
+}
+
 // --- Acting ----------------------------------------------------------------------------
 void AOperatorBot::Tick(float Dt){
     Super::Tick(Dt);
@@ -145,6 +175,12 @@ void AOperatorBot::Tick(float Dt){
     else{
         Roam(Dt,Travel);C->SetUsing(bErrand&&bUse);
         if(bAttack&&Match()->IsQuiet(Site)&&FVector::Dist2D(C->GetActorLocation(),Match()->Site(Site))<Match()->Radius(Site)+260)C->DoWalk(true);
+    }
+    if(Now>=ThrowAt){ThrowAt=Now+.4f;ThinkThrow();}
+    for(TActorIterator<AOperatorGrenade> It(GetWorld());It;++It)if(It->IsBurning(AOperatorMatch::Feet(C))){
+        Escape=(C->GetActorLocation()-FVector(It->At)).GetSafeNormal2D();if(Escape.IsNearlyZero())Escape=C->GetActorForwardVector();
+        const FVector Here=AOperatorMatch::Feet(C);if(!Match()->Grid.Clear(Here,Here+Escape*150))Escape=FRotator(0,80,0).RotateVector(Escape);
+        EscapeUntil=Now+.5f;Travel=Escape;
     }
     if(Now<EscapeUntil&&!Travel.IsNearlyZero())Travel=Escape;
     if(!Travel.IsNearlyZero()){
