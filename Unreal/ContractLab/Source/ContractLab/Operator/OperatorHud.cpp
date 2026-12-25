@@ -218,7 +218,7 @@ void AOperatorHUD::DrawRadar(const FPen& Pen,const AOperatorController* PC,const
     for(int32 I=0;I<2;++I){
         const FVector2D P=Spot(FVector2D(GS->SiteAt[I]));const bool Known=Mind&&GS->bLocked&&GS->Layout[I]!=OperatorContracts::None&&(!Attacks(PC,GS)||Mind->SeenSites&(1<<I)||GS->Phase==EOperatorPhase::Over);
         // What the defenders built is only drawn for those who know it.
-        if(Known)for(const auto& Q:OperatorContracts::Layouts()[GS->Layout[I]].Pieces){
+        if(Known)for(const auto& Q:OperatorContracts::Layouts()[GS->Layout[Attacks(PC,GS)&&Mind->Fooled&(1<<I)?1-I:I]].Pieces){
             const FVector2D A=Spot(FVector2D(OperatorContracts::Place(I,GS->SiteAt[I],Q.X0,Q.Y0,0))),B=Spot(FVector2D(OperatorContracts::Place(I,GS->SiteAt[I],Q.X1,Q.Y1,0)));
             const bool Up=Q.Kind==FOperatorPiece::Deck||Q.Kind==FOperatorPiece::Ramp;
             Pen.Box(FMath::Min(A.X,B.X),FMath::Min(A.Y,B.Y),FMath::Max(2.,FMath::Abs(A.X-B.X)),FMath::Max(2.,FMath::Abs(A.Y-B.Y)),Up?FLinearColor(.24f,.62f,.86f,.55f):FLinearColor(.50f,.57f,.62f,Q.Z1>200?.8f:.42f));

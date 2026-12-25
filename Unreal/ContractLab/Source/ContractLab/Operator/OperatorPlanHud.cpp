@@ -117,7 +117,11 @@ void AOperatorHUD::DrawContract(const FPen& Pen,const AOperatorController* PC,co
     }
     Y+=164;Pen.Box(X,Y,Wide,54,FPen::Plate(.62f));
     if(Ours.Seen==OC::None)Pen.Text(TEXT("THEIR CONTRACT IS UNKNOWN"),X+16,Y+4,18,FPen::Soft());else Pen.Text(FString(TEXT("THEIR CONTRACT  "))+OC::Job(1-Side,Ours.Seen).Name,X+16,Y+4,20,FPen::Alert());
-    Pen.Text(TEXT("BANK  ")+Money(Ours.Bank),X+16,Y+27,20,Cash);
+    Pen.Text((Ours.Bank<0?TEXT("OWED  "):TEXT("BANK  "))+Money(FMath::Abs(Ours.Bank)),X+16,Y+27,20,Ours.Bank<0?FPen::Warn():Cash);
+    if(!Ours.Deal)return;
+    const auto& Perk=OC::Broker(Side,OC::Person(Ours.Job)).Perk;const bool Later=Ours.Deal==2;
+    Y+=60;Pen.Box(X,Y,Wide,Later?72:50,FPen::Plate(.62f));Pen.Box(X,Y,4,Later?72:50,FPen::Alert());Pen.Text(Perk.Name,X+16,Y+3,20,FPen::Alert());Pen.Text(Perk.Brief,X+16,Y+25,16,FPen::Soft(),0,false);
+    if(Later)Pen.Text(FString::Printf(TEXT("Win: %s   Lose: %s"),*Money(Perk.IfWon()),*Money(Perk.IfLost())),X+16,Y+46,18,FPen::Warn());
 }
 
 void AOperatorHUD::DrawPrompt(const FPen& Pen,const AOperatorCharacter* C){
@@ -143,7 +147,7 @@ void AOperatorHUD::DrawGoalMarks(const FPen& Pen,const AOperatorController* PC,c
             const float Yaw=FMath::DegreesToRadians(FRotator::NormalizeAxis((At-From).Rotation().Yaw-PC->PlayerCameraManager->GetCameraRotation().Yaw));
             Q=Mid+FVector2D(FMath::Clamp(FMath::Sin(Yaw)*Pen.W*.5f,-Pen.W/2+90,Pen.W/2-90),FMath::Clamp(-FMath::Cos(Yaw)*330.f,-290.f,320.f));
         }
-        if(Q.X<450&&Q.Y>290&&Q.Y<620)Q.X=450;   // Clear of the contract panel.
+        if(Q.X<450&&Q.Y>290&&Q.Y<700)Q.X=450;   // Clear of the contract panel.
         const float A=FVector2D::Distance(Q,Mid)<110?.35f:1.f,Wide=Pen.Measure(Word,24)+20;
         Pen.Box(Q.X-Wide/2,Q.Y-34,Wide,30,Fade(FPen::Plate(.8f),A));Pen.Box(Q.X-Wide/2,Q.Y-6,Wide,3,Fade(Tint,A));Pen.Text(Word,Q.X,Q.Y-35,24,Fade(Tint,A),.5f);
         Pen.Triangle({Q.X-7,Q.Y-1},{Q.X+7,Q.Y-1},{Q.X,Q.Y+8},Fade(Tint,A));

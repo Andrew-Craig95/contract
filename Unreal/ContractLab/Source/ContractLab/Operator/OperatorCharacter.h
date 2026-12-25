@@ -74,6 +74,7 @@ public:
     /** Carrying the trophy. Slow and unable to jump, unless the gun has been dropped. */
     UPROPERTY(Replicated) bool bHauling=false;
     UPROPERTY(Replicated) bool bUnarmed=false;
+    UPROPERTY(Replicated) bool bLight=false;   // A perk: the trophy hardly slows this one.
     bool IsBurdened() const{return bHauling&&!bUnarmed;}
     /** While carrying: first drops the gun, then the trophy. */
     UFUNCTION(Server,Reliable) void ServerDrop();

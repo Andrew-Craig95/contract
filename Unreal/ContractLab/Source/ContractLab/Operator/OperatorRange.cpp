@@ -87,7 +87,7 @@ void AOperatorController::SetupInputComponent(){
     auto Planning=[this](){const auto* GS=GetWorld()->GetGameState<AOperatorState>();return GS&&GS->Phase==EOperatorPhase::Ready&&!GS->bLocked&&!bSettingsOpen;};
     for(int32 I=0;I<8;++I){
         FInputKeyBinding Key(FInputChord(I<4?Votes[I]:Buys[I-4]),IE_Pressed);Key.bConsumeInput=false;
-        Key.KeyDelegate.GetDelegateForManualSet().BindLambda([this,I,Planning](){if(!Planning()){if(I<5)ShopKey(I);return;}if(I<4)ServerVote(uint8(I));else ServerBuy(uint8(I-4));});
+        Key.KeyDelegate.GetDelegateForManualSet().BindLambda([this,I,Planning](){if(!Planning()){if(I<5)ShopKey(I);else if(bShopOpen&&I<7)ServerPerk(I==6);return;}if(I<4)ServerVote(uint8(I));else ServerBuy(uint8(I-4));});
         InputComponent->KeyBindings.Add(Key);
     }
 }

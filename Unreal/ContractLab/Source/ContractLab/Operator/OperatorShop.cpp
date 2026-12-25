@@ -12,15 +12,54 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 
-namespace Shop=OperatorArmory;
+namespace Shop=OperatorArmory;namespace OC=OperatorContracts;
 
 // --- Rules -----------------------------------------------------------------------------
 void AOperatorMatch::OpenShop(){
     // The bank is split evenly. What a team can't cover, it owes, and nobody has anything to spend.
     for(int32 T=0;T<2;++T)for(int32& P:Purse[T])P=FMath::Max(0,Bank[T])/Size;
     for(APlayerState* P:State()->PlayerArray)if(auto* O=Cast<AOperatorPlayer>(P))for(int32 I=0;I<2;++I)O->Paid[I]=0;
-    for(auto& B:Bots)if(B)BotShop(B);
+    // Bots wait a moment when there are people on their team, so the perk can come out of the bank first.
+    for(int32 T=0;T<2;++T){
+        Deal[T]=0;bBotsShop[T]=true;bool Human=false;EachPlayer([&](AOperatorPlayer& P){if(P.Team==T){Human=true;P.Plan.Deal=0;P.Plan.Collected=0;P.Plan.bCredit=HasCredit(T);}});
+        if(Human)continue;
+        const auto& Perk=OC::Broker(SideOf(T),OC::Person(Job[SideOf(T)])).Perk;
+        if(Bank[T]>=Perk.Price+13000&&FMath::FRand()<.45f)Settle(T,false);else if(Bank[T]<13000&&FMath::FRand()<.3f)Settle(T,true);
+        SendBotsShopping(T);
+    }
+    BotsShopAt=GetWorld()->GetTimeSeconds()+FMath::Min(5.f,LockTime*.4f);
     ShowMoney();
+}
+void AOperatorMatch::SendBotsShopping(int32 Team){
+    if(!bBotsShop[Team])return;
+    bBotsShop[Team]=false;for(auto& B:Bots)if(B)if(const auto* PS=B->GetPlayerState<AOperatorPlayer>();PS&&PS->Team==Team)BotShop(B);
+    ShowMoney();
+}
+bool AOperatorMatch::HasPerk(int32 Side,int32 Person) const{return Deal[Side?1-State()->Attack:State()->Attack]&&OC::Person(Job[Side])==Person;}
+bool AOperatorMatch::HasCredit(int32 Team) const{
+    // Not when the bank is about to be reset, or the loan would be free.
+    const int32 R=State()->Round;return Bank[Team]>OC::CreditFloor&&(SimRounds>0||(R!=ContractMatch::MaxRounds/2&&R<ContractMatch::MaxRounds));
+}
+bool AOperatorMatch::Settle(int32 T,bool bLater){
+    const int32 Side=SideOf(T);const auto& Perk=OC::Broker(Side,OC::Person(Job[Side])).Perk;
+    if(Deal[T])return false;
+    if(bLater){if(!HasCredit(T))return false;}
+    else{
+        int32 Left=0;for(int32 I=0;I<Size;++I)Left+=Purse[T][I];if(Left<Perk.Price)return false;
+        // Everyone puts in the same, and whoever has more covers whoever can't.
+        int32 Due=Perk.Price;while(Due>0){int32 Full=0;for(int32 I=0;I<Size;++I)Full+=Purse[T][I]>0;const int32 Each=FMath::Max(1,Due/Full);for(int32 I=0;I<Size&&Due>0;++I){const int32 V=FMath::Min3(Each,Due,Purse[T][I]);Purse[T][I]-=V;Due-=V;}}
+        Bank[T]-=Perk.Price;
+    }
+    Deal[T]=bLater?2:1;auto& Use=PerkUse[Side*4+OC::Person(Job[Side])];++Use[0];Use[2]+=bLater;
+    if(!Side&&HasPerk(0,OC::LightFingers))for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->Team==T){It->bLight=true;It->ForceNetUpdate();}
+    EachPlayer([&](AOperatorPlayer& P){if(P.Team==T)P.Plan.Deal=Deal[T];});
+    return true;
+}
+bool AOperatorMatch::TakePerk(AOperatorPlayer* Who,bool bLater){
+    auto* S=State();if(!Who||Who->Team<0||S->Phase!=EOperatorPhase::Ready||!S->bLocked||!Settle(Who->Team,bLater))return false;
+    const int32 T=Who->Team;const auto& Man=OC::Broker(SideOf(T),OC::Person(Job[SideOf(T)]));
+    EachPlayer([&](AOperatorPlayer& P){if(P.Team==T&&&P!=Who)P.ClientNote(FString::Printf(TEXT("%s took %s %s"),*Who->GetPlayerName(),Man.Perk.Name,bLater?TEXT("on credit"):TEXT("and paid")));});
+    SendBotsShopping(T);ShowMoney();return true;
 }
 void AOperatorMatch::ShowMoney(){
     EachPlayer([&](AOperatorPlayer& P){
@@ -60,7 +99,7 @@ void AOperatorMatch::GiveMoney(AOperatorPlayer* Who,int32 Seat){
     if(!C||S->Phase!=EOperatorPhase::Ready||!S->bLocked||Who->Team<0||Seat<0||Seat>=Size||Seat==C->Seat)return;
     int32& From=Purse[Who->Team][C->Seat%5];const int32 Sum=FMath::Min(From,Shop::GiveStep);if(Sum<=0)return;
     From-=Sum;Purse[Who->Team][Seat]+=Sum;
-    for(auto& B:Bots)if(B)if(const auto* O=Cast<AOperatorCharacter>(B->GetPawn());O&&O->Team==Who->Team&&O->Seat==Seat)BotShop(B);
+    for(auto& B:Bots)if(B&&!bBotsShop[Who->Team])if(const auto* O=Cast<AOperatorCharacter>(B->GetPawn());O&&O->Team==Who->Team&&O->Seat==Seat)BotShop(B);
     EachPlayer([&](AOperatorPlayer& P){if(const auto* O=Cast<AOperatorCharacter>(P.GetPawn());O&&P.Team==Who->Team&&O->Seat==Seat)P.ClientNote(FString::Printf(TEXT("%s gave you $%d"),*Who->GetPlayerName(),Sum));});
     ShowMoney();
 }
@@ -115,7 +154,7 @@ void AOperatorController::ShopKey(int32 N){
 void AOperatorController::ShopClick(){
     float X=0,Y=0;if(!bShopOpen||!GetMousePosition(X,Y))return;
     for(const auto& Z:ShopZones)if(Z.Key.IsInsideOrOn(FVector2D(X,Y))){
-        if(Z.Value<100)ServerShop(uint8(Z.Value));else if(Z.Value<200)ServerGive(uint8(Z.Value-100));else {bShopOpen=false;ServerReady();}
+        if(Z.Value<100)ServerShop(uint8(Z.Value));else if(Z.Value<200)ServerGive(uint8(Z.Value-100));else if(Z.Value>200)ServerPerk(Z.Value==202);else {bShopOpen=false;ServerReady();}
         return;
     }
 }
@@ -126,6 +165,7 @@ void AOperatorController::ServerShop_Implementation(uint8 Item){
     }
 }
 void AOperatorController::ServerGive_Implementation(uint8 Seat){if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())M->GiveMoney(GetPlayerState<AOperatorPlayer>(),Seat);}
+void AOperatorController::ServerPerk_Implementation(bool bLater){if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())M->TakePerk(GetPlayerState<AOperatorPlayer>(),bLater);}
 void AOperatorController::ServerReady_Implementation(){if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())M->Ready(GetPlayerState<AOperatorPlayer>());}
 
 // --- Screen ----------------------------------------------------------------------------
@@ -183,6 +223,21 @@ void AOperatorHUD::DrawShop(const FOperatorPen& Pen,AOperatorController* PC,cons
         Pen.Text(TEXT("Wears down with every hit. Yours to keep while you live."),DX+16,DY+104,22,FPen::Soft(),0,false);
     }
     if(!Known)return;
+    // The contract person's offer, above the shop.
+    if(Known->Job!=OC::None){
+        const int32 Side=PS->Team==GS->Attack?0:1;const auto& Man=OC::Broker(Side,OC::Person(Known->Job));const auto& Perk=Man.Perk;const float PY=Y0-190,PH=88;
+        int32 Pool=0;for(int32 V:Known->Purse)Pool+=FMath::Max(0,V);
+        Pen.Box(X0,PY,All,PH,FPen::Plate(.86f));Pen.Box(X0,PY,4,PH,FPen::Alert());
+        Pen.Text(FString(Man.Name).ToUpper()+TEXT(" OFFERS"),X0+20,PY+7,18,FPen::Soft());Pen.Text(Perk.Name,X0+20,PY+23,34,FPen::Alert());Pen.Text(Perk.Brief,X0+20,PY+59,21,FPen::Ink(),0,false);
+        const FString Later=FString::Printf(TEXT("Win: %s   Lose: %s"),*Money(Perk.IfWon()),*Money(Perk.IfLost()));
+        if(Known->Deal){Pen.Text(Known->Deal==1?TEXT("PAID"):TEXT("ON CREDIT"),X0+All-20,PY+10,34,Cash,1);if(Known->Deal==2)Pen.Text(Later,X0+All-20,PY+50,22,FPen::Warn(),1);}
+        else for(int32 I=0;I<2;++I){
+            const float BW=I?330:220,BX=X0+All-10-(I?330:560);const bool Can=I?Known->bCredit:Pool>=Perk.Price,Hot=Zone(BX,PY+10,BW,PH-20,201+I)&&Can;
+            Pen.Box(BX,PY+10,BW,PH-20,FLinearColor(1,1,1,Can?(Hot?.3f:.15f):.05f));const FLinearColor Ink=Can?FPen::Ink():Fade(FPen::Soft(),.6f);
+            Pen.Text(I?TEXT("7  PAY LATER"):TEXT("6  PAY NOW"),BX+14,PY+15,28,Ink);
+            Pen.Text(I?(Can?Later:FString(TEXT("No credit this round"))):Money(Perk.Price)+TEXT(" from the bank"),BX+14,PY+48,21,Can?(I?FPen::Warn():Cash):Ink);
+        }
+    }
     const float MY=Y0+44+5*(High+6)+4,MW=(All-190-4*Gap)/4;int32 N=0;
     for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It){
         if(It->Team!=PS->Team||*It==C||!Known->Purse.IsValidIndex(It->Seat)||Known->Purse[It->Seat]<0||N>3)continue;

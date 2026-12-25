@@ -69,6 +69,10 @@ struct FOperatorPlan {
     UPROPERTY() uint8 SeenSites=0;                  // Bit per site whose layout is known.
     UPROPERTY() uint8 Bought=0;                     // Bit per service.
     UPROPERTY() bool bJammed=false;
+    UPROPERTY() uint8 Fooled=0;                     // Bit per site: a terminal lied, and described the other one.
+    UPROPERTY() uint8 Deal=0;                       // The perk: 0 not taken, 1 paid, 2 on credit.
+    UPROPERTY() bool bCredit=false;                 // Credit is on offer this round.
+    UPROPERTY() int32 Collected=0;                  // What the credit cost, once the round is over.
     UPROPERTY() int32 Bank=0;                       // Below zero when the team owes.
     UPROPERTY() int32 Wallet=0;                     // This player's share, while buying.
     UPROPERTY() TArray<int32> Purse;                // Everyone's, by seat. -1 for no such seat.
@@ -119,13 +123,15 @@ public:
     void OnDown(AOperatorCharacter* Who,AController* By,bool bHead);
     void OnContact(){if(FirstContact<0)FirstContact=LiveFor();}
     void DropKey(AOperatorCharacter* Who);
-    void OnNoise(const AOperatorCharacter* Who);
+    void OnNoise(const AOperatorCharacter* Who,float Radius);
     void Vote(AOperatorPlayer* Who,int32 Broker);
     void Buy(AOperatorPlayer* Who,int32 Service);
     /** A gun or armour, from the player's share. Again to undo. */
     bool Purchase(AOperatorPlayer* Who,uint8 Item);
     void GiveMoney(AOperatorPlayer* Who,int32 Seat);
     void Ready(AOperatorPlayer* Who);
+    /** Takes the contract person's perk, paid now or on credit. */
+    bool TakePerk(AOperatorPlayer* Who,bool bLater);
     static int32 PriceFor(const AOperatorCharacter* C,uint8 Item);
     /** Sound is masked around here at the moment. */
     bool IsLoud(const FVector& At) const;
@@ -172,6 +178,15 @@ private:
     int32 Bank[2],Losses[2],Purse[2][5]={};     // By team, then seat.
     uint8 Banned[2]={255,255},BanOffer[2]={255,255};
     int32 Sold[24]={},GunKills[24]={};
+    uint8 Deal[2]={0,0};                        // By team. See FOperatorPlan::Deal.
+    bool bBotsShop[2]={false,false},bDoubled=false;
+    float BotsShopAt=0,MarkAt=0;
+    TMap<TWeakObjectPtr<AOperatorCharacter>,float> Marked;   // Attackers a perk is showing to the defenders.
+    int32 PerkUse[8][4]={};                     // For the report: taken, won, on credit, credit won.
+    bool HasPerk(int32 Side,int32 Person) const;
+    bool HasCredit(int32 Team) const;
+    bool Settle(int32 Team,bool bLater);
+    void SendBotsShopping(int32 Team);
     void OpenShop();
     void ShowMoney();
     void BotShop(AOperatorBot* Bot);

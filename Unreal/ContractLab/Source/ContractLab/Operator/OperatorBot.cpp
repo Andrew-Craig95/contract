@@ -123,7 +123,7 @@ void AOperatorBot::Hear(const FVector& At,float Doubt){
 }
 void AOperatorBot::Hurt(AOperatorCharacter* By){if(By&&!bVisible){ThreatAge=99;Hear(By->GetActorLocation(),60);HoldUntil=0;}}
 void AOperatorBot::Noise(const AOperatorCharacter* Who,float Radius){
-    if(auto* Match=Who->GetWorld()->GetAuthGameMode<AOperatorMatch>()){Match->OnNoise(Who);if(Match->IsLoud(Who->GetActorLocation()))Radius*=.35f;}
+    if(auto* Match=Who->GetWorld()->GetAuthGameMode<AOperatorMatch>()){Match->OnNoise(Who,Radius);if(Match->IsLoud(Who->GetActorLocation()))Radius*=.35f;}
     for(TActorIterator<AOperatorBot> It(Who->GetWorld());It;++It){
         const auto* C=It->Me();if(!C||C==Who||!C->IsAlive()||C->IsFriend(Who))continue;
         const float D=FVector::Dist(C->GetActorLocation(),Who->GetActorLocation());if(D>Radius)continue;

@@ -25,5 +25,7 @@ $Data | Group-Object Job | Sort-Object Name | ForEach-Object {"  {0,-18} {1,3} {
 $Data | Group-Object Setup | Sort-Object Name | ForEach-Object {"  {0,-18} {1,3} {2,4}%" -f $_.Name,$_.Count,[int](100*@($_.Group | Where-Object {$_.Win -ne $_.Attack}).Count/$_.Count)}
 'shop: bought, kills, kills per purchase'
 Get-ChildItem $Out -Filter *.log | Select-String 'OPERATOR_GUN (.*)\|(-?\d+)\|(\d+)' | ForEach-Object {$M=$_.Matches[0].Groups;[pscustomobject]@{Name=$M[1].Value;Bought=[int]$M[2].Value;Kills=[int]$M[3].Value}} | Group-Object Name | ForEach-Object {$B=($_.Group | Measure-Object Bought -Sum).Sum;$K=($_.Group | Measure-Object Kills -Sum).Sum;"  {0,-14} {1,4} {2,4}  {3:0.00}" -f $_.Name,$B,$K,$(if($B -gt 0){$K/$B}else{0})}
+'perk: taken, won, on credit'
+Get-ChildItem $Out -Filter *.log | Select-String 'OPERATOR_PERK (.*)\|(\d+)\|(\d+)\|(\d+)\|(\d+)' | ForEach-Object {$M=$_.Matches[0].Groups;[pscustomobject]@{Name=$M[1].Value;Taken=[int]$M[2].Value;Won=[int]$M[3].Value;Later=[int]$M[4].Value}} | Group-Object Name | ForEach-Object {$T=($_.Group | Measure-Object Taken -Sum).Sum;"  {0,-14} {1,3} {2,4}% {3,3}" -f $_.Name,$T,$(if($T){[int](100*($_.Group | Measure-Object Won -Sum).Sum/$T)}else{0}),($_.Group | Measure-Object Later -Sum).Sum}
 Get-ChildItem $Out -Filter *.log | Select-String 'OPERATOR_SIM (.*)$' | ForEach-Object {$_.Matches[0].Groups[1].Value}
 "wall time $([int]$Clock.Elapsed.TotalSeconds) s   logs $Out"

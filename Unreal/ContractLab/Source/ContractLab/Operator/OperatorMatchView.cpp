@@ -64,10 +64,10 @@ void AOperatorController::Tour(){
         else if(Part==1&&(Now>At+2||(Now>At&&Me->Gun->Held(1)==OperatorArmory::P250&&Mine.Wallet==Had-300))){UE_LOG(LogTemp,Display,TEXT("OPERATOR_BUY held=%d wallet=%d had=%d waited=%.2f"),Me->Gun->Held(1),Mine.Wallet,Had,Now-At+1);Check(TEXT("gun bought"),Me->Gun->Held(1)==OperatorArmory::P250&&Mine.Wallet==Had-300);Shoot(TEXT("01b-buying"));Part=2;At=Now+.3f;}
         else if(Part==2&&Now>At){ServerShop(OperatorArmory::P250);ServerShop(OperatorArmory::Ak);Part=3;At=Now+1;}
         else if(Part==3&&Now>At){Check(TEXT("gun handed back"),Me->Gun->Held(1)==OperatorArmory::Glock&&Mine.Wallet==Had);Check(TEXT("can't overspend"),Me->Gun->Held(0)==OperatorArmory::None);ServerGive(uint8((Me->Seat+1)%5));Part=4;At=Now+1;}
-        else if(Part==4&&Now>At){Check(TEXT("money given"),Mine.Wallet==FMath::Max(0,Had-500));Part=5;}
+        else if(Part==4&&Now>At){Check(TEXT("money given"),Mine.Wallet==FMath::Max(0,Had-500));ServerPerk(false);ServerPerk(true);Part=5;}
         if(GS->Phase==EOperatorPhase::Live){const auto& P=GetPlayerState<AOperatorPlayer>()->Plan;
         Check(TEXT("bought from the bank"),Banked<=4000-OperatorContracts::Service(OperatorContracts::Jammer).Price&&P.Bought==4);
-        Check(TEXT("their contract hidden"),P.Job!=OperatorContracts::None&&P.Seen==OperatorContracts::None);
+        Check(TEXT("perk on credit"),P.Deal==2);Check(TEXT("their contract hidden"),P.Job!=OperatorContracts::None&&P.Seen==OperatorContracts::None);
         Check(TEXT("sites built"),GS->Built[0]&&GS->Built[1]&&GS->Built[0]->Layout==GS->Layout[0]);Check(TEXT("buy screen closed"),!bShopOpen);Go(.1f);}break;}
     case 3:Film(FVector(-3300,-100,5200),FVector(-150,0,0));Go(.4f);break;
     case 4:Snap(TEXT("02-overview"),.2f);break;
@@ -97,10 +97,10 @@ void AOperatorController::Tour(){
         Check(TEXT("down in round one"),Mine&&!Mine->IsAlive());
         Check(TEXT("watching a living teammate"),Mates==0||(Seen&&Seen!=Mine&&Seen->IsAlive()&&PS&&Seen->Team==PS->Team));
         WatchNext();Check(TEXT("next teammate"),Mates<2||GetViewTarget()!=Seen);Go(.4f);break;}
-    case 19:if(GS->Phase==EOperatorPhase::Over){Check(TEXT("round result shown"),!GS->Reason.IsEmpty()&&GS->Blue+GS->Orange==1);Snap(TEXT("10-round-end"),.6f);}break;
+    case 19:if(GS->Phase==EOperatorPhase::Over&&(GetPlayerState<AOperatorPlayer>()->Plan.Collected||GS->Left()<3.5f)){Check(TEXT("round result shown"),!GS->Reason.IsEmpty()&&GS->Blue+GS->Orange==1);const auto* PS=GetPlayerState<AOperatorPlayer>();const auto& Perk=OperatorContracts::Broker(PS->Team==GS->Attack?0:1,OperatorContracts::Person(PS->Plan.Job)).Perk;Check(TEXT("credit collected"),PS->Plan.Collected==(GS->Winner==PS->Team?Perk.IfWon():Perk.IfLost()));Snap(TEXT("10-round-end"),.6f);}break;
     case 20:if(GS->Round==2&&GS->Phase==EOperatorPhase::Ready)Go(1.f);break;
     case 21:{
-        {const auto& P=GetPlayerState<AOperatorPlayer>()->Plan;int32 Resting=0;for(int32 I=0;I<4;++I)Resting+=P.Offers[I]==OperatorContracts::None;Check(TEXT("last round's person rests"),Resting==1);Check(TEXT("round paid"),P.Bank>2800);ServerVote(0);}
+        {const auto& P=GetPlayerState<AOperatorPlayer>()->Plan;int32 Resting=0;for(int32 I=0;I<4;++I)Resting+=P.Offers[I]==OperatorContracts::None;Check(TEXT("last round's person rests"),Resting==1);Check(TEXT("round paid"),P.Bank>2800-7500);ServerVote(0);}
         const auto* Mine=Cast<AOperatorCharacter>(GetPawn());
         Check(TEXT("back for round two"),Mine&&Mine->IsAlive()&&Mine->Health>=100&&GetViewTarget()==Mine&&Mine->Gun->Loaded()==Mine->Gun->Weapon()->Magazine);
         Check(TEXT("held before the round"),Mine&&Mine->bFrozen);Snap(TEXT("11-round-two"),.4f);break;}

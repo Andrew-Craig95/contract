@@ -33,7 +33,9 @@ struct FOperatorGoal {
 };
 /** Goal 0 is the easy one or the strong site, goal 1 the hard one or the weak site. */
 struct FOperatorJob {const TCHAR* Name;FOperatorGoal Goals[2];};
-struct FOperatorBroker {const TCHAR* Name;const TCHAR* Trade;TArray<FOperatorJob> Jobs;};
+/** The extra a contract person offers once hired. Pay now, or later: more after a win, much more after a loss. */
+struct FOperatorPerk {const TCHAR* Name;const TCHAR* Brief;int32 Price;int32 IfWon() const{return Price*3/2;}int32 IfLost() const{return Price*5/2;}};
+struct FOperatorBroker {const TCHAR* Name;const TCHAR* Trade;TArray<FOperatorJob> Jobs;FOperatorPerk Perk;};
 
 /** Things a team can buy with its bank before a round. */
 struct FOperatorService {const TCHAR* Name;const TCHAR* Brief;int32 Price;};
@@ -55,6 +57,11 @@ namespace OperatorContracts {
     constexpr int32 Brokers=4,Services=4;
     constexpr uint8 None=255;
     enum EService : uint8 {Wiretap,Racket,Jammer,Embargo};
+    // Whose perk is whose.
+    enum EAttackPerk : uint8 {LightFingers,ShortFuse,BodyDouble,RushJob};
+    enum EDefencePerk : uint8 {FloorPlates,Reinforced,TallTales,MuzzleWatch};
+    /** A team this far under gets no more credit. */
+    constexpr int32 CreditFloor=-10000;
     /** Side 0 is attack, 1 defence. */
     CONTRACTLAB_API const FOperatorBroker& Broker(int32 Side,int32 I);
     /** An offer in one byte: three bits job, two bits person, and bit 5 set when goal 0 is at site B. */

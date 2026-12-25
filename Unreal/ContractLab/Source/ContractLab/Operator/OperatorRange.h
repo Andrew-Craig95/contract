@@ -22,6 +22,7 @@ public:
     UFUNCTION(Server,Reliable) void ServerShop(uint8 Item);
     UFUNCTION(Server,Reliable) void ServerGive(uint8 Seat);
     UFUNCTION(Server,Reliable) void ServerReady();
+    UFUNCTION(Server,Reliable) void ServerPerk(bool bLater);
     // The buy screen. Zones are what can be clicked, in pixels; the HUD fills them as it draws.
     bool bShopOpen=false;
     int32 ShopColumn=-1;
