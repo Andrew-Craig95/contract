@@ -29,8 +29,6 @@ def sounds():
     if not files:raise RuntimeError("Run Tools/make_operator_audio.py first")
     src=REPO/"assets/sounds"
     for name,file in dict(S_MagOut="mag_out",S_MagIn="mag_in",S_Bolt="bolt",S_Wound="hit_body").items():files[name]=src/f"{file}.wav"
-    for s in ("stone","metal","wood","cobble"):
-        for i in range(1,7):files[f"S_Step_{s.capitalize()}_{i}"]=src/f"steps/{s}{i}.wav"
     made=0
     for name,file in sorted(files.items()):
         path=f"{BASE}/Audio/{name}"
