@@ -11,7 +11,7 @@ last 12 months and a Professional price above that
 
 | | Now | Suggestion |
 |---|---|---|
-| 1 | **Operators.** Two mannequins in five shades a team | Hire, for ten different people. A pack will do until then |
+| 1 | **Operators.** One real soldier a team, free with credit | Hire, for ten different people. Fine until then |
 | 2 | **Guns and knife.** Shapes made by a script | Buy |
 | 3 | **Gun animation.** Epic's one rifle and one pistol set, for all fifteen guns | Buy or hire, after the guns are chosen |
 | 4 | **The arena.** Boxes, trims, CC0 textures and props | Buy a kit, then hire someone to dress it |

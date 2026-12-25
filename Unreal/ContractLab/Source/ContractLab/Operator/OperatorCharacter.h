@@ -156,7 +156,8 @@ private:
     void Forward(float V);void Right(float V);void Turn(float V);void Look(float V);
     void JumpPressed();void WalkOn();void WalkOff();void CrouchOn();void CrouchOff();
     void ScopeOn();void ScopeOff();void FireOn();void FireOff();void ReloadKey();void Primary();void Sidearm();void Last();
-    UPROPERTY() TObjectPtr<class UPhysicsAsset> HitShape;
+    UPROPERTY() TObjectPtr<class UPhysicsAsset> HitShape;    // What bullets test.
+    UPROPERTY() TObjectPtr<class UPhysicsAsset> FallShape;   // What a falling body rolls with.
     UFUNCTION() void OnRep_Health(float Before);
     UFUNCTION() void OnRep_Team();
     UFUNCTION(NetMulticast,Unreliable) void MulticastHurt(FVector_NetQuantizeNormal From,FName Bone,bool bKilled);

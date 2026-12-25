@@ -5,6 +5,7 @@
 #include "OperatorArmory.h"
 #include "OperatorAudio.h"
 #include "OperatorCharacter.h"
+#include "OperatorFit.h"
 #include "OperatorGrenade.h"
 #include "OperatorGun.h"
 #include "OperatorWeaponData.h"
@@ -17,6 +18,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "PhysicsEngine/PhysicsAsset.h"
 #include "UnrealClient.h"
 
 void AOperatorController::Expect(bool bOk,const FString& What){
@@ -25,6 +27,17 @@ void AOperatorController::Expect(bool bOk,const FString& What){
     else UE_LOG(LogTemp,Error,TEXT("OPERATOR_CHECK FAIL %s"),*What);
 }
 void AOperatorController::Shoot(const TCHAR* Name){FScreenshotRequest::RequestScreenshot(FPaths::Combine(CheckFolder,FString(Name)+TEXT(".png")),false,false);}
+
+/** Hit volumes against the drawn body, front and side, in the pose of the moment. The plain mannequin volumes are measured too, for comparison. */
+static void CheckFit(TFunctionRef<void(bool,const FString&)> Say,AOperatorCharacter* Who,const TCHAR* Pose,const FString& Folder){
+    if(!Who){Say(false,TEXT("someone to measure"));return;}
+    auto* Plain=LoadObject<UPhysicsAsset>(nullptr,TEXT("/Game/Characters/Mannequins/Rigs/PA_Mannequin.PA_Mannequin"));
+    for(int32 I=0;I<2;++I){
+        const TCHAR* Way=I?TEXT("side"):TEXT("front");const FVector To=I?Who->GetActorRightVector():-Who->GetActorForwardVector();
+        const auto Old=OperatorFit::Outline(*Who,To,Plain),New=OperatorFit::Outline(*Who,To,nullptr,FPaths::Combine(Folder,FString::Printf(TEXT("fit-%s-%s.bmp"),Pose,Way)));
+        Say(New.Cells>1500&&New.Missed<.04f&&New.Extra<.10f,FString::Printf(TEXT("hit volumes, %s from the %s: %.1f%% of the body missed, %.1f%% extra (plain mannequin volumes %.1f%% and %.1f%%)"),Pose,Way,New.Missed*100,New.Extra*100,Old.Missed*100,Old.Extra*100));
+    }
+}
 
 void AOperatorController::RunCheck(float Dt){
     const float Now=GetWorld()->GetTimeSeconds();
@@ -172,13 +185,13 @@ void AOperatorController::RunCheck(float Dt){
     case 28:{const FVector Hip=D->GetMesh()->GetBoneLocation(TEXT("pelvis"));Expect(Hip.Z<60&&Hip.Z>-20,FString::Printf(TEXT("ragdoll rests on the floor, hips at %.0f cm"),Hip.Z));Film(Hip+FVector(-260,160,170),Hip);Next(.3f);break;}
     case 29:Shoot(TEXT("14-ragdoll"));Next(2.2f);break;
     case 30:Expect(D->IsAlive()&&!D->GetMesh()->IsSimulatingPhysics(),TEXT("dummy returns"));Film(D->GetMesh()->GetComponentLocation()+FVector(-190,-190,135),D->GetMesh()->GetComponentLocation()+FVector(0,0,95));Next(.5f);break;
-    case 31:Shoot(TEXT("15-body-idle"));Next(.2f);break;
+    case 31:CheckFit([this](bool Ok,const FString& What){Expect(Ok,What);},D,TEXT("standing"),CheckFolder);Shoot(TEXT("15-body-idle"));Next(.2f);break;
     case 32:if(auto* S=Range->Dummy(1))Film(S->GetActorLocation()+FVector(-330,-60,20),S->GetActorLocation());Next(.03f);break;
-    case 33:Shoot(TEXT("16-body-strafe"));Next(.2f);break;
+    case 33:CheckFit([this](bool Ok,const FString& What){Expect(Ok,What);},Range->Dummy(1),TEXT("strafing"),CheckFolder);Shoot(TEXT("16-body-strafe"));Next(.2f);break;
     case 34:if(auto* S=Range->Dummy(2)){Film(S->GetMesh()->GetComponentLocation()+FVector(-190,-190,120),S->GetMesh()->GetComponentLocation()+FVector(0,0,62));
         const FVector Head=S->GetMesh()->GetBoneLocation(TEXT("head")),Feet=S->GetMesh()->GetComponentLocation();Expect(Head.Z-Feet.Z<132,FString::Printf(TEXT("crouched body is lower, head at %.0f cm"),Head.Z-Feet.Z));
         const float L=S->GetMesh()->GetBoneLocation(TEXT("foot_l")).Z-Feet.Z;Expect(L<16,FString::Printf(TEXT("crouched feet stay down, ankle at %.0f cm"),L));}Next(.3f);break;
-    case 35:Shoot(TEXT("17-body-crouch"));Next(.2f);break;
+    case 35:CheckFit([this](bool Ok,const FString& What){Expect(Ok,What);},Range->Dummy(2),TEXT("crouched"),CheckFolder);Shoot(TEXT("17-body-crouch"));Next(.2f);break;
     case 36:SetViewTarget(C);Expect(C->Audio->Enclosure()<.35f,FString::Printf(TEXT("open range enclosure %.2f"),C->Audio->Enclosure()));Stand(FVector(-1950,1500,95),0);Next(.6f);break;
     case 37:Expect(C->Audio->Enclosure()>.7f,FString::Printf(TEXT("indoor enclosure %.2f"),C->Audio->Enclosure()));C->Gun->Press();Next(.3f);break;
     case 38:C->Gun->Release();Shoot(TEXT("18-indoors"));Next(.6f);break;

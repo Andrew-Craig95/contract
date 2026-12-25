@@ -174,16 +174,19 @@ the space under them. Leave the inside of the sites empty: the layouts fill it.
 - Textures and props come from the repository's CC0 files in `assets/`. `SetupOperator.ps1` imports
   them into `Content/Operator/Scenery`, which stays out of Git.
 
-## Ten different operators
+## Operators and hit volumes
 
-`/Game/Operator/Teams/DA_Roster` holds five looks for each team. Today they're two mannequin bodies
-in five shades. An artist's character drops in there if it is:
+`/Game/Operator/Teams/DA_Roster` holds five looks for each team. For now all five are the same: `Assault`
+for blue and `Warden` for orange, each with its own first-person arms. Any character drops in there if it is
+skinned to the UE5 mannequin skeleton (`SK_Mannequin`) at the same height.
 
-- skinned to the UE5 mannequin skeleton (`SK_Mannequin`) with its `HandGrip_R` socket, at the same height
-- built on a material with `Paint Tint` and `LogoTint` colour parameters, if it should take team colours
-- supplied with a separate arms mesh for first person, which is optional
-
-Hit volumes stay the mannequin's for everyone, so no operator is harder to hit.
+- `Tools/fit_character.py` fits a Mixamo-rigged character onto that skeleton and wraps a hull round every
+  part of its body. `SetupOperator.ps1 -Rebuild people` imports the result. The script's header says what it needs.
+- `/Game/Operator/Teams/PA_Hits` is what bullets test: 19 hulls, the same for everyone. Loose gear (pouches,
+  night vision) doesn't count. Bodies fall with the mannequin's simpler shapes.
+- `CheckOperator.ps1` outlines the drawn body and the hulls on a 1 cm grid, standing, running and crouched, and
+  saves the pictures as `fit-*.bmp`: green hit, yellow head, red missed, blue hit with nothing there. It fails above
+  4% missed or 10% extra. Last run: 1.5 to 2.5% missed, 4 to 7% extra.
 
 ## Maps
 

@@ -30,6 +30,7 @@ void AOperatorRange::StartPlay(){
         FDummy D;D.Home=Point->GetActorTransform();
         D.Body=GetWorld()->SpawnActor<AOperatorCharacter>(AOperatorCharacter::StaticClass(),D.Home,P);
         D.Strafe=Point->ActorHasTag(TEXT("Strafe"))?1:0;
+        if(D.Body.IsValid())D.Body->SetTeam(1,Dummies.Num());   // Practise on what you meet in a match.
         D.bCrouch=Point->ActorHasTag(TEXT("Crouch"));D.bShooter=Point->ActorHasTag(TEXT("Shooter"));
         Dummies.Add(D);
     }
@@ -44,6 +45,7 @@ void AOperatorRange::Tick(float Dt){
     const APawn* Player=nullptr;
     for(auto It=GetWorld()->GetPlayerControllerIterator();It;++It){
         auto* PC=It->Get();auto* C=PC?Cast<AOperatorCharacter>(PC->GetPawn()):nullptr;if(!C)continue;
+        if(C->Team<0)C->SetTeam(0,0);
         if(!Player)Player=C;
         if(C->IsAlive()){Down.Remove(PC);continue;}
         float& Since=Down.FindOrAdd(PC,Now);

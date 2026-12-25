@@ -121,7 +121,10 @@ void AOperatorCharacter::BeginPlay(){
         // The first-person copy is only arms. Everything near the eye goes.
         Arms->HideBoneByName(TEXT("neck_01"),PBO_None);
         Arms->HideBoneByName(TEXT("thigh_l"),PBO_None);Arms->HideBoneByName(TEXT("thigh_r"),PBO_None);
-        HitShape=GetMesh()->GetPhysicsAsset();OnRep_Team();
+        FallShape=HitShape=GetMesh()->GetPhysicsAsset();
+        if(const auto* Roster=LoadObject<UOperatorRoster>(nullptr,TEXT("/Game/Operator/Teams/DA_Roster.DA_Roster"));Roster&&Roster->Hits)HitShape=Roster->Hits;
+        if(HitShape!=FallShape)GetMesh()->SetPhysicsAsset(HitShape,true);   // Also on a dedicated server, which is the one that decides.
+        OnRep_Team();
     }else UE_LOG(LogTemp,Error,TEXT("OPERATOR mannequin missing. Run Tools/SetupOperator.ps1"));
     auto* Card=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane"));
     auto* Glow=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Operator/Materials/M_MuzzleFlash.M_MuzzleFlash"));
@@ -154,14 +157,14 @@ void AOperatorCharacter::OnRep_Team(){
     for(auto* M:{GetMesh(),Arms.Get()}){
         // The hit volumes stay the same whoever is worn, so no operator is harder to hit.
         USkeletalMesh* Worn=M==GetMesh()?Look.Mesh:Look.Arms;
-        if(Worn&&M->GetSkeletalMeshAsset()!=Worn){M->EmptyOverrideMaterials();M->SetSkeletalMesh(Worn);if(HitShape&&M==GetMesh())M->SetPhysicsAsset(HitShape);}
+        if(Worn&&M->GetSkeletalMeshAsset()!=Worn){M->EmptyOverrideMaterials();M->SetSkeletalMesh(Worn);if(HitShape&&M==GetMesh())M->SetPhysicsAsset(HitShape,true);}
         for(int32 I=0;I<M->GetNumMaterials();++I)if(auto* Paint=M->CreateDynamicMaterialInstance(I)){
             Paint->SetVectorParameterValue(TEXT("Paint Tint"),Look.Paint);Paint->SetVectorParameterValue(TEXT("LogoTint"),Look.Accent);
         }
     }
     // A soft edge light in the team's colour lifts people off the background. Walls still hide it.
     if(auto* Rim=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Operator/Materials/M_Rim.M_Rim"))){
-        auto* Edge=UMaterialInstanceDynamic::Create(Rim,this);Edge->SetVectorParameterValue(TEXT("Tint"),Team==0?FLinearColor(.05f,.22f,.62f):FLinearColor(.62f,.17f,.015f));
+        auto* Edge=UMaterialInstanceDynamic::Create(Rim,this);Edge->SetVectorParameterValue(TEXT("Tint"),Team==0?FLinearColor(.02f,.09f,.25f):FLinearColor(.22f,.06f,.005f));
         GetMesh()->SetOverlayMaterial(Edge);
     }
 }
@@ -463,7 +466,7 @@ void AOperatorCharacter::Fall(const FVector& Push){
     GetCharacterMovement()->StopMovementImmediately();GetCharacterMovement()->DisableMovement();
     GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Arms->SetVisibility(false,true);
-    auto* Body=GetMesh();
+    auto* Body=GetMesh();if(FallShape)Body->SetPhysicsAsset(FallShape,true);
     Body->SetCollisionResponseToChannel(ECC_WorldStatic,ECR_Block);
     Body->SetCollisionResponseToChannel(ECC_WorldDynamic,ECR_Block);
     Body->SetCollisionResponseToChannel(ECC_Visibility,ECR_Ignore);
@@ -472,7 +475,7 @@ void AOperatorCharacter::Fall(const FVector& Push){
 }
 void AOperatorCharacter::Revive(const FTransform& At){
     auto* Body=GetMesh();
-    Body->SetSimulatePhysics(false);
+    Body->SetSimulatePhysics(false);if(HitShape)Body->SetPhysicsAsset(HitShape,true);
     Body->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
     Body->SetCollisionResponseToAllChannels(ECR_Ignore);Body->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
     Body->AttachToComponent(GetCapsuleComponent(),FAttachmentTransformRules::SnapToTargetNotIncludingScale);

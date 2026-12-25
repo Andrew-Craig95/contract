@@ -25,6 +25,8 @@ Original gun files are in `assets/models/src/`; the game uses the converted copi
 | `shot_*.wav` (trimmed) | https://opengameart.org/content/gunshots |
 | `v18_shot_*.wav` | Original project remaster of the CC0 shot recordings above; script: `tools/remaster_audio.py` |
 | `reload.wav` (trimmed) | https://opengameart.org/content/gun-reload-sounds |
+| `Unreal/ContractLab/Content/Operator/People/Assault` | "SWAT operator" by Mateusz Woliński (jeandiz), CC-BY 4.0: https://sketchfab.com/3d-models/swat-operator-9e82fabf26194896b5ad4a364d864eab. Refitted to the UE5 mannequin skeleton, its gun removed. The author credits parts to ErhanMatur, Bzovius, SrGeneroso, shedmon, Albin and Mayess |
+| `Unreal/ContractLab/Content/Operator/People/Warden` | "FSB Operator" by Mateusz Woliński (jeandiz), CC-BY 4.0: https://sketchfab.com/3d-models/fsb-operator-43a561e941704eefb1ab0614be4f0049. Changed the same way, same part credits |
 | `Unreal/ContractLab/ArtSource/Operator/Audio/S_Step_*` | Real footsteps, loudness evened out. Stone: footstep-concrete by swuing (https://freesound.org/people/swuing/sounds/38873/, CC-BY 3.0). Metal: fboots on aluminum ladder 01 by Eelke (https://freesound.org/people/Eelke/sounds/462598/, CC-BY 3.0). Cobble: swuing's concrete with Gravel Footsteps by Ali_6868 (https://freesound.org/people/Ali_6868/packs/21608/, CC0). These three were cut by congusbongus (https://opengameart.org/content/footsteps-on-different-surfaces, CC-BY 3.0: http://creativecommons.org/licenses/by/3.0/). Wood: from `steps/` |
 | `steps/` | Mixed from Fantozzi's footsteps (https://opengameart.org/content/fantozzis-footsteps-grasssand-stone), Different steps on wood, stone, leaves, gravel and mud (https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) and 100 CC0 SFX #2 |
 | `hiss`, `smoke_pop`, `gun_pickup`, `gun_drop` | 100 CC0 SFX #2: https://opengameart.org/content/100-cc0-sfx-2 |
@@ -42,3 +44,5 @@ Original gun files are in `assets/models/src/`; the game uses the converted copi
 | Unreal shop guns and icons (`Unreal/ContractLab/ArtSource/Operator/Guns`) | Made for this project, generated from code |
 
 Rule for new assets: CC0 (fonts may use the Open Font License), and add a row here. Check the licence file inside the download as well as the web page.
+
+Exceptions: the CC-BY rows above. They are free for a commercial game, but it has to show the author, the licence and that the work was changed, so the game needs a credits screen before release.

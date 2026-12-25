@@ -1,9 +1,9 @@
 """Unreal Editor Python: sounds, materials, weapon data and the practice range.
 
 Existing weapon data and the map are never replaced, so tuning is safe.
-Set OPERATOR_REBUILD=weapons, materials, scenery, map, arena, roster (comma separated) to start one over.
+Set OPERATOR_REBUILD=weapons, materials, scenery, map, arena, roster, people (comma separated) to start one over.
 """
-import math,os,pathlib
+import json,math,os,pathlib
 import unreal as u
 ROOT=pathlib.Path(__file__).resolve().parents[1];REPO=ROOT.parents[1]
 BASE="/Game/Operator";MANNY="/Game/Characters/Mannequins/Anims"
@@ -358,22 +358,84 @@ def armoury():
         damage=45.,head_scale=1.,limb_scale=1.,pierce=.9,spread_standing=0.,spread_running=0.,spread_airborne=0.,spread_per_shot=0.,pattern=[V(0,0)],view_offset=u.Vector(40.,13.,-15.),view_turn=u.Rotator(roll=-14.,pitch=-52.,yaw=-10.),view_kick=u.Vector(-11.,-13.,-9.),loudness=.6)
 
 # --- Teams ---
+PEOPLE={"SWAT":"Assault","FSB":"Warden"}   # Folder under ArtSource/.generated/People, made by fit_character.py, and the name here.
+def skinned(file,folder,name):
+    path=f"{folder}/{name}"
+    if lib.does_asset_exist(path):lib.delete_asset(path)
+    p=u.InterchangeGenericAssetsPipeline();s=p.get_editor_property("common_skeletal_meshes_and_animations_properties");s.set_editor_property("skeleton",need("/Game/Characters/Mannequins/Meshes/SK_Mannequin"))
+    m=p.get_editor_property("mesh_pipeline");m.set_editor_property("import_static_meshes",False);m.set_editor_property("create_physics_asset",False)
+    p.get_editor_property("animation_pipeline").set_editor_property("import_animations",False)
+    p.get_editor_property("material_pipeline").set_editor_property("import_materials",False);p.get_editor_property("material_pipeline").get_editor_property("texture_pipeline").set_editor_property("import_textures",False)
+    a=u.ImportAssetParameters();a.set_editor_property("is_automated",True);a.set_editor_property("replace_existing",True);a.set_editor_property("override_pipelines",[u.SoftObjectPath(p.get_path_name())])
+    before=set(lib.list_assets(folder));u.InterchangeManager.get_interchange_manager_scripted().import_asset(folder,u.InterchangeManager.create_source_data(str(file)),a)
+    got=[x for x in lib.list_assets(folder) if x not in before];mesh=[x for x in got if isinstance(lib.load_asset(x),u.SkeletalMesh)]
+    if len(mesh)!=1:raise RuntimeError(f"Import {file}: {got}")
+    if mesh[0].split(".")[0]!=path and not lib.rename_asset(mesh[0].split(".")[0],path):raise RuntimeError("Rename "+path)
+    return need(path)
+def person(d):
+    def build(m):
+        def tex(n,default,kind,y):
+            e=edit.create_material_expression(m,u.MaterialExpressionTextureSampleParameter2D,-900,y);e.set_editor_property("parameter_name",n);e.set_editor_property("texture",default);e.set_editor_property("sampler_type",kind);return e
+        def num(n,v,y):e=edit.create_material_expression(m,u.MaterialExpressionScalarParameter,-900,y);e.set_editor_property("parameter_name",n);e.set_editor_property("default_value",v);return e
+        def times(a,b,p,out="",y=0):e=edit.create_material_expression(m,u.MaterialExpressionMultiply,-400,y);link(a,e,"A",out);link(b,e,"B");to(e,p)
+        K=u.MaterialSamplerType;tint=edit.create_material_expression(m,u.MaterialExpressionVectorParameter,-900,250);tint.set_editor_property("parameter_name","Tint");tint.set_editor_property("default_value",u.LinearColor(1,1,1,1))
+        times(tex("Color",d["C"],K.SAMPLERTYPE_COLOR,0),tint,P.MP_BASE_COLOR)
+        to(tex("Normal",d["N"],K.SAMPLERTYPE_NORMAL,500),P.MP_NORMAL)
+        r=tex("Rough",d["R"],K.SAMPLERTYPE_MASKS,800);times(r,num("Roughness",1,1100),P.MP_ROUGHNESS,"G",800);times(r,num("Metal",0,1200),P.MP_METALLIC,"B",1000)
+    return material("M_Person",build,used_with_skeletal_mesh=True)
+def people():
+    source=ROOT/"ArtSource/.generated/People"
+    for file,name in PEOPLE.items():
+        folder=f"{BASE}/People/{name}"
+        if lib.does_asset_exist(f"{folder}/SKM_{name}") and "people" not in REBUILD:continue
+        if not (source/file/"look.json").exists():raise RuntimeError("Run Tools/fit_character.py for "+file)
+        look=json.loads((source/file/"look.json").read_text());mats={}
+        for slot,d in look.items():
+            tex={}
+            for kind in "CRN":
+                if kind not in d:continue
+                path=f"{folder}/T_{slot}_{kind}";t=u.AssetImportTask()
+                for k,v in dict(filename=str(source/file/d[kind]),destination_path=folder,destination_name=f"T_{slot}_{kind}",automated=True,save=False,replace_existing=True).items():t.set_editor_property(k,v)
+                tools.import_asset_tasks([t]);x=need(path);x.set_editor_property("srgb",kind=="C")
+                x.set_editor_property("compression_settings",{"C":u.TextureCompressionSettings.TC_DEFAULT,"R":u.TextureCompressionSettings.TC_MASKS,"N":u.TextureCompressionSettings.TC_NORMALMAP}[kind])
+                if kind=="N":x.set_editor_property("flip_green_channel",True)   # glTF bumps point the other way.
+                lib.save_loaded_asset(x,False);tex[kind]=x
+            path=f"{folder}/MI_{slot}";i=need(path) if lib.does_asset_exist(path) else tools.create_asset(f"MI_{slot}",folder,u.MaterialInstanceConstant,u.MaterialInstanceConstantFactoryNew())
+            edit.set_material_instance_parent(i,person(tex))
+            for kind,n in dict(C="Color",R="Rough",N="Normal").items():
+                if kind in tex:edit.set_material_instance_texture_parameter_value(i,n,tex[kind])
+            edit.set_material_instance_vector_parameter_value(i,"Tint",u.LinearColor(*d["tint"],1));edit.set_material_instance_scalar_parameter_value(i,"Roughness",d["rough"]);edit.set_material_instance_scalar_parameter_value(i,"Metal",d["metal"] if "R" in d else 0.)
+            edit.update_material_instance(i);lib.save_loaded_asset(i,False);mats[slot]=i
+        for part,asset in(("Body",f"SKM_{name}"),("Arms",f"SKM_{name}_Arms")):
+            mesh=skinned(source/file/f"{part}.glb",folder,asset);slots=[]
+            for m in mesh.get_editor_property("materials"):m.set_editor_property("material_interface",mats[str(m.get_editor_property("material_slot_name"))]);slots.append(m)
+            mesh.set_editor_property("materials",slots);mesh.set_editor_property("physics_asset",need("/Game/Characters/Mannequins/Rigs/PA_Mannequin"))
+            lods=u.get_editor_subsystem(u.SkeletalMeshEditorSubsystem).regenerate_lod(mesh,3,True,False) if part=="Body" else None
+            lib.save_loaded_asset(mesh,False);b=mesh.get_bounds();u.log(f"OPERATOR person {asset} slots={len(slots)} lods={lods} centre={b.origin} half={b.box_extent}")
+def hit_shapes():
+    path=BASE+"/Teams/PA_Hits"
+    if not fresh(path,"people"):return need(path)
+    a=lib.duplicate_asset("/Game/Characters/Mannequins/Rigs/PA_Mannequin",path);file=ROOT/"ArtSource/Operator/hits.json"
+    n=u.OperatorRoster.shape_hits(a,need("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple"),str(file))
+    if n!=19:raise RuntimeError(f"Hit shapes {n}")
+    lib.save_loaded_asset(a,False);return a
 def roster():
-    """Stand-ins until there are ten real characters: two bodies, five shades a side."""
-    path=BASE+"/Teams/DA_Roster"
+    """One character a side, five times over."""
+    people();path=BASE+"/Teams/DA_Roster"
     if lib.does_asset_exist(path):
-        if "roster" not in REBUILD:return
+        if not REBUILD&{"roster","people"}:return
         d=need(path)
     else:
         f=u.DataAssetFactory();f.set_editor_property("data_asset_class",u.OperatorRoster)
         d=tools.create_asset("DA_Roster",BASE+"/Teams",u.OperatorRoster,f)
-    body=[need(f"/Game/Characters/Mannequins/Meshes/SKM_{n}_Simple") for n in ("Manny","Quinn")]
-    def look(i,paint,accent):
-        l=u.OperatorLook()
-        for k,v in dict(name=f"Operator {i+1}",mesh=body[i%2],paint=u.LinearColor(*paint,1),accent=u.LinearColor(*accent,1)).items():l.set_editor_property(k,v)
-        return l
-    d.set_editor_property("blue",[look(i,p,(.75,.9,1)) for i,p in enumerate(((.03,.14,.50),(.05,.30,.62),(.02,.07,.30),(.10,.22,.48),(.03,.26,.42)))])
-    d.set_editor_property("orange",[look(i,p,(1,.85,.6)) for i,p in enumerate(((.68,.17,.02),(.80,.32,.04),(.48,.08,.02),(.62,.26,.10),(.74,.22,.01)))])
+    def team(name):
+        made=[]
+        for i in range(5):
+            l=u.OperatorLook()
+            for k,v in dict(name=f"{name} {i+1}",mesh=need(f"{BASE}/People/{name}/SKM_{name}"),arms=need(f"{BASE}/People/{name}/SKM_{name}_Arms")).items():l.set_editor_property(k,v)
+            made.append(l)
+        return made
+    d.set_editor_property("hits",hit_shapes());d.set_editor_property("blue",team(PEOPLE["SWAT"]));d.set_editor_property("orange",team(PEOPLE["FSB"]))
     lib.save_loaded_asset(d,False);u.log("OPERATOR roster")
 
 # --- Maps ---

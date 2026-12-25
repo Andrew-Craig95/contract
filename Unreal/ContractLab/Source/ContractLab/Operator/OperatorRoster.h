@@ -26,4 +26,13 @@ class CONTRACTLAB_API UOperatorRoster : public UDataAsset {
 public:
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Teams") TArray<FOperatorLook> Blue;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Teams") TArray<FOperatorLook> Orange;
+    /**
+     * What bullets test, the same for everyone: hulls wrapped round the real body surface, one or more to a bone.
+     * Falling bodies keep using the mesh's own physics asset, whose simple shapes don't jam against each other.
+     */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Teams") TObjectPtr<class UPhysicsAsset> Hits;
+#if WITH_EDITOR
+    /** Fills a physics asset from the hulls that Tools/fit_character.py writes. Returns the number of hulls, 0 if it failed. */
+    UFUNCTION(BlueprintCallable,Category="Teams") static int32 ShapeHits(class UPhysicsAsset* Asset,USkeletalMesh* Body,const FString& File);
+#endif
 };
