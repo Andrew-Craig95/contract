@@ -32,11 +32,11 @@ void AOperatorController::RunCheck(float Dt){
     if(static FString Guns;CheckStep==-1&&FParse::Value(FCommandLine::Get(),TEXT("OperatorGuns="),Guns)){
         static int32 Step=0;static float At=3;static TWeakObjectPtr<ACameraActor> Cam;auto* C=Cast<AOperatorCharacter>(GetPawn());auto* R=GetWorld()->GetAuthGameMode<AOperatorRange>();
         if(!C||!R||Now<At)return;
-        CheckFolder=Guns;C->DisableInput(this);bHelp=false;const int32 I=Step/4;if(I>=OperatorArmory::Guns+1){CheckStep=-2;ConsoleCommand(TEXT("quit"));return;}
-        auto* D=R->Dummy(0);const FString Name=I<OperatorArmory::Guns?FString::Printf(TEXT("%02d-%s"),I,*OperatorArmory::Gun(uint8(I))->DisplayName.ToString()):FString(TEXT("99-shop"));
-        if(I==OperatorArmory::Guns){if(Step%4==0){SetViewTarget(C);bShopOpen=true;At=Now+.4f;}else if(Step%4==1){Shoot(*Name);At=Now+.4f;}++Step;return;}
+        CheckFolder=Guns;C->DisableInput(this);bHelp=false;const int32 I=Step/4;if(I>=OperatorArmory::Guns+2){CheckStep=-2;ConsoleCommand(TEXT("quit"));return;}
+        auto* D=R->Dummy(0);const FString Name=I<OperatorArmory::Guns?FString::Printf(TEXT("%02d-%s"),I,*OperatorArmory::Gun(uint8(I))->DisplayName.ToString()):FString(I==OperatorArmory::Guns?TEXT("98-knife"):TEXT("99-shop"));
+        if(I==OperatorArmory::Guns+1){if(Step%4==0){SetViewTarget(C);bShopOpen=true;At=Now+.4f;}else if(Step%4==1){Shoot(*Name);At=Now+.4f;}++Step;return;}
         if(Step%4==0){SetViewTarget(C);C->TeleportTo(FVector(-1500,0,95),FRotator::ZeroRotator,false,true);SetControlRotation(FRotator::ZeroRotator);const bool Side=OperatorArmory::SlotOf(uint8(I))==1;
-            for(auto* W:{C,D})W->Gun->Give(Side?OperatorArmory::None:uint8(I),Side?uint8(I):OperatorArmory::Glock);At=Now+1.1f;}
+            for(auto* W:{C,D})W->Gun->Give(Side?OperatorArmory::None:uint8(I),Side?uint8(I):OperatorArmory::Glock);if(I==OperatorArmory::Guns)for(auto* W:{C,D})W->Gun->Give(OperatorArmory::Ak,OperatorArmory::Glock);if(I==OperatorArmory::Guns)for(auto* W:{C,D})W->Gun->Swap(2);At=Now+1.1f;}
         else if(Step%4==1){Shoot(*(Name+TEXT("-own")));At=Now+.15f;}
         else if(Step%4==2){if(!Cam.IsValid())Cam=GetWorld()->SpawnActor<ACameraActor>();const FVector P=D->GetActorLocation(),F=D->GetActorForwardVector(),S=D->GetActorRightVector();
             const FVector From=P+F*110+S*170+FVector(0,0,45);Cam->SetActorLocationAndRotation(From,(P+F*20+FVector(0,0,35)-From).Rotation());SetViewTarget(Cam.Get());At=Now+.25f;}
@@ -114,6 +114,18 @@ void AOperatorController::RunCheck(float Dt){
         case 10:{AOperatorGrenade* G=nullptr;for(TActorIterator<AOperatorGrenade> It(GetWorld());It;++It)G=*It;
             Expect(G&&FVector::Dist(G->GetActorLocation(),G->From)>200,TEXT("client sees its throw fly"));Next(1.7f);break;}
         case 11:Expect(C->DazzleAt>0&&C->DazzlePower>.3f,FString::Printf(TEXT("server's flash reached the client, power %.2f"),C->DazzlePower));Next(.1f);break;
+        case 12:{   // Shots at someone running sideways, aimed at exactly what this screen shows.
+            static int32 Shots=0,Hits=0;static float Mark=-1;static double Began=Now;
+            if(Mark>=0){Hits+=C->HitAt>Mark;Mark=-1;C->Gun->Release();CheckAt=Now+.05f;break;}
+            if(Shots>=16||Now-Began>45){
+                UE_LOG(LogTemp,Display,TEXT("OPERATOR_REWIND hits=%d shots=%d ping=%.0f"),Hits,Shots,PlayerState?PlayerState->GetPingInMilliseconds():0.f);
+                Expect(Shots>=10&&Hits>=FMath::CeilToInt(Shots*.75f),FString::Printf(TEXT("hits a running target under lag, %d of %d"),Hits,Shots));Next(.1f);break;}
+            if(C->Gun->Loaded()<4){C->Gun->Reload();CheckAt=Now+3;break;}
+            for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(*It!=C&&It->IsAlive()&&FMath::Abs(It->GetVelocity().Y)>150){
+                const FVector Aim=It->GetMesh()->GetBoneLocation(TEXT("spine_03"));FHitResult Seen;FCollisionQueryParams Mine(NAME_None,true,C);
+                if(!GetWorld()->LineTraceSingleByChannel(Seen,C->Eye(),Aim+(Aim-C->Eye())*.02,ECC_Visibility,Mine)||Seen.GetActor()!=*It)continue;
+                Face(Aim);C->Gun->Press();C->Gun->Release();++Shots;Mark=Now;CheckAt=Now+.5f;break;}
+            break;}
         default:UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK client done pass=%d fail=%d"),CheckPass,CheckFail);CheckStep=-2;ConsoleCommand(TEXT("quit"));
         }
         return;

@@ -1,9 +1,10 @@
 # Drives the operator range by script. The rendered pass measures movement, recoil,
 # reloads and hits and takes screenshots. A headless host and client run beside it,
 # with extra delay and jitter on everything the client sends (-Lag, in ms).
+# -NoRewind turns lag compensation off, for comparison.
 # It cannot judge how the game feels or sounds.
 [CmdletBinding()]
-param([string]$EngineRoot,[switch]$NoNetwork,[int]$Lag=40,[int]$TimeoutSeconds=110)
+param([string]$EngineRoot,[switch]$NoNetwork,[int]$Lag=40,[switch]$NoRewind,[int]$TimeoutSeconds=150)
 $ErrorActionPreference='Stop'
 $Root=Split-Path -Parent $PSScriptRoot;$Project=Join-Path $Root 'ContractLab.uproject'
 if(!$EngineRoot){
@@ -22,7 +23,7 @@ try{
     $Solo=Start-Game 'solo' @($Map,'-windowed','-ResX=1600','-ResY=900','-ForceRes',"-OperatorCheck=`"$Out`"");$Running+=$Solo
     $Wait=@($Solo)
     if(!$NoNetwork){
-        $Running+=Start-Game 'host' @("$Map`?listen",'-nullrhi','-nosound',"-port=$Port")
+        $Running+=Start-Game 'host' @("$Map`?listen",'-nullrhi','-nosound',"-port=$Port",$(if($NoRewind){"-OperatorNoRewind"}else{"-nosplash"}))
         $Until=(Get-Date).AddSeconds(60)
         while((Get-Date) -lt $Until -and !(Select-String -LiteralPath "$Out\host.log" -SimpleMatch 'OPERATOR range dummies' -Quiet -ErrorAction SilentlyContinue)){Start-Sleep -Milliseconds 500}
         $Client=Start-Game 'client' @("127.0.0.1:$Port",'-nullrhi','-nosound',"-PktLag=$Lag",'-PktLagVariance=15',"-OperatorCheck=`"$Out`"");$Running+=$Client;$Wait+=$Client

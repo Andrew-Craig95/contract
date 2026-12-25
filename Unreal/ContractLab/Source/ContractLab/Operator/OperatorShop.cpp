@@ -225,7 +225,7 @@ void AOperatorHUD::DrawShop(const FOperatorPen& Pen,AOperatorController* PC,cons
     // What the one under the mouse is for.
     const float DX=X0+3*(Wide+Gap),DY=Y0+44+2*(High+6)+6,DW=2*Wide+Gap;
     Pen.Box(DX,DY,DW,218,FPen::Plate(.86f));
-    const uint8 Shown=Over>=0?uint8(Over):C->Gun->Held(C->Gun->InHand());
+    const uint8 Shown=Over>=0?uint8(Over):C->Gun->Held(C->Gun->IsBlade()?(C->Gun->HasMain()?0:1):C->Gun->InHand());
     if(const auto* W=Over<Shop::Guns?Shop::Gun(Shown):nullptr){
         Pen.Text(W->DisplayName.ToString(),DX+16,DY+8,34,FPen::Ink());Pen.Text(W->Pitch.ToString(),DX+16,DY+45,23,FPen::Alert(),0,false);
         const TPair<const TCHAR*,float> Bars[]={{TEXT("DAMAGE"),W->Damage/80},{TEXT("AGAINST ARMOUR"),W->Pierce},{TEXT("RATE"),W->RoundsPerMinute/900},{TEXT("RANGE"),(W->FalloffEnd-2500)/7000},{TEXT("SPEED"),(W->RunSpeed-440)/160}};

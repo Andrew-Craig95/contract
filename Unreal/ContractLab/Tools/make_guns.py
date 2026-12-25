@@ -215,7 +215,11 @@ def revolver():
     g.slab("Steel",[(10.4,6),(25,6),(25,7.4),(25.6,8),(25.6,10.2),(24.8,11.6),(10.4,11.8)],1.05,.35);g.tube("Dark",25.5,25.85,9.4,.75);g.slab("Dark",[(22.4,11.4),(24.6,11.4),(24.4,13.2)],.3,.05)
     g.slab("Steel",[(-4.4,8),(-3,9.6),(-4.4,12),(-6.4,12.6),(-6,11.4),(-5,10)],.45,.1);[g.box("Dark",-1,.4,11.6,12.4,.2,.05,x=q) for q in (.5,-.5)];return g
 
+def knife():
+    g=Gun("Knife");g.slab("Dark",[(-3.4,3.4),(1.6,4.4),(1.4,0),(-.6,-8.6),(-4.8,-8.2),(-4.6,-2)],1.15,.45);g.box("Steel",-4.6,3,3.9,5,1.5,.25)
+    g.slab("Steel",[(-2.8,4.9),(1.2,4.9),(3.4,17),(4.4,24.4),(1.6,21.6),(-.2,16)],.38,.3);g.slab("Black",[(-2.9,5),(-2,5),(-.2,13),(-1,13)],.42,.1);return g
+
 if __name__=="__main__":
     OUT.mkdir(parents=True,exist_ok=True)
-    for make in (glock,usp,p250,revolver,deagle,mac10,ump,mp5,p90,g36c,ak,m4,fal,m249,scout):
+    for make in (glock,usp,p250,revolver,deagle,mac10,ump,mp5,p90,g36c,ak,m4,fal,m249,scout,knife):
         g=make();g.save();print(g.name,sum(map(len,g.F.values())),"triangles, muzzle at",max(y for y,_ in ((v[1],0) for v in g.V)))

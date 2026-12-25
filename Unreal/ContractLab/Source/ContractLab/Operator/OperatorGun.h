@@ -70,7 +70,13 @@ public:
     void Rearm();
     /** Items from OperatorArmory, None for an empty first slot. Server only. */
     void Give(uint8 First,uint8 Second);
-    uint8 Held(int32 I) const{return Carried[I&1];}
+    /** 0 the main gun, 1 the pistol, 2 the knife. */
+    uint8 Held(int32 I) const{return I==2?202:Carried[I&1];}
+    /** Loaded and spare rounds in a slot. Server only. */
+    FIntPoint AmmoIn(int32 I) const{return Ammo.IsValidIndex(I)?FIntPoint(Ammo[I].Loaded,Ammo[I].Spare):FIntPoint::ZeroValue;}
+    /** Takes a gun with the rounds it has. Server only. */
+    void Put(int32 I,uint8 Item,const FIntPoint& Rounds);
+    bool IsBlade() const;
     int32 InHand() const{return Slot;}
     bool HasMain() const{return Weapons.IsValidIndex(0)&&Weapons[0];}
     /** Looking through the scope. */
@@ -88,7 +94,7 @@ private:
     ContractFeedback::Magazine Predicted;
     ContractFeedback::Recovery Settle;
     bool bTrigger=false;
-    int32 LastSlot=1,Fired=0,NextCue=3;
+    int32 LastSlot=1,ShownSlot=0,Fired=0,NextCue=3;
     float QueuedUntil=-1,NextShot=0,LastShot=-10,Heat=0;
     float ServerCredit=0,ServerCreditAt=-10,ServerLast=-10,ServerHeat=0;
     float SwapAt=-10,ReloadAt=-10,SeenShotAt=-10;
@@ -102,6 +108,10 @@ private:
     void ApplyRecoil(float Dt);
     FVector Aimed(const FVector& Aim,uint16 Id,float ShotHeat,bool bAimed) const;
     bool Trace(const FVector& From,const FVector& Way,FHitResult& Hit) const;
+    /** The same trace, against everyone as this player saw them when they fired. Server only. */
+    bool TraceBack(const FVector& From,const FVector& Way,FHitResult& Hit) const;
+    /** How long ago a player's screen is, seconds. */
+    float Rewind() const;
     void ShowShot(const FVector& End,const FVector& Normal,EOperatorSurface Surface,bool bHit,bool bOwn);
     void BeginSwap();
     void CommitReload();

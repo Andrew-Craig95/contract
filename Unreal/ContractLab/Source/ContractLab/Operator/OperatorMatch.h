@@ -137,6 +137,8 @@ UCLASS()
 class CONTRACTLAB_API AOperatorMatch : public AGameModeBase {
     GENERATED_BODY()
 public:
+    /** The closest gun on the ground this one could take. */
+    AOperatorItem* GunFor(const AOperatorCharacter* C) const;
     AOperatorMatch();
     virtual void InitGame(const FString& Map,const FString& Options,FString& Error) override;
     virtual void StartPlay() override;
@@ -252,7 +254,7 @@ private:
     struct FHands{EOperatorUse What=EOperatorUse::None;float Since=0;};
     TMap<TWeakObjectPtr<AOperatorCharacter>,FHands> Hands;
     // For the simulation report.
-    int32 AttackWins=0,Takeovers=0,Opened=0,Denied=0;
+    int32 AttackWins=0,Takeovers=0,Opened=0,Denied=0,Picked=0;
     TArray<float> Lengths,Contacts;
 
     AOperatorState* State() const;
@@ -273,6 +275,8 @@ private:
     void TickHands(float Step);
     void TickSides();
     void Use(AOperatorCharacter* C,EOperatorUse What);
+    /** Puts a gun someone holds on the ground, with the rounds left in it. */
+    AOperatorItem* Leave(AOperatorCharacter* Who,int32 Slot,const FVector& Where);
     EOperatorUse CanUse(const AOperatorCharacter* C) const;
     float UseTime(EOperatorUse What,int32 Near) const;
     int32 SideOf(int32 Team) const;

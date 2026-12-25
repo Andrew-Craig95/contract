@@ -6,7 +6,7 @@ class UOperatorWeaponData;
 /** Everything in the shop. Guns are /Game/Operator/Weapons/DA_<Name>, where price and handling are edited. */
 namespace OperatorArmory {
     enum EItem : uint8 {Glock,Usp,P250,Revolver,Deagle, Mac10,Ump,Mp5,P90, G36c,Ak,M4,Fal, M249,Scout, Guns, Vest=Guns,FullArmour, Flash,Smoke,Frag,Fire, Items};
-    constexpr uint8 None=255,RangeRifle=200,RangePistol=201;
+    constexpr uint8 None=255,RangeRifle=200,RangePistol=201,Knife=202;
     constexpr int32 VestPrice=700,HelmetPrice=300,GiveStep=500;
 
     struct FColumn {const TCHAR* Name;uint8 First,Num;};

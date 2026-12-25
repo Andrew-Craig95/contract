@@ -356,6 +356,9 @@ def armoury():
     add("Scout","Scout",1700,"Only a head shot kills, but it always does. Right mouse to scope",(72.,9.6),"Sniper",automatic=False,rounds_per_minute=50.,magazine=10,reserve=30,reload_time=2.9,equip_time=.7,run_speed=585.,zoom=3.6,spread_hip=2.6,
         damage=76.,head_scale=2.6,pierce=.86,falloff_start=9000.,falloff_end=20000.,falloff_scale=.95,spread_standing=.02,spread_running=3.4,spread_airborne=3.,spread_per_shot=0.,pattern=one(2.2,.2),kick_speed=40.,view_kick=u.Vector(5.,3.,2.),loudness=1.)
 
+    add("Knife","Knife",0,"Fast on your feet. One stab in the back kills",(24.,3.),"Swing",True,automatic=False,rounds_per_minute=100.,magazine=1,reserve=0,equip_time=.35,run_speed=620.,melee=150.,back_stab=180.,quiet=True,
+        damage=45.,head_scale=1.,limb_scale=1.,pierce=.9,spread_standing=0.,spread_running=0.,spread_airborne=0.,spread_per_shot=0.,pattern=[V(0,0)],view_offset=u.Vector(40.,13.,-15.),view_turn=u.Rotator(roll=-14.,pitch=-52.,yaw=-10.),view_kick=u.Vector(-11.,-13.,-9.),loudness=.6)
+
 # --- Teams ---
 def roster():
     """Stand-ins until there are ten real characters: two bodies, five shades a side."""

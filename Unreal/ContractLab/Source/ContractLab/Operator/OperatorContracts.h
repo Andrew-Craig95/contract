@@ -20,7 +20,7 @@ enum class EOperatorWork : uint8 {
     Plant,    // Plant the bomb and guard it until it goes off.
     Hold      // Stay on the site until the bar fills. The flags below change what counts.
 };
-namespace OperatorHold {constexpr uint8 Vip=1,Quiet=2,Clear=4;}
+namespace OperatorHold {constexpr uint8 Vip=1,Quiet=2,Clear=4,Crew=8;constexpr int32 CrewSize=3;}
 
 struct FOperatorGoal {
     EOperatorWork Work;

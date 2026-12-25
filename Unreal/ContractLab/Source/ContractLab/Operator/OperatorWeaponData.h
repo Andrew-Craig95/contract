@@ -53,6 +53,11 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Damage",meta=(Units="cm")) float FalloffEnd=8000.f;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Damage") float FalloffScale=.76f;
 
+    /** Reach in cm for a blade, 0 for a gun. A blade needs no ammunition. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Damage") float Melee=0;
+    /** Damage of a blade from behind. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Damage") float BackStab=0;
+
     /** Half-angles in degrees. */
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Accuracy") float SpreadStanding=.12f;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Accuracy") float SpreadRunning=3.f;

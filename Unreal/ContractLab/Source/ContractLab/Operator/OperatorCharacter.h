@@ -75,6 +75,9 @@ public:
     float DazzleAt=-100,DazzlePower=0;
     float DazzleNow() const;
 
+    /** Where the body was at a moment up to a third of a second ago. Server only, for shots that took time to arrive. */
+    FTransform BodyAt(float When) const;
+
     bool IsAlive() const{return Health>0;}
     /** -1 outside a match. Teammates can't hurt each other. */
     UPROPERTY(ReplicatedUsing=OnRep_Team) int8 Team=-1;
@@ -137,6 +140,7 @@ private:
     bool bFeetKnown=false,bFell=false,bUsing=false;
     UFUNCTION(Server,Reliable) void ServerUse(bool bOn);
     UFUNCTION(Client,Reliable) void ClientDazzle(float Power);
+    struct FPast{float At;FTransform Body;};TArray<FPast> Past;
     FTransform MeshRest,GripRest;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Models[2];   // The gun in your own hands, and on the body.
     FVector MuzzleShift[2]={FVector::ZeroVector,FVector::ZeroVector};

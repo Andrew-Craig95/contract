@@ -121,6 +121,7 @@ float UOperatorAudio::Enclosure(){
 void UOperatorAudio::Shot(const UOperatorWeaponData& W,const FVector& Muzzle,bool bOwn){
     if(GetNetMode()==NM_DedicatedServer)return;
     USoundBase* Report=Pick(W.Close);
+    if(W.Melee>0){if(bOwn)Flat(Report,OwnShot*W.Loudness,Vary(.05f),ShotVoices);else Placed(Report,Muzzle,OtherShot*W.Loudness,Vary(.05f),SmallSpace,ImpactVoices);return;}
     const float Room=Enclosure(),Loud=W.Loudness,Pitch=Vary(.018f);
     if(bOwn){
         Flat(Report,OwnShot*Loud,Pitch,ShotVoices);

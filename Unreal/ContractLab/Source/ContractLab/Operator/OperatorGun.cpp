@@ -7,7 +7,10 @@
 #include "OperatorWeaponData.h"
 #include "ContractWeaponMath.h"
 #include "Engine/DamageEvents.h"
+#include "Engine/NetConnection.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/DamageType.h"
 #include "GameFramework/PlayerController.h"
@@ -16,6 +19,7 @@
 
 namespace {
 constexpr float Reach=20000.f;
+constexpr float MaxRewind=.2f;     // Slower connections than this have to aim ahead, so that nobody is shot long after reaching cover.
 constexpr float ArrivalSlack=.12f;  // Network jitter the server forgives, seconds.
 constexpr float PressBuffer=.09f;   // A click just before the gun is ready still counts.
 }
@@ -29,11 +33,16 @@ void UOperatorGun::BeginPlay(){
     if(GetOwner()->HasAuthority())Refill();
     BeginSwap();
 }
-void UOperatorGun::Unpack(){Weapons.Reset();for(const uint8 I:Carried)Weapons.Add(I==OperatorArmory::None?nullptr:OperatorArmory::Gun(I));}
+void UOperatorGun::Unpack(){Weapons.Reset();for(const uint8 I:Carried)Weapons.Add(I==OperatorArmory::None?nullptr:OperatorArmory::Gun(I));if(auto* Blade=OperatorArmory::Gun(OperatorArmory::Knife))Weapons.Add(Blade);}
+bool UOperatorGun::IsBlade() const{const auto* W=Weapon();return W&&W->Melee>0;}
+void UOperatorGun::Put(int32 I,uint8 Item,const FIntPoint& Rounds){
+    GetWorld()->GetTimerManager().ClearTimer(Loading);bReloading=false;bTrigger=false;Carried[I&1]=Item;Unpack();Ammo.SetNum(Weapons.Num());Ammo[I&1]={Rounds.X,Rounds.Y};
+    if(Slot!=I){Slot=uint8(I);OnRep_Slot();}else BeginSwap();
+}
 void UOperatorGun::OnRep_Carried(){Unpack();if(HasBegunPlay())BeginSwap();}
 void UOperatorGun::Give(uint8 First,uint8 Second){
     const bool Same=Carried[0]==First&&Carried[1]==Second;Carried[0]=First;Carried[1]=Second;Unpack();
-    Slot=HasMain()?0:1;Refill();if(!Same)BeginSwap();
+    Slot=HasMain()?0:1;ShownSlot=Slot;LastSlot=1-Slot;Refill();if(!Same)BeginSwap();
 }
 void UOperatorGun::Scope(bool bOn){const auto* W=Weapon();bScoped=bOn&&W&&W->Zoom>0&&!bReloading&&Me()->CanAct()&&!Me()->bUnarmed&&EquipAge()>=W->EquipTime*.5f;}
 void UOperatorGun::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
@@ -47,6 +56,7 @@ float UOperatorGun::Now() const{return GetWorld()->GetTimeSeconds();}
 bool UOperatorGun::IsOwn() const{const auto* C=Me();return C&&C->IsLocallyControlled()&&C->IsPlayerControlled();}
 const UOperatorWeaponData* UOperatorGun::Weapon() const{return Weapons.IsValidIndex(Slot)?Weapons[Slot].Get():nullptr;}
 int32 UOperatorGun::Loaded() const{
+    if(IsBlade())return 1;
     if(!Ammo.IsValidIndex(Slot))return 0;
     return GetOwner()->HasAuthority()?Ammo[Slot].Loaded:Predicted.Available(Ammo[Slot].Loaded,Acknowledged);
 }
@@ -140,7 +150,7 @@ void UOperatorGun::BeginSwap(){
     bScoped=false;SwapAt=Now();Heat=ServerHeat=0;NextCue=3;Predicted.Equip();PendingKick=FVector2D::ZeroVector;
     if(auto* C=Me())C->OnWeaponChanged();
 }
-void UOperatorGun::OnRep_Slot(){LastSlot=1-FMath::Min<int32>(Slot,1);BeginSwap();if(auto* C=Me();C&&C->HasActorBegunPlay())C->Audio->Swap(IsOwn());}
+void UOperatorGun::OnRep_Slot(){if(ShownSlot!=Slot){LastSlot=ShownSlot;ShownSlot=Slot;}BeginSwap();if(auto* C=Me();C&&C->HasActorBegunPlay())C->Audio->Swap(IsOwn());}
 void UOperatorGun::OnRep_Reloading(){if(bReloading){ReloadAt=Now();NextCue=0;}else NextCue=3;}
 
 // --- Shared ----------------------------------------------------------------------------
@@ -152,7 +162,28 @@ FVector UOperatorGun::Aimed(const FVector& Aim,uint16 Id,float ShotHeat,bool bAi
 }
 bool UOperatorGun::Trace(const FVector& From,const FVector& Way,FHitResult& Hit) const{
     const FCollisionQueryParams Query(SCENE_QUERY_STAT(OperatorShot),true,GetOwner());
+    // A blade is wider than a bullet and goes no further than an arm.
+    if(IsBlade())return GetWorld()->LineTraceSingleByChannel(Hit,From,From+Way*Weapon()->Melee,ECC_Visibility,Query)||GetWorld()->SweepSingleByChannel(Hit,From,From+Way*Weapon()->Melee,FQuat::Identity,ECC_Visibility,FCollisionShape::MakeSphere(16),Query);
     return GetWorld()->LineTraceSingleByChannel(Hit,From,From+Way*Reach,ECC_Visibility,Query);
+}
+float UOperatorGun::Rewind() const{
+    const auto* C=Me();const auto* PC=C?Cast<APlayerController>(C->Controller):nullptr;const auto* Net=PC&&!PC->IsLocalController()?PC->GetNetConnection():nullptr;
+    static const bool Off=FParse::Param(FCommandLine::Get(),TEXT("OperatorNoRewind"));
+    return Net&&!Off?FMath::Clamp(float(Net->AvgLag),0.f,MaxRewind):0;
+}
+bool UOperatorGun::TraceBack(const FVector& From,const FVector& Way,FHitResult& Hit) const{
+    const float Ago=Rewind();if(Ago<.008f)return Trace(From,Way,Hit);
+    // Nobody is moved. The bullet is carried over into each body's own frame instead: where it passed the body then, it passes now.
+    FCollisionQueryParams World(SCENE_QUERY_STAT(OperatorShot),true,GetOwner());const FCollisionQueryParams One(SCENE_QUERY_STAT(OperatorShot),true);
+    const FVector To=From+Way*(IsBlade()?Weapon()->Melee:Reach);const float When=Now()-Ago;
+    TArray<const AOperatorCharacter*,TInlineAllocator<12>> Others;
+    for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(*It!=Me()&&It->IsAlive()){Others.Add(*It);World.AddIgnoredActor(*It);}
+    bool bHit=GetWorld()->LineTraceSingleByChannel(Hit,From,To,ECC_Visibility,World);float Best=bHit?Hit.Distance:TNumericLimits<float>::Max();
+    for(const auto* O:Others){
+        const FTransform Then=O->BodyAt(When),Here=O->GetMesh()->GetComponentTransform();FHitResult Body;
+        if(O->GetMesh()->LineTraceComponent(Body,Here.TransformPosition(Then.InverseTransformPosition(From)),Here.TransformPosition(Then.InverseTransformPosition(To)),One)&&Body.Distance<Best){Best=Body.Distance;Hit=Body;bHit=true;}
+    }
+    return bHit&&(!IsBlade()||Cast<AOperatorCharacter>(Hit.GetActor()))?true:IsBlade()?Trace(From,Way,Hit):bHit;
 }
 void UOperatorGun::ShowShot(const FVector& End,const FVector& Normal,EOperatorSurface Surface,bool bHit,bool bOwn){
     SeenShotAt=Now();++Fired;
@@ -160,6 +191,11 @@ void UOperatorGun::ShowShot(const FVector& End,const FVector& Normal,EOperatorSu
     auto* C=Me();const auto* W=Weapon();if(!C||!W)return;
     const bool FirstPerson=bOwn||C->IsViewed();
     const FVector Muzzle=C->MuzzlePoint(FirstPerson);
+    if(W->Melee>0){
+        C->Audio->Shot(*W,Muzzle,bOwn);if(FirstPerson&&!bOwn)C->KickView(W->ViewKick);
+        if(bHit){if(auto* Fx=GetWorld()->GetSubsystem<UOperatorFx>())Fx->Impact(End,Normal,Surface);C->Audio->Impact(Surface,End);}
+        return;
+    }
     C->Audio->Shot(*W,Muzzle,bOwn);C->FlashMuzzle(FirstPerson);
     if(FirstPerson&&!bOwn)C->KickView(W->ViewKick);
     if(!bOwn)C->Audio->PassBy(Muzzle,End);
@@ -177,7 +213,7 @@ void UOperatorGun::ShowShot(const FVector& End,const FVector& Normal,EOperatorSu
 void UOperatorGun::ServerFire_Implementation(FVector_NetQuantizeNormal Aim,uint16 Id,uint8 FromSlot,bool bAimed){
     Acknowledged=Id;   // Refused requests are acknowledged too, so the ammo display recovers.
     auto* C=Me();const auto* W=Weapon();
-    if(!C||!W||FromSlot!=Slot||!C->CanAct()||C->bUnarmed||bReloading||!Ammo.IsValidIndex(Slot)||Ammo[Slot].Loaded<=0)return;
+    if(!C||!W||FromSlot!=Slot||!C->CanAct()||C->bUnarmed||bReloading||(!IsBlade()&&(!Ammo.IsValidIndex(Slot)||Ammo[Slot].Loaded<=0)))return;
     const float T=Now();
     if(T-SwapAt<W->EquipTime-.1f)return;
     // Shots leave the client evenly but arrive unevenly. Time is saved up to a small limit and each
@@ -190,16 +226,17 @@ void UOperatorGun::ServerFire_Implementation(FVector_NetQuantizeNormal Aim,uint1
     if(!C->Controller||!Way.IsNormalized())return;
     ServerCredit-=W->Interval();
     ServerHeat=W->Cool(ServerHeat,T-ServerLast);ServerLast=T;
-    --Ammo[Slot].Loaded;
+    if(!IsBlade())--Ammo[Slot].Loaded;
     const FVector From=C->Eye(),Path=Aimed(Way,Id,ServerHeat,bAimed&&W->Zoom>0);ServerHeat+=1;
-    FHitResult Hit;const bool bHit=Trace(From,Path,Hit);
+    FHitResult Hit;const bool bHit=TraceBack(From,Path,Hit);
     FOperatorShot Shot;Shot.End=bHit?Hit.ImpactPoint:From+Path*Reach;Shot.Normal=Hit.ImpactNormal;
     Shot.Surface=uint8(OperatorSurfaceOf(Hit));Shot.bHit=bHit;
     MulticastShot(Shot);
-    AOperatorBot::Noise(C,W->bQuiet?2100:6500);
+    AOperatorBot::Noise(C,W->Melee>0?700:W->bQuiet?2100:6500);
     if(auto* Victim=bHit?Cast<AOperatorCharacter>(Hit.GetActor()):nullptr;Victim&&Victim->IsAlive()){
         const float Zone=AOperatorCharacter::ZoneScale(Hit.BoneName,*W);
-        const float Amount=W->DamageAt(Hit.Distance,Zone);
+        const bool Behind=W->Melee>0&&FVector::DotProduct(Victim->GetActorForwardVector(),Path.GetSafeNormal2D())>.5f;
+        const float Amount=Behind?W->BackStab:W->DamageAt(Hit.Distance,Zone);
         const FPointDamageEvent Event(Amount,Hit,Path,UDamageType::StaticClass());
         if(Victim->TakeDamage(Amount,Event,C->Controller,C)>0)ClientConfirm(Zone>1.f,!Victim->IsAlive());
     }

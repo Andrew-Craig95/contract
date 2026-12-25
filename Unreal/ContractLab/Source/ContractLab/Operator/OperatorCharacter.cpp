@@ -167,6 +167,7 @@ void AOperatorCharacter::OnRep_Team(){
 }
 void AOperatorCharacter::OnWeaponChanged(){
     const auto* W=Gun->Weapon();if(!W)return;
+    if(W->Melee>0)Arms->HideBoneByName(TEXT("upperarm_l"),PBO_None);else Arms->UnHideBoneByName(TEXT("upperarm_l"));   // One hand is enough.
     for(int32 I=0;I<2;++I){
         auto* M=I?BodyGun.Get():ArmsGun.Get();M->SetSkeletalMesh(W->Mesh);if(W->Skin)M->SetMaterial(0,W->Skin);else M->EmptyOverrideMaterials();
         // With a model of its own, the skeletal gun stays as an unseen holder.
@@ -213,6 +214,7 @@ void AOperatorCharacter::SetupPlayerInputComponent(UInputComponent* I){
     I->BindAction(TEXT("Reload"),IE_Pressed,this,&Me::ReloadKey);
     I->BindAction(TEXT("Rifle"),IE_Pressed,this,&Me::Primary);I->BindAction(TEXT("Pistol"),IE_Pressed,this,&Me::Sidearm);
     I->BindAction(TEXT("PreviousWeapon"),IE_Pressed,this,&Me::Last);
+    {FInputKeyBinding Blade(FInputChord(EKeys::Three),IE_Pressed);Blade.bConsumeInput=false;Blade.KeyDelegate.GetDelegateForManualSet().BindLambda([this](){if(InputAllowed())Gun->Swap(2);});I->KeyBindings.Add(Blade);}
     static const FKey Keys[]={EKeys::Z,EKeys::C,EKeys::X,EKeys::V};   // Hold to see where it will go, let go to throw.
     for(int32 K=0;K<4;++K){
         FInputKeyBinding Down(FInputChord(Keys[K]),IE_Pressed),Up(FInputChord(Keys[K]),IE_Released);Down.bConsumeInput=Up.bConsumeInput=false;
@@ -282,8 +284,21 @@ void AOperatorCharacter::Landed(const FHitResult& Hit){
 }
 
 // --- Frame -----------------------------------------------------------------------------
+FTransform AOperatorCharacter::BodyAt(float When) const{
+    for(int32 I=Past.Num()-1;I>=0;--I)if(Past[I].At<=When){
+        if(I+1==Past.Num())return Past[I].Body;
+        FTransform Out;Out.Blend(Past[I].Body,Past[I+1].Body,(When-Past[I].At)/FMath::Max(Past[I+1].At-Past[I].At,.0001f));return Out;
+    }
+    return Past.Num()?Past[0].Body:GetMesh()->GetComponentTransform();
+}
 void AOperatorCharacter::Tick(float Dt){
     Super::Tick(Dt);
+    if(HasAuthority()&&GetNetMode()!=NM_Standalone){
+        const FTransform Body=GetMesh()->GetComponentTransform();const float T=GetWorld()->GetTimeSeconds();
+        if(!IsAlive()||(Past.Num()&&FVector::Dist(Past.Last().Body.GetLocation(),Body.GetLocation())>250))Past.Reset();   // Moved by the game, not on foot.
+        while(Past.Num()&&Past[0].At<T-.35f)Past.RemoveAt(0,1,EAllowShrinking::No);
+        if(IsAlive())Past.Add({T,Body});
+    }
     FlashLeft-=Dt;
     if(FlashLeft<=0&&GFrameCounter>FlashFrame+1&&FlashLight->Intensity>0){FlashLight->SetIntensity(0);for(auto& C:FlashCards)C->SetVisibility(false);}
     auto* Move=GetCharacterMovement();

@@ -16,11 +16,13 @@ const FNade& Nade(int32 Kind){
 }
 FString NameOf(uint8 Item){
     if(Item<Guns){const auto* W=Gun(Item);return W?W->DisplayName.ToString():TEXT("?");}
+    if(Item==Knife)return TEXT("Knife");
+    if(Item>=Items)return TEXT("?");
     return Item==Vest?TEXT("Vest"):Item==FullArmour?TEXT("Vest + helmet"):FString(Nade(Item-Flash).Name);
 }
 UOperatorWeaponData* Gun(uint8 Item){
     static const TCHAR* Names[Guns]={TEXT("Glock"),TEXT("USP"),TEXT("P250"),TEXT("Revolver"),TEXT("Deagle"),TEXT("MAC10"),TEXT("UMP"),TEXT("MP5"),TEXT("P90"),TEXT("G36C"),TEXT("AK"),TEXT("M4"),TEXT("FAL"),TEXT("M249"),TEXT("Scout")};
-    const TCHAR* Name=Item<Guns?Names[Item]:Item==RangeRifle?TEXT("Rifle"):Item==RangePistol?TEXT("Pistol"):nullptr;
+    const TCHAR* Name=Item<Guns?Names[Item]:Item==RangeRifle?TEXT("Rifle"):Item==RangePistol?TEXT("Pistol"):Item==Knife?TEXT("Knife"):nullptr;
     if(!Name)return nullptr;
     static TMap<uint8,TWeakObjectPtr<UOperatorWeaponData>> Known;
     if(auto* Found=Known.Find(Item);Found&&Found->IsValid())return Found->Get();

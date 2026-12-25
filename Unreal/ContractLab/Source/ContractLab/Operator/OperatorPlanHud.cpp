@@ -54,6 +54,7 @@ void GoalPicture(const FPen& Pen,float X,float Y,float Size,int32 Site,const FOp
     default:
         Ring(34,Ink);
         if(G.Flags&OperatorHold::Clear){Body(CX,CY,FPen::Warn());Pen.Line({CX-24,CY-24},{CX+24,CY+24},Ink,5);}
+        else if(G.Flags&OperatorHold::Crew){Body(CX-19,CY+3,Ink);Body(CX+19,CY+3,Ink);Body(CX,CY-4,Ink);}
         else Body(CX,CY,G.Flags&OperatorHold::Vip?Gold:Ink);
         if(G.Flags&OperatorHold::Vip)Pen.Text(TEXT("VIP"),CX,Y+1,20,Gold,.5f);
         if(G.Flags&OperatorHold::Quiet)Pen.Text(TEXT("QUIET"),CX,Y+Size-23,20,FPen::Alert(),.5f);
@@ -176,7 +177,12 @@ void AOperatorHUD::DrawPrompt(const FPen& Pen,const AOperatorCharacter* C){
         Pen.Box(X-Wide/2,Y,Wide,42,FPen::Plate(.72f));Pen.Box(X-Wide/2+8,Y+7,28,28,FPen::Ink());Pen.Text(TEXT("G"),X-Wide/2+22,Y+5,28,FLinearColor(.02f,.03f,.04f),.5f);Pen.Text(Say,X-Wide/2+50,Y+5,26,FPen::Ink());
     }
     if(C->Prompt==EOperatorUse::None)return;
-    const float X=Pen.W/2,Y=Pen.H*.64f;const FString Line=FString(TEXT("Hold to "))+Words[int32(C->Prompt)];
+    FString Word=Words[int32(C->Prompt)];
+    if(C->Prompt==EOperatorUse::TakeGun){   // Say which one.
+        const AOperatorItem* Best=nullptr;for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)if(It->Kind==AOperatorItem::Gun&&(!Best||FVector::DistSquared(It->Where(),C->GetActorLocation())<FVector::DistSquared(Best->Where(),C->GetActorLocation())))Best=*It;
+        if(Best)Word=TEXT("take the ")+OperatorArmory::NameOf(Best->Site);
+    }
+    const float X=Pen.W/2,Y=Pen.H*.64f;const FString Line=TEXT("Hold to ")+Word;
     const float Wide=Pen.Measure(Line,28)+82;Pen.Box(X-Wide/2,Y,Wide,46,FPen::Plate(.78f));
     Pen.Box(X-Wide/2+10,Y+8,30,30,FPen::Ink());Pen.Text(TEXT("E"),X-Wide/2+25,Y+6,30,FLinearColor(.02f,.03f,.04f),.5f);Pen.Text(Line,X-Wide/2+54,Y+6,28,FPen::Ink());
     if(C->PromptPart)Pen.Bar(X-Wide/2,Y+46,Wide,7,C->PromptPart/100.f,FPen::Alert());

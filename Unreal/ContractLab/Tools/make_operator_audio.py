@@ -156,6 +156,9 @@ def main():
     save("S_Beep",mix(.12,(1,0,ring([(2200,1),(4400,.25)],.05,.1,23))),-6)
     n=int(1.9*SR);hiss=biquad(noise(n,24),"bp",3200,.5);save("S_Flare",[v*min(1,i/(.05*SR))*(.7+.3*math.sin(i/SR*41))*(1-i/n)**.6 for i,v in enumerate(hiss)],-9)
     save("S_Blast",drive(mix(3.4,(1,0,thump(92,31,.34,1.2)),(.9,0,norm(decay(biquad(noise(int(.7*SR),25),"lp",1700),.12))),(.75,.03,diffuse(3.2,26,1500,60,.85,.02)),(.3,.4,norm(decay(biquad(noise(int(1.6*SR),27),"lp",420),.5,.2)))),2.2),-1.5)
+    for i in range(1,5):
+        n=int(.26*SR);air=biquad(noise(n,60+i),"bp",900+i*130,1.1);save(f"S_Swing_Close_{i}",[v*math.sin(math.pi*min(1,k/n))**2 for k,v in enumerate(air)],-9)
+    save("S_Swing_Far",[0.]*2000,-60)
     save("S_Flashbang",drive(mix(2.8,(1,0,thump(210,70,.05,.3)),(1,0,norm(decay(biquad(noise(int(.25*SR),41),"hp",1400),.03))),(.16,.03,ring([(3350,1),(3410,.7)],.9,2.7,42)),(.4,.02,diffuse(1.6,43,3200,150,.4,.02))),1.8),-2)
     save("S_Frag",drive(mix(2.4,(1,0,thump(120,36,.16,.8)),(1,0,norm(decay(biquad(noise(int(.4*SR),44),"lp",3600),.06))),(.6,.02,diffuse(2.2,45,2300,70,.5,.02))),2.4),-1.5)
     n=int(3.2*SR);hiss=biquad(noise(n,46),"bp",4200,.4);save("S_Smoke",[v*min(1,i/(.02*SR))*(1-i/n)**1.3 for i,v in enumerate(hiss)],-10)

@@ -25,6 +25,8 @@ public:
     UPROPERTY(Replicated) bool bPlanted=false;
     UPROPERTY(Replicated) bool bOpen=false;                // A stash or drop that can be used now.
 
+    FIntPoint Rounds=FIntPoint::ZeroValue;                 // Server: loaded and spare, for a gun.
+    TWeakObjectPtr<AOperatorCharacter> Keeper;             // Server: only they may take it, while they carry the trophy.
     float PickAfter=0;                                     // Server: nobody picks it up before this.
     void Place(uint8 InKind,uint8 InSite,const FVector& Where);
     FVector Where() const;

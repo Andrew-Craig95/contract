@@ -1,6 +1,7 @@
 // Spectating, and the scripted tour used by Tools/CheckMatch.ps1.
 #include "OperatorArmory.h"
 #include "OperatorCharacter.h"
+#include "OperatorItem.h"
 #include "OperatorGun.h"
 #include "OperatorMatch.h"
 #include "OperatorRange.h"
@@ -157,6 +158,42 @@ void AOperatorController::OrgTour(){
     case 12:GS->BlackBy=int8(1-PS->Team);Go(.3f);break;
     case 13:Shoot(TEXT("26-blackout-theirs"));Go(7);break;
     case 14:Check(TEXT("light again"),GS->Dark()==0);Shoot(TEXT("27-after"));Go(.4f);break;
+    default:UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK done pass=%d fail=%d"),Good,Bad);At=1e9f;ConsoleCommand(TEXT("quit"));
+    }
+#endif
+}
+
+void AOperatorController::LootTour(){
+#if !UE_BUILD_SHIPPING
+    // -OperatorLoot=<folder> uses the knife on someone, then takes the gun they leave behind.
+    static const bool Wanted=FParse::Value(FCommandLine::Get(),TEXT("OperatorLoot="),CheckFolder);if(!Wanted)return;
+    static int32 Step=0,Good=0,Bad=0;static float At=0;const float Now=GetWorld()->GetTimeSeconds();static TWeakObjectPtr<AOperatorCharacter> Foe;static FVector Home;static FIntPoint Mine,Side;
+    auto* GS=GetWorld()->GetGameState<AOperatorState>();auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>();auto* PS=GetPlayerState<AOperatorPlayer>();auto* Me=Cast<AOperatorCharacter>(GetPawn());
+    if(!GS||!M||!PS||!Me||Now<At)return;
+    using namespace OperatorArmory;auto* G=Me->Gun.Get();Me->DisableInput(this);
+    auto Check=[&](const TCHAR* Name,bool Ok){(Ok?Good:Bad)++;UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK %s %s"),Ok?TEXT("PASS"):TEXT("FAIL"),Name);};
+    auto Go=[&](float Wait){++Step;At=Now+Wait;};
+    auto Stand=[&](float Yaw){if(Foe.IsValid())Foe->TeleportTo(Home+FVector(105,0,0),FRotator(0,Yaw,0),false,true);Me->TeleportTo(Home,FRotator::ZeroRotator,false,true);SetControlRotation(FRotator(-8,0,0));};
+    auto OnGround=[&](uint8 Item){int32 N=0;for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)N+=It->Kind==AOperatorItem::Gun&&It->Site==Item;return N;};
+    auto Stab=[&]{FVector2D Kick;G->BotShoot(FRotator(-8,0,0).Vector(),Kick);};   // Its result only means something for bots.
+    switch(Step){
+    case 0:if(!IsPlanning())break;PlanKey(300);Go(.3f);break;
+    case 1:if(GS->Phase!=EOperatorPhase::Live)break;Home=Me->GetActorLocation();
+        for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It){if(*It!=Me){if(It->Controller)It->Controller->SetActorTickEnabled(false);It->GetCharacterMovement()->DisableMovement();}It->Armor=0;if(!Foe.IsValid()&&It->Team==1-PS->Team&&It->IsAlive())Foe=*It;}
+        if(!Foe.IsValid()){Check(TEXT("someone to stab"),false);Step=99;break;}
+        G->Give(M4,P250);PS->Own[0]=M4;PS->Own[1]=P250;Foe->Gun->Give(Ak,Free(GS->Attack!=PS->Team));G->Swap(2);Stand(180);Go(.6f);break;
+    case 2:Check(TEXT("knife in hand"),G->InHand()==2&&G->IsBlade());Check(TEXT("knife is the fastest"),G->Weapon()->RunSpeed>Gun(Glock)->RunSpeed&&G->Weapon()->RunSpeed>Gun(Scout)->RunSpeed);Shoot(TEXT("30-knife"));Go(.3f);break;
+    case 3:{const float Was=Foe->Health;Check(TEXT("a stab lands"),(Stab(),Foe->IsAlive()&&FMath::IsNearlyEqual(Was-Foe->Health,45,1)));Go(.12f);break;}
+    case 4:Shoot(TEXT("31-stab"));Go(1);break;
+    case 5:if(Foe.IsValid())Foe->TeleportTo(Home+FVector(400,0,0),FRotator(0,180,0),false,true);{const float Was=Foe->Health;Stab();Check(TEXT("out of reach"),Foe->Health==Was);}Go(1);break;
+    case 6:Stand(0);Foe->Health=100;Go(.3f);break;
+    case 7:Check(TEXT("in the back kills"),(Stab(),!Foe->IsAlive()));Check(TEXT("they leave their rifle, not the free pistol"),OnGround(Ak)==1&&OnGround(Glock)+OnGround(Usp)==0);Go(1);break;
+    case 8:Me->TeleportTo(Home+FVector(110,0,0),FRotator::ZeroRotator,false,true);SetControlRotation(FRotator(-50,0,0));Go(.4f);break;
+    case 9:Check(TEXT("offered"),M->GunFor(Me)&&M->GunFor(Me)->Site==Ak);Check(TEXT("prompt"),Me->Prompt==EOperatorUse::TakeGun);Shoot(TEXT("32-gun-on-the-ground"));Go(.3f);break;
+    case 10:Mine=G->AmmoIn(0);Side=G->AmmoIn(1);if(auto* Item=M->GunFor(Me))Item->Rounds=FIntPoint(7,31);Me->SetUsing(true);Go(1.2f);break;
+    case 11:{Me->SetUsing(false);Check(TEXT("taken with the rounds left in it"),G->Held(0)==Ak&&G->InHand()==0&&G->AmmoIn(0)==FIntPoint(7,31)&&PS->Own[0]==Ak);Check(TEXT("pistol untouched"),G->Held(1)==P250&&G->AmmoIn(1)==Side);
+        bool Kept=false;for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)Kept|=It->Kind==AOperatorItem::Gun&&It->Site==M4&&It->Rounds==Mine;Check(TEXT("own rifle left in its place"),Kept&&OnGround(Ak)==0);Go(.6f);break;}
+    case 12:Shoot(TEXT("33-swapped"));Go(.3f);break;
     default:UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK done pass=%d fail=%d"),Good,Bad);At=1e9f;ConsoleCommand(TEXT("quit"));
     }
 #endif
