@@ -43,7 +43,7 @@ Space the vote closes early, and the same button closes the shop. The credits pa
 
 ## Tuning without a rebuild
 
-Open any gun in `/Game/Operator/Weapons`, such as `DA_AK`. (`DA_Rifle` and `DA_Pistol` are the range's starting pair.) Useful first stops:
+Open any gun in `/Game/Operator/Weapons`, such as `DA_AK`. (`DA_Rifle` and `DA_Pistol` are the plain pair that the scripted range check measures.) Useful first stops:
 
 - **Recoil > Pattern**: degrees per shot, right and up. The last six entries repeat.
 - **Recoil > Kick Speed / Recovery Speed**: how sharply the view jumps and settles.
