@@ -60,9 +60,10 @@ void AOperatorController::RunCheck(float Dt){
     if(static FString Film;CheckStep==-1&&FParse::Value(FCommandLine::Get(),TEXT("OperatorReloads="),Film)){
         static int32 Step=0;static float At=3,Began=0;static TWeakObjectPtr<ACameraActor> Cam;auto* C=Cast<AOperatorCharacter>(GetPawn());auto* R=GetWorld()->GetAuthGameMode<AOperatorRange>();
         if(!C||!R||Now<At)return;
-        using namespace OperatorArmory;static const uint8 Which[]={Glock,Usp,Deagle,Mac10,Ump,Mp5,P90,G36c,Ak,M4,Fal,M249,Scout};constexpr int32 Shots=7;static const float Parts[]={.10f,.20f,.26f,.42f,.475f,.60f,.71f};
+        using namespace OperatorArmory;static const uint8 Which[]={Glock,Usp,Deagle,Mac10,Ump,Mp5,P90,G36c,Ak,M4,Fal,M249,Scout,Revolver};constexpr int32 Shots=7;static const float Parts[]={.10f,.20f,.26f,.42f,.475f,.60f,.71f};
         const int32 Turn=Step/(Shots+1),K=Step%(Shots+1),I=Turn/2;const bool Other=Turn%2==1;if(I>=UE_ARRAY_COUNT(Which)){CheckStep=-2;ConsoleCommand(TEXT("quit"));return;}
-        CheckFolder=Film;C->DisableInput(this);bHelp=false;auto* D=R->Dummy(0);auto* W=Other?D:C;if(Other&&I!=9&&I!=0){Step+=Shots+1;return;}   // Two are enough from outside.
+        if(static FString Pick;(FParse::Value(FCommandLine::Get(),TEXT("OperatorPick="),Pick,false))&&!(TEXT(",")+Pick+TEXT(",")).Contains(FString::Printf(TEXT(",%d,"),I))){Step+=Shots+1;return;}
+        CheckFolder=Film;C->DisableInput(this);bHelp=false;auto* D=R->Dummy(0);auto* W=Other?D:C;if(Other&&I!=9&&I!=0&&I!=13){Step+=Shots+1;return;}   // Two are enough from outside.
         if(K==0){
             if(GetHUD())GetHUD()->bShowHUD=false;C->TeleportTo(FVector(-1500,0,95),FRotator::ZeroRotator,false,true);SetControlRotation(FRotator::ZeroRotator);if(!Other)SetViewTarget(C);
             const bool Side=SlotOf(Which[I])==1;static bool Ready=false;if(!Ready){W->Gun->Give(Side?None:Which[I],Side?Which[I]:Glock);Ready=true;At=Now+1.f;return;}Ready=false;
@@ -70,6 +71,27 @@ void AOperatorController::RunCheck(float Dt){
             W->Gun->SpendForCheck();W->Gun->Reload();Began=Now;
         }else Shoot(*FString::Printf(TEXT("%02d-%s-%s-%d"),I,*Gun(Which[I])->DisplayName.ToString(),Other?TEXT("other"):TEXT("own"),K-1));
         ++Step;At=Step%(Shots+1)?Began+Gun(Which[I])->ReloadTime*Parts[K]:Now+.5f;return;
+    }
+    // -OperatorBolts=<folder> catches the moving parts: just after a shot, in slow motion, and with nothing left.
+    if(static FString Film;CheckStep==-1&&FParse::Value(FCommandLine::Get(),TEXT("OperatorBolts="),Film)){
+        static int32 Step=0;static float At=3,Fired=0;static TWeakObjectPtr<ACameraActor> Cam;auto* C=Cast<AOperatorCharacter>(GetPawn());auto* R=GetWorld()->GetAuthGameMode<AOperatorRange>();
+        if(!C||!R||Now<At)return;
+        using namespace OperatorArmory;static const uint8 Which[]={Glock,Usp,P250,Deagle,Revolver,Mac10,G36c,Ak,M4,Fal,Scout};constexpr int32 Each=8;
+        const int32 I=Step/Each,K=Step%Each;if(I>=UE_ARRAY_COUNT(Which)){CheckStep=-2;ConsoleCommand(TEXT("quit"));return;}
+        CheckFolder=Film;C->DisableInput(this);bHelp=false;if(GetHUD())GetHUD()->bShowHUD=false;const auto* W=Gun(Which[I]);const bool Side=SlotOf(Which[I])==1,Turn=W->BoltKind==EOperatorBolt::Turn;
+        auto Snap=[&](const TCHAR* What){Shoot(*FString::Printf(TEXT("%02d-%s-%s"),I,*W->DisplayName.ToString(),What));};auto Slow=[&](float Rate){UGameplayStatics::SetGlobalTimeDilation(this,Rate);};
+        auto Beside=[&]{if(!Cam.IsValid())Cam=GetWorld()->SpawnActor<ACameraActor>();const FVector P=C->GetActorLocation(),F=C->GetActorForwardVector(),S=C->GetActorRightVector();const FVector From=P+F*62+S*62+FVector(0,0,66);Cam->SetActorLocationAndRotation(From,(P+F*42+S*8+FVector(0,0,52)-From).Rotation());SetViewTarget(Cam.Get());};
+        switch(K){
+        case 0:Slow(1);SetViewTarget(C);C->TeleportTo(FVector(-1500,0,95),FRotator::ZeroRotator,false,true);SetControlRotation(FRotator::ZeroRotator);C->Gun->Give(Side?None:Which[I],Side?Which[I]:Glock);At=Now+1.f;break;
+        case 1:Slow(.04f);C->Gun->Press();C->Gun->Release();Fired=Now;At=Now+(Turn?.46f:.022f);break;
+        case 2:Snap(TEXT("shot"));At=Now+.004f;break;
+        case 3:Slow(1);At=Now+1.3f;break;
+        case 4:C->Gun->SpendForCheck(0);At=Now+.25f;break;
+        case 5:Snap(TEXT("empty"));At=Now+.1f;break;
+        case 6:Beside();At=Now+.3f;break;
+        case 7:Snap(TEXT("side"));At=Now+.1f;break;
+        }
+        ++Step;return;
     }
     // -OperatorNades=<folder> throws one of each at the range, checks what it does and photographs it.
     if(static FString Nades;CheckStep==-1&&FParse::Value(FCommandLine::Get(),TEXT("OperatorNades="),Nades)){

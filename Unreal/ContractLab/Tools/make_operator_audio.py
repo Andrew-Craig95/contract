@@ -1,11 +1,8 @@
 """Builds the layered operator sound set. Standard library only.
 
-Gun attacks start from the CC0 recordings in assets/sounds (see CREDITS.md).
-Bodies, tails, distant reports, cracks and impacts are synthesised here.
+The guns themselves come from make_gun_audio.py. Tails, cracks and impacts are synthesised here.
 Output: ArtSource/Operator/Audio/*.wav, 48 kHz mono 16-bit. Deterministic.
 
-Layers per gun:   S_<Gun>_Close_1..4   attack + body, played in the head
-                  S_<Gun>_Far          low, soft report for distant fire
 Shared:           S_Tail_Out/In, S_Mech_1..3, S_Crack_1..3, S_Whizz_1..3,
                   S_Impact_<surface>_1..3, S_Flesh_1..3, S_Shell_1..3, S_Dry,
                   S_Cloth_1..3, S_HitTick, S_HeadTick, S_KillTick
@@ -82,32 +79,6 @@ def diffuse(length,seed,start,end,t,predelay):
 def echoes(x,taps,length):
     return mix(length,*[(g,d,biquad(x,"lp",hz)) for d,g,hz in taps])
 
-GUNS={ # recording, pitch, body Hz, body decay, crack Hz, crack gain, body gain, seconds
-    "Rifle":("shot_medium.wav",1.00,(168,58),.070,3300,.95,.36,.34),
-    "Pistol":("shot_light.wav",1.04,(205,84),.045,2900,.80,.26,.28),
-    "SMG":("shot_light.wav",1.16,(188,78),.042,3700,.95,.30,.24),
-    "AK":("shot_medium.wav",.88,(152,50),.082,2500,.85,.42,.36),
-    "Heavy":("shot_heavy.wav",.98,(138,46),.095,2350,.90,.48,.38),
-    "LMG":("shot_heavy.wav",1.14,(160,56),.065,3000,.90,.36,.32),
-    "Sniper":("shot_sniper.wav",.96,(122,38),.12,2900,1.0,.52,.42),
-    "Quiet":("shot_light.wav",.74,(150,70),.035,820,.45,.30,.18),
-}
-def gun(name,file,pitch,body,bt,crack,cg,bg,length):
-    for v in range(4):
-        r=random.Random(f"{name}{v}");p=pitch*(1+r.uniform(-.022,.022))
-        # Only the first report is used. Some recordings contain follow-up shots.
-        raw=load(file,p)[:int(.30*SR)]
-        attack=decay(biquad(norm(raw),"hp",95),.085)
-        snap=decay(biquad(noise(int(.09*SR),r.random()),"bp",crack*r.uniform(.94,1.06),.6),.011,.0002)
-        air=decay(biquad(noise(int(.2*SR),r.random()),"bp",crack*.38,.7),.038)
-        low=thump(body[0]*r.uniform(.97,1.03),body[1],bt,length)
-        x=mix(length,(1,0,attack),(cg,.0004,norm(snap)),(.62,.001,norm(air)),(bg,.0008,low))
-        save(f"S_{name}_Close_{v+1}",drive(norm(x),1.9),-1.5)
-    base=norm(load(file,pitch*.9)[:int(.3*SR)])
-    far=mix(1.5,(1,0,biquad(biquad(decay(base,.09,.003),"lp",950),"lp",1300)),(.8,.002,thump(110,46,.12,.5)),
-        (.42,.03,diffuse(1.4,77,900,150,.36,.02)))
-    save(f"S_{name}_Far",far,-4)
-
 def ring(freqs,t,length,seed):
     r=random.Random(seed);out=[0.0]*int(length*SR)
     for f,g in freqs:
@@ -116,7 +87,6 @@ def ring(freqs,t,length,seed):
     return norm(out)
 
 def main():
-    for name,args in GUNS.items():gun(name,*args)
     # Tails are shared so that a burst doesn't stack a separate reverb per gun.
     out=diffuse(1.9,11,2300,130,.42,.018)
     save("S_Tail_Out",biquad(mix(2.2,(1,0,out),(.36,.21,biquad(out,"lp",900)),(.2,.43,biquad(out,"lp",520))),"lp",3000),-7)

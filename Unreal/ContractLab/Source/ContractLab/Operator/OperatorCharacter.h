@@ -147,6 +147,7 @@ private:
     FTransform MeshRest,GripRest;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Models[2];   // The gun in your own hands, and on the body.
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Mags[2];
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Bolts[2];
     FVector MuzzleShift[2]={FVector::ZeroVector,FVector::ZeroVector};
     float ScopeBlend=0;
 

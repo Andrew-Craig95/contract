@@ -48,7 +48,7 @@ public:
     /** Server only. */
     void Refill();
     /** Uses up most of the magazine, so a reload can be looked at. */
-    void SpendForCheck(){if(Ammo.IsValidIndex(Slot))Ammo[Slot].Loaded=FMath::Min(Ammo[Slot].Loaded,1);}
+    void SpendForCheck(int32 Keep=1){if(Ammo.IsValidIndex(Slot))Ammo[Slot].Loaded=FMath::Min(Ammo[Slot].Loaded,Keep);}
     void Halt();
     /** Put away for a moment to throw something. */
     void Stow();
@@ -57,6 +57,8 @@ public:
     const UOperatorWeaponData* Weapon() const;
     int32 Loaded() const;
     int32 Spare() const;
+    /** Known to be out of rounds. Other players' ammunition isn't sent to everyone. */
+    bool IsEmpty() const{return Ammo.IsValidIndex(Slot)&&Loaded()<=0;}
     bool IsReloading() const{return bReloading;}
     float SpreadNow() const;
     float ReloadAge() const;

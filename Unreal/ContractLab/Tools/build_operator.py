@@ -212,7 +212,7 @@ def scenery():
         v=edit.create_material_expression(m,u.MaterialExpressionVectorParameter,-900,200);v.set_editor_property("parameter_name","Tint");v.set_editor_property("default_value",u.LinearColor(1,1,1,1))
         x=edit.create_material_expression(m,u.MaterialExpressionMultiply,-500,0);link(f,x,"A");link(v,x,"B")
         # Strong enough to find someone across the yard, and all but gone at arm's length.
-        near=custom(m,"return lerp(.12,1,smoothstep(120,900,UV));",1,u.MaterialExpressionPixelDepth)
+        near=custom(m,"return smoothstep(180,1000,UV);",1,u.MaterialExpressionPixelDepth)
         y=edit.create_material_expression(m,u.MaterialExpressionMultiply,-300,0);link(x,y,"A");link(near,y,"B");to(y,P.MP_EMISSIVE_COLOR)
     material("M_Rim",rim,shading_model=u.MaterialShadingModel.MSM_UNLIT,blend_mode=u.BlendMode.BLEND_ADDITIVE,used_with_skeletal_mesh=True)
     def mark(m):
@@ -348,24 +348,28 @@ def armoury():
         if "guns" in REBUILD and lib.does_asset_exist(f"{BASE}/Guns/SM_{n}"):
             if not (real/"Gun.obj").exists():raise RuntimeError("Run Tools/fit_guns.py for "+n)
             lib.delete_asset(f"{BASE}/Guns/SM_{n}");lib.delete_asset(f"{BASE}/Guns/T_{n}")
-            if lib.does_asset_exist(f"{BASE}/Guns/SM_{n}_Mag"):lib.delete_asset(f"{BASE}/Guns/SM_{n}_Mag")
+            for part in ("Mag","Bolt"):
+                if lib.does_asset_exist(f"{BASE}/Guns/SM_{n}_{part}"):lib.delete_asset(f"{BASE}/Guns/SM_{n}_{part}")
             if lib.does_directory_exist(folder):lib.delete_directory(folder)
         old=lib.does_asset_exist(f"{BASE}/Guns/SM_{n}");found=(real/"Gun.obj").exists();m=imported(real/"Gun.obj" if found else src/f"{n}.obj","SM_"+n,BASE+"/Guns",u.StaticMesh);t=imported(src/f"{n}.png","T_"+n,BASE+"/Guns",u.Texture2D)
         clip=(real/"Mag.obj").exists() or lib.does_asset_exist(f"{BASE}/Guns/SM_{n}_Mag");c=imported(real/"Mag.obj",f"SM_{n}_Mag",BASE+"/Guns",u.StaticMesh) if clip else None
+        slide=(real/"Bolt.obj").exists() or lib.does_asset_exist(f"{BASE}/Guns/SM_{n}_Bolt");o=imported(real/"Bolt.obj",f"SM_{n}_Bolt",BASE+"/Guns",u.StaticMesh) if slide else None
         if not old:
             mine=dress(real,folder,1.) if found else looks
-            for x in (m,c):
+            for x in (m,c,o):
                 for i,s in enumerate(x.static_materials if x else ()):
                     k=str(s.material_slot_name);k=k if k in mine else next((q for q in sorted(mine,key=len,reverse=True) if q in k),None if found else "Black")
                     if not k:raise RuntimeError(f"No look for {s.material_slot_name} on {n}")
                     x.set_material(i,mine[k])
-                if x is c and x:lib.save_loaded_asset(x,False)
+                if x and x is not m:lib.save_loaded_asset(x,False)
             t.set_editor_property("compression_settings",u.TextureCompressionSettings.TC_EDITOR_ICON);t.set_editor_property("mip_gen_settings",u.TextureMipGenSettings.TMGS_NO_MIPMAPS)
             b=m.get_bounding_box();u.log(f"OPERATOR gun {n} y {b.min.y:.1f}..{b.max.y:.1f} z {b.min.z:.1f}..{b.max.z:.1f} slots {[str(s.material_slot_name) for s in m.static_materials]}")
             lib.save_loaded_asset(m,False);lib.save_loaded_asset(t,False)
         g=json.loads((ROOT/"ArtSource/Operator/grips.json").read_text())[n];w=g["left"]   # From fit_grips.py.
         if clip:q=json.loads((ROOT/"ArtSource/Operator/mags.json").read_text())[n];mag=dict(magazine_model=c,mag_at=u.Vector(*q["at"]),mag_way=u.Vector(*q["way"]),mag_half=q["half"])
         else:mag=dict(magazine_model=None)
+        if slide:q=json.loads((ROOT/"ArtSource/Operator/bolts.json").read_text())[n];mag.update(bolt_model=o,bolt_kind=getattr(u.OperatorBolt,q["kind"].upper()),bolt_travel=q["travel"],bolt_lock=q["lock"],bolt_axis=u.Vector(*q["axis"]),bolt_at=u.Vector(*q["at"]))
+        else:mag.update(bolt_model=None,bolt_kind=u.OperatorBolt.NONE)
         return dict(**mag,model=m,icon=t,seat=u.Vector(*g["seat"]),left_hand=u.Transform(u.Vector(*w[:3]),u.Quat(*w[3:]).rotator(),u.Vector(1,1,1)),fingers=[u.Quat(*q) for q in g["fingers"]])
     V=u.Vector2D
     def climb(scale,first=.62,sway=1.,n=24):
@@ -386,14 +390,14 @@ def armoury():
         damage=34.,head_scale=3.1,pierce=.52,falloff_start=1300.,falloff_end=5000.,falloff_scale=.62,spread_standing=.10,spread_running=2.6,spread_airborne=5.,spread_per_shot=.2,pattern_reset=.3,pattern=one(.8),kick_speed=48.,recovery_speed=9.,view_kick=u.Vector(1.9,1.7,1.2),loudness=.42)
     add("P250","P250",300,"Cheap, and gets through armour",(14.4,6.5),"Pistol",True,automatic=False,rounds_per_minute=400.,magazine=13,reserve=39,reload_time=2.,equip_time=.38,run_speed=575.,
         damage=38.,head_scale=2.9,pierce=.72,falloff_start=1000.,falloff_end=4200.,falloff_scale=.55,spread_standing=.2,spread_running=2.2,spread_airborne=5.,spread_per_shot=.24,pattern_reset=.32,pattern=one(1.),kick_speed=48.,recovery_speed=8.5,view_kick=u.Vector(2.2,2.2,1.6),loudness=.88)
-    add("Revolver","Revolver",600,"Two hits anywhere kill. Slow",(18.1,8.8),"Heavy",True,automatic=False,rounds_per_minute=105.,magazine=6,reserve=18,reload_time=3.1,equip_time=.55,run_speed=560.,
+    add("Revolver","Revolver",600,"Two hits anywhere kill. Slow",(18.1,8.8),"Revolver",True,automatic=False,rounds_per_minute=105.,magazine=6,reserve=18,reload_time=3.1,equip_time=.55,run_speed=560.,
         damage=78.,head_scale=2.4,limb_scale=.85,pierce=.84,falloff_start=1500.,falloff_end=6000.,falloff_scale=.75,spread_standing=.12,spread_running=4.,spread_airborne=7.,spread_per_shot=.7,pattern_reset=.45,pattern=one(3.2,.35),kick_speed=52.,recovery_speed=6.5,view_kick=u.Vector(4.2,6.,3.),loudness=1.)
-    add("Deagle","Deagle",700,"One head shot kills through a helmet at any range",(21.1,6.9),"Heavy",True,automatic=False,rounds_per_minute=230.,magazine=7,reserve=35,reload_time=2.2,equip_time=.5,run_speed=555.,
+    add("Deagle","Deagle",700,"One head shot kills through a helmet at any range",(21.1,6.9),"Deagle",True,automatic=False,rounds_per_minute=230.,magazine=7,reserve=35,reload_time=2.2,equip_time=.5,run_speed=555.,
         damage=54.,head_scale=3.5,pierce=.86,falloff_start=1600.,falloff_end=7000.,falloff_scale=.72,spread_standing=.14,spread_running=4.4,spread_airborne=8.,spread_per_shot=1.1,pattern_reset=.5,pattern=one(2.6,.4),kick_speed=52.,recovery_speed=6.,view_kick=u.Vector(3.8,5.,2.6),loudness=1.)
     # SMGs. Cheap, fast on foot, poor at range.
     add("MAC10","MAC-10",1050,"Run and spray up close",(20.,7.7),"SMG",rounds_per_minute=860.,magazine=32,reserve=96,reload_time=2.1,equip_time=.4,run_speed=600.,
         damage=27.,head_scale=3.4,pierce=.55,falloff_start=700.,falloff_end=3200.,falloff_scale=.5,spread_standing=.55,spread_running=1.5,spread_airborne=2.6,spread_per_shot=.10,pattern=climb(.55),view_kick=u.Vector(1.7,.8,1.6),loudness=.85)
-    add("UMP","UMP-45",1200,"Hits hard, beats armour for little money",(39.2,8.4),"SMG",rounds_per_minute=580.,magazine=25,reserve=100,reload_time=2.6,equip_time=.5,run_speed=570.,
+    add("UMP","UMP-45",1200,"Hits hard, beats armour for little money",(39.2,8.4),"UMP",rounds_per_minute=580.,magazine=25,reserve=100,reload_time=2.6,equip_time=.5,run_speed=570.,
         damage=37.,head_scale=2.9,pierce=.68,falloff_start=900.,falloff_end=3800.,falloff_scale=.5,spread_standing=.26,spread_running=2.,spread_airborne=4.,spread_per_shot=.09,pattern=climb(.72),view_kick=u.Vector(2.2,1.,1.3),loudness=.86)
     add("MP5","MP5",1400,"Quiet and easy to control",(30.7,10.1),"Quiet",view_offset=u.Vector(35.,10.5,-22.5),rounds_per_minute=750.,magazine=30,reserve=90,reload_time=2.3,equip_time=.45,run_speed=580.,quiet=True,
         damage=28.,head_scale=3.6,pierce=.62,falloff_start=1000.,falloff_end=4000.,falloff_scale=.55,spread_standing=.2,spread_running=1.7,spread_airborne=3.6,spread_per_shot=.06,pattern=climb(.45),view_kick=u.Vector(1.5,.7,1.),loudness=.44)
@@ -559,6 +563,9 @@ def prop(name,at,yaw=0,scale=1.,solid=False,pitch=0,tag="metal"):
     for i,m in enumerate(prop_parts(name)):
         a=actors.spawn_actor_from_class(u.StaticMeshActor,u.Vector(*at),turn);a.set_actor_label(f"Prop_{name}_{i}");a.set_actor_scale3d(u.Vector(scale,scale,scale))
         a.static_mesh_component.set_static_mesh(m);a.tags=["Step_"+tag]
+        if name=="industrial_wall_lamp":   # Lit behind the glass. Unlit it reads as a hole in the wall.
+            for k,s in enumerate(m.static_materials):
+                if "glass" in str(s.material_slot_name):a.static_mesh_component.set_material(k,need(f"{BASE}/Materials/M_Lamp"))
         if not solid:a.set_actor_enable_collision(False)
 def look(label,x0,y0,z0,x1,y1,z1,m):return box(label,(x0,y0,z0),(x1,y1,z1),m,"stone",solid=False)
 def wall(n,x0,y0,x1,y1,m="M_Concrete",h=360,tag="stone",cap="M_Trim"):

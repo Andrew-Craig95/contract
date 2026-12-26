@@ -57,7 +57,7 @@ class Field:
         side=(d*s.N[k]).sum(1);return np.where(side<-.35*r,-r,r)
 def gun(name):
     v=[];n=[];f=[]
-    for part in("Gun","Mag"):
+    for part in("Gun","Mag","Bolt"):
         file=ROOT/"ArtSource/.generated/Guns"/name/(part+".obj");base=len(v)-1
         for l in open(file) if file.exists() else ():
             if l[:2]=="v ":v.append([float(x) for x in l.split()[1:]])

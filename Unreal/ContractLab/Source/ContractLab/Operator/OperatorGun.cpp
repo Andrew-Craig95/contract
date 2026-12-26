@@ -106,7 +106,13 @@ void UOperatorGun::TickComponent(float Dt,ELevelTick Type,FActorComponentTickFun
         ApplyRecoil(Dt);
     }
     // Reload sounds follow the replicated state, so everyone nearby hears the same thing.
-    if(bReloading&&NextCue<3&&ReloadAge()>=W->ReloadTime*W->ReloadCues[NextCue])Me()->Audio->ReloadCue(NextCue++,IsOwn());
+    if(bReloading&&NextCue<3&&ReloadAge()>=W->ReloadTime*W->ReloadCues[NextCue]){
+        Me()->Audio->ReloadCue(NextCue++,IsOwn());
+        if(auto* Fx=GetWorld()->GetSubsystem<UOperatorFx>();Fx&&NextCue==1&&W->BoltKind==EOperatorBolt::Cylinder&&GetNetMode()!=NM_DedicatedServer){
+            const FRotationMatrix Look(Me()->GetBaseAimRotation());const FVector From=Me()->MuzzlePoint(IsOwn()||Me()->IsViewed())-Look.GetUnitAxis(EAxis::X)*16-Look.GetUnitAxis(EAxis::Y)*4;
+            for(int32 I=0;I<6;++I)Fx->Case(From+FMath::VRand()*1.5f,Me()->GetVelocity()-Look.GetUnitAxis(EAxis::X)*FMath::FRandRange(20.f,60.f)-Look.GetUnitAxis(EAxis::Y)*FMath::FRandRange(0.f,50.f));
+        }
+    }
 }
 void UOperatorGun::TryFire(){
     auto* C=Me();const auto* W=Weapon();
@@ -207,7 +213,13 @@ void UOperatorGun::ShowShot(const FVector& End,const FVector& Normal,EOperatorSu
         if(bHit)Fx->Impact(End,Normal,Surface);
         const FRotationMatrix Look(C->GetBaseAimRotation());
         const FVector Right=Look.GetUnitAxis(EAxis::Y),Up=Look.GetUnitAxis(EAxis::Z);
-        Fx->Case(Muzzle-Look.GetUnitAxis(EAxis::X)*(W->Grip==EOperatorGrip::Rifle?34:12)+Right*2,C->GetVelocity()+Right*FMath::FRandRange(150.f,210.f)+Up*FMath::FRandRange(110.f,170.f));
+        const FVector Port=Muzzle-Look.GetUnitAxis(EAxis::X)*(W->Grip==EOperatorGrip::Rifle?34:12)+Right*2,Throw=C->GetVelocity()+Right*FMath::FRandRange(150.f,210.f)+Up*FMath::FRandRange(110.f,170.f);
+        if(W->BoltKind==EOperatorBolt::Turn){   // It comes out as the bolt is drawn back.
+            FTimerHandle H;GetWorld()->GetTimerManager().SetTimer(H,FTimerDelegate::CreateWeakLambda(C,[C,FirstPerson,W]{
+                auto* Late=C->GetWorld()->GetSubsystem<UOperatorFx>();if(!Late||!C->IsAlive()||C->Gun->Weapon()!=W)return;
+                const FRotationMatrix Now(C->GetBaseAimRotation());Late->Case(C->MuzzlePoint(FirstPerson)-Now.GetUnitAxis(EAxis::X)*34+Now.GetUnitAxis(EAxis::Y)*2,C->GetVelocity()+Now.GetUnitAxis(EAxis::Y)*150+Now.GetUnitAxis(EAxis::Z)*120);
+            }),.5f,false);
+        }else if(W->BoltKind!=EOperatorBolt::Cylinder)Fx->Case(Port,Throw);   // A revolver keeps its cases until the reload.
     }
     if(bHit)C->Audio->Impact(Surface,End);
 }

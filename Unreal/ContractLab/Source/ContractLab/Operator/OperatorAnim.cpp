@@ -92,14 +92,15 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
         // The hand's own directions: along the fingers, and across towards the thumb.
         const FVector Along=P[Tip].GetTranslation().GetSafeNormal(),Raw=P[A].GetTranslation()-P[B].GetTranslation(),Across=(Raw-Along*(Raw|Along)).GetSafeNormal();
         const FQuat Own=FRotationMatrix::MakeFromXY(Along,Across).ToQuat();
-        auto Palm=[&](const FVector& At,const FVector& Fingers,const FVector& Thumb,const FVector& Face,float Off){   // Palm on a point, facing along Face.
+        auto Palm=[&](const FVector& At,const FVector& Fingers,const FVector& Thumb,const FVector& Face,float Off,float Length=8.5f){   // Palm on a point, facing along Face.
             const FVector F=Fingers.GetSafeNormal(),S=(Thumb-F*(Thumb|F)).GetSafeNormal();
-            return FTransform(FRotationMatrix::MakeFromXY(F,S).ToQuat()*Own.Inverse(),At-F*8.5f-Face*(Off+2.4f));
+            return FTransform(FRotationMatrix::MakeFromXY(F,S).ToQuat()*Own.Inverse(),At-F*Length-Face*(Off+2.4f));
         };
         bool Shown;const FVector Move=W.MagMove(T,Shown)+W.Seat;
-        // Left is +X here. From the left side, thumb towards the shooter. From above, over the top.
-        const FTransform Mag=Above?Palm(W.MagAt+Move,FVector(-1,.35f,-.1f),FVector(0,-1,0),FVector(0,0,-1),0):Palm(W.MagAt+Move,FVector(-.12f,.80f,.55f),FVector(0,-.55f,.8f),FVector(-1,0,0),W.MagHalf);
-        const FTransform Bolt=Palm(W.Seat+FVector(2.2f,7,8),FVector(-.1f,.75f,.65f),FVector(0,-.65f,.75f),FVector(-1,0,0),1.f+3*FMath::Clamp(FMath::Abs(T-Cue.Z)/.05f,0.f,1.f));
+        // Left is +X here. From the left side, thumb towards the shooter. From above, over the top. Loose rounds sit on the fingertips of an open hand, so they can be seen.
+        const FTransform Mag=W.BoltKind==EOperatorBolt::Cylinder?Palm(W.MagAt+Move,FVector(-.7f,.6f,.35f),FVector(.66f,.72f,.09f),FVector(.2f,-.3f,.93f),-.4f,15):Above?Palm(W.MagAt+Move,FVector(-1,.35f,-.1f),FVector(0,-1,0),FVector(0,0,-1),0):Palm(W.MagAt+Move,FVector(-.12f,.80f,.55f),FVector(0,-.55f,.8f),FVector(-1,0,0),W.MagHalf);
+        const bool Pulls=W.BoltAt.X>0;   // A handle on the left is pulled. Otherwise the receiver gets a slap.
+        const FTransform Bolt=Pulls?Palm(W.Seat+W.BoltAt-FVector(0,W.BoltTravel*W.BoltPull(T,In.bEmpty),0),FVector(-.45f,.75f,.45f),FVector(0,-.5f,.8f),FVector(-1,0,-.25f),.2f):Palm(W.Seat+FVector(2.2f,7,8),FVector(-.1f,.75f,.65f),FVector(0,-.65f,.75f),FVector(-1,0,0),1.f+3*FMath::Clamp(FMath::Abs(T-Cue.Z)/.05f,0.f,1.f));
         FTransform Now;Now.Blend(Home,Mag,Ease(T/FMath::Max(.05f,Cue.X-.02f)));
         if(Pistol){FTransform To;To.Blend(Now,Home,Ease((T-Cue.Y-.05f)/.2f));return To;}
         FTransform Slap,To;Slap.Blend(Now,Bolt,Ease((T-Cue.Y-.03f)/FMath::Max(.05f,Cue.Z-Cue.Y-.05f)));To.Blend(Slap,Home,Ease((T-Cue.Z-.02f)/.2f));return To;

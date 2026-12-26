@@ -9,6 +9,9 @@ class USoundBase;
 
 UENUM(BlueprintType)
 enum class EOperatorGrip : uint8 { Rifle, Pistol };
+/** What moves when a gun works. A slide or carrier goes back on every shot, a handle only on a reload, a turned bolt is worked after each shot. */
+UENUM(BlueprintType)
+enum class EOperatorBolt : uint8 { None, Slide, Carrier, Handle, Turn, Cylinder };
 class UStaticMesh;
 class UTexture2D;
 
@@ -31,6 +34,17 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Look") FVector MagAt=FVector::ZeroVector;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Look") FVector MagWay=FVector::UpVector;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Look") float MagHalf=1.5f;
+    /** The slide, bolt, handle or cylinder, in the same place as on the gun. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Look") TObjectPtr<UStaticMesh> BoltModel;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Look") EOperatorBolt BoltKind=EOperatorBolt::None;
+    /** How far back it goes, cm. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Look") float BoltTravel=0;
+    /** Stays back on an empty magazine. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Look") bool bBoltLock=false;
+    /** The line along the barrel that it turns about. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Look") FVector BoltAxis=FVector::ZeroVector;
+    /** Where a hand pulls it. Zero if the left hand can't. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Look") FVector BoltAt=FVector::ZeroVector;
     /** End of the barrel on Model, cm. */
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Look") FVector MuzzleAt=FVector::ZeroVector;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Look") TObjectPtr<UTexture2D> Icon;
@@ -115,6 +129,10 @@ public:
     FVector2D Kick(int32 Shot) const;
     /** Where the magazine is during a reload, from its place on the gun. T is the part of the reload that has passed. */
     FVector MagMove(float T,bool& bShown) const;
+    /** Where the bolt is. T is the part of the reload that has passed, below 0 without one. */
+    FTransform BoltMove(float ShotAge,float T,bool bEmpty,int32 Shots) const;
+    /** How far back it has been pulled in a reload, 0 to 1. */
+    float BoltPull(float T,bool bEmpty) const;
     float DamageAt(float Distance,float ZoneScale) const;
     float Spread(float SpeedFraction,bool bAir,bool bCrouched,float Heat) const;
     /** Pattern position after a pause. Runs identically on the owner and the server. */
