@@ -58,7 +58,11 @@ private:
     float PostYaw=0;
     TArray<FVector> Path;
     FVector Escape=FVector::ZeroVector;   // A way out after getting stuck several times running.
-    float EscapeUntil=0;
+    float EscapeUntil=0,OnLineAt=0;       // When the way to the next corner was last open.
+
+    TArray<TWeakObjectPtr<AOperatorCharacter>> Passing;   // Teammates it may walk through until they are clear of each other.
+    void StopPassing(bool bAll);
+    float FreeAt=0;                               // When it was last moving, or not trying to.
 
     AOperatorCharacter* Me() const;
     AOperatorMatch* Match() const;

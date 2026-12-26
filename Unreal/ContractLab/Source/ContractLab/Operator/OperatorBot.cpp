@@ -24,12 +24,19 @@ void AOperatorBot::UpdateControlRotation(float Dt,bool bUpdatePawn){if(bUpdatePa
 void AOperatorBot::NewRound(bool bInAttack,int32 InSite,int32 InLane,float InPatience,int32 Level){
     bAttack=bInAttack;Site=InSite;bHome=false;Answered=-1;AnswerAt=0;
     Skill=FOperatorSkill::For(Level);Lane=InLane;Patience=InPatience;Depth=-1;Taste=FMath::Rand();
-    Target.Reset();Candidate.Reset();Path.Reset();
+    Target.Reset();Candidate.Reset();Path.Reset();StopPassing(true);
     bVisible=bThreat=bPosted=bErrand=bUse=false;ErrandAt=0;Awareness=0;BurstLeft=0;HoldUntil=FireAt=StrafeUntil=RouteAt=LookAt=CrouchUntil=0;
     AimSpeed=Slip=FVector2D::ZeroVector;StuckAt=GetWorld()->GetTimeSeconds()+1;
     SenseAt=GetWorld()->GetTimeSeconds()+FMath::FRand()*SenseStep;
     Goal=FVector::ZeroVector;LastPlace=GetPawn()?GetPawn()->GetActorLocation():FVector::ZeroVector;
     NextPost();
+}
+void AOperatorBot::StopPassing(bool bAll){
+    for(int32 I=Passing.Num()-1;I>=0;--I){
+        auto* P=Passing[I].Get();if(P&&P->IsAlive()&&Me()&&!bAll&&FVector::Dist2D(P->GetActorLocation(),Me()->GetActorLocation())<=78)continue;
+        if(P&&Me())Me()->MoveIgnoreActorRemove(P);
+        Passing.RemoveAt(I);
+    }
 }
 void AOperatorBot::NextPost(){
     bPosted=false;++Depth;
@@ -184,13 +191,27 @@ void AOperatorBot::Tick(float Dt){
         EscapeUntil=Now+.5f;Travel=Escape;
     }
     if(Now<EscapeUntil&&!Travel.IsNearlyZero())Travel=Escape;
+    StopPassing(false);
     if(!Travel.IsNearlyZero()){
-        for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(*It!=C&&It->IsAlive()){
-            const FVector Gap=C->GetActorLocation()-It->GetActorLocation();
-            if(Gap.Size2D()<110)Travel+=Gap.GetSafeNormal2D()*.55f;
+        const FVector Way=Travel.GetSafeNormal2D(),Feet=AOperatorMatch::Feet(C);
+        for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(*It!=C&&!Passing.Contains(*It)&&It->IsAlive()){
+            const FVector Gap=C->GetActorLocation()-It->GetActorLocation(),Off=Gap.GetSafeNormal2D();
+            if(Gap.Size2D()>=110||FMath::Abs(Gap.Z)>150)continue;
+            if(C->IsFriend(*It)&&FVector::DotProduct(Way,-Off)>.35){
+                // In the way. Everyone keeps right, so two who meet don't mirror each other.
+                FVector Side(-Way.Y,Way.X,0);if(!Match()->Grid.Clear(Feet,Feet+Side*70))Side=-Side;
+                if(Match()->Grid.Clear(Feet,Feet+Side*70))Travel+=Side*1.2f;
+            }else Travel+=Off*.55f;
         }
         C->AddMovementInput(Travel.GetSafeNormal2D());
-    }
+        // Two computer players in a narrow gap may squeeze past each other. Never past a person, who would feel it.
+        if(bVisible||C->GetVelocity().Size2D()>60)FreeAt=Now;
+        else if(Now-FreeAt>.25f){
+            FreeAt=Now;
+            for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)
+                if(*It!=C&&It->IsAlive()&&C->IsFriend(*It)&&Cast<AOperatorBot>(It->GetController())&&FVector::Dist(It->GetActorLocation(),C->GetActorLocation())<85){Passing.AddUnique(*It);C->MoveIgnoreActorAdd(*It);}
+        }
+    }else FreeAt=Now;
     const bool Low=Now<CrouchUntil;if(Low!=C->bIsCrouched){if(Low)C->Crouch();else C->UnCrouch();}
     // Wanted to move but didn't: throw the route away and step aside.
     if(Travel.IsNearlyZero()){StuckAt=Now+.7f;LastPlace=C->GetActorLocation();}
@@ -198,7 +219,9 @@ void AOperatorBot::Tick(float Dt){
         if(FVector::Dist2D(LastPlace,C->GetActorLocation())<35){
             StuckSeconds+=.7f;UE_LOG(LogTemp,Verbose,TEXT("OPERATOR stuck at %s %s attack=%d errand=%d use=%d to=%s"),*LastPlace.ToCompactString(),*GetPlayerState<AOperatorPlayer>()->GetPlayerName(),bAttack,bErrand,bUse,Path.IsEmpty()?TEXT("none"):*Path.Last().ToCompactString());
             Path.Reset();Taste=FMath::Rand();RouteAt=0;StrafeWay=-StrafeWay;
-            if(++StuckRow>1){EscapeUntil=Now+.6f;Escape=FRotator(0,GetControlRotation().Yaw+70*StuckRow+FMath::FRandRange(-30.f,30.f),0).Vector();}
+            if(++StuckRow>1){EscapeUntil=Now+.6f;
+                for(int32 K=0;K<6;++K){Escape=FRotator(0,GetControlRotation().Yaw+70*(StuckRow+K)+FMath::FRandRange(-30.f,30.f),0).Vector();if(Match()->Grid.Clear(AOperatorMatch::Feet(C),AOperatorMatch::Feet(C)+Escape*90))break;}
+            }
         }else StuckRow=0;
         StuckAt=Now+.7f;LastPlace=C->GetActorLocation();
     }
@@ -263,11 +286,23 @@ FVector AOperatorBot::Corner(const FVector& Toward) const{
 bool AOperatorBot::Follow(const FVector& To,FVector& Travel){
     const FVector Here=AOperatorMatch::Feet(Me());const float Now=GetWorld()->GetTimeSeconds();
     if(FVector::Dist(To,PathTo)>160){Path.Reset();RouteAt=FMath::Min(RouteAt,Now+.1f);}
-    if(Path.IsEmpty()&&Now>=RouteAt){RouteAt=Now+.4f;PathAt=0;PathTo=To;Match()->Grid.Route(Here,To,Taste,Path);}
-    while(PathAt<Path.Num()&&FVector::Dist2D(Here,Path[PathAt])<(FMath::Abs(Path[PathAt].Z-Here.Z)>40?30:55)&&FMath::Abs(Path[PathAt].Z-Here.Z)<90)++PathAt;
+    if(Path.IsEmpty()&&Now>=RouteAt){RouteAt=Now+.4f;PathAt=0;PathTo=To;OnLineAt=Now;Match()->Grid.Route(Here,To,Taste,Path);}
+    auto& Grid=Match()->Grid;
+    // A corner is only done with once the next one is open from here, not just from the corner. Otherwise a bot
+    // touching a wall skips the step away from it and walks into the wall.
+    auto Reached=[&]{
+        const FVector& P=Path[PathAt];const float Off=FVector::Dist2D(Here,P),Rise=FMath::Abs(P.Z-Here.Z);
+        if(Rise>=90)return false;
+        if(Rise>40)return Off<30;
+        return Off<18||(Off<55&&(PathAt+1>=Path.Num()||Grid.Clear(Here,Path[PathAt+1])));
+    };
+    while(PathAt<Path.Num()&&Reached())++PathAt;
     if(PathAt>=Path.Num()){const bool Done=!Path.IsEmpty();Path.Reset();return Done;}
     // Cut to a later corner as soon as the way is open.
-    if(PathAt+1<Path.Num()&&Match()->Grid.Clear(Here,Path[PathAt+1]))++PathAt;
+    if(PathAt+1<Path.Num()&&Grid.Clear(Here,Path[PathAt+1]))++PathAt;
+    // Pushed off the line, by a teammate or a fight: find a new way from here. Ways down are never clear, so leave those.
+    if(FMath::Abs(Path[PathAt].Z-Here.Z)>40||Grid.Clear(Here,Path[PathAt]))OnLineAt=Now;
+    else if(Now-OnLineAt>.35f&&Now>=RouteAt){OnLineAt=Now;RouteAt=Now+.4f;PathAt=0;PathTo=To;if(!Grid.Route(Here,To,Taste,Path)){Path.Reset();return false;}}
     Travel=(Path[PathAt]-Here).GetSafeNormal2D();
     return false;
 }
