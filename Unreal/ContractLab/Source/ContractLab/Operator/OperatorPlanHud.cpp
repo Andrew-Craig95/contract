@@ -264,6 +264,7 @@ void AOperatorHUD::DrawGoalMarks(const FPen& Pen,const AOperatorController* PC,c
     const auto* PS=PC->GetPlayerState<AOperatorPlayer>();if(!PS||PS->Team<0||GS->Phase!=EOperatorPhase::Live)return;
     if(GS->BlackBy>=0&&GS->BlackBy!=PS->Team&&GS->Dark()>0)return;
     const bool Attack=PS->Team==GS->Attack;const auto& Ours=PS->Plan;const FVector From=PC->PlayerCameraManager->GetCameraLocation();const FVector2D Mid(Pen.W/2,Pen.H/2);
+    TArray<FVector2D,TInlineAllocator<8>> Placed;
     auto Mark=[&](const FVector& At,const TCHAR* Word,const FLinearColor& Tint){
         const FVector P=Project(At);FVector2D Q(P.X/Pen.S,P.Y/Pen.S);
         if(P.Z<=0||Q.X<60||Q.X>Pen.W-60||Q.Y<190||Q.Y>Pen.H-170){
@@ -271,6 +272,8 @@ void AOperatorHUD::DrawGoalMarks(const FPen& Pen,const AOperatorController* PC,c
             Q=Mid+FVector2D(FMath::Clamp(FMath::Sin(Yaw)*Pen.W*.5f,-Pen.W/2+90,Pen.W/2-90),FMath::Clamp(-FMath::Cos(Yaw)*330.f,-290.f,320.f));
         }
         if(Q.X<400&&Q.Y>290&&Q.Y<580)Q.X=400;   // Clear of the contract panel.
+        for(int32 N=0;N<4;++N)if(const auto* Under=Placed.FindByPredicate([&](const FVector2D& O){return FMath::Abs(O.X-Q.X)<130&&FMath::Abs(O.Y-Q.Y)<66;}))Q.Y=Under->Y+(Under->Y>260?-68:68);   // One above the other, never on top.
+        Placed.Add(Q);
         const float A=FVector2D::Distance(Q,Mid)<110?.35f:1.f,Wide=Pen.Measure(Word,24)+20;
         Pen.Box(Q.X-Wide/2,Q.Y-34,Wide,30,Fade(FPen::Plate(.8f),A));Pen.Box(Q.X-Wide/2,Q.Y-6,Wide,3,Fade(Tint,A));Pen.Text(Word,Q.X,Q.Y-35,24,Fade(Tint,A),.5f);
         Pen.Triangle({Q.X-7,Q.Y-1},{Q.X+7,Q.Y-1},{Q.X,Q.Y+8},Fade(Tint,A));

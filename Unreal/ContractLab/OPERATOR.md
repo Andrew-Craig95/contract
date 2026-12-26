@@ -50,6 +50,7 @@ Open any gun in `/Game/Operator/Weapons`, such as `DA_AK`. (`DA_Rifle` and `DA_P
 - **Accuracy**: spread standing, running and airborne. The crosshair gap shows the real cone.
 - **View > View Offset / View Kick**: where the gun sits and how hard it moves. Visual only.
 - **Audio > Reload Cues**: when each reload sound plays, as a fraction of the reload.
+- **Look > Bolt Kind / Bolt Travel / Bolt Lock**: what moves when the gun fires, how far, and whether it stays back when empty.
 
 Movement values are on the `UContractMovement` class, shared with the existing game. Crouch time,
 eye heights and the jump buffer are on `AOperatorCharacter`. Sound levels are on `UOperatorAudio`.

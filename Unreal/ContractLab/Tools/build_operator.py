@@ -219,6 +219,7 @@ def scenery():
         v=edit.create_material_expression(m,u.MaterialExpressionVectorParameter,-900,0);v.set_editor_property("parameter_name","Tint");v.set_editor_property("default_value",u.LinearColor(.72,.76,.78,1))
         to(v,P.MP_EMISSIVE_COLOR)
     material("M_Mark",mark,shading_model=u.MaterialShadingModel.MSM_UNLIT)
+    material("M_WallLamp",lambda m:color(m,(1.15,.92,.62),P.MP_EMISSIVE_COLOR),shading_model=u.MaterialShadingModel.MSM_UNLIT)
     material("M_Lamp",lambda m:color(m,(5.,4.7,4.1),P.MP_EMISSIVE_COLOR),shading_model=u.MaterialShadingModel.MSM_UNLIT)
     # Far buildings: rows of windows, hazy and pale so nothing behind a player competes with them.
     def tower(m):
@@ -565,7 +566,7 @@ def prop(name,at,yaw=0,scale=1.,solid=False,pitch=0,tag="metal"):
         a.static_mesh_component.set_static_mesh(m);a.tags=["Step_"+tag]
         if name=="industrial_wall_lamp":   # Lit behind the glass. Unlit it reads as a hole in the wall.
             for k,s in enumerate(m.static_materials):
-                if "glass" in str(s.material_slot_name):a.static_mesh_component.set_material(k,need(f"{BASE}/Materials/M_Lamp"))
+                if "glass" in str(s.material_slot_name):a.static_mesh_component.set_material(k,need(f"{BASE}/Materials/M_WallLamp"))
         if not solid:a.set_actor_enable_collision(False)
 def look(label,x0,y0,z0,x1,y1,z1,m):return box(label,(x0,y0,z0),(x1,y1,z1),m,"stone",solid=False)
 def wall(n,x0,y0,x1,y1,m="M_Concrete",h=360,tag="stone",cap="M_Trim"):
