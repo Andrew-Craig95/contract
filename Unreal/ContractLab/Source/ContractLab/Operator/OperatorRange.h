@@ -22,6 +22,8 @@ public:
     UFUNCTION(Server,Reliable) void ServerBuy(uint8 Service);
     UFUNCTION(Server,Reliable) void ServerShop(uint8 Item);
     UFUNCTION(Server,Reliable) void ServerGive(uint8 Seat);
+    UFUNCTION(Server,Reliable) void ServerPool(class AOperatorItem* Gun);
+    TArray<TWeakObjectPtr<class AOperatorItem>> PoolShown;
     UFUNCTION(Server,Reliable) void ServerReady();
     UFUNCTION(Server,Reliable) void ServerPerk(bool bLater);
     UFUNCTION(Server,Reliable) void ServerBook(uint8 What,uint8 Kit);

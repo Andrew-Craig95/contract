@@ -11,7 +11,7 @@
 "P250": {"kind": "slide", "travel": 3.6, "lock": true, "axis": [0, 0, 6.2], "at": [0, 0, 0]},
 "P90": {"kind": "handle", "travel": 3.0, "lock": false, "axis": [0, 0, 6.2], "at": [1.67, 12.9, 7.9]},
 "Revolver": {"kind": "cylinder", "travel": 0, "lock": false, "axis": [0, 0, 6.9], "at": [0, 0, 0]},
-"Scout": {"kind": "turn", "travel": 8.0, "lock": false, "axis": [0, 0, 6.2], "at": [0, 0, 0]},
+"Scout": {"kind": "turn", "travel": 8.0, "lock": false, "axis": [0, 0, 8.1], "at": [0, 0, 0]},
 "UMP": {"kind": "handle", "travel": 6.0, "lock": false, "axis": [0, 0, 6.2], "at": [5.17, 29.15, 11.36]},
 "USP": {"kind": "slide", "travel": 3.6, "lock": true, "axis": [0, 0, 6.2], "at": [0, 0, 0]}
 }

@@ -43,7 +43,7 @@ void AOperatorMatch::OnSentryDown(const AOperatorCharacter* By){
 // --- Fuse boxes ------------------------------------------------------------------------
 void AOperatorMatch::PlaceBoxes(){
     for(int32 I=0;I<2;++I){
-        Fell[I]=0;const float First=FMath::FRandRange(0.f,360.f);TArray<FVector> Used;
+        Fell[I]=0;bPatched[I]=false;SeekAt=0;const float First=FMath::FRandRange(0.f,360.f);TArray<FVector> Used;
         for(int32 N=0;N<OC::Boxes;++N){
             auto& B=Boxes[I*OC::Boxes+N];if(!B)B=GetWorld()->SpawnActor<AOperatorItem>();
             // Spread round the site, against whatever is there.

@@ -193,8 +193,13 @@ void AOperatorController::GiftTour(){
     case 0:if(!IsPlanning())break;Go(.6f);break;
     case 1:Shoot(TEXT("40-voting"));Go(.4f);break;
     case 2:if(GS->bLocked&&Job!=OC::None){At=Now+1.2f;++Step;}break;
-    case 3:Shoot(TEXT("41-buying"));Go(.3f);break;
-    case 4:if(GS->Phase!=EOperatorPhase::Live)break;Freeze();
+    case 3:Shoot(TEXT("41-buying"));if(PS->Plan.Wallet>=300)ServerShop(OperatorArmory::P250);Go(.5f);break;
+    case 4:{   // Drop it for the team, then take it back.
+        if(Me->Gun->Held(1)!=OperatorArmory::P250){Go(0);++Step;break;}
+        Me->ServerDrop();Check(TEXT("a gun dropped at spawn joins the pool"),PS->Own[1]!=OperatorArmory::P250);Go(.4f);break;}
+    case 5:Check(TEXT("the pool shows it"),PoolShown.Num()==1);Shoot(TEXT("41b-pool"));Step=50;At=Now+.4f;break;
+    case 50:if(PoolShown.Num())ServerPool(PoolShown[0].Get());Check(TEXT("and gives it back"),PS->Own[1]==OperatorArmory::P250);Step=6;At=Now+.3f;break;
+    case 6:if(GS->Phase!=EOperatorPhase::Live)break;Freeze();
         if(!Side){
             if(Person==OC::QuickFeet)Check(TEXT("the team runs faster"),Me->bQuick&&Me->GetCharacterMovement()->GetMaxSpeed()>Me->Gun->Weapon()->RunSpeed*1.05f);
             if(Person==OC::Fireworks)Check(TEXT("frag and fire for free"),Me->Nades[2]>0&&Me->Nades[3]>0);
@@ -202,12 +207,12 @@ void AOperatorController::GiftTour(){
             if(Person==OC::SuitedUp)Check(TEXT("the VIP is suited up"),M->TheVip()&&M->TheVip()->Armor==100&&M->TheVip()->bHelmet&&M->TheVip()->bKit);
         }else if(Person==OC::Plated)Check(TEXT("vest and helmet for free"),Me->Armor==100&&Me->bHelmet);
         Go(1.5f);break;
-    case 5:Check(TEXT("the contract person speaks"),Heard);Shoot(TEXT("42-live"));if(Side){Step=20;At=Now+.3f;break;}Go(.3f);break;
-    case 6:if(!Post){Step=9;break;}Check(TEXT("sentry stands"),Post->Works());Stand(Post->GetActorLocation()+Post->GetActorForwardVector()*430,Post->Core());Me->SetCanBeDamaged(true);Go(.5f);break;
-    case 7:Shoot(TEXT("43-sentry"));Go(2.2f);break;
-    case 8:{Check(TEXT("sentry hurts"),Me->Health<100);Me->SetCanBeDamaged(false);Post->TakeDamage(500,FDamageEvent(),this,Me);Check(TEXT("sentry can be destroyed"),!Post->Works());Go(.4f);break;}
-    case 9:if(Post)Shoot(TEXT("44-sentry-down"));Go(.3f);break;
-    case 10:{const int32 I=FindSite(EOperatorWork::Cut);if(I<0){Step=14;break;}   // Three boxes, one after the other.
+    case 7:Check(TEXT("the contract person speaks"),Heard);Shoot(TEXT("42-live"));if(Side){Step=20;At=Now+.3f;break;}Go(.3f);break;
+    case 8:if(!Post){Step=11;break;}Check(TEXT("sentry stands"),Post->Works());Stand(Post->GetActorLocation()+Post->GetActorForwardVector()*430,Post->Core());Me->SetCanBeDamaged(true);Go(.5f);break;
+    case 9:Shoot(TEXT("43-sentry"));Go(2.2f);break;
+    case 10:{Check(TEXT("sentry hurts"),Me->Health<100);Me->SetCanBeDamaged(false);Post->TakeDamage(500,FDamageEvent(),this,Me);Check(TEXT("sentry can be destroyed"),!Post->Works());Go(.4f);break;}
+    case 11:if(Post)Shoot(TEXT("44-sentry-down"));Go(.3f);break;
+    case 12:{const int32 I=FindSite(EOperatorWork::Cut);if(I<0){Step=14;break;}   // Three boxes, one after the other.
         static TWeakObjectPtr<AOperatorItem> Box;
         if(Part%2==0){Box=nullptr;for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)if(It->Kind==AOperatorItem::FuseBox&&It->Site==I&&It->bOpen)Box=*It;
             if(!Box.IsValid()){Check(TEXT("a box is left"),false);Step=14;break;}
@@ -216,12 +221,17 @@ void AOperatorController::GiftTour(){
         if(Box.IsValid()&&Box->bOpen&&GS->Phase==EOperatorPhase::Live){static float Until=0;static int32 For=-1;if(For!=Part){For=Part;Until=Now+12;}if(Now>Until){Check(TEXT("cut in time"),false);Step=14;}break;}
         Me->SetUsing(false);++Part;if(Part<6){if(Part==4)Shoot(TEXT("46-two-cut"));At=Now+.5f;break;}
         Check(TEXT("power cut wins the round"),GS->Phase==EOperatorPhase::Over&&GS->Winner==PS->Team&&GS->Reason.Contains(TEXT("Power cut")));Go(1.4f);break;}
-    case 11:Shoot(TEXT("47-power-cut"));Step=30;At=Now+.5f;break;
+    case 13:Shoot(TEXT("47-power-cut"));Step=30;At=Now+.5f;break;
     case 14:{const int32 I=FindSite(EOperatorWork::Hunt);if(I<0){Step=30;break;}   // Into the ring, then defenders fall there.
         Stand(M->Site(I)+FVector(-260,0,0),M->Site(I)+FVector(300,0,100));Go(1.3f);break;}
     case 15:{const int32 I=FindSite(EOperatorWork::Hunt);
         if(GS->Built[I]&&FParse::Param(FCommandLine::Get(),TEXT("OperatorTrap"))){bool Smoke=false;for(TActorIterator<AOperatorGrenade> It(GetWorld());It;++It)Smoke|=It->Kind==AOperatorGrenade::Smoke&&It->Gone>0;Check(TEXT("smoke trap goes off"),Smoke);Shoot(TEXT("48-smoke-trap"));}
-        Part=0;Go(.4f);break;}
+        Me->bKit=true;for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->IsAlive()&&It->Team!=PS->Team){It->TeleportTo(M->Grid.Snap(M->Site(I)+FVector(200,200,0))+FVector(0,0,95),FRotator::ZeroRotator);break;}
+        PS->Plan.Spotted.Reset();PS->Plan.SpottedAt=-100;Part=0;Step=60;At=Now+1.4f;break;}
+    case 60:{const int32 I=FindSite(EOperatorWork::Hunt);Check(TEXT("a kit shows who is on the site"),P.Spotted.Num()>0);
+        for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->IsAlive()&&It->Team!=PS->Team&&FVector::Dist2D(It->GetActorLocation(),M->Site(I))<600){It->bKit=true;It->SetCanBeDamaged(true);It->TakeDamage(500,FDamageEvent(),this,Me);break;}
+        Step=61;At=Now+.4f;break;}
+    case 61:Check(TEXT("a defender's kit spares the first"),GS->Capture[FindSite(EOperatorWork::Hunt)]==0);Step=16;At=Now+.1f;break;
     case 16:{const int32 I=FindSite(EOperatorWork::Hunt),Need=OC::GoalAt(0,Job,I).Need;
         if(Part<Need){for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->IsAlive()&&It->Team!=PS->Team){It->TeleportTo(M->Grid.Snap(M->Site(I)+FVector(200,120-Part*90,0))+FVector(0,0,95),FRotator::ZeroRotator);It->SetCanBeDamaged(true);It->TakeDamage(500,FDamageEvent(),this,Me);break;}
             ++Part;if(Part==Need-1){At=Now+.4f;break;}At=Now+.3f;if(Part==Need)At=Now+.6f;break;}

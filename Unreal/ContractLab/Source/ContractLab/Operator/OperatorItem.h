@@ -25,6 +25,7 @@ public:
     UPROPERTY(Replicated) bool bPlanted=false;
     UPROPERTY(Replicated) bool bOpen=false;                // A stash or drop that can be used now, or a fuse box that is still on.
 
+    UPROPERTY(Replicated) int8 Pool=-1;                    // A gun left for this team before the round.
     UPROPERTY(Replicated) float Facing=0;                  // A fuse box: which way it looks.
 
     FIntPoint Rounds=FIntPoint::ZeroValue;                 // Server: loaded and spare, for a gun.

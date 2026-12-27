@@ -38,10 +38,10 @@ void AOperatorGrenade::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 float AOperatorGrenade::Clock() const{const auto* GS=GetWorld()->GetGameState();return GS?float(GS->GetServerWorldTimeSeconds()):GetWorld()->GetTimeSeconds();}
 
 // --- Flight ----------------------------------------------------------------------------
-void AOperatorGrenade::Launch(const AOperatorCharacter* Who,const FVector& Aim,FVector& OutFrom,FVector& OutSpeed){
+void AOperatorGrenade::Launch(const AOperatorCharacter* Who,const FVector& Aim,FVector& OutFrom,FVector& OutSpeed,bool bShort){
     const FVector Eye=Who->Eye(),Hand=Eye+Aim*38-FVector(0,0,6);FHitResult Hit;
     OutFrom=Who->GetWorld()->SweepSingleByObjectType(Hit,Eye,Hand,FQuat::Identity,Solid,FCollisionShape::MakeSphere(6))?Eye:Hand;
-    OutSpeed=Aim*1500+FVector(0,0,190)+Who->GetVelocity()*.7f;
+    OutSpeed=Aim*(bShort?620:1500)+FVector(0,0,bShort?230:190)+Who->GetVelocity()*.7f;
 }
 void AOperatorGrenade::Step(const UWorld* World,FVector& P,FVector& V,bool& bOnGround,bool& bBounced){
     bBounced=false;if(bOnGround)return;
@@ -53,9 +53,9 @@ void AOperatorGrenade::Step(const UWorld* World,FVector& P,FVector& V,bool& bOnG
     bBounced=In.SizeSquared()>FMath::Square(90.f);V=(V-In)*.7f-In*.4f;
     if(Hit.ImpactNormal.Z>.7f&&V.SizeSquared()<FMath::Square(80.f)){bOnGround=true;V=FVector::ZeroVector;}
 }
-AOperatorGrenade* AOperatorGrenade::Throw(AOperatorCharacter* Who,uint8 Kind,const FVector& Aim){
+AOperatorGrenade* AOperatorGrenade::Throw(AOperatorCharacter* Who,uint8 Kind,const FVector& Aim,bool bShort){
     auto* G=Who->GetWorld()->SpawnActor<AOperatorGrenade>();if(!G)return nullptr;
-    FVector A,V;Launch(Who,Aim.GetSafeNormal(),A,V);
+    FVector A,V;Launch(Who,Aim.GetSafeNormal(),A,V,bShort);
     G->Kind=Kind;G->From=A;G->Speed=V;G->Born=G->Clock();G->Thrower=Who;G->SetActorLocation(A);return G;
 }
 AOperatorGrenade* AOperatorGrenade::Trap(UWorld* World,const FVector& Where){
@@ -168,10 +168,27 @@ void AOperatorGrenade::OnRep_Gone(){
 }
 void AOperatorGrenade::Dress(){
     if(bDressed||GetNetMode()==NM_DedicatedServer)return;
-    bDressed=true;static const TCHAR* Skins[]={TEXT("M_GunSteel"),TEXT("M_GunBlack"),TEXT("M_GunDark"),TEXT("M_GunWood")};const bool Round=Kind==Frag;
-    Body->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,Round?TEXT("/Engine/BasicShapes/Sphere.Sphere"):TEXT("/Engine/BasicShapes/Cylinder.Cylinder")));
-    Body->SetRelativeScale3D(Round?FVector(.085f,.085f,.1f):FVector(.065f,.065f,Kind==Fire?.2f:.14f));
-    if(auto* M=LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Operator/Materials/%s.%s"),Skins[Kind%4],Skins[Kind%4])))Body->SetMaterial(0,M);
+    bDressed=true;Shape(Body,Kind);
+}
+void AOperatorGrenade::Shape(UStaticMeshComponent* Body,uint8 Kind){
+    // A body, a cap, a safety lever and a band, each kind in its own metal.
+    static const TCHAR* Skins[4][3]={{TEXT("M_GunSteel"),TEXT("M_GunBlack"),TEXT("M_GunBlack")},{TEXT("M_GunTan"),TEXT("M_GunSteel"),TEXT("M_GunBlack")},{TEXT("M_GunDark"),TEXT("M_GunSteel"),TEXT("M_GunTan")},{TEXT("M_GunWood"),TEXT("M_GunSteel"),TEXT("M_GunSteel")}};
+    const bool Round=Kind==Frag;Kind&=3;
+    auto Dress=[](UStaticMeshComponent* C,const TCHAR* Mesh,const TCHAR* Skin){
+        C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Engine/BasicShapes/%s.%s"),Mesh,Mesh)));
+        if(auto* M=LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Operator/Materials/%s.%s"),Skin,Skin)))C->SetMaterial(0,M);
+    };
+    Dress(Body,Round?TEXT("Sphere"):TEXT("Cylinder"),Skins[Kind][0]);
+    Body->SetRelativeScale3D(Round?FVector(.075f,.075f,.085f):FVector(.055f,.055f,Kind==Fire?.15f:.115f));
+    static const FName Extra(TEXT("NadePart"));TArray<UStaticMeshComponent*> Parts;
+    for(auto& C:Body->GetAttachChildren())if(auto* P=Cast<UStaticMeshComponent>(C);P&&P->ComponentHasTag(Extra))Parts.Add(P);
+    while(Parts.Num()<3){
+        auto* P=NewObject<UStaticMeshComponent>(Body->GetOwner());P->ComponentTags.Add(Extra);P->SetupAttachment(Body);P->SetCollisionEnabled(ECollisionEnabled::NoCollision);P->SetCanEverAffectNavigation(false);
+        P->bOnlyOwnerSee=Body->bOnlyOwnerSee;P->bOwnerNoSee=Body->bOwnerNoSee;P->SetCastShadow(Body->CastShadow);P->SetFirstPersonPrimitiveType(Body->FirstPersonPrimitiveType);P->RegisterComponent();Parts.Add(P);
+    }
+    Dress(Parts[0],TEXT("Cylinder"),Skins[Kind][1]);Parts[0]->SetRelativeTransform(FTransform(FRotator::ZeroRotator,FVector(0,0,58),FVector(.5f,.5f,.22f)));
+    Dress(Parts[1],TEXT("Cube"),Skins[Kind][1]);Parts[1]->SetRelativeTransform(FTransform(FRotator(0,0,0),FVector(Round?46:50,0,24),FVector(.09f,.22f,.8f)));
+    Dress(Parts[2],TEXT("Cylinder"),Skins[Kind][2]);Parts[2]->SetRelativeTransform(FTransform(FRotator::ZeroRotator,FVector(0,0,Round?0:18),FVector(Round?1.02f:1.05f,Round?1.02f:1.05f,Round?.1f:.16f)));
 }
 void AOperatorGrenade::Play(const TCHAR* Name,float Reach,float Level) const{
     if(GetNetMode()==NM_DedicatedServer)return;

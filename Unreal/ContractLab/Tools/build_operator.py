@@ -416,7 +416,7 @@ def armoury():
     # Heavy.
     add("M249","M249",4000,"A hundred rounds. Crouch to steady it. Slow",(63.5,11.5),"LMG",view_offset=u.Vector(35.,11.5,-24.),rounds_per_minute=760.,magazine=100,reserve=100,reload_time=5.2,equip_time=.95,run_speed=470.,
         damage=33.,head_scale=3.2,pierce=.78,falloff_start=1800.,falloff_end=7500.,falloff_scale=.78,spread_standing=.42,spread_running=5.,spread_airborne=9.,spread_per_shot=.05,crouch_scale=.35,pattern=climb(.8,sway=1.4,n=40),view_kick=u.Vector(2.4,1.,1.6),loudness=1.)
-    add("Scout","Scout",1700,"Only a head shot kills, but it always does. Right mouse to scope",(82.2,6.2),"Sniper",automatic=False,rounds_per_minute=50.,magazine=10,reserve=30,reload_time=2.9,equip_time=.7,run_speed=585.,zoom=3.6,spread_hip=2.6,
+    add("Scout","Scout",1700,"Only a head shot kills, but it always does. Right mouse to scope",(82.2,8.1),"Sniper",view_offset=u.Vector(36.,11.,-24.5),automatic=False,rounds_per_minute=50.,magazine=10,reserve=30,reload_time=2.9,equip_time=.7,run_speed=585.,zoom=3.6,spread_hip=2.6,
         damage=76.,head_scale=2.6,pierce=.86,falloff_start=9000.,falloff_end=20000.,falloff_scale=.95,spread_standing=.02,spread_running=3.4,spread_airborne=3.,spread_per_shot=0.,pattern=one(2.2,.2),kick_speed=40.,view_kick=u.Vector(5.,3.,2.),loudness=1.)
 
     add("Knife","Knife",0,"Fast on your feet. One stab in the back kills",(24.,3.),"Swing",True,automatic=False,rounds_per_minute=100.,magazine=1,reserve=0,equip_time=.35,run_speed=620.,melee=150.,back_stab=180.,quiet=True,

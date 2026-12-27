@@ -29,7 +29,7 @@ AOperatorItem::AOperatorItem(){
 void AOperatorItem::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(AOperatorItem,Kind);DOREPLIFETIME(AOperatorItem,Site);DOREPLIFETIME(AOperatorItem,At);DOREPLIFETIME(AOperatorItem,Carrier);
-    DOREPLIFETIME(AOperatorItem,bHome);DOREPLIFETIME(AOperatorItem,bPlanted);DOREPLIFETIME(AOperatorItem,Facing);DOREPLIFETIME(AOperatorItem,bOpen);
+    DOREPLIFETIME(AOperatorItem,bHome);DOREPLIFETIME(AOperatorItem,bPlanted);DOREPLIFETIME(AOperatorItem,Facing);DOREPLIFETIME(AOperatorItem,Pool);DOREPLIFETIME(AOperatorItem,bOpen);
 }
 void AOperatorItem::Place(uint8 InKind,uint8 InSite,const FVector& Where){Kind=InKind;Site=InSite;At=Where;SetActorLocation(Where);OnRep_Kind();}
 FVector AOperatorItem::Where() const{return Carrier?Carrier->GetActorLocation()-FVector(0,0,Carrier->GetSimpleCollisionHalfHeight()):FVector(At);}

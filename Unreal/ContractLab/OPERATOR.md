@@ -80,7 +80,7 @@ Every offer covers both sites:
 
 Which site gets which is drawn at random with the offer. The goals are:
 
-- **Steal the trophy** and carry it out. It slows you to 60% and stops you jumping. `G` drops your gun, which
+- **Steal the trophy**: hold `E` next to it, then carry it to the DELIVER mark. Some can only be lifted by the VIP. It slows you to 60% and stops you jumping. `G` drops your gun, which
   gives you full movement back but leaves you unarmed; `G` again puts the trophy down. Its place shows on the
   defenders' radar every three seconds.
 - **Bomb**: plant, then guard it for 45 seconds. Defusing takes 10 seconds, or 5 with a kit. The hard one takes longer to plant.
@@ -89,13 +89,28 @@ Which site gets which is drawn at random with the offer. The goals are:
 - **Hold** a site: plainly, without a shot or a running step, by keeping every defender away from it, or with three
   of you in the ring together (all who are left, once there are fewer).
 
-Eliminating the other side also wins, but pays attackers far less than finishing the contract. When time runs
+- **Cut the power**: switch off three fuse boxes around the site. Defenders can switch them back on.
+- **Hit list**: take down two or three defenders while they are on the site.
+
+The four offers are drawn so that they repeat each other as little as possible (`MakeOffers`).
+
+Whoever a team hires also brings something free for the round (`OperatorGifts.cpp`):
+
+| Attack | Free | Defence | Free |
+|---|---|---|---|
+| Magpie | The team runs a tenth faster | Ines | A sentry gun on the strong site. It can be shot to pieces |
+| Fuse | A frag and a fire grenade each | Brick | Vest and helmet each |
+| Madame Voss | Vest, helmet and kit for the VIP | Mirage | The first attacker onto a site sets off smoke |
+| The Landlord | A smoke and a flash each | Longshot | Attackers show on the radar every 14 seconds |
+
+Eliminating the other side also wins, but pays attackers less than finishing the contract. When time runs
 out the defenders win, unless a goal is under way. Hold `E` to use things.
 
-Neither side knows the other's contract at first. After ten seconds a terminal starts dinging near each site.
+Neither side knows the other's contract at first. After ten seconds a terminal opens near each site. It sounds once and then shows on the radar.
 These side objectives give intel and nothing else. The terminal near B tells attackers what A looks like, and the
 other way round. Later a drop with a flare lands around mid and marks every defender on their radar once.
-Defenders can't use either, but holding `E` for five seconds destroys it for good. Attackers also learn a layout by
+Defenders have a reason to push out and take them: their first terminal gives away the attackers' contract, and any further one, or the
+drop, puts the attackers on their radar for four seconds. Taking one also denies it to the attackers. Attackers also learn a layout by
 getting close to it.
 
 ## Money
@@ -121,6 +136,9 @@ it back. `GIVE $500` passes money to a teammate, `B` closes and reopens the scre
 has pressed it. Survivors keep their gear and the dead lose it. A vest covers the body and arms, a helmet the head, and
 nothing covers the legs. Each gun has its own strength against armour.
 
+`G` drops your gun. Before the round it goes into the team pool on the buy screen, free for anyone on the team; whatever is not
+taken lies at the spawn with a FREE tag. A gun dropped this way can't be handed back for money.
+
 Anyone who goes down leaves their main gun, or their pistol if they paid for one. Hold `E` over it to take it with the rounds left
 in it; yours stays there instead. `3` is the knife: the fastest you can move, 45 damage a stab and a kill from behind.
 
@@ -141,12 +159,14 @@ walk over it to take it.
 
 | Attack | With a kit | Defence | With a kit |
 |---|---|---|---|
-| Plant, lift a trophy | 40% less time | Defuse | 5 seconds, not 10 |
+| Plant, lift a trophy, cut a fuse box | 40% less time | Defuse | 5 seconds, not 10 |
 | Any hold, VIP included | Fills 25% faster | Drain a hold | Twice as fast |
-| Read a terminal or drop | Half the time | Destroy intel | Half the time |
-| | | Recover a dropped trophy | From twice as far |
+| Read a terminal or drop | Half the time | Take intel, fix a fuse box | Half the time |
+| Carry a trophy | 75% of full speed, not 60% | Recover a dropped trophy | From twice as far |
+| Hit list | Shows you the defenders on that site | Hit list | The first to fall there with a kit doesn't count |
 
-Grenades are column 6. Hold the key to see where one will go, let go to throw, or fire to cancel. What you don't throw
+Grenades are column 6. A grenade's key, or `4`, takes it in your hand and shows where it will go. Left mouse throws when you let go,
+right mouse lobs it short, and another weapon puts it away. What you don't throw
 you keep if you live. At the range they never run out.
 
 | Grenade | Key | Price | Carry | Does |
@@ -156,8 +176,8 @@ you keep if you live. At the range they never run out.
 | Frag | `X` | $300 | 1 | Heavy damage up close, nothing past about 5 m |
 | Fire | `V` | $500 | 1 | Burns the ground for 6 seconds |
 
-Each half starts at $4,000. A win without finishing the contract pays $11,000, and a loss pays $9,000 rising to $15,000 with
-each loss in a row. The bank holds at most $40,000. Overtime rounds start with at least $20,000.
+Each half starts at $4,000. A win without finishing the contract pays $15,000, and a loss pays $9,000, then $11,000, then $13,000 with
+each loss in a row, so any win pays more than any loss. The bank holds at most $40,000. Overtime rounds start with at least $20,000.
 
 
 To add a person, job, layout or service, add a line to the tables in `OperatorContracts.cpp`. The voting screen
@@ -223,13 +243,14 @@ Knife stabs use it too. Grenades don't need it.
 
 `Tools\CheckMatch.ps1` plays the start of a match on screen and again as a client of a dedicated
 server. `Tools\SimulateMatch.ps1 -Level 2` plays 48 bot-only rounds in a minute or two and reports
-round length, how rounds ended, and how each contract did. `CheckMatch.ps1 -Photos` photographs every layout, `-Tour Orgs` tries every Org Contract, `-Tour Kit -Job 8` times the bomb and kit, `-Tour Kit -Job 24` does it for a hold, and `-Tour Loot` the knife and picking up a gun. Bots show pacing problems, not competitive balance.
+round length, how rounds ended, and how each contract did. `CheckMatch.ps1 -Photos` photographs every layout, `-Tour Orgs` tries every Org Contract, `-Tour Kit -Job 8` times the bomb and kit, `-Tour Kit -Job 24` does it for a hold, `-Tour Loot` the knife and picking up a gun, and `-Tour Gifts -Job 9 -Setup 0` (or 25 and 16, or `-Job 0 -Setup 24 -Defend`) the free extras, fuse boxes, hit list and team pool. Bots show pacing problems, not competitive balance.
 
 The shopping list and artist briefs are in `ART_NEEDS.md`.
 
 ## Not done yet
 
-- No aim-down-sights apart from the Scout's scope (right mouse). The guns are hip-fire accurate when standing still, as in Counter-Strike.
+- No aim-down-sights apart from the Scout's scope (right mouse). The guns are hip-fire accurate when standing still, as in Counter-Strike, but the aim
+  settles a moment after the feet do, longer with heavier guns (`AOperatorCharacter::Unsteady`).
 - The guns are simple shapes generated by a script. A weapon artist would replace them. The LMG is an M249 for now.
 - The arena is built from boxes, trims and stock props. An artist's pass would replace those.
 - Lighting is all real-time, with no baked or bounced light. That keeps the Blackout contract possible.

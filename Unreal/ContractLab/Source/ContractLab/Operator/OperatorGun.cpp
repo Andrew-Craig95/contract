@@ -71,7 +71,7 @@ float UOperatorGun::EquipAge() const{return Now()-SwapAt;}
 float UOperatorGun::ShotAge() const{return Now()-SeenShotAt;}
 float UOperatorGun::SpreadNow() const{
     const auto* W=Weapon();const auto* C=Me();if(!W||!C)return 0;
-    return W->Spread(C->GetVelocity().Size2D()/W->RunSpeed,C->GetCharacterMovement()->IsFalling(),C->bIsCrouched,W->Cool(Heat,Now()-LastShot))+(bScoped?0:W->SpreadHip);
+    return W->Spread(C->Unsteady(),C->GetCharacterMovement()->IsFalling(),C->bIsCrouched,W->Cool(Heat,Now()-LastShot))+(bScoped?0:W->SpreadHip);
 }
 void UOperatorGun::Refill(){
     GetWorld()->GetTimerManager().ClearTimer(Loading);bReloading=false;
@@ -93,7 +93,7 @@ void UOperatorGun::Stow(){Halt();SwapAt=Now();Settle={};}
 // --- Owner -----------------------------------------------------------------------------
 void UOperatorGun::Press(){
     if(Me()->bUnarmed)return;
-    if(Me()->NadeAim>=0){Me()->NadeAim=-1;return;}   // Changed their mind about the grenade.
+    if(Me()->NadeAim>=0)return;
     bTrigger=true;QueuedUntil=Now()+PressBuffer;
     if(Loaded()<=0&&!bReloading&&Me()->CanAct()){
         Me()->Audio->DryFire();bTrigger=false;QueuedUntil=-1;Reload();return;
@@ -119,7 +119,7 @@ void UOperatorGun::TickComponent(float Dt,ELevelTick Type,FActorComponentTickFun
 }
 void UOperatorGun::TryFire(){
     auto* C=Me();const auto* W=Weapon();
-    if(!C||!W||!C->CanAct()||C->bUnarmed||!C->InputAllowed()||bReloading||EquipAge()<W->EquipTime||Loaded()<=0)return;
+    if(!C||!W||!C->CanAct()||C->bUnarmed||!C->InputAllowed()||C->NadeAim>=0||bReloading||EquipAge()<W->EquipTime||Loaded()<=0)return;
     const float T=Now();if(T<NextShot)return;
     const bool Chain=T-LastShot<W->Interval()*1.5f;
     Heat=W->Cool(Heat,T-LastShot);
@@ -151,7 +151,7 @@ void UOperatorGun::ApplyRecoil(float Dt){
 }
 void UOperatorGun::Reload(){
     const auto* W=Weapon();
-    if(!W||!Me()->CanAct()||Me()->bUnarmed||bReloading||Loaded()>=W->Magazine||Spare()<=0||EquipAge()<W->EquipTime*.6f)return;
+    if(!W||!Me()->CanAct()||Me()->bUnarmed||Me()->NadeAim>=0||bReloading||Loaded()>=W->Magazine||Spare()<=0||EquipAge()<W->EquipTime*.6f)return;
     bTrigger=bScoped=false;ServerReload();
 }
 void UOperatorGun::Swap(int32 To){
@@ -168,7 +168,7 @@ void UOperatorGun::OnRep_Reloading(){if(bReloading){ReloadAt=Now();NextCue=0;}el
 // --- Shared ----------------------------------------------------------------------------
 FVector UOperatorGun::Aimed(const FVector& Aim,uint16 Id,float ShotHeat,bool bAimed) const{
     const auto* C=Me();const auto* W=Weapon();
-    const float Angle=W->Spread(C->GetVelocity().Size2D()/W->RunSpeed,C->GetCharacterMovement()->IsFalling(),C->bIsCrouched,ShotHeat)+(bAimed?0:W->SpreadHip);
+    const float Angle=W->Spread(C->Unsteady(),C->GetCharacterMovement()->IsFalling(),C->bIsCrouched,ShotHeat)+(bAimed?0:W->SpreadHip);
     const FRandomStream Dice(int32(Id)*7919+Slot*104729+17);
     return Dice.VRandCone(Aim,FMath::DegreesToRadians(Angle));
 }

@@ -46,7 +46,7 @@ float UOperatorMovement::LoadoutSpeed() const{
     const auto* W=C&&C->Gun?C->Gun->Weapon():nullptr;
     const float Gift=C&&C->bQuick?1.1f:1.f;
     if(C&&C->bUnarmed)return 570.f*Gift;
-    return Gift*(W?W->RunSpeed:550.f)*(C&&C->IsBurdened()?(C->bLight?.85f:.6f):1.f);
+    return Gift*(W?W->RunSpeed:550.f)*(C&&C->IsBurdened()?(C->bLight?.85f:C->bKit?.75f:.6f):1.f);
 }
 float UOperatorMovement::GetMaxSpeed() const{
     // A heavy landing costs a little speed, but a clean hop never touches the ground long enough to pay.
@@ -99,6 +99,12 @@ AOperatorCharacter::AOperatorCharacter(const FObjectInitializer& Init)
         C->bOnlyOwnerSee=!I;C->bOwnerNoSee=I!=0;C->SetCastShadow(I!=0);
         C->SetFirstPersonPrimitiveType(I?EFirstPersonPrimitiveType::WorldSpaceRepresentation:EFirstPersonPrimitiveType::FirstPerson);
     }
+    for(int32 I=0;I<2;++I){
+        auto* C=CreateDefaultSubobject<UStaticMeshComponent>(I?TEXT("BodyNade"):TEXT("ArmsNade"));InHand[I]=C;
+        C->SetupAttachment(I?BodyGun:ArmsGun);C->SetCollisionEnabled(ECollisionEnabled::NoCollision);C->SetVisibility(false);
+        C->bOnlyOwnerSee=!I;C->bOwnerNoSee=I!=0;C->SetCastShadow(I!=0);
+        C->SetFirstPersonPrimitiveType(I?EFirstPersonPrimitiveType::WorldSpaceRepresentation:EFirstPersonPrimitiveType::FirstPerson);
+    }
     for(int32 I=0;I<4;++I){
         auto* C=CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("Flash%d"),I));
         C->SetupAttachment(I<2?ArmsGun:BodyGun,Barrel);C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -142,7 +148,7 @@ void AOperatorCharacter::BeginPlay(){
 }
 void AOperatorCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-    DOREPLIFETIME(AOperatorCharacter,bLight);DOREPLIFETIME(AOperatorCharacter,bQuick);DOREPLIFETIME(AOperatorCharacter,Armor);DOREPLIFETIME(AOperatorCharacter,bHelmet);DOREPLIFETIME(AOperatorCharacter,bKit);DOREPLIFETIME(AOperatorCharacter,Health);DOREPLIFETIME(AOperatorCharacter,Team);DOREPLIFETIME(AOperatorCharacter,Seat);DOREPLIFETIME(AOperatorCharacter,bFrozen);DOREPLIFETIME(AOperatorCharacter,bHauling);DOREPLIFETIME(AOperatorCharacter,bUnarmed);
+    DOREPLIFETIME(AOperatorCharacter,bLight);DOREPLIFETIME(AOperatorCharacter,bQuick);DOREPLIFETIME_CONDITION(AOperatorCharacter,NadeAim,COND_SkipOwner);DOREPLIFETIME(AOperatorCharacter,Armor);DOREPLIFETIME(AOperatorCharacter,bHelmet);DOREPLIFETIME(AOperatorCharacter,bKit);DOREPLIFETIME(AOperatorCharacter,Health);DOREPLIFETIME(AOperatorCharacter,Team);DOREPLIFETIME(AOperatorCharacter,Seat);DOREPLIFETIME(AOperatorCharacter,bFrozen);DOREPLIFETIME(AOperatorCharacter,bHauling);DOREPLIFETIME(AOperatorCharacter,bUnarmed);
     DOREPLIFETIME_CONDITION(AOperatorCharacter,Nades,COND_OwnerOnly);DOREPLIFETIME_CONDITION(AOperatorCharacter,Prompt,COND_OwnerOnly);DOREPLIFETIME_CONDITION(AOperatorCharacter,PromptPart,COND_OwnerOnly);
 }
 bool AOperatorCharacter::IsViewed() const{
@@ -172,29 +178,46 @@ void AOperatorCharacter::OnRep_Team(){
 }
 void AOperatorCharacter::OnWeaponChanged(){
     const auto* W=Gun->Weapon();if(!W)return;
-    if(W->Melee>0)Arms->HideBoneByName(TEXT("upperarm_l"),PBO_None);else Arms->UnHideBoneByName(TEXT("upperarm_l"));   // One hand is enough.
+    const bool Nade=NadeAim>=0;for(int32 I=0;I<2;++I){if(Nade)AOperatorGrenade::Shape(InHand[I],uint8(NadeAim));InHand[I]->SetVisibility(Nade,true);InHand[I]->SetRelativeLocation(FVector(0,2.f,1.f));}
+    if(W->Melee>0||Nade)Arms->HideBoneByName(TEXT("upperarm_l"),PBO_None);else Arms->UnHideBoneByName(TEXT("upperarm_l"));   // One hand is enough.
     for(int32 I=0;I<2;++I){
         auto* M=I?BodyGun.Get():ArmsGun.Get();M->SetSkeletalMesh(W->Mesh);if(W->Skin)M->SetMaterial(0,W->Skin);else M->EmptyOverrideMaterials();
         // With a model of its own, the skeletal gun stays as an unseen holder.
         M->SetVisibility(!W->Model);Models[I]->SetStaticMesh(W->Model);Models[I]->SetVisibility(W->Model!=nullptr);Models[I]->SetRelativeLocation(W->Seat);
         Mags[I]->SetStaticMesh(W->MagazineModel);Mags[I]->SetVisibility(W->MagazineModel&&W->BoltKind!=EOperatorBolt::Cylinder);Mags[I]->SetRelativeLocation(W->Seat);
         Bolts[I]->SetStaticMesh(W->BoltModel);Bolts[I]->SetVisibility(W->BoltModel!=nullptr);Bolts[I]->SetRelativeTransform(FTransform(W->Seat));
+        if(Nade){M->SetVisibility(false);Models[I]->SetVisibility(false);Mags[I]->SetVisibility(false);Bolts[I]->SetVisibility(false);}
         MuzzleShift[I]=W->Model&&M->DoesSocketExist(Barrel)?M->GetSocketTransform(Barrel,RTS_Component).InverseTransformPosition(W->MuzzleAt+W->Seat):FVector::ZeroVector;
     }
 }
 
 // --- Grenades --------------------------------------------------------------------------
-void AOperatorCharacter::ReadyNade(int32 Kind){if(CanAct()&&InputAllowed()&&Nades[Kind&3]>0&&!Gun->IsStowed()){NadeAim=Kind&3;Gun->Release();}}
-void AOperatorCharacter::ThrowNade(){
-    const int32 Kind=NadeAim;NadeAim=-1;
-    if(Kind<0||!CanAct()||!InputAllowed()||!Nades[Kind])return;
-    Gun->Stow();KickView(FVector(-1.6f,.6f,-1.2f));ServerThrow(uint8(Kind),GetControlRotation().Vector());
+void AOperatorCharacter::OnRep_Nade(){NadeAt=GetWorld()->GetTimeSeconds();OnWeaponChanged();if(NadeAim<0)Gun->Stow();}
+void AOperatorCharacter::ReadyNade(int32 Kind){
+    Kind&=3;if(NadeAim==Kind){PutNadeAway();return;}
+    if(!CanAct()||!InputAllowed()||bUnarmed||!Nades[Kind])return;
+    NadeAim=int8(Kind);NadePin=0;bNadeGo=false;Gun->Stow();OnRep_Nade();if(!HasAuthority())ServerReady(NadeAim);
 }
-void AOperatorCharacter::ServerThrow_Implementation(uint8 Kind,FVector_NetQuantizeNormal Aim){
+void AOperatorCharacter::NextNade(){for(int32 I=1;I<=4;++I){const int32 K=(FMath::Max<int32>(NadeAim,-1)+I)%4;if(Nades[K]&&K!=NadeAim){ReadyNade(K);return;}}}
+void AOperatorCharacter::PutNadeAway(){if(NadeAim<0)return;NadeAim=-1;NadePin=0;bNadeGo=false;OnRep_Nade();if(!HasAuthority())ServerReady(-1);}
+void AOperatorCharacter::ServerReady_Implementation(int8 Kind){
+    if(Kind>=4||(Kind>=0&&(!CanAct()||bUnarmed||!Nades[Kind])))return;
+    NadeAim=Kind<0?int8(-1):Kind;Gun->Stow();OnRep_Nade();
+}
+void AOperatorCharacter::PullPin(bool bShort){if(NadeAim>=0&&!NadePin&&CanAct()&&InputAllowed())NadePin=bShort?2:1;}
+void AOperatorCharacter::LetGo(bool bShort){if(NadeAim>=0&&NadePin==(bShort?2:1))bNadeGo=true;}   // Thrown from Tick, once it is all the way out.
+void AOperatorCharacter::ThrowNade(){
+    const int32 Kind=NadeAim;const bool Short=NadePin==2;if(Kind<0)return;
+    NadeAim=-1;NadePin=0;bNadeGo=false;OnRep_Nade();
+    if(!CanAct()||!InputAllowed()||!Nades[Kind]){if(!HasAuthority())ServerReady(-1);return;}
+    KickView(FVector(-1.6f,.6f,-1.2f));ServerThrow(uint8(Kind),GetControlRotation().Vector(),Short);
+}
+void AOperatorCharacter::ServerThrow_Implementation(uint8 Kind,FVector_NetQuantizeNormal Aim,bool bShort){
+    if(NadeAim>=0){NadeAim=-1;OnRep_Nade();}
     if(Kind>=4||!CanAct()||!Nades[Kind])return;
     const auto* Match=GetWorld()->GetAuthGameMode<AOperatorMatch>();if(Match&&!Match->IsLive())return;
     if(Match){--Nades[Kind];if(auto* PS=GetPlayerState<AOperatorPlayer>())PS->Nade[Kind]=Nades[Kind];}   // The range never runs out.
-    Gun->Stow();AOperatorGrenade::Throw(this,Kind,Aim);
+    Gun->Stow();AOperatorGrenade::Throw(this,Kind,Aim,bShort);
 }
 void AOperatorCharacter::Dazzle(float Power){
     if(auto* Bot=Cast<AOperatorBot>(Controller)){if(Power>.15f)Bot->Blind(Power*3);}
@@ -221,12 +244,13 @@ void AOperatorCharacter::SetupPlayerInputComponent(UInputComponent* I){
     I->BindAction(TEXT("Reload"),IE_Pressed,this,&Me::ReloadKey);
     I->BindAction(TEXT("Rifle"),IE_Pressed,this,&Me::Primary);I->BindAction(TEXT("Pistol"),IE_Pressed,this,&Me::Sidearm);
     I->BindAction(TEXT("PreviousWeapon"),IE_Pressed,this,&Me::Last);
-    {FInputKeyBinding Blade(FInputChord(EKeys::Three),IE_Pressed);Blade.bConsumeInput=false;Blade.KeyDelegate.GetDelegateForManualSet().BindLambda([this](){if(InputAllowed())Gun->Swap(2);});I->KeyBindings.Add(Blade);}
-    static const FKey Keys[]={EKeys::Z,EKeys::C,EKeys::X,EKeys::V};   // Hold to see where it will go, let go to throw.
+    {FInputKeyBinding Blade(FInputChord(EKeys::Three),IE_Pressed);Blade.bConsumeInput=false;Blade.KeyDelegate.GetDelegateForManualSet().BindLambda([this](){if(InputAllowed()){PutNadeAway();Gun->Swap(2);}});I->KeyBindings.Add(Blade);}
+    {FInputKeyBinding Four(FInputChord(EKeys::Four),IE_Pressed);Four.bConsumeInput=false;Four.KeyDelegate.GetDelegateForManualSet().BindLambda([this](){NextNade();});I->KeyBindings.Add(Four);}
+    static const FKey Keys[]={EKeys::Z,EKeys::C,EKeys::X,EKeys::V};   // Take one out. The same key puts it back.
     for(int32 K=0;K<4;++K){
-        FInputKeyBinding Down(FInputChord(Keys[K]),IE_Pressed),Up(FInputChord(Keys[K]),IE_Released);Down.bConsumeInput=Up.bConsumeInput=false;
-        Down.KeyDelegate.GetDelegateForManualSet().BindLambda([this,K](){ReadyNade(K);});Up.KeyDelegate.GetDelegateForManualSet().BindLambda([this,K](){if(NadeAim==K)ThrowNade();});
-        I->KeyBindings.Add(Down);I->KeyBindings.Add(Up);
+        FInputKeyBinding Down(FInputChord(Keys[K]),IE_Pressed);Down.bConsumeInput=false;
+        Down.KeyDelegate.GetDelegateForManualSet().BindLambda([this,K](){ReadyNade(K);});
+        I->KeyBindings.Add(Down);
     }
 }
 bool AOperatorCharacter::InputAllowed() const{const auto* PC=Cast<AOperatorController>(Controller);return !PC||(!PC->bSettingsOpen&&!PC->bShopOpen);}
@@ -245,14 +269,14 @@ void AOperatorCharacter::WalkOn(){DoWalk(true);}
 void AOperatorCharacter::WalkOff(){DoWalk(false);}
 void AOperatorCharacter::CrouchOn(){if(CanAct()&&InputAllowed())Crouch();}
 void AOperatorCharacter::CrouchOff(){UnCrouch();}
-void AOperatorCharacter::FireOn(){if(CanAct()&&InputAllowed())Gun->Press();}
-void AOperatorCharacter::ScopeOn(){if(InputAllowed())Gun->Scope(true);}
-void AOperatorCharacter::ScopeOff(){Gun->Scope(false);}
-void AOperatorCharacter::FireOff(){Gun->Release();}
-void AOperatorCharacter::ReloadKey(){if(InputAllowed())Gun->Reload();}
-void AOperatorCharacter::Primary(){if(InputAllowed()&&!bFrozen)Gun->Swap(0);}
-void AOperatorCharacter::Sidearm(){if(InputAllowed()&&!bFrozen)Gun->Swap(1);}
-void AOperatorCharacter::Last(){if(InputAllowed())Gun->SwapLast();}
+void AOperatorCharacter::FireOn(){if(NadeAim>=0){PullPin(false);return;}if(CanAct()&&InputAllowed())Gun->Press();}
+void AOperatorCharacter::ScopeOn(){if(NadeAim>=0){PullPin(true);return;}if(InputAllowed())Gun->Scope(true);}
+void AOperatorCharacter::ScopeOff(){LetGo(true);Gun->Scope(false);}
+void AOperatorCharacter::FireOff(){LetGo(false);Gun->Release();}
+void AOperatorCharacter::ReloadKey(){if(InputAllowed()&&NadeAim<0)Gun->Reload();}
+void AOperatorCharacter::Primary(){PutNadeAway();if(InputAllowed()&&!bFrozen)Gun->Swap(0);}
+void AOperatorCharacter::Sidearm(){PutNadeAway();if(InputAllowed()&&!bFrozen)Gun->Swap(1);}
+void AOperatorCharacter::Last(){if(NadeAim>=0){PutNadeAway();return;}if(InputAllowed())Gun->SwapLast();}
 
 void AOperatorCharacter::SetUsing(bool bOn){if(bUsing==bOn)return;bUsing=bOn;if(!HasAuthority())ServerUse(bOn);}
 void AOperatorCharacter::ServerDrop_Implementation(){if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())M->DropKey(this);}
@@ -313,6 +337,14 @@ void AOperatorCharacter::Tick(float Dt){
     LandPenalty=FMath::Max(0.f,LandPenalty-Dt*1.1f);
     if(!IsAlive()){MoveCamera(Dt);return;}
     if(Move->IsFalling())FallSpeed=FMath::Max(FallSpeed,-float(GetVelocity().Z));
+    {   // Stopping is not enough: the aim takes a moment to follow, longer with a heavy gun.
+        const auto* W=Gun->Weapon();const float Run=W?W->RunSpeed:550.f,Now=float(GetVelocity().Size2D())/Run;
+        Shake=FMath::Max(Now,Shake-Dt*FMath::GetMappedRangeValueClamped(FVector2f(530,590),FVector2f(2.6f,4.6f),W&&W->Zoom>0?530.f:Run));
+    }
+    if(NadeAim>=0&&IsLocallyControlled()&&IsPlayerControlled()){
+        if(!CanAct()||bUnarmed||!InputAllowed()){NadePin=0;bNadeGo=false;if(!CanAct()||bUnarmed)PutNadeAway();}
+        else if(bNadeGo&&GetWorld()->GetTimeSeconds()-NadeAt>=NadeDraw)ThrowNade();
+    }
     LastTopSpeed=FMath::Max(LastTopSpeed*FMath::Exp(-Dt*.25f),float(GetVelocity().Size2D()));
 
     // Gait drives the legs, the view bob and the footsteps together.
@@ -366,7 +398,7 @@ void AOperatorCharacter::CalcCamera(float Dt,FMinimalViewInfo& Out){
     Out.PerspectiveNearClipPlane=3.f;   // The default 10 cm cuts into the stock and forearm.
 }
 void AOperatorCharacter::Pose(float Dt){
-    const auto* W=Gun->Weapon();if(!W)return;
+    const auto* W=Gun->Weapon();if(!W)return;const bool Nade=NadeAim>=0;if(Nade)if(const auto* Hold=OperatorArmory::Gun(OperatorArmory::Glock))W=Hold;   // Held like a pistol, in one hand.
     Arms->SetHiddenInGame(bUnarmed||ScopeBlend>.6f,true);BodyGun->SetHiddenInGame(bUnarmed,true);
     const FVector Local=GetActorRotation().UnrotateVector(GetVelocity());
     const FVector2D Eased=FMath::Vector2DInterpTo(FVector2D(PoseSpeed),FVector2D(Local.X,Local.Y),Dt,13);
@@ -378,12 +410,12 @@ void AOperatorCharacter::Pose(float Dt){
     P.Weapon=W;P.Velocity=PoseSpeed;P.Gait=Gait;P.Clock=GetWorld()->GetTimeSeconds();
     P.Air=AirBlend;P.Crouch=CrouchBlend;
     P.Pitch=FRotator::NormalizeAxis(GetBaseAimRotation().Pitch);
-    P.ShotAge=Gun->ShotAge();P.ReloadAge=Gun->ReloadAge();P.EquipAge=Gun->EquipAge();
-    P.Grip=GripRest;P.Flinch=Flinch;P.FlinchAge=GetWorld()->GetTimeSeconds()-HurtAt;P.bEmpty=Gun->IsEmpty();
+    P.ShotAge=Gun->ShotAge();P.ReloadAge=Gun->ReloadAge();P.EquipAge=Gun->EquipAge();if(Nade){P.ReloadAge=-1;P.ShotAge=100;P.EquipAge=GetWorld()->GetTimeSeconds()-NadeAt;}
+    P.Grip=GripRest;P.Flinch=Flinch;P.FlinchAge=GetWorld()->GetTimeSeconds()-HurtAt;P.bEmpty=!Nade&&Gun->IsEmpty();
     if(auto* A=Cast<UOperatorAnim>(GetMesh()->GetAnimInstance()))A->Pose=P;
     const float Part=P.ReloadAge>=0&&P.ReloadAge<W->ReloadTime?P.ReloadAge/W->ReloadTime:-1;
-    if(W->BoltModel){const FTransform At=W->BoltMove(P.ShotAge,Part,P.bEmpty,Gun->ShotsFired())*FTransform(W->Seat);for(auto& B:Bolts)B->SetRelativeTransform(At);}
-    if(W->MagazineModel){
+    if(W->BoltModel&&!Nade){const FTransform At=W->BoltMove(P.ShotAge,Part,P.bEmpty,Gun->ShotsFired())*FTransform(W->Seat);for(auto& B:Bolts)B->SetRelativeTransform(At);}
+    if(W->MagazineModel&&!Nade){
         bool Shown=W->BoltKind!=EOperatorBolt::Cylinder;const FVector At=W->Seat+(Part>=0?W->MagMove(Part,Shown):FVector::ZeroVector);
         for(auto& M:Mags){M->SetRelativeLocation(At);M->SetVisibility(Shown);}
     }
@@ -398,10 +430,11 @@ void AOperatorCharacter::Pose(float Dt){
         const float Near=FMath::RadiansToDegrees(2*FMath::Atan(FMath::Tan(FMath::DegreesToRadians(PC->Fov*.5f))/FMath::Max(1.f,W->Zoom)));
         Camera->SetFieldOfView(FMath::Lerp(PC->Fov,Near,ScopeBlend));
     }
+    PinPull=FMath::FInterpTo(PinPull,NadePin?1.f:0.f,Dt,14);
     Camera->FirstPersonFieldOfView=GunFov;
     // UOperatorAnim keeps the grip on the component origin with the barrel along +Y.
     const FTransform Motion=View.Update(Own?GetControlRotation():GetBaseAimRotation(),PoseSpeed,W->RunSpeed,Gait,!Air,CrouchBlend,GetWorld()->GetTimeSeconds(),Dt);
-    Arms->SetRelativeTransform(FTransform(FRotator(0,-90,0))*FTransform(W->ViewTurn)*Motion*FTransform(W->ViewOffset));
+    Arms->SetRelativeTransform(FTransform(FRotator(0,-90,0))*FTransform(W->ViewTurn)*Motion*FTransform(W->ViewOffset+FVector(-7,2.5f,3.5f)*PinPull));
 }
 
 // --- Presentation ----------------------------------------------------------------------
@@ -503,5 +536,5 @@ void AOperatorCharacter::Revive(const FTransform& At){
     if(HasAuthority()){SetActorTransform(At,false,nullptr,ETeleportType::ResetPhysics);Health=100;bHauling=bUnarmed=bLight=bQuick=false;Gun->Refill();ForceNetUpdate();}
     GetCharacterMovement()->SetMovementMode(MOVE_Walking);
     Arms->SetVisibility(true,true);OnWeaponChanged();for(auto& C:FlashCards)C->SetVisibility(false);
-    bFell=bFeetKnown=false;FallSpeed=LandPenalty=StepSmooth=0;HurtAt=-10;DazzlePower=0;NadeAim=-1;
+    bFell=bFeetKnown=false;FallSpeed=LandPenalty=StepSmooth=0;HurtAt=-10;DazzlePower=0;NadeAim=-1;NadePin=0;bNadeGo=false;Shake=0;
 }

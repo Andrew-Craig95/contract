@@ -158,8 +158,8 @@ void AOperatorHUD::DrawGuide(const FPen& Pen,const AOperatorController* PC,const
     Pen.Text(Attack?TEXT("Taking out all five defenders wins the round too, but pays less than finishing a job."):TEXT("Taking out all five attackers wins the round too. If the bomb is down, it still has to be defused."),X+26,Y+100,30,FPen::Soft(),0,false);
     // The four kinds of job.
     static const struct {const TCHAR* Name;const TCHAR* Say;EOperatorWork Work;uint8 Flags;} Jobs[]={
-        {TEXT("STEAL"),TEXT("Lift the trophy and carry it out. It slows you down."),EOperatorWork::Carry,0},{TEXT("BOMB"),TEXT("Plant it, then guard it until it goes off."),EOperatorWork::Plant,0},
-        {TEXT("HOLD"),TEXT("Stay in the ring until it fills. Or switch off the site's three fuse boxes."),EOperatorWork::Hold,0},{TEXT("VIP"),TEXT("Keep one marked teammate alive in the ring."),EOperatorWork::Hold,OperatorHold::Vip}};
+        {TEXT("STEAL"),TEXT("Hold E by the trophy, then carry it to the DELIVER mark."),EOperatorWork::Carry,0},{TEXT("BOMB"),TEXT("Plant it, then guard it until it goes off."),EOperatorWork::Plant,0},
+        {TEXT("HOLD"),TEXT("Fill the ring, cut three fuse boxes or take down the site's defenders."),EOperatorWork::Hold,0},{TEXT("VIP"),TEXT("Keep one marked teammate alive in the ring."),EOperatorWork::Hold,OperatorHold::Vip}};
     const float JY=Y+168,JW=(All-3*Gap)/4;
     for(int32 I=0;I<4;++I){
         const float JX=X+I*(JW+Gap);Pen.Box(JX,JY,JW,128,FLinearColor(1,1,1,.05f));FOperatorGoal G{Jobs[I].Work,TEXT(""),0,45.f,Jobs[I].Flags};
@@ -168,13 +168,13 @@ void AOperatorHUD::DrawGuide(const FPen& Pen,const AOperatorController* PC,const
     // A round, in order.
     static const TCHAR* Steps[][2]={{TEXT("1  VOTE"),TEXT("The team picks a contract. It sets the job at each site and what it pays, and whoever you hire brings something free for the round.")},
         {TEXT("2  BUY"),TEXT("The team shares one bank. A fifth of it is yours to spend on guns, armour, grenades and a kit. Live and you keep it all.")},
-        {TEXT("3  PLAY"),TEXT("You don't know what the other side chose. Terminals and the drop on your radar tell attackers more. Defenders can destroy them.")}};
+        {TEXT("3  PLAY"),TEXT("You don't know what the other side chose. Terminals and the drop, on your radar, tell you more. Push out and take them, on either side.")}};
     const float SY=JY+148,SW=(All-2*Gap)/3;
     for(int32 I=0;I<3;++I){const float SX=X+I*(SW+Gap);Pen.Box(SX,SY,SW,160,FLinearColor(1,1,1,.05f));Pen.Text(Steps[I][0],SX+20,SY+10,38,FPen::Ink());Lines(Pen,Steps[I][1],SX+20,SY+54,SW-36,30,FPen::Ink());}
     // Keys.
-    static const TCHAR* Keys[][2]={{TEXT("W A S D"),TEXT("Move. Stop to shoot straight")},{TEXT("Shift"),TEXT("Walk, without a sound")},{TEXT("Ctrl"),TEXT("Crouch")},{TEXT("Space"),TEXT("Jump. The wheel works too")},
-        {TEXT("E"),TEXT("Hold: plant, defuse, lift, take")},{TEXT("R"),TEXT("Reload")},{TEXT("1  2  3"),TEXT("Main gun, pistol, knife")},{TEXT("Z  X  C  V"),TEXT("Flash, frag, smoke, fire")},
-        {TEXT("B"),TEXT("Shop, before the round")},{TEXT("G"),TEXT("Drop what you carry")},{TEXT("Tab"),TEXT("Score and contracts")},{TEXT("F10"),TEXT("Settings")}};
+    static const TCHAR* Keys[][2]={{TEXT("W A S D"),TEXT("Move. Stop, then shoot")},{TEXT("Shift"),TEXT("Walk, without a sound")},{TEXT("Ctrl"),TEXT("Crouch")},{TEXT("Space"),TEXT("Jump. The wheel works too")},
+        {TEXT("E"),TEXT("Hold: plant, defuse, lift, take")},{TEXT("R"),TEXT("Reload")},{TEXT("1  2  3"),TEXT("Main gun, pistol, knife")},{TEXT("Z  X  C  V"),TEXT("Take out a grenade. Fire throws")},
+        {TEXT("B"),TEXT("Shop, before the round")},{TEXT("G"),TEXT("Drop your gun or the trophy")},{TEXT("Tab"),TEXT("Score and contracts")},{TEXT("F10"),TEXT("Settings")}};
     const float KY=SY+190,KW=All/4;
     for(int32 I=0;I<12;++I){
         const float KX=X+(I/3)*KW,RY=KY+(I%3)*50,W=Pen.Measure(Keys[I][0],25)+22;
@@ -255,14 +255,21 @@ void AOperatorHUD::DrawContract(const FPen& Pen,const AOperatorController* PC,co
 }
 
 void AOperatorHUD::DrawPrompt(const FPen& Pen,const AOperatorCharacter* C){
-    static const TCHAR* Words[]={TEXT(""),TEXT("take the trophy"),TEXT("plant the bomb"),TEXT("defuse the bomb"),TEXT("read the terminal"),TEXT("open the drop"),TEXT("pick up the gun"),TEXT("destroy the intel"),TEXT("switch off the fuse box"),TEXT("switch the fuse box back on")};
+    static const TCHAR* Words[]={TEXT(""),TEXT("take the trophy"),TEXT("plant the bomb"),TEXT("defuse the bomb"),TEXT("read the terminal"),TEXT("open the drop"),TEXT("pick up the gun"),TEXT("take it from them"),TEXT("switch off the fuse box"),TEXT("switch the fuse box back on")};
     if(!C->IsAlive())return;
     if(const auto* GS=GetWorld()->GetGameState<AOperatorState>();GS&&GS->Phase>EOperatorPhase::Live)return;   // Nothing left to do.
     if(C->bHauling){
         const TCHAR* Say=C->bUnarmed?TEXT("Put the trophy down"):TEXT("Drop your gun to move freely");const float Wide=Pen.Measure(Say,26)+74,X=Pen.W/2,Y=Pen.H-206;
         Pen.Box(X-Wide/2,Y,Wide,42,FPen::Plate(.72f));Pen.Box(X-Wide/2+8,Y+7,28,28,FPen::Ink());Pen.Text(TEXT("G"),X-Wide/2+22,Y+5,28,FLinearColor(.02f,.03f,.04f),.5f);Pen.Text(Say,X-Wide/2+50,Y+5,26,FPen::Ink());
     }
-    if(C->Prompt==EOperatorUse::None)return;
+    if(C->Prompt==EOperatorUse::None){   // Next to a trophy, but it can't be lifted: say why.
+        const auto* PS=C->GetPlayerState<AOperatorPlayer>();const auto* GS=GetWorld()->GetGameState<AOperatorState>();
+        if(PS&&GS&&PS->Team==GS->Attack&&GS->Phase==EOperatorPhase::Live&&GS->Loose<0&&PS->Plan.Job!=OC::None)for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)if(It->Kind==AOperatorItem::Trophy&&It->bHome&&FVector::Dist(It->Where(),C->GetActorLocation())<260){
+            const auto& G=OC::GoalAt(0,PS->Plan.Job,It->Site);const TCHAR* Why=G.Work!=EOperatorWork::Carry?nullptr:(G.Flags&OperatorHold::Vip)&&PS->Plan.Vip!=C?TEXT("Only your VIP can lift this one"):TEXT("Get closer, then hold E to lift it");
+            if(Why){const float W=Pen.Measure(Why,26)+30;Pen.Box(Pen.W/2-W/2,Pen.H*.64f,W,42,FPen::Plate(.78f));Pen.Text(Why,Pen.W/2,Pen.H*.64f+5,26,FPen::Alert(),.5f);}
+        }
+        return;
+    }
     FString Word=Words[int32(C->Prompt)];if(C->Prompt==EOperatorUse::Defuse)Word+=C->bKit?TEXT(" with your kit"):TEXT(" without a kit");
     if(C->Prompt==EOperatorUse::TakeGun){   // Say which one.
         const AOperatorItem* Best=nullptr;for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)if(It->Kind==AOperatorItem::Gun&&(!Best||FVector::DistSquared(It->Where(),C->GetActorLocation())<FVector::DistSquared(Best->Where(),C->GetActorLocation())))Best=*It;
@@ -295,12 +302,14 @@ void AOperatorHUD::DrawGoalMarks(const FPen& Pen,const AOperatorController* PC,c
         Pen.Text(FString::Printf(TEXT("%.0f m"),FVector::Dist2D(From,At)/100),Q.X,Q.Y+9,18,Fade(FPen::Ink(),A*.85f),.5f);
     };
     const FLinearColor Gold(1.f,.78f,.25f);const APawn* Mine=PC->GetPawn();
+    for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)if(It->Kind==AOperatorItem::Gun&&It->Pool==PS->Team&&FVector::Dist2D(It->Where(),From)<1100)Mark(It->Where()+FVector(0,0,45),*(TEXT("FREE ")+OperatorArmory::NameOf(It->Site)),Cash);
+    if(!Attack)for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)if(It->bOpen&&(It->Kind==AOperatorItem::Stash||It->Kind==AOperatorItem::Drop)&&FVector::Dist2D(It->Where(),From)<2600)Mark(It->Where()+FVector(0,0,150),It->Kind==AOperatorItem::Stash?TEXT("TAKE THEIR INTEL"):TEXT("TAKE THE DROP"),Cash);
     if(!Attack&&Ours.Seen!=OC::None)for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)if(It->Kind==AOperatorItem::FuseBox&&!It->bOpen&&OC::GoalAt(0,Ours.Seen,It->Site).Work==EOperatorWork::Cut)Mark(It->Where()+FVector(0,0,160),TEXT("SWITCH ON"),FPen::Warn());
     if(!Attack){if(GS->Loose>=0)Mark(FVector(GS->Tracked)+FVector(0,0,150),TEXT("TROPHY"),Gold);return;}
     if(Ours.Job==OC::None)return;auto Asks=[&](EOperatorWork W,int32 I){return OC::GoalAt(0,Ours.Job,I).Work==W;};
     for(TActorIterator<AOperatorItem> It(GetWorld());It;++It){
         if(It->Carrier&&It->Carrier==Mine)continue;
-        if(It->Kind==AOperatorItem::Trophy&&(It->bHome?GS->Loose<0&&Asks(EOperatorWork::Carry,It->Site):true))Mark(It->Where()+FVector(0,0,It->Carrier?230:It->bHome?175:95),It->bHome?(It->Site?TEXT("TROPHY  B"):TEXT("TROPHY  A")):TEXT("TROPHY"),Gold);
+        if(It->Kind==AOperatorItem::Trophy&&(It->bHome?GS->Loose<0&&Asks(EOperatorWork::Carry,It->Site):true))Mark(It->Where()+FVector(0,0,It->Carrier?230:It->bHome?175:95),!It->bHome?(It->Carrier?TEXT("TROPHY"):TEXT("WALK OVER IT TO CARRY IT")):OC::GoalAt(0,Ours.Job,It->Site).Flags&OperatorHold::Vip&&Ours.Vip!=Mine?TEXT("VIP LIFTS THIS"):FVector::Dist2D(It->Where(),From)<1300?TEXT("HOLD E TO LIFT"):It->Site?TEXT("TROPHY  B"):TEXT("TROPHY  A"),Gold);
         if(It->Kind==AOperatorItem::FuseBox&&It->bOpen&&Asks(EOperatorWork::Cut,It->Site)&&FVector::Dist2D(It->Where(),From)<2200)Mark(It->Where()+FVector(0,0,160),TEXT("FUSE BOX"),FPen::Alert());
         if(It->Kind==AOperatorItem::Bomb&&(Asks(EOperatorWork::Plant,0)||Asks(EOperatorWork::Plant,1))&&(It->bPlanted||(!It->Carrier&&It->At.Z>-500)))Mark(It->Where()+FVector(0,0,70),TEXT("BOMB"),FPen::Warn());
     }

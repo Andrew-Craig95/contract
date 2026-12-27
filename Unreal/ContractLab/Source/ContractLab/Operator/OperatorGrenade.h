@@ -21,11 +21,12 @@ public:
     virtual void Tick(float Dt) override;
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
 
-    static AOperatorGrenade* Throw(AOperatorCharacter* Who,uint8 Kind,const FVector& Aim);
+    static AOperatorGrenade* Throw(AOperatorCharacter* Who,uint8 Kind,const FVector& Aim,bool bShort=false);
     /** Smoke that goes off on the spot, thrown by nobody. */
+    static void Shape(UStaticMeshComponent* On,uint8 Kind);   // What each one looks like.
     static AOperatorGrenade* Trap(UWorld* World,const FVector& Where);
     /** Where a throw starts and how fast. The aiming line uses the same numbers. */
-    static void Launch(const AOperatorCharacter* Who,const FVector& Aim,FVector& From,FVector& Speed);
+    static void Launch(const AOperatorCharacter* Who,const FVector& Aim,FVector& From,FVector& Speed,bool bShort=false);
     static void Step(const UWorld* World,FVector& At,FVector& Speed,bool& bGround,bool& bBounced);
     /** Is there smoke between these two points? */
     static bool Blocks(const UWorld* World,const FVector& A,const FVector& B);

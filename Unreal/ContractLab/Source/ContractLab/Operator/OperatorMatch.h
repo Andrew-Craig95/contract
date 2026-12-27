@@ -166,6 +166,8 @@ public:
     void OnHurt(AOperatorCharacter* Who,AController* By,float Amount);
     void OnContact(){if(FirstContact<0)FirstContact=LiveFor();}
     void DropKey(AOperatorCharacter* Who);
+    bool PutInPool(AOperatorPlayer* Who);
+    bool TakeFromPool(AOperatorPlayer* Who,AOperatorItem* Gun);
     void OnNoise(const AOperatorCharacter* Who,float Radius);
     void Vote(AOperatorPlayer* Who,int32 Broker);
     void Buy(AOperatorPlayer* Who,int32 Service);
@@ -257,6 +259,8 @@ private:
     float SpotAt=0,CallAt[2]={0,0},SamePlace[2]={0,0};
     FString LastPlace[2];
     static constexpr float OnSite=720;          // How far from the middle still counts as being on a site.
+    bool bPatched[2]={false,false};             // A defender's kit has already spared the team one.
+    float SeekAt=0;
     int32 Fell[2]={0,0},SentryKills=0;          // Defenders down on each site, for a hit list.
     void PlaceBoxes();
     int32 CutAt(int32 Site) const;

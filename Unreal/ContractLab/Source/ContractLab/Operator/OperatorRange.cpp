@@ -107,7 +107,7 @@ void AOperatorController::SetupInputComponent(){
         InputComponent->KeyBindings.Add(Key);
     }
 }
-void AOperatorController::DropPressed(){if(auto* C=Cast<AOperatorCharacter>(GetPawn());C&&C->bHauling&&!bSettingsOpen)C->ServerDrop();}
+void AOperatorController::DropPressed(){if(auto* C=Cast<AOperatorCharacter>(GetPawn());C&&!bSettingsOpen)C->ServerDrop();}
 void AOperatorController::UsePressed(){
     if(auto* C=Cast<AOperatorCharacter>(GetPawn());C&&C->IsAlive()){if(!bSettingsOpen)C->SetUsing(true);}else WatchNext();
 }

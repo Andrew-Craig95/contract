@@ -36,7 +36,7 @@ const TArray<FOperatorClause>& Clauses(int32 Side){
         {TEXT("Marksmen"),TEXT("Two headshot kills this round"),Heads,2,0,0,4000}};
     static const TArray<FOperatorClause> Defence={
         {TEXT("First Blood"),TEXT("Get the first kill of the round, within 20 seconds"),FirstKill,1,0,20,2000},
-        {TEXT("Shredder"),TEXT("Destroy a piece of their intel in the first 45 seconds"),Intel,1,0,45,2500},
+        {TEXT("Shredder"),TEXT("Take a terminal or the drop from them in the first 45 seconds"),Intel,1,0,45,2500},
         {TEXT("Double Tap"),TEXT("Two kills within 8 seconds of each other"),Streak,2,0,0,2500,8},
         {TEXT("Closed Doors"),TEXT("Let nobody onto a site for the first 20 seconds"),Shut,1,0,20,4500},
         {TEXT("Quick Work"),TEXT("Win the round inside 30 seconds"),Win,1,0,30,5000},

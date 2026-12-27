@@ -68,10 +68,20 @@ public:
 
     /** Carried grenades, by AOperatorGrenade::EKind. */
     UPROPERTY(Replicated) uint8 Nades[4]={0,0,0,0};
-    int32 NadeAim=-1;                       // The one held ready, while its key is down.
+    /** The one in your hand, or -1. A key takes it out, fire throws it, right mouse lobs it, another weapon puts it away. */
+    UPROPERTY(ReplicatedUsing=OnRep_Nade) int8 NadeAim=-1;
+    int32 NadePin=0;                        // Yours: 1 fire is held down, 2 right mouse is.
+    static constexpr float NadeDraw=.45f;   // Before it can be thrown.
     void ReadyNade(int32 Kind);
+    void NextNade();
+    void PutNadeAway();
+    void PullPin(bool bShort);
+    void LetGo(bool bShort);
     void ThrowNade();
-    UFUNCTION(Server,Reliable) void ServerThrow(uint8 Kind,FVector_NetQuantizeNormal Aim);
+    UFUNCTION(Server,Reliable) void ServerReady(int8 Kind);
+    UFUNCTION(Server,Reliable) void ServerThrow(uint8 Kind,FVector_NetQuantizeNormal Aim,bool bShort=false);
+    /** How unsteady the aim still is, as a share of running speed. It lags behind the feet when you stop. */
+    float Unsteady() const{return Shake;}
     /** Blinded by a flash, 0 to 1. Server only. */
     void Dazzle(float Power);
     float DazzleAt=-100,DazzlePower=0;
@@ -139,7 +149,10 @@ private:
     FRandomStream ViewDice{71};
     FVector2f PoseSpeed=FVector2f::ZeroVector;
     float EyeOffset=0,CrouchBlend=0,AirBlend=0,Gait=0,FlashLeft=0,FallSpeed=0,FeetZ=0,StepSmooth=0;
-    float JumpUntil=-1,NextJump=0;
+    float JumpUntil=-1,NextJump=0,Shake=0,NadeAt=-10;
+    bool bNadeGo=false;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> InHand[2];   // A grenade, in place of the gun.
+    UFUNCTION() void OnRep_Nade();
     uint64 FlashFrame=0;
     bool bFeetKnown=false,bFell=false,bUsing=false;
     float FellAt=-10;
@@ -151,7 +164,7 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Mags[2];
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Bolts[2];
     FVector MuzzleShift[2]={FVector::ZeroVector,FVector::ZeroVector};
-    float ScopeBlend=0;
+    float ScopeBlend=0,PinPull=0;
 
     void Pose(float Dt);
     void MoveCamera(float Dt);

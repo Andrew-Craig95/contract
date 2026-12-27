@@ -35,7 +35,7 @@ GUNS={
     "M4":dict(file="M4b",without="optic",aim=(-Z,Y),length=84.,trigger=(35.3,16.),hold=31),
     "FAL":dict(file="FAL",shade=.55,aim=(Z,Y),length=109.,trigger=(38.3,10.),hold=33),
     "M249":dict(file="M249",aim=(-X,Y),length=92.,drop=[(.75,0,.95,.55),(.2,.88,.47,1)],trigger=(33.2,9.7),hold=32,add=("box",10.3,24.,-5.7,4.9,3.4)),
-    "Scout":dict(file="Sniper",aim=None,toward=(1,.3,1),length=112.,trigger=(34.5,6.3),hold=31),
+    "Scout":dict(file="Sniper",aim=None,toward=(1,.3,1),roll=-41.8,length=112.,trigger=(34.5,7.3),hold=31),
     "Knife":dict(file="Knife",aim=(-Y,-X),tall=30.,trigger=(10.,10.3)),   # Held blade up.
 }
 # The magazine, so that a reload can take it out: parts by name, or pieces whose middle lies in a box (back, bottom, front, top), cm.
@@ -52,7 +52,7 @@ BOLTS={"Glock":dict(kind="slide",lock=True,travel=3.8,box=[(5.2,5.8,5.6,6.1),(-2
     "MAC10":dict(kind="carrier",travel=4.5,name="outer_frame_trigger_button"),"UMP":dict(kind="handle",travel=6.,name="loader_low"),"MP5":dict(kind="handle",travel=3.5,knob=(1.,3.4,19.5,13.,.45)),"M249":dict(kind="handle",travel=8.,knob=(-2.8,-5.2,18.,10.9,.55)),
     "P90":dict(kind="handle",travel=3.,box=[(13.,7.7,13.3,8.)]),"G36C":dict(kind="carrier",lock=True,travel=6.,box=[(23.2,8.8,24.,9.3)]),
     "AK":dict(kind="carrier",travel=7.,box=[(18.3,8.4,18.8,8.8),(17.1,8.5,17.5,8.9),(12.8,7.1,13.3,7.4)],steel="Circle.008"),"M4":dict(kind="carrier",lock=True,travel=6.,name="bolt carrier"),
-    "FAL":dict(kind="carrier",lock=True,travel=6.,name="Reciever"),"Scout":dict(kind="turn",travel=8.,box=[(9.2,6.,9.5,6.5)])}
+    "FAL":dict(kind="carrier",lock=True,travel=6.,name="Reciever"),"Scout":dict(kind="turn",travel=8.,box=[(9.2,6.5,9.5,7.)])}
 def lathe(profile,at,axis,n=20):
     """Triangles of a turned shape. profile: (along the axis, radius)."""
     a=np.arange(n+1)*2*np.pi/n;o=[k for k in range(3) if k!=axis];R=np.zeros((len(profile),n+1,3))
@@ -142,6 +142,7 @@ def fit(folder,name):
         for _ in range(12):   # Follow the thin front end only, or the stock would tilt it.
             d=A@f;q=A[d>d.max()-np.ptp(d)*.14];g=np.linalg.svd(q-q.mean(0),full_matrices=False)[2][0];f=g*np.sign(g@f)
         u=Y-f*(f@Y);aim=(f,u/np.linalg.norm(u))
+        if "roll" in s:u=aim[1];r=math.radians(s["roll"]);aim=(f,u*math.cos(r)+np.cross(f,u)*math.sin(r))   # It also lies over on its side.
     f,u=(np.array(a,float) for a in aim);M=np.stack([-np.cross(f,u),f,u])   # Right-handed to Unreal's left-handed space.
     for p in P:p["V"]=p["V"]@M.T;p["N"]=p["N"]@M.T;p["N"]/=np.linalg.norm(p["N"],axis=1,keepdims=True)+1e-9
     A=np.concatenate([p["V"][p["I"]].reshape(-1,3) for p in P]);lo,hi=A.min(0),A.max(0)
@@ -208,7 +209,7 @@ def save(name,j,b,P,hold=None,shade=1.):
         I=(p["I"][:,::-1] if p.get("own") else p["I"])+base;f.setdefault(slot,[]).extend("f "+" ".join(f"{c}/{c}/{c}" for c in r) for r in I);base+=len(p["V"])
     file(last)
     if bolt:   # How it moves, the line it turns about, and where a hand takes it: on the left, or not at all.
-        A=np.concatenate([p["V"][p["I"]].reshape(-1,3) for p in bolt]);e=A[np.argmax(A[:,0])];w=BOLTS[name];how=dict(kind=w["kind"],travel=w["travel"],lock=w.get("lock",False),axis=[0,0,6.9 if w["kind"]=="cylinder" else 6.2],at=[round(float(x),2) for x in e] if w["kind"]=="handle" and e[0]>0 else [0,0,0])
+        A=np.concatenate([p["V"][p["I"]].reshape(-1,3) for p in bolt]);e=A[np.argmax(A[:,0])];w=BOLTS[name];how=dict(kind=w["kind"],travel=w["travel"],lock=w.get("lock",False),axis=[0,0,6.9 if w["kind"]=="cylinder" else 8.1],at=[round(float(x),2) for x in e] if w["kind"]=="handle" and e[0]>0 else [0,0,0])
     for to,q,on in(("mags.json",info,mag),("bolts.json",bolt and how,bolt)):
         keep=ROOT/"ArtSource/Operator"/to;all=json.loads(keep.read_text()) if keep.exists() else {}
         all.pop(name,None);all.update({name:q} if on else {});keep.write_text("{\n"+",\n".join(json.dumps(k)+": "+json.dumps(all[k]) for k in sorted(all))+"\n}\n")

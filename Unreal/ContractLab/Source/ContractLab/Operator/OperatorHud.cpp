@@ -62,7 +62,7 @@ void AOperatorHUD::DrawHUD(){
 void AOperatorHUD::DrawAim(const FPen& Pen,const AOperatorController* PC,const AOperatorCharacter* C){
     const float X=Pen.W/2,Y=Pen.H/2,Now=GetWorld()->GetTimeSeconds();const auto* W=C->Gun->Weapon();
     if(C->NadeAim>=0&&C->IsAlive()){   // Where the grenade would go, bounces and all.
-        FVector P,V;AOperatorGrenade::Launch(C,C->GetControlRotation().Vector(),P,V);bool Ground=false,Hit=false;const FLinearColor Ink=FPen::Alert();
+        FVector P,V;AOperatorGrenade::Launch(C,C->GetControlRotation().Vector(),P,V,C->NadePin==2);bool Ground=false,Hit=false;const FLinearColor Ink=FPen::Alert();
         const float Fuse=C->NadeAim==AOperatorGrenade::Flash?1.5f:C->NadeAim==AOperatorGrenade::Frag?1.7f:2.4f;
         for(int32 I=0;I<Fuse/AOperatorGrenade::StepTime&&!Ground;++I){
             AOperatorGrenade::Step(GetWorld(),P,V,Ground,Hit);const FVector Q=Project(P);if(Q.Z<=0)continue;
@@ -70,6 +70,11 @@ void AOperatorHUD::DrawAim(const FPen& Pen,const AOperatorController* PC,const A
             if(Hit&&C->NadeAim==AOperatorGrenade::Fire&&V.Z>=0)break;
         }
         const FVector Q=Project(P);if(Q.Z>0){Pen.Diamond(Q.X/Pen.S,Q.Y/Pen.S,11,FLinearColor(0,0,0,.7f));Pen.Diamond(Q.X/Pen.S,Q.Y/Pen.S,8,Ink);}
+    }
+    if(C->NadeAim>=0&&C->IsAlive()){
+        const FString Say=FString(OperatorArmory::Nade(C->NadeAim).Name)+(C->NadePin?TEXT("   Let go to throw"):TEXT("   Left mouse throw   Right mouse short lob   1 put away"));const float Wide=Pen.Measure(Say,24)+28,YY=Pen.H*.64f;
+        Pen.Box(X-Wide/2,YY,Wide,38,FPen::Plate(.72f));Pen.Box(X-Wide/2,YY,3,38,FPen::Alert());Pen.Text(Say,X,YY+4,24,FPen::Ink(),.5f);
+        Pen.Box(X-1.5f,Y-1.5f,3,3,FPen::Ink());return;
     }
     if(C->IsAlive()&&!C->bUnarmed){
         if(C->Gun->IsScoped()){   // Dark all round, with fine lines through the middle.
