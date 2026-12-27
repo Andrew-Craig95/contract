@@ -1,6 +1,10 @@
-# Unreal Engine 5.9 — Contract Lab
+# Contract • Cala for Unreal Engine 5.9
 
-**New standalone experimental foundation:** [Unreal/ContractLab/README.md](Unreal/ContractLab/README.md). The Godot project remains unchanged below. The Unreal build is source-only until compiled and generated on a UE 5.9 installation.
+[Setup and running the game](Unreal/ContractLab/README.md) · [Tactical plan](Unreal/ContractLab/Cala.svg) · [Cala playtest guide](Unreal/ContractLab/CALA.md)
+
+![Clock Square, rendered from Cala's geometry in Blender](Unreal/ContractLab/ArtSource/Cala.jpg)
+
+This branch adds Cala to the Unreal playtest. Run `Unreal\ContractLab\TestContract.cmd` on Windows with UE 5.9 installed. Use **Play vs Bots** for a local match. Cala is selected by default. The menu artwork above is a Blender render. Compilation, engine visuals and multiplayer still need Windows validation.
 
 # Contract v27 — Volt Works / Takeover
 

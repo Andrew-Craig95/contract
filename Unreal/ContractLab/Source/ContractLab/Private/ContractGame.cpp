@@ -457,12 +457,14 @@ void AContractGameMode::StartMatch(){
     for(FConstPlayerControllerIterator It=GetWorld()->GetPlayerControllerIterator();It;++It)if(auto* PC=It->Get())if(auto* PS=PC->GetPlayerState<AContractPlayerState>()){PS->Kills=PS->Deaths=PS->LastAward=0;}
     StartRound();
 }
-void AContractGameMode::InitPlayer(AController* PC,bool Planning){
+void AContractGameMode::InitPlayer(AController* PC,bool Planning,uint8 Carried){
     if(auto* Human=Cast<APlayerController>(PC))Human->ChangeState(NAME_Playing);
     if(auto* PS=PC->GetPlayerState<APlayerState>())PS->SetIsSpectator(false);
     if(auto* Start=ChoosePlayerStart(PC))RestartPlayerAtPlayerStart(PC,Start);else RestartPlayer(PC);
     if(auto* P=Cast<AContractCharacter>(PC->GetPawn()))if(auto* PS=PC->GetPlayerState<AContractPlayerState>()){
-        const uint8 Primary=Planning?ContractMatch::Format(bDuel).primary:1;
+        P->CarriedPrimary=Planning?Carried:0;
+        P->bHiredLife=!Planning;
+        const uint8 Primary=Planning?(Carried?Carried:ContractMatch::Format(bDuel).primary):1;
         if(auto* Bot=Cast<AContractBot>(PC)){
             Bot->ResetFight();
             P->GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
@@ -477,6 +479,12 @@ void AContractGameMode::StartRound(){
     ResetDevices();GS->ArmedSite=-1;GS->Deadline=0;
     GS->Round=Completed+1;GS->AttackTeam=bDuel?Completed%2:ContractMatch::Attacker(Completed);GS->Phase=EContractPhase::Prep;GS->Seconds=ContractMatch::Format(bDuel).prep;GS->Result=-1;GS->ResultReason.Reset();GS->bOvertime=false;
     GS->ProgressA=GS->ProgressB=GS->StatusA=GS->StatusB=0;GS->Notice.Reset();GS->NoticeSeconds=0;GS->OnRep_Phase();
+    TMap<AController*,uint8> Retained;
+    for(TActorIterator<AContractCharacter> It(GetWorld());It;++It){
+        if(AController* OwnerPC=It->GetController()){
+            Retained.Add(OwnerPC,ContractMatch::CarryPrimary(It->RoundPrimary,It->IsAlive(),It->bHiredLife,bDuel,Completed));
+        }
+    }
     TArray<AController*> Players;for(FConstPlayerControllerIterator It=GetWorld()->GetPlayerControllerIterator();It;++It)if(auto* PC=It->Get()){
         Players.Add(PC);if(APawn* P=PC->GetPawn()){PC->UnPossess();P->Destroy();}
         if(auto* PS=PC->GetPlayerState<AContractPlayerState>())PS->IntelSeconds=0;
@@ -489,7 +497,7 @@ void AContractGameMode::StartRound(){
         if(APawn* Old=Bot->GetPawn()){Bot->UnPossess();Old->Destroy();}
         Players.Add(Bot);
     }
-    for(AController* PC:Players)InitPlayer(PC,true);
+    for(AController* PC:Players)InitPlayer(PC,true,Retained.FindRef(PC));
     ShopOffline();CountAlive();SyncTeams();
     if(!bDuel&&Completed==ContractMatch::RoundsPerHalf)Notice(TEXT("HALFTIME — sides swapped, banks reset"),7);
 }
@@ -558,7 +566,7 @@ void AContractGameMode::TickSites(){
         const bool Win=Progress[I].Step(Attackers,Defenders,.25f);const int Pct=FMath::RoundToInt(Progress[I].capture*100.f);
         if(I==0){GS->ProgressA=Pct;GS->StatusA=Progress[I].state;}else{GS->ProgressB=Pct;GS->StatusB=Progress[I].state;}
         Active|=Attackers>0&&Progress[I].capture>0;
-        if(Win){EndRound(GS->AttackTeam,I==0?TEXT("Freight takeover complete"):TEXT("Control takeover complete"));return;}
+        if(Win){EndRound(GS->AttackTeam,I==0?TEXT("Site A captured"):TEXT("Site B captured"));return;}
     }
     if(GS->bOvertime&&!Active)EndRound(1-GS->AttackTeam,TEXT("Takeover interrupted"));
 }
@@ -569,7 +577,7 @@ bool AContractGameMode::CanDamage(const AController* A,const AController* B) con
 bool AContractGameMode::BuyWeapon(AContractCharacter* P,uint8 Id){
     if(!ContractMatch::Format(bDuel).shopping)return false;
     auto* GS=GetGameState<AContractState>();if(!P||!P->IsAlive()||!GS||GS->Phase!=EContractPhase::Prep||Id>ContractMatch::PrimaryMax)return false;
-    const int T=FMath::Clamp(P->Team,0,1);if(!Budgets[T].Change(ContractMatch::WeaponPrice(P->RoundPrimary),ContractMatch::WeaponPrice(Id))){Feedback(P->GetController(),TEXT("Crew bank cannot cover that weapon"));return false;}
+    const int T=FMath::Clamp(P->Team,0,1);if(!Budgets[T].Change(P->ReservationCost(P->RoundPrimary),P->ReservationCost(Id))){Feedback(P->GetController(),TEXT("Crew bank cannot cover that weapon"));return false;}
     P->ApplyRoundWeapon(Id);if(auto* PS=P->GetPlayerState<AContractPlayerState>())PS->PreferredWeapon=Id;UE_LOG(LogTemp,Display,TEXT("CONTRACT_NET purchase team=%d weapon=%d bank=%d"),T,int(Id),Budgets[T].bank);SyncTeams();return true;
 }
 bool AContractGameMode::BuyArmour(AContractCharacter* P){

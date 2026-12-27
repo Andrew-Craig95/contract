@@ -34,6 +34,9 @@ public:
     UPROPERTY(Replicated,BlueprintReadOnly) int32 Reserve=75;
     UPROPERTY(Replicated,BlueprintReadOnly) bool bReloading=false;
     UPROPERTY(Replicated,BlueprintReadOnly) uint8 RoundPrimary=0;
+    UPROPERTY(Replicated) uint8 CarriedPrimary=0;
+    bool bHiredLife=false;
+    int32 ReservationCost(int32 Id) const{return ContractMatch::ReservationPrice(Id,CarriedPrimary);}
     UPROPERTY(Replicated,BlueprintReadOnly) bool bScoped=false;
     UPROPERTY(Replicated) float BlindEndServerTime=-1.f;
     UPROPERTY(Replicated) float BlindDuration=0.f;

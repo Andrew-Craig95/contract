@@ -263,9 +263,16 @@ void AContractCharacter::OnRep_Team(){
     auto* M=Art<UMaterialInterface>(TEXT("/Game/ContractArtV2/Materials/")+N+TEXT(".")+N);
     if(!M)M=Art<UMaterialInterface>(TEXT("/Game/ContractArt/Materials/")+N+TEXT(".")+N);
     if(!M)return;
-    auto Tint=[M](UStaticMeshComponent* P,bool All){
+    const FString ClothName=Team==0?TEXT("M_CalaFabricBlue"):TEXT("M_CalaFabricOrange");
+    auto* Cloth=Art<UMaterialInterface>(TEXT("/Game/ContractKit/Equipment/")+ClothName+TEXT(".")+ClothName);
+    auto Tint=[M,Cloth](UStaticMeshComponent* P,bool All){
+        if(!P)return;
         for(int I=0;I<P->GetNumMaterials();++I){
             auto* Old=P->GetMaterial(I);
+            if(Cloth&&!All&&Old&&(Old->GetName().Contains(TEXT("OperatorFabric"))||Old->GetName().Contains(TEXT("CalaFabric")))){
+                P->SetMaterial(I,Cloth);
+                continue;
+            }
             if(All||(Old&&(Old->GetName().Contains(TEXT("OperatorTeam"))||Old->GetName().Contains(TEXT("TeamBlue"))||Old->GetName().Contains(TEXT("TeamOrange")))))P->SetMaterial(I,M);
         }
     };
@@ -558,7 +565,7 @@ void AContractCharacter::SelectMarksman(){Select(4);}
 void AContractCharacter::SelectKnife(){Select(5);}
 uint8 AContractCharacter::GrenadeCount(uint8 Id) const{return Id==0?FlashCount:Id==1?HECount:Id==2?SmokeCount:0;}
 void AContractCharacter::SetGrenadeCount(uint8 Id,uint8 Count){if(!HasAuthority())return;if(Id==0)FlashCount=Count;else if(Id==1)HECount=Count;else if(Id==2)SmokeCount=Count;ForceNetUpdate();}
-int32 AContractCharacter::LoadoutCost() const{return ContractMatch::WeaponPrice(RoundPrimary)+(Armour>0?ContractMatch::ArmourPrice:0)+FlashCount*ContractMatch::GrenadePrice(0)+HECount*ContractMatch::GrenadePrice(1)+SmokeCount*ContractMatch::GrenadePrice(2);}
+int32 AContractCharacter::LoadoutCost() const{return ReservationCost(RoundPrimary)+(Armour>0?ContractMatch::ArmourPrice:0)+FlashCount*ContractMatch::GrenadePrice(0)+HECount*ContractMatch::GrenadePrice(1)+SmokeCount*ContractMatch::GrenadePrice(2);}
 void AContractCharacter::ArmourPress(){if(LocalInputAllowed())ServerArmour();}
 void AContractCharacter::FlashPress(){UtilityPress(0);}
 void AContractCharacter::HEPress(){UtilityPress(1);}
@@ -1032,7 +1039,7 @@ void AContractCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& O
     DOREPLIFETIME_CONDITION(AContractCharacter,bHelmetBroken,COND_OwnerOnly);
     DOREPLIFETIME(AContractCharacter,WeaponIndex);
     DOREPLIFETIME_CONDITION(AContractCharacter,Ammo,COND_OwnerOnly);DOREPLIFETIME_CONDITION(AContractCharacter,Reserve,COND_OwnerOnly);
-    DOREPLIFETIME(AContractCharacter,bReloading);DOREPLIFETIME(AContractCharacter,BlindEndServerTime);DOREPLIFETIME(AContractCharacter,BlindDuration);DOREPLIFETIME(AContractCharacter,BlindStrength);DOREPLIFETIME_CONDITION(AContractCharacter,bScoped,COND_OwnerOnly);DOREPLIFETIME_CONDITION(AContractCharacter,RoundPrimary,COND_OwnerOnly);DOREPLIFETIME_CONDITION(AContractCharacter,Armour,COND_OwnerOnly);
+    DOREPLIFETIME(AContractCharacter,bReloading);DOREPLIFETIME(AContractCharacter,BlindEndServerTime);DOREPLIFETIME(AContractCharacter,BlindDuration);DOREPLIFETIME(AContractCharacter,BlindStrength);DOREPLIFETIME_CONDITION(AContractCharacter,bScoped,COND_OwnerOnly);DOREPLIFETIME_CONDITION(AContractCharacter,RoundPrimary,COND_OwnerOnly);DOREPLIFETIME_CONDITION(AContractCharacter,CarriedPrimary,COND_OwnerOnly);DOREPLIFETIME_CONDITION(AContractCharacter,Armour,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AContractCharacter,FlashCount,COND_OwnerOnly);DOREPLIFETIME_CONDITION(AContractCharacter,HECount,COND_OwnerOnly);DOREPLIFETIME_CONDITION(AContractCharacter,SmokeCount,COND_OwnerOnly);DOREPLIFETIME(AContractCharacter,bFrozen);
     DOREPLIFETIME(AContractCharacter,Team);
     DOREPLIFETIME_CONDITION(AContractCharacter,ConfirmedHits,COND_OwnerOnly);

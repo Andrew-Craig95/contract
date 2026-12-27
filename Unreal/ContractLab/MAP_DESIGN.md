@@ -1,4 +1,4 @@
-# Contract 0.5 — make your own competitive map
+# Contract — make your own competitive map
 
 **The native game mode, weapon/character logic, contracts, and HUD are separate from the map.** You can build a new level entirely in Unreal Editor without editing C++ or Python. This release is an art kit and workflow, not a claim that the sample map is finished production art.
 
@@ -11,7 +11,7 @@ git pull --ff-only
 powershell -ExecutionPolicy Bypass -File .\SetupLab.ps1 -EngineRoot "C:\Users\Andy_\Epic Games\UE_5.9" -EditMap
 ```
 
-This compiles the code, generates/imports the kit and opens `/Game/Maps/Takeover_Depot_Art`. The original `Takeover_Depot`, movement lab and skirmish levels are preserved. First-time texture/prop import and shader compilation may take a while. Optional glTF prop import failures appear in the Output Log. If a required PBR material / map fails, resolve that before continuing.
+This compiles the code, generates/imports the kit and opens `/Game/Maps/Takeover_Cala_Art`. See [Cala](CALA.md) for the level structure. The original `Takeover_Depot`, movement lab and skirmish levels are preserved. First-time texture/prop import and shader compilation may take a while. Optional glTF prop import failures appear in the Output Log. If a required PBR material / map fails, resolve that before continuing.
 
 ## 2. Protect your work
 

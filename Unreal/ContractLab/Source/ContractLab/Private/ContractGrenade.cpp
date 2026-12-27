@@ -15,7 +15,7 @@
 #include "Sound/SoundBase.h"
 #include "Sound/SoundAttenuation.h"
 #include "Kismet/GameplayStatics.h"
-#include "DrawDebugHelpers.h"
+#include "Components/PointLightComponent.h"
 AContractGrenade::AContractGrenade(){
     bReplicates=true;SetReplicatingMovement(true);SetNetUpdateFrequency(30.f);
     Collision=CreateDefaultSubobject<USphereComponent>(TEXT("GrenadeCollision"));SetRootComponent(Collision);Collision->InitSphereRadius(7.f);
@@ -25,14 +25,28 @@ AContractGrenade::AContractGrenade(){
     Shell=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Shell"));Shell->SetupAttachment(Collision);Shell->SetRelativeScale3D(FVector(.13f,.13f,.18f));Shell->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Flight=CreateDefaultSubobject<UProjectileMovementComponent>(TEXT("Flight"));Flight->SetUpdatedComponent(Collision);Flight->bShouldBounce=true;Flight->Bounciness=.42f;
     Flight->Friction=.38f;Flight->ProjectileGravityScale=1.f;Flight->BounceVelocityStopSimulatingThreshold=55.f;Flight->bRotationFollowsVelocity=true;
-    const FVector Centers[]={FVector(0,0,100),FVector(130,0,90),FVector(-130,0,90),FVector(0,130,100),FVector(0,-130,100),FVector(75,75,210),FVector(-75,-75,205)};
-    for(int I=0;I<7;++I){auto* C=CreateDefaultSubobject<UStaticMeshComponent>(FName(*FString::Printf(TEXT("SmokeCloud%d"),I)));C->SetupAttachment(Collision);
-        C->SetRelativeLocation(Centers[I]);C->SetRelativeScale3D(FVector(2.8f,2.8f,2.15f));C->SetCollisionEnabled(ECollisionEnabled::NoCollision);C->SetCastShadow(false);C->SetVisibility(false);Cloud.Add(C);}
+    PrimaryActorTick.bCanEverTick=true;
+    PrimaryActorTick.bStartWithTickEnabled=false;
+    BurstLight=CreateDefaultSubobject<UPointLightComponent>(TEXT("BurstLight"));
+    BurstLight->SetupAttachment(Collision);
+    BurstLight->SetIntensity(0.f);
+    BurstLight->SetAttenuationRadius(460.f);
+    BurstLight->SetCastShadows(false);
+    BurstLight->SetRelativeLocation(FVector(0,0,38));
+    for(int32 I=0;I<10;++I){
+        auto* C=CreateDefaultSubobject<UStaticMeshComponent>(FName(*FString::Printf(TEXT("SmokeCloud%d"),I)));
+        C->SetupAttachment(Collision);
+        C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        C->SetCanEverAffectNavigation(false);
+        C->SetCastShadow(false);
+        C->SetVisibility(false);
+        Cloud.Add(C);
+    }
 }
 void AContractGrenade::BeginPlay(){
     Super::BeginPlay();auto* Mesh=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere"));
     if(auto* Actual=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/ContractArtV2/Weapons/SM_GrenadeBody.SM_GrenadeBody"),nullptr,LOAD_NoWarn|LOAD_Quiet)){Shell->SetStaticMesh(Actual);Shell->SetRelativeScale3D(FVector(1));}else Shell->SetStaticMesh(Mesh);
-    auto* Smoke=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/ContractArtV2/Materials/M_Smoke.M_Smoke"),nullptr,LOAD_NoWarn|LOAD_Quiet);
+    auto* Smoke=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/ContractArtV2/Materials/M_CalaPlume.M_CalaPlume"),nullptr,LOAD_NoWarn|LOAD_Quiet);
     for(UStaticMeshComponent* C:Cloud){C->SetStaticMesh(Mesh);if(Smoke)C->SetMaterial(0,Smoke);}
     if(!HasAuthority())Flight->Deactivate();OnRep_Type();OnRep_Detonated();
 }
@@ -49,7 +63,57 @@ void AContractGrenade::OnRep_Type(){
 }
 void AContractGrenade::OnRep_Detonated(){
     if(!bDetonated)return;Flight->StopMovementImmediately();Flight->Deactivate();Collision->SetCollisionEnabled(ECollisionEnabled::NoCollision);Shell->SetVisibility(false);
-    if(Type==2)for(UStaticMeshComponent* C:Cloud)C->SetVisibility(true);
+    // Start visuals from replicated state. The unreliable audio RPC may precede
+    // the type update or never arrive. RepNotify also runs for a late join.
+    if(GetNetMode()==NM_DedicatedServer)return;
+    if(EffectAge<0)EffectAge=0.f;
+    auto* Finish=LoadObject<UMaterialInterface>(nullptr,Type==2?
+        TEXT("/Game/ContractArtV2/Materials/M_CalaPlume.M_CalaPlume"):
+        Type==0?TEXT("/Game/ContractArtV2/Materials/M_Cala_Bulb.M_Cala_Bulb"):
+        TEXT("/Game/ContractArtV2/Materials/M_Muzzle.M_Muzzle"));
+    for(auto& C:Cloud){
+        C->SetVisibility(true);
+        if(Finish)C->SetMaterial(0,Finish);
+    }
+    BurstLight->SetLightColor(Type==0?FLinearColor(.88f,.95f,1.f):FLinearColor(1.f,.33f,.075f));
+    SetActorTickEnabled(true);
+}
+
+void AContractGrenade::Tick(float Dt){
+    Super::Tick(Dt);
+    if(EffectAge<0.f)return;
+    EffectAge+=Dt;
+    const bool Smoke=Type==2;
+    const float Time=EffectAge;
+    const float Pulse=FMath::Max(0.f,1.f-Time/.16f);
+    BurstLight->SetIntensity(Smoke?0.f:Pulse*Pulse*(Type==0?26000.f:15000.f));
+    if(!Smoke&&Time>.29f){
+        for(auto& C:Cloud)C->SetVisibility(false);
+        SetActorTickEnabled(false);
+        return;
+    }
+    for(int32 I=0;I<Cloud.Num();++I){
+        auto* C=Cloud[I].Get();
+        const float Angle=I*2.39996f;
+        const FVector Radial(FMath::Cos(Angle),FMath::Sin(Angle),0);
+        if(Smoke){
+            // A stable core with slowly rolling edges, independent of frame rate.
+            const float Grow=1.f-FMath::Exp(-11.f*Time);
+            const float Sway=FMath::Sin(Angle+Time*.95f);
+            const float Reach=I==0?0.f:I<7?122.f:77.f;
+            const float Z=I==0?117.f:I<7?96.f:194.f;
+            const float Radius=I==0?3.94f:2.65f+.12f*Sway;
+            C->SetWorldLocation(GetActorLocation()+(Radial*Reach+FVector(0,0,Z+7.f*Sway))*Grow);
+            C->SetRelativeScale3D(FVector(Radius,Radius,Radius*.87f)*Grow);
+            C->SetWorldRotation(FRotator(11.f*Sway,I*42.f+Time*(I%2?9.f:-8.f),0));
+        }else{
+            const FVector Velocity=Radial*(260.f+I*31.f)+FVector(0,0,155.f+I%4*105.f);
+            const double Size=FMath::Max(.001f,1.f-Time/.29f);
+            C->SetWorldLocation(GetActorLocation()+Velocity*Time-FVector(0,0,490.f*Time*Time));
+            C->SetWorldRotation((Velocity-FVector(0,0,980.f*Time)).Rotation());
+            C->SetRelativeScale3D(FVector(.39*Size,.035*Size,.035*Size));
+        }
+    }
 }
 void AContractGrenade::BurstEffect_Implementation(){
     if(GetNetMode()==NM_DedicatedServer)return;
@@ -58,8 +122,7 @@ void AContractGrenade::BurstEffect_Implementation(){
     if(Sound){auto* Attenuation=NewObject<USoundAttenuation>(this);Attenuation->Attenuation.bAttenuate=true;Attenuation->Attenuation.bSpatialize=true;
         Attenuation->Attenuation.AttenuationShapeExtents=FVector(400,0,0);Attenuation->Attenuation.FalloffDistance=5000.f;Attenuation->Attenuation.bEnableOcclusion=true;Attenuation->Attenuation.OcclusionLowPassFilterFrequency=2300.f;Attenuation->Attenuation.OcclusionVolumeAttenuation=.55f;
         UGameplayStatics::PlaySoundAtLocation(this,Sound,GetActorLocation(),(Type==2?.25f:Type==0?.65f:1.f)*Gain,1.f,0.f,Attenuation);}
-    // A brief visible burst remains distinct from the persistent smoke volume.
-    if(Type!=2)DrawDebugSphere(GetWorld(),GetActorLocation(),Type==0?105.f:140.f,12,Type==0?FColor::White:FColor(255,180,60),false,.09f,0,2.f);
+
 }
 void AContractGrenade::Detonate(){
     if(!HasAuthority()||bDetonated)return;

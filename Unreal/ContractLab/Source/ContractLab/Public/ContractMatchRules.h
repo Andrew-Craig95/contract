@@ -14,6 +14,14 @@ constexpr RoundFormat Format(bool duel){
 }
 constexpr int WeaponCount=6, Knife=5, PrimaryMax=4, ArmourPrice=400;
 constexpr int WeaponPrice(int id){return id==1?850:id==2?1600:id==3?1700:id==4?2300:0;}
+// Only an owned primary survives. A retained gun has no cash refund value.
+constexpr int CarryPrimary(int primary,bool alive,bool hired,bool duel,int completed){
+    return alive&&!hired&&!duel&&completed>0&&completed!=RoundsPerHalf&&completed<MaxRounds
+        &&primary>0&&primary<=PrimaryMax ? primary : 0;
+}
+constexpr int ReservationPrice(int primary,int carried){
+    return primary==carried?0:WeaponPrice(primary);
+}
 constexpr int GrenadePrice(int id){return id==0?250:id==1?350:id==2?350:0;}
 constexpr bool CanHire(int id,int roster){return id>=0 && id<=3 && (id!=1 || roster>=2);}
 constexpr int OrgPrice(int id,int players){

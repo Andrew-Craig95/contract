@@ -11,6 +11,7 @@ class CONTRACTLAB_API AContractGrenade : public AActor {
 public:
     AContractGrenade();
     virtual void BeginPlay() override;
+    virtual void Tick(float DeltaSeconds) override;
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
     void Launch(uint8 Type,const FVector& Velocity);
     UPROPERTY(ReplicatedUsing=OnRep_Type) uint8 Type=0;
@@ -21,6 +22,8 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Shell;
     UPROPERTY() TObjectPtr<UProjectileMovementComponent> Flight;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Cloud;
+    UPROPERTY() TObjectPtr<class UPointLightComponent> BurstLight;
+    float EffectAge=-1.f;
     FTimerHandle Fuse;
     UFUNCTION() void OnRep_Type();
     UFUNCTION() void OnRep_Detonated();

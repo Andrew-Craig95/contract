@@ -97,7 +97,7 @@ try {
     $Report['version']=(Get-Content -LiteralPath (Join-Path $Root 'Config\DefaultGame.ini') | Where-Object {$_ -match '^ProjectVersion='} | Select-Object -First 1)
     $Art=Test-Path -LiteralPath (Join-Path $PSScriptRoot 'visual_kit.py')
     $PracticeMap=if($Art){'MovementLab_Art'}else{'MovementLab_Industry'}
-    $MatchMap=if($Art){'Takeover_Depot_Art'}else{'Takeover_Depot'}
+    $MatchMap=if($Art){'Takeover_Cala_Art'}else{'Takeover_Depot'}
     Set-Stage 'build'
     & (Join-Path $Root 'SetupLab.ps1') -EngineRoot $EngineRoot -NoLaunch -SkipContent *>&1 |
         Tee-Object -FilePath (Join-Path $Dir 'build.log')

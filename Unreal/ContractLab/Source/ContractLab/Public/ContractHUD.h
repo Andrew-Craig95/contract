@@ -12,6 +12,9 @@ public:
     virtual void NotifyHitBoxClick(FName BoxName) override;
 private:
     UPROPERTY() TArray<TObjectPtr<UTexture2D>> WeaponIcons;
+    UPROPERTY() TObjectPtr<UTexture2D> MenuImage;
+    TArray<FBox> RadarCover;
+    void DrawCalaRadar(const class AContractCharacter* Local, const class AContractState* State);
     float LayoutScale=1.f;
     void Line(float X1,float Y1,float X2,float Y2,FLinearColor C,float Thickness=1.f);
     void Hit(float X,float Y,float W,float H,FName Name);

@@ -6,11 +6,14 @@ ROOT=pathlib.Path(__file__).resolve().parents[1]
 REPO=ROOT.parents[1]
 sys.path.insert(0,str(ROOT/"Tools"))
 from pressroom import pressroom
+import cala
+from cala_art import architecture
 from contract_surfaces import build_surface_graph, surface_coordinates
 from step_surfaces import family,FAMILIES
 from layouts_v2 import MAPS_V2,TAKEOVER_SITES
 from visual_kit import SURFACES,PROPS,ICONS,depot_art,velocity_art
 MAPS_V2=dict(MAPS_V2,RifleDuel_Pressroom_Art=pressroom,Takeover_Depot_Art=depot_art,MovementLab_Art=velocity_art)
+MAPS_V2[cala.MAP]=cala.cala
 KIT="/Game/ContractKit"
 ART="/Game/ContractArtV2"
 assets=u.AssetToolsHelpers.get_asset_tools();lib=u.EditorAssetLibrary
@@ -126,6 +129,32 @@ for name,col,r,m,e in [
  ("GunSteel",(.11,.13,.145),.28,.75,0),("GunSight",(.35,.60,.43),.28,.1,.2),
  ("Smoke",(.29,.33,.35),1,0,0),("GunGlass",(.045,.09,.12),.24,.35,0),("Muzzle",(.95,.55,.13),.32,0,8),("Target",(.85,.66,.25),.64,0,.07)]:
     mat[name]=make_m(name,col,r,m,e,textures={"normal":tx/"cloth_nor.jpg"} if name=="OperatorFabric" else None,tile=3 if name=="OperatorFabric" else 1)
+# Two-sided wisps. The centre remains dense even when the camera is inside.
+def plume():
+    if load(ART+"/Materials/M_CalaPlume"):return
+    smoke=assets.create_asset("M_CalaPlume",ART+"/Materials",u.Material,u.MaterialFactoryNew())
+    smoke.set_editor_property("blend_mode",u.BlendMode.BLEND_TRANSLUCENT)
+    smoke.set_editor_property("shading_model",u.MaterialShadingModel.MSM_UNLIT)
+    smoke.set_editor_property("two_sided",True)
+    def link(a,b,pin):
+        if not edit.connect_material_expressions(a,"",b,pin):
+            raise RuntimeError("Disconnected smoke material pin "+pin)
+    tint=edit.create_material_expression(smoke,u.MaterialExpressionConstant3Vector,-660,0)
+    tint.set_editor_property("constant",u.LinearColor(.49,.55,.60,1))
+    grain=texture(tx/"grey_plaster_02_diff.jpg","T_CalaPlume")
+    color=edit.create_material_expression(smoke,u.MaterialExpressionMultiply,-260,0)
+    link(sample(smoke,grain,-250),color,"A")
+    link(tint,color,"B")
+    # A shallow Fresnel exponent feathers the alpha of overlapping lobes.
+    edge=edit.create_material_expression(smoke,u.MaterialExpressionFresnel,-670,280)
+    edge.set_editor_property("exponent",1.35)
+    opacity=edit.create_material_expression(smoke,u.MaterialExpressionOneMinus,-270,270)
+    link(edge,opacity,"")
+    if not edit.connect_material_property(color,"",u.MaterialProperty.MP_EMISSIVE_COLOR) or not edit.connect_material_property(opacity,"",u.MaterialProperty.MP_OPACITY):
+        raise RuntimeError("Could not connect smoke outputs")
+    edit.recompile_material(smoke)
+    lib.save_loaded_asset(smoke)
+plume()
 m4=REPO/"assets/models/src/m4"
 mat["RifleTexture"]=make_m("RifleTexture",(.18,.2,.2),.47,.25,textures={
  "color":m4/"M4A1_Base_Color.png","normal":m4/"M4A1_Normal.png",
@@ -141,14 +170,18 @@ for name,base in [("MarksmanTexture","bolt_action_rifle_7_62"),("MarksmanAccesso
     mat[name]=make_m(name,(.16,.18,.17),.55,.3,textures={"color":mr/(base+"_diff_1k.jpg"),"normal":mr/(base+"_nor_gl_1k.jpg"),"arm":mr/(base+"_arm_1k.jpg")})
 # Art kit materials: use one real-world texture size for ALL PBR channels.
 # Architecture only (world projection is intentionally not used on moving guns).
-def surface_material(name,source,cm,metal,tint):
+def surface_material(name,source,cm,metal,tint,shared=None):
     folder=KIT+"/Materials"; old=load(folder+"/M_"+name)
     if old:return old
     channels={}
     for kind,suffix in (("color","diff"),("normal","nor"),("rough","rough")):
         file=tx/(source+"_"+suffix+".jpg")
         if not file.is_file():raise RuntimeError("Missing kit source "+str(file))
-        channels[kind]=texture(file,"T_"+name+"_"+kind,kind,KIT+"/Textures")
+        if shared:
+            channels[kind]=load(f"{KIT}/Textures/T_{shared}_{kind}")
+            if not channels[kind]:raise RuntimeError("Missing shared texture "+shared+"/"+kind)
+        else:
+            channels[kind]=texture(file,"T_"+name+"_"+kind,kind,KIT+"/Textures")
     m=assets.create_asset("M_"+name,folder,u.Material,u.MaterialFactoryNew())
     if not m:raise RuntimeError("Create material "+name)
     build_surface_graph(u,m,name,channels,cm,metal,tint,log)
@@ -159,6 +192,13 @@ def surface_material(name,source,cm,metal,tint):
     return m
 
 kitmat={name:surface_material(name,source,cm,metal,tint) for name,source,cm,metal,tint in SURFACES}
+# Share the kit textures, including in projects that already generated Depot.
+sources={key:(source,cm,metal) for key,source,cm,metal,_ in SURFACES}
+for key,(base,tint) in cala.FINISHES.items():
+    kitmat[key]=surface_material("Cala_"+key,*sources[base],tint,shared=base)
+for key,(color,rough,metal,glow) in cala.PALETTE.items():
+    kitmat[key]=make_m("Cala_"+key,color,rough,metal,glow)
+
 # UV-mapped materials on guns/operators retain their own textures and form.
 # Subtle micro-detail on formerly flat painted steel, polymer, plates and sleeves.
 # Separate versioned materials; user-modified V2 materials are not overwritten.
@@ -190,6 +230,21 @@ for name,base,col,r,metal,tile in [
     ("GunAccent","metal_nor.jpg",(.24,.27,.25),.48,.45,5),
 ]:
     mat[name]=detail_uv(name,base,col,r,metal,tile)
+# Contrasting woven jackets and sleeves. Rebind the cloth slots at runtime
+# to preserve customised meshes and to keep helmet/armour geometry intact.
+for key,col in [("Blue",(.04,.106,.157)),("Orange",(.29,.14,.066))]:
+    detail_uv("CalaFabric"+key,"cloth_nor.jpg",col,.84,.02,5)
+for key,base,col,r,metal in [
+    ("GunFrame","metal_nor.jpg",(.062,.089,.104),.39,.43),
+    ("GunAccent","metal_nor.jpg",(.43,.28,.119),.43,.55),
+    ("GunGrip","cloth_nor.jpg",(.028,.035,.038),.79,.03),
+    ("OperatorArmor","metal_nor.jpg",(.084,.101,.113),.62,.18),
+]:
+    mat[key]=detail_uv("Cala"+key,base,col,r,metal,5)
+poster=import_one(ROOT/"ArtSource"/"Cala.jpg",KIT+"/HUD","T_Cala",u.Texture2D)
+poster.set_editor_property("srgb",True)
+poster.set_editor_property("lod_group",u.TextureGroup.TEXTUREGROUP_UI)
+lib.save_loaded_asset(poster)
 for stem in ICONS:
     t=import_one(REPO/"assets/icons"/(stem+".png"),KIT+"/HUD","T_"+stem,u.Texture2D)
     try:
@@ -277,7 +332,9 @@ def box_actor(b,use_kit=False):
     a.static_mesh_component.set_material(0,kitmat.get(b["material"],mat.get(b["material"])) if use_kit else mat[b["material"]])
     if b["solid"]:
         a.static_mesh_component.set_collision_profile_name("BlockAll")
-        a.set_editor_property("tags",[u.Name("Step_"+family(b["material"]))])
+        tags=[u.Name("Step_"+family(b["material"]))]
+        if "gate" in b:tags.append(u.Name(b["gate"]))
+        a.set_editor_property("tags",tags)
     else:
         a.static_mesh_component.set_collision_enabled(u.CollisionEnabled.NO_COLLISION)
         a.static_mesh_component.set_editor_property("cast_shadow",False)
@@ -289,14 +346,25 @@ def label(message,at,yaw):
         c.set_text(message);c.set_world_size(39.0);c.set_text_render_color(u.Color(222,226,218,255))
         c.set_horizontal_alignment(u.HorizTextAligment.EHTA_CENTER)
     except Exception as exc:log("Sign "+message+": "+str(exc))
-def lighting(fills,art_pass=False):
+def district_art():
+    cls=u.load_class(None,"/Script/ContractLab.ContractArchitecture")
+    if not cls:raise RuntimeError("Missing ContractArchitecture. Build the editor first.")
+    for (district,solid),sections in architecture().items():
+        actor=spawn(cls,(0,0,0))
+        actor.set_actor_label("Cala / "+district)
+        for finish,points in sections.items():
+            if not actor.bake_surface(kitmat[finish],[vec(p) for p in points],solid):
+                raise RuntimeError(f"Invalid geometry in {district}/{finish}")
+        log("Built "+district+" with "+str(len(sections))+" material sections")
+
+def lighting(fills,art_pass=False,port=False):
     spawn(u.SkyAtmosphere,(0,0,0))
-    sun=spawn(u.DirectionalLight,(0,0,2100),u.Rotator(pitch=-51,yaw=-38,roll=0))
+    sun=spawn(u.DirectionalLight,(0,0,2100),u.Rotator(pitch=-44 if port else -51,yaw=57 if port else -38,roll=0))
     c=sun.get_component_by_class(u.DirectionalLightComponent)
-    c.set_editor_property("intensity",5.5 if art_pass else 4.5);c.set_editor_property("light_color",u.Color(255,242,225,255));c.set_editor_property("atmosphere_sun_light",True)
+    c.set_editor_property("intensity",6.2 if port else 5.5 if art_pass else 4.5);c.set_editor_property("light_color",u.Color(255,242,225,255));c.set_editor_property("atmosphere_sun_light",True)
     c.set_mobility(u.ComponentMobility.MOVABLE)
     sky=spawn(u.SkyLight,(0,0,800));sc=sky.get_component_by_class(u.SkyLightComponent)
-    sc.set_editor_property("intensity",1.25 if art_pass else 1.6);sc.set_mobility(u.ComponentMobility.MOVABLE)
+    sc.set_editor_property("intensity",1.45 if port else 1.25 if art_pass else 1.6);sc.set_mobility(u.ComponentMobility.MOVABLE)
     # Capture from existing sky once each map. Optional HDR asset already in repo.
     try:
         cube=import_one(tx/"sky.hdr",f"{ART}/Textures","T_Daylight",u.TextureCube)
@@ -341,11 +409,13 @@ for name,make in MAPS_V2.items():
             scale=desired/max(size.x,size.y,size.z,.001);a.set_actor_scale3d(u.Vector(scale,scale,scale))
             a.static_mesh_component.set_collision_enabled(u.CollisionEnabled.NO_COLLISION)
         except Exception as exc:log("Scenery "+key+": "+str(exc))
-    if name in ("Takeover_Depot","Takeover_Depot_Art"):
-        for index,at,radius in TAKEOVER_SITES:
+    if name==cala.MAP:district_art()
+    if name in ("Takeover_Depot","Takeover_Depot_Art",cala.MAP):
+        sites=cala.SITES if name==cala.MAP else TAKEOVER_SITES
+        for index,at,radius in sites:
             site=spawn(site_cls,at);site.set_actor_label("Takeover site "+str(index));site.set_editor_property("site_index",index);site.set_editor_property("capture_radius",radius)
     for message,at,yaw in signs:label(message,at,yaw)
-    lighting(fills,name.endswith("_Art"))
+    lighting(fills,name.endswith("_Art"),name==cala.MAP)
     if not levels.save_current_level():raise RuntimeError("Save level "+path)
     log(f"Saved {path} with {len(boxlist)} authored geometry pieces")
 if not lib.does_asset_exist("/Game/Maps/Contract_Menu"):
@@ -356,5 +426,5 @@ if not lib.does_asset_exist("/Game/Maps/Contract_Menu"):
     if not levels.save_current_level():raise RuntimeError("Save main menu map")
 lib.save_directory(ART,only_if_is_dirty=False,recursive=True)
 lib.save_directory(KIT,only_if_is_dirty=False,recursive=True)
-levels.load_level("/Game/Maps/Takeover_Depot_Art")
-log("SETUP COMPLETE - Contract art kit and Depot Art ready")
+levels.load_level("/Game/Maps/"+cala.MAP)
+log("SETUP COMPLETE - Contract art kit and Cala ready")

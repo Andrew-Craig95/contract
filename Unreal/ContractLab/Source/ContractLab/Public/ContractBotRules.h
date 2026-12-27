@@ -4,10 +4,10 @@
 #include <vector>
 #include "ContractMatchRules.h"
 
-// Depot uses a flat floor and static box cover. Build a shared walking grid once
+// Plot the ground routes around solid cover and optional raised shortcuts. Build a shared walking grid once
 // from the loaded map. Cells store clearance for a standing operator, not rays.
 namespace ContractBots {
-constexpr int Cell=50, Width=129, Height=91, Count=Width*Height;
+constexpr int Cell=50, Width=201, Height=161, Count=Width*Height;
 struct Point { float x=0,y=0; };
 inline int Index(Point p){
     const int x=std::clamp(int(std::round(p.x/Cell))+Width/2,0,Width-1);
@@ -18,13 +18,21 @@ inline Point At(int i){return {float((i%Width-Width/2)*Cell),float((i/Width-Heig
 inline float Dist2(Point a,Point b){return (a.x-b.x)*(a.x-b.x)+(a.y-b.y)*(a.y-b.y);}
 struct Routes {
     std::vector<unsigned char> solid=std::vector<unsigned char>(Count);
-    std::vector<int> next[10];
+    std::vector<int> next[10], approach[2];
+    Point gate[2]{};
+    bool hasGate[2]{};
+    void SetGate(int site,Point p){hasGate[site]=true;gate[site]=p;}
     void Block(float x,float y,float z,float w,float d,float h){
         if(z+h*.5f<=5.f||z-h*.5f>=180.f)return;
         // Reserve room around corners to brake before a change of direction.
-        for(int i=0;i<Count;++i){
-            auto p=At(i);
-            if(std::abs(p.x-x)<w*.5f+58 && std::abs(p.y-y)<d*.5f+58)solid[i]=1;
+        const float rx=w*.5f+58, ry=d*.5f+58;
+        const int lo=Index({x-rx,y-ry}), hi=Index({x+rx,y+ry});
+        for(int row=lo/Width;row<=hi/Width;++row){
+            for(int col=lo%Width;col<=hi%Width;++col){
+                const int i=row*Width+col;
+                auto p=At(i);
+                if(std::abs(p.x-x)<rx && std::abs(p.y-y)<ry)solid[i]=1;
+            }
         }
     }
     int Closest(Point p,const std::vector<int>* route=nullptr) const{
@@ -37,29 +45,38 @@ struct Routes {
         }
         return best;
     }
+    void Flood(std::vector<int>& route,int goal) const{
+        route.assign(Count,-1);
+        std::vector<int> open{goal};
+        route[goal]=goal;
+        for(std::size_t j=0;j<open.size();++j){
+            const int from=open[j];
+            for(int dy=-1;dy<=1;++dy)for(int dx=-1;dx<=1;++dx){
+                const int to=from+dy*Width+dx;
+                if(to<0||to>=Count||std::abs(to%Width-from%Width)>1)continue;
+                if(solid[to]||route[to]>=0||solid[from+dx]||solid[from+dy*Width])continue;
+                route[to]=from;open.push_back(to);
+            }
+        }
+    }
     bool Build(int site,Point centre){
         constexpr Point spread[]={{0,0},{-145,0},{145,0},{0,-125},{0,125}};
         for(int slot=0;slot<5;++slot){
-            auto& route=next[site*5+slot];
-            route.assign(Count,-1);
             const int goal=Closest({centre.x+spread[slot].x,centre.y+spread[slot].y});
             if(goal<0||Dist2(At(goal),centre)>220*220)return false;
-            std::vector<int> open{goal};
-            route[goal]=goal;
-            for(std::size_t j=0;j<open.size();++j){
-                const int from=open[j];
-                for(int dy=-1;dy<=1;++dy)for(int dx=-1;dx<=1;++dx){
-                    const int to=from+dy*Width+dx;
-                    if(to<0||to>=Count||std::abs(to%Width-from%Width)>1)continue;
-                    if(solid[to]||route[to]>=0||solid[from+dx]||solid[from+dy*Width])continue;
-                    route[to]=from;open.push_back(to);
-                }
-            }
+            Flood(next[site*5+slot],goal);
+        }
+        if(hasGate[site]){
+            const int target=Closest(gate[site]);
+            if(target<0||next[site*5][target]<0)return false;
+            Flood(approach[site],target);
         }
         return true;
     }
-    Point AimPoint(int site,int slot,Point pos) const{
-        const auto& route=next[site*5+slot];
+    static bool OuterSlot(int slot){return slot==0||slot==1||slot==3;}
+    Point AimPoint(int site,int slot,Point pos,bool& outer) const{
+        if(outer&&(!hasGate[site]||Dist2(pos,gate[site])<145*145))outer=false;
+        const auto& route=outer?approach[site]:next[site*5+slot];
         if(route.empty())return pos;
         int i=Index(pos);
         if(route[i]<0){

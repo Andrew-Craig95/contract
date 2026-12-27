@@ -21,5 +21,6 @@ private:
     FVector Travel=FVector::ZeroVector;
     float ScanAt=0,FireAt=0;
     int32 BurstLeft=0;
+    bool bOuterRoute=false;
     void Think(AContractCharacter* Self,float Now);
 };

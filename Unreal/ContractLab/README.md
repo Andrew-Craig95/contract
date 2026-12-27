@@ -1,4 +1,10 @@
-# Contract alpha 0.9.0 — Breach and Pressroom
+# Contract alpha 0.9.0 — Cala
+
+![Cala, rendered in Blender from the map geometry](ArtSource/Cala.jpg)
+
+**[Open the tactical plan](Cala.svg)** · [Map and playtest guide](CALA.md)
+
+Select **Cala** or **Depot** next to the mode on the main menu. Cala is the default for bots and 5v5 hosting. The image above is a Blender render. The game uses Unreal lighting, materials, characters, devices and effects.
 
 Contract is a private tactical shooter for Unreal Engine 5.9. Practice solo, take a fixed rifle into a 1v1 on Pressroom, or play Breach or Control with two crews of up to five. Both modes combine personal equipment purchases with prepaid crew contracts.
 
@@ -14,7 +20,7 @@ For a friend session, use **Host Rifle Duel** for the fixed-kit 1v1 court or **H
 
 Run the full setup once to import the two new impact sounds. Open **Practice** and press **F8** four times, about a second apart. Each press starts at 100 HP and tests a hit from the front, right (helmet), rear (vest) or left. Look for the directional arc, the delayed health bar and the amount lost. A gold arc and a metal crack indicate a broken helmet. Press **T** to reset.
 
-**Breach** is the default on Depot. Both sites contain a charge. Any attacker can arm one, which deactivates the other. Defenders must defuse a live charge even after eliminating every attacker. The Mode button switches back to **Control** for the old 12-second zone rules.
+**Breach** is the default on Cala. Both sites contain a charge. Any attacker can arm one, which deactivates the other. Defenders must defuse a live charge even after eliminating every attacker. The Mode button switches back to **Control** for the old 12-second zone rules.
 
 Open Settings from the menu or press F10 during a match. Select Fullscreen before choosing a smaller full-screen resolution. F11 switches between a native borderless desktop and a window. The game starts with lower exposure and reduced bloom. Adjust brightness in quarter stops.
 
@@ -24,9 +30,9 @@ The 13 new equipment meshes include all seven operator segments, a field knife a
 
 ## Offline match
 
-Choose **Play vs Bots** for a local 5v5 on Depot. Click the difficulty beside the button to cycle Easy, Normal and Hard. You lead Blue with four allies against five opponents. Click a weapon or press **1** for the rifle, then **Enter** to finish buying. Follow A or B, stop inside the ring with sight of the charge and hold **E** for three seconds. Protect it for 35 seconds. On defence, hold **E** for five uninterrupted seconds to defuse. After a death, **E** cycles living teammates. Use **F10** to leave.
+Choose **Play vs Bots** for a local 5v5 on the selected map. Click the difficulty beside the button to cycle Easy, Normal and Hard. You lead Blue with four allies against five opponents. Click a weapon or press **1** for the rifle, then **Enter** to finish buying. Follow A or B, stop inside the ring with sight of the charge and hold **E** for three seconds. Protect it for 35 seconds. On defence, hold **E** for five uninterrupted seconds to defuse. After a death, **E** cycles living teammates. Use **F10** to leave.
 
-Run the full setup after updating to compile the changes and import the new meshes. Existing level files stay in place. Solo play is restricted to the built-in Depot level.
+Run the full setup after updating to compile the changes and import the new meshes. Existing level files stay in place. Cala and Depot both support solo matches.
 
 
 In Practice, press **F7**, equip the rifle with **1**, and clear five targets. Try a second run with **T** and compare the effect of stopping before each shot. The shot panel shows the current movement penalty and spread. F5 and F6 switch to the movement trials. The jump panel measures speed gained in the air and linked hops.
@@ -63,7 +69,7 @@ This script runs the native compile, content import, UE automation, optional two
 
 - Native standalone practice/host/join menu, private listen matches up to 10 human players, persistent player settings, scoreboard, first-person teammate spectating, feedback and round HUD.
 - Free pistol and four buyable firearms plus melee knife, independent magazines/arm components, reload phases, model-based trace hit detection, scope on expensive marksman rifle, weight-dependent run/walk/crouch/air movement. Primary ammunition retained when swapping to sidearm/knife and back. Initial V2 motor retained, with 128Hz max motor substeps and manual scroll/space hops; no stamina/sprinting. No measured in-engine FPS guarantee.
-- Shared bank, planning-only purchases/refunds, capped comeback payout, armour and flash/HE/smoke grenades. Auth gameplay and grenades on server. No cash pickups/ATMs, no kit retention between rounds. Unspent credits persist until halftime/match reset.
+- Shared bank, planning-only purchases/refunds, capped comeback payout, armour and flash/HE/smoke grenades. Auth gameplay and grenades on server. Survivors retain their primary until halftime. Armour, grenades and hired kits expire. Unspent credits persist until halftime/match reset.
 - Two editable objective sites. Play Breach or Control, swap sides after six rounds and return to the ready room after seven wins or twelve rounds.
 - One prepaid Org service per crew: Vanguard Sixth Man, Spectre Intel Sweep, Grid Blackout. Captains reserve one service before live start; strict sunk cost; no mid-round buying. Sixth Man is limited to one eligible replacement, intel gives warned snapshot counts near the objectives, blackout dims tagged local point lights. No unsolicited/random global disruptions.
 
@@ -71,7 +77,7 @@ This script runs the native compile, content import, UE automation, optional two
 
 ## Map design and visual kit — 0.4
 
-See [MAP_DESIGN.md](MAP_DESIGN.md) for the hands-on Unreal map authoring guide, a safe user-map folder, material/prop palette, original map layout goals and how to host/package a custom map. Run SetupLab with `-EditMap` to open the new `Takeover_Depot_Art` example. Both old maps and new example maps exist; the default Host and Practice buttons now select the new artwork variants. The importer never rewrites existing editable maps.
+See [MAP_DESIGN.md](MAP_DESIGN.md) for the hands-on Unreal map authoring guide, a safe user-map folder, material/prop palette, original map layout goals and how to host/package a custom map. Run SetupLab with `-EditMap` to open `Takeover_Cala_Art`. Both old maps and new example maps exist; the default Host and Practice buttons now select the new artwork variants. The importer never rewrites existing editable maps.
 
 Version 0.4 includes 20 world-aligned PBR surface sets and versioned UV micro-detail on operator/weapon materials, six weapon HUD icons, a scalable peripheral match HUD, clickable procurement using the existing authoritative rules, and a curated importer for 19 licensed prop sources. The existing geometry and map mechanics remain intact; no expensive Lumen or motion blur is enabled. Actual materials, prop import and performance still require Unreal testing.
 

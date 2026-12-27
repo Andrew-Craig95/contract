@@ -1,3 +1,5 @@
+#include "ContractArchitecture.h"
+#include "ProceduralMeshComponent.h"
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "ContractMoveMath.h"
@@ -107,9 +109,18 @@ bool FContractContentTest::RunTest(const FString& Parameters){
             if(TestNotNull(TEXT("Operator has physics body setup"),Mesh->GetBodySetup()))TestTrue(TEXT("Operator exact complex collision configured"),Mesh->GetBodySetup()->CollisionTraceFlag!=CTF_UseSimpleAsComplex);
         }else AddError(FString(TEXT("Missing "))+Path);
     }
-    for(const TCHAR* Name:{TEXT("MovementLab_Industry"),TEXT("Skirmish_Industry"),TEXT("Takeover_Depot"),TEXT("Contract_Menu"),TEXT("Takeover_Depot_Art"),TEXT("MovementLab_Art"),TEXT("RifleDuel_Pressroom_Art")}){
+    for(const TCHAR* Name:{TEXT("MovementLab_Industry"),TEXT("Skirmish_Industry"),TEXT("Takeover_Depot"),TEXT("Contract_Menu"),TEXT("Takeover_Depot_Art"),TEXT("Takeover_Cala_Art"),TEXT("MovementLab_Art"),TEXT("RifleDuel_Pressroom_Art")}){
         const FString Path=FString::Printf(TEXT("/Game/Maps/%s.%s"),Name,Name);
         auto* World=LoadObject<UWorld>(nullptr,*Path);TestNotNull(*Path,World);
+        if(World&&World->PersistentLevel&&FString(Name)==TEXT("Takeover_Cala_Art")){
+            int32 Groups=0;
+            for(AActor* Entry:World->PersistentLevel->Actors)if(auto* Art=Cast<AContractArchitecture>(Entry)){
+                ++Groups;
+                TestTrue(TEXT("Cala sections loaded"),Art->Geometry && Art->Geometry->GetNumSections()>0);
+            }
+            TestTrue(TEXT("Cala includes authored architecture"),Groups>=14);
+            TestNotNull(TEXT("Menu art"),LoadObject<UTexture2D>(nullptr,TEXT("/Game/ContractKit/HUD/T_Cala.T_Cala")));
+        }
         if(World&&World->PersistentLevel&&FString(Name).StartsWith(TEXT("RifleDuel"))){
             int32 West=0,East=0;
             for(AActor* Actor:World->PersistentLevel->Actors)if(auto* Start=Cast<APlayerStart>(Actor)){

@@ -12,68 +12,165 @@
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Text/STextBlock.h"
 #include "Styling/CoreStyle.h"
+#include "Widgets/Layout/SScaleBox.h"
+#include "Brushes/SlateColorBrush.h"
+
+namespace {
+const FButtonStyle* MenuStyle(bool Primary)
+{
+    static const FButtonStyle Main = FButtonStyle()
+        .SetNormal(FSlateColorBrush(FLinearColor(.97f,.52f,.135f)))
+        .SetHovered(FSlateColorBrush(FLinearColor(1.f,.71f,.29f)))
+        .SetPressed(FSlateColorBrush(FLinearColor(.82f,.39f,.095f)));
+    static const FButtonStyle Other = FButtonStyle()
+        .SetNormal(FSlateColorBrush(FLinearColor(.037f,.075f,.092f)))
+        .SetHovered(FSlateColorBrush(FLinearColor(.067f,.16f,.185f)))
+        .SetPressed(FSlateColorBrush(FLinearColor(.03f,.12f,.13f)));
+    return Primary ? &Main : &Other;
+}
+}
+
 void AContractController::ShowFrontEnd(){
     if(!GEngine||!GEngine->GameViewport||FrontEndWidget.IsValid())return;
-    const FLinearColor Ground(.019f,.028f,.036f,1),Panel(.033f,.049f,.060f,1),Ice(.28f,.79f,.95f,1),Muted(.68f,.75f,.78f,1),Gold(.98f,.79f,.40f,1);
-    const auto TitleFont=FCoreStyle::GetDefaultFontStyle(TEXT("Bold"),54);
-    const auto BodyFont=FCoreStyle::GetDefaultFontStyle(TEXT("Regular"),17);
-    const auto SmallFont=FCoreStyle::GetDefaultFontStyle(TEXT("Regular"),14);
+    const FLinearColor Ground(.008f,.019f,.027f,.962f),Mint(.27f,.86f,.79f),Muted(.61f,.73f,.75f),Gold(.99f,.62f,.21f);
+    const auto Bold=FCoreStyle::GetDefaultFontStyle(TEXT("Bold"),14);
+    const auto Small=FCoreStyle::GetDefaultFontStyle(TEXT("Regular"),12);
     const FSlateBrush* Brush=FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
     TWeakObjectPtr<AContractController> Weak(this);
-    auto Go=[Weak](const TCHAR* Map,const TCHAR* Options){if(auto* C=Weak.Get())UGameplayStatics::OpenLevel(C,FName(Map),true,Options);return FReply::Handled();};
-    FrontEndWidget=SNew(SOverlay)
-    +SOverlay::Slot()[SNew(SBorder).BorderImage(Brush).BorderBackgroundColor(Ground)]
-    +SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(FMargin(55,44))[
-        SNew(SVerticalBox)
-        +SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(FText::FromString(TEXT("CONTRACT"))).Font(TitleFont).ColorAndOpacity(FLinearColor::White)]
-        +SVerticalBox::Slot().AutoHeight().Padding(0,7,0,0)[SNew(STextBlock).Text(FText::FromString(TEXT("PRIVATE PLAYTEST    /    0.9.0"))).Font(BodyFont).ColorAndOpacity(Ice)]
-    ]
-    +SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[
-        SNew(SBox).WidthOverride(520)[
-            SNew(SBorder).BorderImage(Brush).BorderBackgroundColor(Panel).Padding(28)[
-                SNew(SVerticalBox)
-                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,6)[SNew(STextBlock).Text(FText::FromString(TEXT("DEPLOY"))).Font(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"),24)).ColorAndOpacity(Gold)]
-                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,10)[SNew(SButton).ContentPadding(FMargin(12,9))
-                    .Text_Lambda([Weak](){return FText::FromString(Weak.IsValid()&&Weak->bClassicControl?
-                        TEXT("MODE    /    CONTROL     •     Hold a site for 12s    >"):
-                        TEXT("MODE    /    BREACH     •     Arm or defuse with E    >"));})
-                    .OnClicked_Lambda([Weak](){if(auto* C=Weak.Get())C->bClassicControl=!C->bClassicControl;return FReply::Handled();})]
-                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,7)[
-                    SNew(SHorizontalBox)
-                    +SHorizontalBox::Slot().FillWidth(1)[SNew(SButton).ContentPadding(FMargin(14,12))
-                        .Text(FText::FromString(TEXT("PLAY VS BOTS    /    5 v 5")))
-                        .OnClicked_Lambda([Weak](){
-                            if(auto* C=Weak.Get())UGameplayStatics::OpenLevel(C,FName(TEXT("/Game/Maps/Takeover_Depot_Art")),true,FString::Printf(TEXT("Bots=%d%s"),C->BotLevel,C->bClassicControl?TEXT("?Control=1"):TEXT("")));
-                            return FReply::Handled();
-                        })]
-                    +SHorizontalBox::Slot().AutoWidth().Padding(6,0,0,0)[SNew(SButton).ContentPadding(FMargin(12,12))
-                        .Text_Lambda([Weak](){const int32 Level=Weak.IsValid()?Weak->BotLevel:2;
-                            return FText::FromString(Level==1?TEXT("EASY  >"):Level==3?TEXT("HARD  >"):TEXT("NORMAL  >"));})
-                        .OnClicked_Lambda([Weak](){if(auto* C=Weak.Get())C->BotLevel=C->BotLevel%3+1;return FReply::Handled();})]
+    auto MatchMap=[Weak](){
+        return Weak.IsValid()&&Weak->bDepotSelected?TEXT("/Game/Maps/Takeover_Depot_Art"):TEXT("/Game/Maps/Takeover_Cala_Art");
+    };
+    auto Launch=[Weak,MatchMap](bool Bots){
+        if(auto* C=Weak.Get()){
+            FString Options=Bots?FString::Printf(TEXT("Bots=%d"),C->BotLevel):FString(TEXT("listen"));
+            if(C->bClassicControl)Options+=TEXT("?Control=1");
+            UGameplayStatics::OpenLevel(C,FName(MatchMap()),true,Options);
+        }
+        return FReply::Handled();
+    };
+    auto Action=[Bold](const TCHAR* Text,FOnClicked OnClick,bool Primary=false){
+        return SNew(SButton).ButtonStyle(MenuStyle(Primary)).OnClicked(OnClick)
+            .HAlign(HAlign_Center).ContentPadding(FMargin(13,12))
+            [SNew(STextBlock).Font(Bold).Text(FText::FromString(Text))
+                .ColorAndOpacity(Primary?FLinearColor(.008f,.019f,.027f):FLinearColor::White)];
+    };
+    auto Join=[Weak](){
+        auto* C=Weak.Get();
+        if(!C||!C->JoinAddress.IsValid())return FReply::Handled();
+        const FString Address=C->JoinAddress->GetText().ToString().TrimStartAndEnd();
+        bool Valid=!Address.IsEmpty()&&Address.Len()<=128;
+        for(TCHAR Ch:Address){
+            if(!(FChar::IsAlnum(Ch)||Ch==TEXT('.')||Ch==TEXT(':')||Ch==TEXT('-')||Ch==TEXT('[')||Ch==TEXT(']'))){
+                Valid=false;
+                break;
+            }
+        }
+        if(!Valid){C->MenuError=TEXT("Enter a hostname or IP address and port.");return FReply::Handled();}
+        C->MenuError=TEXT("Connecting...");
+        C->ClientTravel(Address,TRAVEL_Absolute);
+        return FReply::Handled();
+    };
+    auto Choices=SNew(SVerticalBox)
+        +SVerticalBox::Slot().AutoHeight()[
+            SNew(STextBlock).Font(Bold).ColorAndOpacity(Mint)
+                .Text(FText::FromString(TEXT("PRIVATE PLAYTEST     /     0.9.0")))
+        ]
+        +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,17)[
+            SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"),47))
+                .ColorAndOpacity(FLinearColor::White).Text(FText::FromString(TEXT("CONTRACT")))
+        ]
+        +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,7)[
+            SNew(SHorizontalBox)
+            +SHorizontalBox::Slot().FillWidth(1)[
+                SNew(SButton).ButtonStyle(MenuStyle(false)).ContentPadding(FMargin(13))
+                    .OnClicked_Lambda([Weak](){if(auto* C=Weak.Get())C->bDepotSelected=!C->bDepotSelected;return FReply::Handled();})
+                [SNew(STextBlock).Font(Bold).ColorAndOpacity(Mint)
+                    .Text_Lambda([Weak](){return FText::FromString(Weak.IsValid()&&Weak->bDepotSelected?TEXT("MAP    DEPOT    >"):TEXT("MAP    CALA    >"));})]
+            ]
+            +SHorizontalBox::Slot().FillWidth(1.12f).Padding(7,0,0,0)[
+                SNew(SButton).ButtonStyle(MenuStyle(false)).ContentPadding(FMargin(13))
+                    .OnClicked_Lambda([Weak](){if(auto* C=Weak.Get())C->bClassicControl=!C->bClassicControl;return FReply::Handled();})
+                [SNew(STextBlock).Font(Bold).ColorAndOpacity(Mint)
+                    .Text_Lambda([Weak](){return FText::FromString(Weak.IsValid()&&Weak->bClassicControl?TEXT("MODE   CONTROL   >"):TEXT("MODE   BREACH   >"));})]
+            ]
+        ]
+        +SVerticalBox::Slot().AutoHeight().Padding(0,4,0,22)[
+            SNew(STextBlock).Font(Small).ColorAndOpacity(Muted).Text_Lambda([Weak](){
+                return FText::FromString(Weak.IsValid()&&Weak->bClassicControl?
+                    TEXT("Hold A or B uncontested for 12 seconds."):TEXT("Hold E to arm or defuse. The charge lasts 35 seconds."));})
+        ]
+        +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,7)[
+            SNew(SHorizontalBox)
+            +SHorizontalBox::Slot().FillWidth(1)[
+                Action(TEXT("PLAY VS BOTS    /    5v5"),FOnClicked::CreateLambda([Launch](){return Launch(true);}),true)
+            ]
+            +SHorizontalBox::Slot().AutoWidth().Padding(7,0,0,0)[
+                SNew(SBox).WidthOverride(128)[
+                    SNew(SButton).ButtonStyle(MenuStyle(false)).ContentPadding(FMargin(12,12))
+                        .OnClicked_Lambda([Weak](){if(auto* C=Weak.Get())C->BotLevel=C->BotLevel%3+1;return FReply::Handled();})
+                    [SNew(STextBlock).Font(Bold).ColorAndOpacity(FLinearColor::White).Text_Lambda([Weak](){
+                        const int32 Level=Weak.IsValid()?Weak->BotLevel:2;
+                        return FText::FromString(Level==1?TEXT("EASY  >"):Level==3?TEXT("HARD  >"):TEXT("NORMAL  >"));})]
                 ]
-                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,7)[SNew(SButton).ContentPadding(FMargin(14,13)).Text(FText::FromString(TEXT("PRACTICE   /   MOVEMENT & WEAPONS"))).OnClicked_Lambda([Go](){return Go(TEXT("/Game/Maps/MovementLab_Art"),TEXT(""));})]
-                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,7)[SNew(SButton).ContentPadding(FMargin(14,13)).Text(FText::FromString(TEXT("HOST RIFLE DUEL   /   1 v 1"))).OnClicked_Lambda([Go](){return Go(TEXT("/Game/Maps/RifleDuel_Pressroom_Art"),TEXT("listen"));})]
-                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,18)[SNew(SButton).ContentPadding(FMargin(14,13)).Text(FText::FromString(TEXT("HOST SELECTED MODE   /   5 v 5"))).OnClicked_Lambda([Go,Weak](){return Go(TEXT("/Game/Maps/Takeover_Depot_Art"),Weak.IsValid()&&Weak->bClassicControl?TEXT("listen?Control=1"):TEXT("listen"));})]
-                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,5)[SNew(STextBlock).Text(FText::FromString(TEXT("HOST ADDRESS / PORT"))).Font(SmallFont).ColorAndOpacity(Muted)]
-                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,8)[SAssignNew(JoinAddress,SEditableTextBox).Text(FText::FromString(TEXT("127.0.0.1:7777"))).Font(BodyFont)]
-                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,7)[SNew(SButton).ContentPadding(FMargin(14,13)).Text(FText::FromString(TEXT("JOIN MATCH"))).OnClicked_Lambda([Weak](){
-                    auto* C=Weak.Get();if(!C||!C->JoinAddress.IsValid())return FReply::Handled();
-                    const FString Address=C->JoinAddress->GetText().ToString().TrimStartAndEnd();bool Valid=!Address.IsEmpty()&&Address.Len()<=128;
-                    for(TCHAR Ch:Address)if(!(FChar::IsAlnum(Ch)||Ch==TEXT('.')||Ch==TEXT(':')||Ch==TEXT('-')||Ch==TEXT('[')||Ch==TEXT(']'))){Valid=false;break;}
-                    if(!Valid){C->MenuError=TEXT("Enter a hostname or IP address and port.");return FReply::Handled();}
-                    C->MenuError=TEXT("Connecting...");C->ClientTravel(Address,TRAVEL_Absolute);return FReply::Handled();
-                })]
-                +SVerticalBox::Slot().AutoHeight().Padding(0,2,0,9)[SNew(STextBlock).Text_Lambda([Weak](){auto* C=Weak.Get();return C?FText::FromString(C->MenuError):FText::GetEmpty();}).ColorAndOpacity(Gold).Font(SmallFont)]
-                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,6)[SNew(SButton).ContentPadding(FMargin(14,9)).Text(FText::FromString(TEXT("SETTINGS   /   DISPLAY & CONTROLS"))).OnClicked_Lambda([Weak](){
-                    if(auto* C=Weak.Get())C->ToggleSettings();
-                    return FReply::Handled();
-                })]
-                +SVerticalBox::Slot().AutoHeight()[SNew(SButton).ContentPadding(FMargin(14,9)).Text(FText::FromString(TEXT("EXIT"))).OnClicked_Lambda([Weak](){if(auto* C=Weak.Get())UKismetSystemLibrary::QuitGame(C,C,EQuitPreference::Quit,false);return FReply::Handled();})]
+            ]
+        ]
+        +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,7)[
+            Action(TEXT("HOST SELECTED MODE    /    5v5"),FOnClicked::CreateLambda([Launch](){return Launch(false);}))
+        ]
+        +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,25)[
+            SNew(SHorizontalBox)
+            +SHorizontalBox::Slot().FillWidth(1)[Action(TEXT("PRACTICE"),FOnClicked::CreateLambda([Weak](){
+                if(auto* C=Weak.Get())UGameplayStatics::OpenLevel(C,FName(TEXT("/Game/Maps/MovementLab_Art")));
+                return FReply::Handled();
+            }))]
+            +SHorizontalBox::Slot().FillWidth(1.55f).Padding(7,0,0,0)[Action(TEXT("HOST RIFLE DUEL   /   1v1"),FOnClicked::CreateLambda([Weak](){
+                if(auto* C=Weak.Get())UGameplayStatics::OpenLevel(C,FName(TEXT("/Game/Maps/RifleDuel_Pressroom_Art")),true,TEXT("listen"));
+                return FReply::Handled();
+            }))]
+        ]
+        +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,7)[
+            SNew(STextBlock).Text(FText::FromString(TEXT("PRIVATE SERVER    /    ADDRESS AND PORT"))).Font(Small).ColorAndOpacity(Muted)
+        ]
+        +SVerticalBox::Slot().AutoHeight()[
+            SNew(SHorizontalBox)
+            +SHorizontalBox::Slot().FillWidth(1)[SAssignNew(JoinAddress,SEditableTextBox).Text(FText::FromString(TEXT("127.0.0.1:7777"))).Font(Bold)]
+            +SHorizontalBox::Slot().AutoWidth().Padding(7,0,0,0)[Action(TEXT("JOIN MATCH"),FOnClicked::CreateLambda(Join))]
+        ]
+        +SVerticalBox::Slot().AutoHeight().Padding(0,5,0,9)[
+            SNew(STextBlock).Text_Lambda([Weak](){auto* C=Weak.Get();return C?FText::FromString(C->MenuError):FText::GetEmpty();}).ColorAndOpacity(Gold).Font(Small)
+        ]
+        +SVerticalBox::Slot().AutoHeight()[
+            SNew(SHorizontalBox)
+            +SHorizontalBox::Slot().FillWidth(1)[Action(TEXT("SETTINGS"),FOnClicked::CreateLambda([Weak](){
+                if(auto* C=Weak.Get())C->ToggleSettings();
+                return FReply::Handled();
+            }))]
+            +SHorizontalBox::Slot().AutoWidth().Padding(7,0,0,0)[Action(TEXT("EXIT"),FOnClicked::CreateLambda([Weak](){
+                if(auto* C=Weak.Get())UKismetSystemLibrary::QuitGame(C,C,EQuitPreference::Quit,false);
+                return FReply::Handled();
+            }))]
+        ];
+    FrontEndWidget=SNew(SScaleBox).Stretch(EStretch::ScaleToFit)[
+        SNew(SBox).WidthOverride(1440).HeightOverride(810)[
+            SNew(SOverlay)
+            +SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(FMargin(52,0))[
+                SNew(SBox).WidthOverride(521)[
+                    SNew(SBorder).BorderImage(Brush).BorderBackgroundColor(Ground).Padding(34)[Choices]
+                ]
+            ]
+            +SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(FMargin(52,50))[
+                SNew(SBorder).BorderImage(Brush).BorderBackgroundColor(Ground).Padding(FMargin(21,14))[
+                    SNew(STextBlock).Font(Bold).ColorAndOpacity(Gold)
+                        .Text(FText::FromString(TEXT("CALA     /     CLOCK SQUARE")))
+                ]
             ]
         ]
     ];
     GEngine->GameViewport->AddViewportWidgetContent(FrontEndWidget.ToSharedRef(),100);
-    bShowMouseCursor=true;FInputModeUIOnly Mode;Mode.SetWidgetToFocus(JoinAddress);SetInputMode(Mode);
+    bShowMouseCursor=true;
+    FInputModeUIOnly Mode;
+    Mode.SetWidgetToFocus(JoinAddress);
+    SetInputMode(Mode);
 }
 void AContractController::RemoveFrontEnd(){
     if(FrontEndWidget.IsValid()&&GEngine&&GEngine->GameViewport)GEngine->GameViewport->RemoveViewportWidgetContent(FrontEndWidget.ToSharedRef());

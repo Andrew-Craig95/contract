@@ -18,6 +18,7 @@ void AContractBot::Prepare(int32 SlotIndex,int32 Level,TSharedPtr<ContractBots::
 }
 void AContractBot::ResetFight(){
     Travel=FVector::ZeroVector;Enemy.Reset();BurstLeft=0;
+    bOuterRoute=ContractBots::Routes::OuterSlot(Slot);
     ScanAt=GetWorld()->GetTimeSeconds()+Slot*.04f;
     FireAt=0.f;
 }
@@ -41,7 +42,9 @@ void AContractBot::Think(AContractCharacter* Self,float Now){
     const bool Attacking=Self->Team==GS->AttackTeam;
     const int Site=GS->bBreach&&GS->ArmedSite>=0?GS->ArmedSite:
         ContractBots::Objective(Attacking,Slot,GS->Round,GS->ProgressA,GS->ProgressB);
-    const auto Goal=Routes->AimPoint(Site,Slot,{float(Here.X),float(Here.Y)});
+    // Keep the split only for the opening. Rotate directly on objective pressure.
+    if(!Attacking||GS->ArmedSite>=0||GS->ProgressA>=20||GS->ProgressB>=20)bOuterRoute=false;
+    const auto Goal=Routes->AimPoint(Site,Slot,{float(Here.X),float(Here.Y)},bOuterRoute);
     const FVector Delta=FVector(Goal.x,Goal.y,Here.Z)-Here;
     FVector Separate=FVector::ZeroVector;
     AContractCharacter* Seen=nullptr;
@@ -115,6 +118,8 @@ void AContractGameMode::StartOffline(){
         if(!Box.IsValid)continue;
         const FVector At=Box.GetCenter(),Size=Box.GetSize();
         Field->Block(At.X,At.Y,At.Z,Size.X,Size.Y,Size.Z);
+        if(It->ActorHasTag(TEXT("OuterA")))Field->SetGate(0,{float(At.X),float(At.Y)});
+        if(It->ActorHasTag(TEXT("OuterB")))Field->SetGate(1,{float(At.X),float(At.Y)});
     }
     if(!Field->Build(0,{float(GS->SiteA.X),float(GS->SiteA.Y)})||
        !Field->Build(1,{float(GS->SiteB.X),float(GS->SiteB.Y)})){
@@ -146,7 +151,7 @@ void AContractGameMode::ShopOffline(){
         if(!P)continue;
         Bot->ResetFight();
         const int32 Allowance=Shares[P->Team];
-        const int32 Id=ContractBots::Buy(Allowance,Bot->Slot,GS->Round);
+        const int32 Id=P->CarriedPrimary?0:ContractBots::Buy(Allowance,Bot->Slot,GS->Round);
         if(Id)BuyWeapon(P,Id);
         if(Allowance-ContractMatch::WeaponPrice(Id)>=ContractMatch::ArmourPrice)BuyArmour(P);
     }

@@ -129,6 +129,7 @@ private:
     FString MenuError;
     int32 BotLevel=2;
     bool bClassicControl=false;
+    bool bDepotSelected=false;
     bool bBuyCursor=false;
     // Opt-in local validation. Inactive during normal games.
     FString ValidationDir;
@@ -185,7 +186,7 @@ private:
     void Notice(const FString& Text,int32 Duration=5);
     void DeployMerc(int32 Team);void ExecuteService(int32 Team,uint8 Id);
     void CancelServices();void EvaluateWipe();
-    void InitPlayer(AController* PC,bool bPlanning);
+    void InitPlayer(AController* PC,bool bPlanning,uint8 Carried=0);
     UPROPERTY() TArray<TObjectPtr<AContractBot>> Bots;
     void StartOffline();
     void ShopOffline();

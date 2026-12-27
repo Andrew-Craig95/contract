@@ -2,7 +2,7 @@
 param(
     [ValidateSet("Host","Join","Practice","Menu")][string]$Mode="Menu",
     [string]$HostAddress="127.0.0.1",
-    [ValidatePattern("^/Game/(Maps|UserMaps)/[A-Za-z0-9_/]+$")][string]$Map="/Game/Maps/Takeover_Depot_Art",
+    [ValidatePattern("^/Game/(Maps|UserMaps)/[A-Za-z0-9_/]+$")][string]$Map="/Game/Maps/Takeover_Cala_Art",
     [int]$Port=7777,
     [string]$EngineRoot="C:\Program Files\Epic Games\UE_5.9"
 )

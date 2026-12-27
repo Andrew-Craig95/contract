@@ -7,7 +7,7 @@ param(
     [switch]$SkipContent,
     [switch]$NoLaunch,
     [switch]$EditMap,
-    [ValidatePattern("^/Game/(Maps|UserMaps)/[A-Za-z0-9_/]+$")][string]$Map="/Game/Maps/Takeover_Depot_Art"
+    [ValidatePattern("^/Game/(Maps|UserMaps)/[A-Za-z0-9_/]+$")][string]$Map="/Game/Maps/Takeover_Cala_Art"
 )
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -46,11 +46,11 @@ if (!$SkipContent) {
     $Arguments = @(('"' + $Project + '"'),'/Engine/Maps/Entry',('-ExecutePythonScript="' + $Generator + '"'),'-NoSplash','-unattended','-log',('-abslog="'+$ImportLog+'"'))
     $proc = Start-Process -FilePath $Editor -ArgumentList $Arguments -Wait -PassThru
     if ($proc.ExitCode -ne 0 -or !(Test-Path -LiteralPath $ImportLog) -or
-        !(Select-String -LiteralPath $ImportLog -SimpleMatch "SETUP COMPLETE - Contract art kit and Depot Art ready" -Quiet)) {
+        !(Select-String -LiteralPath $ImportLog -SimpleMatch "SETUP COMPLETE - Contract art kit and Cala ready" -Quiet)) {
         & (Join-Path $Root 'Tools\ShowImportError.ps1') -LogPath $ImportLog
         throw "Content import failed (editor exit $($proc.ExitCode)). See $ImportLog"
     }
-    foreach($RequiredMap in @("MovementLab_Industry","Skirmish_Industry","Takeover_Depot","Contract_Menu","Takeover_Depot_Art","MovementLab_Art","RifleDuel_Pressroom_Art")) {
+    foreach($RequiredMap in @("MovementLab_Industry","Skirmish_Industry","Takeover_Depot","Contract_Menu","Takeover_Cala_Art","Takeover_Depot_Art","MovementLab_Art","RifleDuel_Pressroom_Art")) {
         if (!(Test-Path (Join-Path $Root "Content\Maps\$RequiredMap.umap"))) {
             throw "Map $RequiredMap was not generated. See $ImportLog"
         }

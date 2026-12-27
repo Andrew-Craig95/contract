@@ -5,6 +5,23 @@
 #include "../Source/ContractLab/Public/ContractCombatRules.h"
 using namespace ContractMatch;
 int main(){
+ static_assert(CarryPrimary(2,true,false,false,1)==2);
+ static_assert(CarryPrimary(2,true,false,false,0)==0);
+ static_assert(CarryPrimary(2,true,false,false,RoundsPerHalf)==0);
+ static_assert(CarryPrimary(3,true,false,true,2)==0);
+ static_assert(CarryPrimary(1,true,true,false,2)==0);
+ static_assert(CarryPrimary(2,false,false,false,4)==0);
+ for(int saved=1;saved<=PrimaryMax;++saved){
+     Ledger purchases; purchases.Reset(5);
+     int balance=purchases.bank;
+     assert(purchases.Change(ReservationPrice(saved,saved),0)&&purchases.bank==balance);
+     for(int item=1;item<=PrimaryMax;++item){
+         const int cost=ReservationPrice(item,saved);
+         assert(purchases.Change(0,cost));
+         assert(purchases.bank==balance-(item==saved?0:WeaponPrice(item)));
+         assert(purchases.Change(cost,ReservationPrice(saved,saved))&&purchases.bank==balance);
+     }
+ }
  for(int primary=0;primary<=PrimaryMax;++primary){
      assert(LiveWeapon(2,primary,0)==primary);
      assert(LiveWeapon(0,primary,Knife)==0);

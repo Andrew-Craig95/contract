@@ -9,6 +9,17 @@ int main(int argc,char** argv){
     assert(argc==2);
     std::ifstream map(argv[1]);
     Routes field;
+    Point site[2], starts[10];
+    for(auto& p:site)map>>p.x>>p.y;
+    for(auto& p:starts)map>>p.x>>p.y;
+    int gates=0;
+    map>>gates;
+    assert(map.good()&&(gates==0||gates==2));
+    for(int i=0;i<gates;++i){
+        Point pt;
+        map>>pt.x>>pt.y;
+        field.SetGate(i,pt);
+    }
     float x,y,z,w,d,h;
     struct Box { float x,y,w,d; };
     std::vector<Box> boxes;
@@ -17,19 +28,20 @@ int main(int argc,char** argv){
         if(z+h*.5f>5&&z-h*.5f<180)boxes.push_back({x,y,w*.5f,d*.5f});
     }
     assert(map.eof());
-    Point site[2]={{460,1140},{410,-1350}};
+
     int checked=0;
     for(int s=0;s<2;++s){
         assert(field.Build(s,site[s]));
-        for(int slot=0;slot<5;++slot)for(int end:{-1,1})for(int k=-2;k<=2;++k){
-            const Point start={2840.f*end,180.f*k};
+        for(int slot=0;slot<5;++slot)for(const auto start:starts){
+
             assert(field.next[s*5+slot][Index(start)]>=0);
-            for(int hz:{30,60,144}){
+            for(int wide=0;wide<=(gates&&start.x<0?1:0);++wide)for(int hz:{30,60,144}){
+                bool outer=wide;
                 Point pos=start,aim{};
                 ContractMotor::V2 v{},input{};
                 for(int f=0;f<hz*28;++f){
                     if(f%int(std::ceil(.05f*hz))==0){
-                        aim=field.AimPoint(s,slot,pos);
+                        aim=field.AimPoint(s,slot,pos,outer);
                         if(Dist2(pos,aim)<=18*18)input={};
                         else input=ContractMotor::Normalize({aim.x-pos.x,aim.y-pos.y});
                     }
@@ -49,9 +61,10 @@ int main(int argc,char** argv){
                     if(Dist2(pos,site[s])<235*235)break;
                 }
                 if(Dist2(pos,site[s])>=235*235){
-                    std::cerr<<"stalled "<<s<<" slot "<<slot<<" "<<end<<" "<<k<<" "<<hz<<" at "<<pos.x<<","<<pos.y<<" goal "<<aim.x<<","<<aim.y<<"\n";
+                    std::cerr<<"stalled "<<s<<" slot "<<slot<<" "<<start.x<<" "<<start.y<<" "<<hz<<" at "<<pos.x<<","<<pos.y<<" goal "<<aim.x<<","<<aim.y<<"\n";
                     return 1;
                 }
+                assert(!outer);
                 ++checked;
             }
         }
