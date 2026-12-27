@@ -32,7 +32,7 @@ void AOperatorMatch::GiveGifts(){
     const int32 I=OC::GoalIndex(Job[1],0);const auto& All=Layout(I).Posts;const FVector Ring=Site(I)+FVector(0,0,90);FVector At=Grid.Snap(OC::Place(I,Sites[I],All[0].X,All[0].Y,All[0].Z));float Yaw=180;
     for(const auto& P:All){
         const FVector Q=Grid.Snap(OC::Place(I,Sites[I],P.X,P.Y,P.Z));
-        if(!GetWorld()->LineTraceTestByObjectType(Q+FVector(0,0,112),Ring,FCollisionObjectQueryParams(ECC_WorldStatic))){At=Q;Yaw=I?-P.Yaw:P.Yaw;break;}
+        if(!GetWorld()->LineTraceTestByObjectType(Q+FVector(0,0,112),Ring,FCollisionObjectQueryParams(ECC_WorldStatic))){At=Q;Yaw=OC::Flipped(I,Sites[I])?-P.Yaw:P.Yaw;break;}
     }
     Turret=GetWorld()->SpawnActor<AOperatorSentry>(At,FRotator(0,Yaw,0));if(Turret)Turret->Team=int8(1-S->Attack);
 }
@@ -43,7 +43,7 @@ void AOperatorMatch::OnSentryDown(const AOperatorCharacter* By){
 // --- Fuse boxes ------------------------------------------------------------------------
 void AOperatorMatch::PlaceBoxes(){
     for(int32 I=0;I<2;++I){
-        Fell[I]=0;bPatched[I]=false;SeekAt=0;const float First=FMath::FRandRange(0.f,360.f);TArray<FVector> Used;
+        Fell[I]=0;bPatched[I]=false;SeekAt=0;Sighted.Reset();LostAt[I]=-99;const float First=FMath::FRandRange(0.f,360.f);TArray<FVector> Used;
         for(int32 N=0;N<OC::Boxes;++N){
             auto& B=Boxes[I*OC::Boxes+N];if(!B)B=GetWorld()->SpawnActor<AOperatorItem>();
             // Spread round the site, against whatever is there.
@@ -71,6 +71,16 @@ FString AOperatorMatch::PlaceName(const FVector& At) const{
     const float Out=FVector::Dist2D(At,Starts[0][0].GetLocation()),In=FVector::Dist2D(At,Starts[1][0].GetLocation());
     if(FMath::Min(Out,In)<1100)return Out<In?TEXT("the attackers' start"):TEXT("the defenders' start");
     return FVector::Dist2D(At,Sites[0])<FVector::Dist2D(At,Sites[1])?TEXT("the way to A"):TEXT("the way to B");
+}
+void AOperatorMatch::Report(AOperatorCharacter* Seen){
+    if(!Seen||Seen->Team!=State()->Attack)return;
+    for(int32 I=0;I<2;++I)if(FVector::Dist2D(Seen->GetActorLocation(),Sites[I])<1900)Sighted.Add(Seen,{I,GetWorld()->GetTimeSeconds()});
+}
+bool AOperatorMatch::Pressed(int32 I) const{
+    // On the big maps two seen there is enough: waiting for a third gets the others there too late. A lost defender keeps the report fresh for longer.
+    const float Now=GetWorld()->GetTimeSeconds(),Fresh=Now-LostAt[I]<5?8.f:5.f;int32 N=0;
+    for(const auto& P:Sighted)N+=P.Key.IsValid()&&P.Key->IsAlive()&&P.Value.Key==I&&Now-P.Value.Value<Fresh;
+    return N>=(FarApart()?2:3);
 }
 void AOperatorMatch::Callout(const AOperatorBot* Bot,const FVector& Where){
     const auto* PS=Bot->GetPlayerState<AOperatorPlayer>();if(!PS||PS->Team<0||State()->Phase!=EOperatorPhase::Live)return;

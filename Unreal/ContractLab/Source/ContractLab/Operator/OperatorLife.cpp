@@ -18,7 +18,7 @@ bool UOperatorLife::ShouldCreateSubsystem(UObject* Outer) const{
 }
 void UOperatorLife::OnWorldBeginPlay(UWorld& World){
     Super::OnWorldBeginPlay(World);
-    if(!World.GetMapName().Contains(TEXT("Operator_Arena")))return;
+    if(!World.GetMapName().Contains(TEXT("Operator_"))||World.GetMapName().Contains(TEXT("Operator_Range")))return;
     for(TActorIterator<AStaticMeshActor> It(&World);It;++It)if(It->ActorHasTag(TEXT("Plan")))Area+=It->GetComponentsBoundingBox(true);
     auto* Cube=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube"));auto* Dark=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Operator/Materials/M_Chip.M_Chip"));
     if(!Area.IsValid||!Cube||!Dark)return;

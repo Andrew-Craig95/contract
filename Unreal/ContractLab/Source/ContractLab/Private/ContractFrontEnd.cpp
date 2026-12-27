@@ -112,7 +112,7 @@ void AContractController::ShowFrontEnd(){
     auto Turn=[Weak](int32 To){return [Weak,To](){if(auto* C=Weak.Get())C->MenuPage=C->MenuPage==To?0:To;return FReply::Handled();};};
     auto Level=[Weak](){const int32 L=Weak.IsValid()?Weak->BotLevel:2;return FText::FromString(L==1?TEXT("Easy bots"):L==3?TEXT("Hard bots"):TEXT("Normal bots"));};
     auto Harder=[Weak](){if(auto* C=Weak.Get())C->BotLevel=C->BotLevel%3+1;return FReply::Handled();};
-    auto Arena=[Weak](bool bHost){return [Weak,bHost](){if(auto* C=Weak.Get())UGameplayStatics::OpenLevel(C,FName(TEXT("/Game/Operator/Maps/Operator_Arena")),true,FString::Printf(TEXT("%sBots=%d"),bHost?TEXT("listen?"):TEXT(""),C->BotLevel));return FReply::Handled();};};
+    auto Arena=[Weak](bool bHost){return [Weak,bHost](){if(auto* C=Weak.Get())UGameplayStatics::OpenLevel(C,FName(C->MapPick==1?TEXT("/Game/Operator/Maps/Operator_Cala"):C->MapPick==2?TEXT("/Game/Operator/Maps/Operator_Arena"):TEXT("/Game/Operator/Maps/Operator_Customs")),true,FString::Printf(TEXT("%sBots=%d"),bHost?TEXT("listen?"):TEXT(""),C->BotLevel));return FReply::Handled();};};
     auto Join=[Weak](){
         auto* C=Weak.Get();if(!C||!C->JoinAddress.IsValid())return FReply::Handled();
         const FString Address=C->JoinAddress->GetText().ToString().TrimStartAndEnd();bool Valid=!Address.IsEmpty()&&Address.Len()<=128;
@@ -142,6 +142,7 @@ void AContractController::ShowFrontEnd(){
                 +SVerticalBox::Slot().AutoHeight().Padding(2,0,0,44)[Words(Say(TEXT("Five against five. Every round is a new deal.")),21,Muted,false)]
                 +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,6)[Press(Say(TEXT("PLAY")),Arena(false),true,78,34)]
                 +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,6)[Press(TAttribute<FText>::CreateLambda(Level),Harder)]
+                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,6)[Press(TAttribute<FText>::CreateLambda([Weak](){const int32 M=Weak.IsValid()?Weak->MapPick:0;return FText::FromString(M==1?TEXT("Map: Cala"):M==2?TEXT("Map: Arena (small)"):TEXT("Map: Customs"));}),[Weak](){if(auto* C=Weak.Get())C->MapPick=(C->MapPick+1)%3;return FReply::Handled();})]
                 +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,28)[Press(Say(TEXT("Firing range")),[Go](){return Go(TEXT("/Game/Operator/Maps/Operator_Range"),TEXT(""));})]
                 +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,6)[Press(Say(TEXT("Host a match for friends")),Arena(true))]
                 +SVerticalBox::Slot().AutoHeight()[

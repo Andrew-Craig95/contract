@@ -100,8 +100,10 @@ namespace OperatorContracts {
     inline const FOperatorGoal& GoalAt(int32 Side,uint8 O,int32 Site){return Job(Side,O).Goals[GoalIndex(O,Site)];}
     CONTRACTLAB_API const FOperatorService& Service(int32 I);
     CONTRACTLAB_API const TArray<FOperatorLayout>& Layouts();
-    /** Site space to world. Site B is site A mirrored. */
-    inline FVector Place(int32 Site,const FVector& Middle,float X,float Y,float Z){return Middle+FVector(X,Site?-Y:Y,Z);}
+    /** Layouts are drawn for a site on the y+ side of mid, and mirrored for one on the other side. That is B, except on Cala. */
+    inline bool Flipped(int32 Site,const FVector& Middle){return Middle.Y==0?Site!=0:Middle.Y<0;}
+    /** Site space to world. */
+    inline FVector Place(int32 Site,const FVector& Middle,float X,float Y,float Z){return Middle+FVector(X,Flipped(Site,Middle)?-Y:Y,Z);}
 }
 
 /** One built site. Server and clients each build their own copy from the layout number. */

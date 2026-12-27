@@ -1,7 +1,7 @@
 """Unreal Editor Python: sounds, materials, weapon data and the practice range.
 
 Existing weapon data and the map are never replaced, so tuning is safe.
-Set OPERATOR_REBUILD=weapons, materials, scenery, map, arena, roster, people (comma separated) to start one over.
+Set OPERATOR_REBUILD=weapons, materials, scenery, map, arena, customs, cala, roster, people (comma separated) to start one over.
 """
 import json,math,os,pathlib
 import unreal as u
@@ -149,8 +149,8 @@ def imported(file,name,dest,cls):
         if not got or not lib.rename_asset(got[0].get_path_name(),path):raise RuntimeError("Import "+name)
     return need(path)
 def texture(stem,kind):
-    old=lib.does_asset_exist(f"{SCENE}/Textures/T_{stem}_{kind}")
-    a=imported(REPO/f"assets/textures/{stem}_{kind}.jpg",f"T_{stem}_{kind}",SCENE+"/Textures",u.Texture2D)
+    leaf=stem.split("/")[-1];old=lib.does_asset_exist(f"{SCENE}/Textures/T_{leaf}_{kind}")
+    a=imported(REPO/f"assets/textures/{stem}_{kind}.jpg",f"T_{leaf}_{kind}",SCENE+"/Textures",u.Texture2D)
     if not old and kind!="diff":
         a.set_editor_property("srgb",False)
         a.set_editor_property("compression_settings",u.TextureCompressionSettings.TC_NORMALMAP if kind=="nor" else u.TextureCompressionSettings.TC_MASKS)
@@ -200,6 +200,10 @@ def scenery():
     coated("M_WallB","wall",300,(.90,1.02,1.0),.9,1.,band=sea)
     coated("M_Brick","white_sandstone_bricks",260,(1.,.98,.94),.55,1.1)
     coated("M_Plaster","grey_plaster_02",380,(1.,1.,1.),.7,1.3)
+    coated("M_Cobble","cobblestone_floor_04",300,(1.,.98,.95),.75,1.35,grime=0)
+    coated("M_Factory","factory_brick",280,(1.02,.96,.92),.7,1.15)
+    coated("M_RoofTile","clay_roof_tiles_02",300,(1.,.9,.82),.6,1.05,grime=0)
+    coated("M_Boards","wood_floor_worn",260,(1.,.95,.88),.55,1.2,grime=0)
     coated("M_Asphalt","asphalt_02",420,(1.,1.02,1.05),.9,1.5,grime=0)
     coated("M_Slab","floor",400,(1.03,1.,.96),.9,1.75,grime=0)
     coated("M_Crate","crate",120,(1.25,1.05,.82),.35,2.3,grime=.15)
@@ -596,6 +600,20 @@ def ceiling_light(i,x,y,z):
     look(f"Lamp_{i}",x-70,y-9,z-9,x+70,y+9,z,"M_Lamp");look(f"LampCase_{i}",x-76,y-14,z,x+76,y+14,z+7,"M_Trim")
     c=spawn(u.SpotLight,(x,y,z-12),(-90,0,0)).spot_light_component;c.set_editor_property("mobility",u.ComponentMobility.MOVABLE)
     for k,v in dict(intensity=26.,attenuation_radius=900.,outer_cone_angle=76.,inner_cone_angle=38.,source_radius=30.,cast_shadows=False,light_color=u.Color(r=255,g=244,b=226,a=255)).items():c.set_editor_property(k,v)
+def air():
+    outdoors(1.35,2.)   # Lit shadows, so nobody disappears in them.
+    f=spawn(u.ExponentialHeightFog,(0,0,0)).component
+    for k,v in dict(fog_density=.012,fog_height_falloff=.05,start_distance=5200.,fog_max_opacity=.75).items():f.set_editor_property(k,v)
+    v=spawn(u.PostProcessVolume,(0,0,0));v.set_editor_property("unbound",True);s=v.get_editor_property("settings")
+    for k,x in dict(ambient_occlusion_intensity=.65,ambient_occlusion_radius=90.,bloom_intensity=.22,vignette_intensity=0.,film_toe=.5,color_saturation=u.Vector4(1.06,1.06,1.06,1.),color_contrast=u.Vector4(1.05,1.05,1.05,1.)).items():
+        s.set_editor_property("override_"+k,True);s.set_editor_property(k,x)
+    v.set_editor_property("settings",s)
+def sign(word,at,yaw,size=150,rgb=(240,236,225),pitch=0):
+    c=spawn(u.TextRenderActor,at,(pitch,yaw,0)).text_render;c.set_text(word);c.set_world_size(size)
+    c.set_horizontal_alignment(u.HorizTextAligment.EHTA_CENTER);c.set_vertical_alignment(u.VerticalTextAligment.EVRTA_TEXT_CENTER);c.set_text_render_color(u.Color(r=rgb[0],g=rgb[1],b=rgb[2],a=255))
+def post(side,lane,depth,*spots):
+    for i,(x,y,yaw,*up) in enumerate(spots):   # A fourth number is the height of the ground there.
+        t=spawn(u.TargetPoint,(x,y,90+(up[0] if up else 0)),(0,yaw,0));t.tags=["Post",side,f"Lane_{lane}",f"Depth_{depth}"];t.set_actor_label(f"Post_{side}_{lane}_{depth}_{i}")
 def arena():
     """Attackers west, defenders east. Site A north in the open, site B south under a roof, mid between.
     Defenders cross behind their own wall; attackers must give up mid or go back through spawn."""
@@ -685,28 +703,173 @@ def arena():
     for n,spots in dict(Exit_Base=[(-2700,0)],Exit_Mid=[(-1000,0)],Stash_A=[(60,-1705),(-790,-2545),(250,-2180)],Stash_B=[(-790,1650),(195,2095),(560,1250)],
         Drop=[(560,-250),(-700,-330),(285,860),(-150,-1050)]).items():
         for i,(x,y) in enumerate(spots):s=spawn(u.TargetPoint,(x,y,0));s.tags=[n];s.set_actor_label(f"{n}_{i}")
-    def sign(word,at,yaw,size=150,rgb=(240,236,225),pitch=0):
-        c=spawn(u.TextRenderActor,at,(pitch,yaw,0)).text_render;c.set_text(word);c.set_world_size(size)
-        c.set_horizontal_alignment(u.HorizTextAligment.EHTA_CENTER);c.set_vertical_alignment(u.VerticalTextAligment.EVRTA_TEXT_CENTER);c.set_text_render_color(u.Color(r=rgb[0],g=rgb[1],b=rgb[2],a=255))
     sign("A",(2374,2230,235),180,190);sign("B",(2374,-2230,225),180,170)
     for word,y in (("A  >",850),("<  B",-850)):sign(word,(-1908,y,230),180,150)
     sign("A",(1290,1192,312),-90,80);sign("A",(2640,1192,312),-90,80);sign("B",(1280,-1192,312),90,80);sign("B",(2640,-1192,312),90,80)
     sign("MID",(-388,-35,285),180,75);sign("MID",(268,115,285),0,75)
-    def post(side,lane,depth,*spots):
-        for i,(x,y,yaw) in enumerate(spots):
-            t=spawn(u.TargetPoint,(x,y,90),(0,yaw,0));t.tags=["Post",side,f"Lane_{lane}",f"Depth_{depth}"];t.set_actor_label(f"Post_{side}_{lane}_{depth}_{i}")
     post("Attack",0,0,(-1400,1900,0),(-1250,1450,0));post("Attack",0,1,(-50,1400,0),(120,1900,-60),(-500,1850,0))
     post("Attack",1,0,(-1300,-350,0),(-1250,100,0));post("Attack",1,1,(-650,470,0),(-160,-700,-90),(280,450,60),(-100,60,-20))
     post("Attack",2,0,(-1400,-2350,0),(-1250,-1850,0));post("Attack",2,1,(-50,-1800,0),(20,-2400,30),(-500,-2100,0))
     post("Defend",1,0,(1100,350,180),(1500,-420,150),(1450,300,190),(700,200,180),(180,60,180))
-    outdoors(1.35,2.)   # Lit shadows, so nobody disappears in them.
-    f=spawn(u.ExponentialHeightFog,(0,0,0)).component
-    for k,v in dict(fog_density=.012,fog_height_falloff=.05,start_distance=5200.,fog_max_opacity=.75).items():f.set_editor_property(k,v)
-    v=spawn(u.PostProcessVolume,(0,0,0));v.set_editor_property("unbound",True);s=v.get_editor_property("settings")
-    for k,x in dict(ambient_occlusion_intensity=.65,ambient_occlusion_radius=90.,bloom_intensity=.22,vignette_intensity=0.,film_toe=.5,color_saturation=u.Vector4(1.06,1.06,1.06,1.),color_contrast=u.Vector4(1.05,1.05,1.05,1.)).items():
-        s.set_editor_property("override_"+k,True);s.set_editor_property(k,x)
-    v.set_editor_property("settings",s)
+    air()
     close_map(u.OperatorMatch)
 
-sounds();materials();weapons();scenery();armoury();trophy();roster();range_map();arena()
+def customs():
+    """A freight port with a customs office over mid. Every size and place is in customs_plan.py."""
+    import random,sys
+    if not open_map(BASE+"/Maps/Operator_Customs","customs"):return
+    sys.path.insert(0,str(ROOT/"Tools"));import customs_plan as P,importlib;importlib.reload(P)
+    X0,X1,Y0,Y1,H,HB=P.X0,P.X1,P.Y0,P.Y1,P.H,P.HB
+    # Places written here are as drawn; P.Y moves them along with the plan.
+    def place(name,at,*r,**k):prop(name,(at[0],P.Y(at[1]),at[2]),*r,**k)
+    def say(word,at,*r):sign(word,(at[0],P.Y(at[1]),at[2]),*r)
+    box("Floor",(X0,Y0,-40),(X1,Y1,0),"M_Asphalt","stone")
+    for n,r,m in (("Mid",(-3500,-550,1650,550),"M_Cobble"),("Conn_A",(-350,550,1270,2250),"M_Cobble"),("Conn_B",(350,-2210,1270,-550),"M_Cobble"),("Alley",(-1850,-2650,350,-550),"M_Cobble"),
+        ("A",(100,2250,2230,3620),"M_Slab"),("B",(590,-3620,2230,-2250),"M_Slab"),("Hall",(-2250,-3620,-150,-3150),"M_Slab"),("Court",(1650,-2210,2900,2210),"M_Slab"),("Yard",(-4740,-900,-4100,900),"M_Slab")):look("Ground_"+n,r[0],P.Y(r[1]),-1,r[2],P.Y(r[3]),1,m)
+    for n,r in dict(West=(X0-40,Y0,X0,Y1),East=(X1,Y0,X1+40,Y1),South=(X0-40,Y0-40,X1+40,Y0),North=(X0-40,Y1,X1+40,Y1+40)).items():wall("Outer_"+n,*r,m="M_Concrete",h=520)
+    def windows(n,x0,y0,x1,y1,h):
+        """Shuttered windows and a ledge on the long faces, so a street has a front. Flat enough to run along."""
+        for side,(a,b,at,flat) in enumerate(((x0,x1,y0,1),(x0,x1,y1,1),(y0,y1,x0,0),(y0,y1,x1,0))):
+            if (flat and abs(at) in (Y1,)) or (not flat and at in (X0,X1)) or b-a<700:continue
+            s=-1 if side in (0,2) else 1;k=int((b-a)/440)
+            def put(tag,u0,u1,z0,z1,d,m):
+                q=sorted((at,at+s*d))
+                look(f"{n}_{tag}",*((u0,q[0],z0,u1,q[1],z1) if flat else (q[0],u0,z0,q[1],u1,z1)),m)
+            put(f"Ledge{side}",a,b,236,244,5,"M_Trim")
+            for i in range(k):
+                c=a+(b-a)*(i+.5)/k;put(f"Win{side}{i}",c-62,c+62,262,356,3,"M_Steel");put(f"Sill{side}{i}",c-72,c+72,254,262,8,"M_Trim");put(f"Top{side}{i}",c-68,c+68,356,364,6,"M_Trim")
+    R=random.Random(11)
+    for n,x0,y0,x1,y1,m,h in P.BLOCKS:
+        m={"M_Brick":"M_Factory"}.get(m,m);wall(n,x0,y0,x1,y1,m,h);windows(n,x0,y0,x1,y1,h)
+        if min(x1-x0,y1-y0)>650 and h<HB:   # An upper floor set back behind the edge, with a tiled roof. Out of reach, and out of the way of grenades thrown over.
+            up=R.choice((170,240,310));look(n+"_Upper",x0+150,y0+150,h,x1-150,y1-150,h+up,m);look(n+"_Tiles",x0+125,y0+125,h+up,x1-125,y1-125,h+up+16,"M_RoofTile")
+    for n,a,b,c,d,m,h in P.WALLS:wall(n,min(a,c),min(b,d),max(a,c),max(b,d),{"M_Brick":"M_Factory"}.get(m,m),h)
+    for n,x0,y0,x1,y1,h in P.CONTAINERS:container(n,x0,y0,x1,y1,h)
+    for n,x,y,s,h in P.CRATES:crate(n,x,y,s,h)
+    # The window room.
+    o=P.OFFICE;x0,x1,y0,y1,T,R0=(o[k] for k in ("x0","x1","y0","y1","t","high"));(w0,w1),(e0,e1),(s0,s1)=o["window"],o["east"],o["south"]
+    for n,*r in (("W1",x0,y0,x0+T,w0),("W2",x0,w1,x0+T,y1),("E1",x1-T,y0,x1,e0),("E2",x1-T,e1,x1,y1),("S1",x0,y0,s0,y0+T),("S2",s1,y0,x1,y0+T)):wall("Office_"+n,*r,m="M_Plaster",h=R0)
+    box("Office_Sill",(x0,w0,0),(x0+T,w1,108),"M_Plaster","stone").tags=["Step_stone","Plan"];box("Office_Over",(x0,w0,232),(x0+T,w1,R0),"M_Plaster","stone")
+    box("Office_Door_E",(x1-T,e0,232),(x1,e1,R0),"M_Plaster","stone");box("Office_Door_S",(s0,y0,232),(s1,y0+T,R0),"M_Plaster","stone")
+    look("Office_Ledge",x0-8,w0-10,106,x0+T+8,w1+10,113,"M_Trim");look("Office_Head",x0-8,w0-10,226,x0+T+8,w1+10,234,"M_Trim")
+    for y in (e0,e1):look(f"Office_JambE{y}",x1-T-7,y-7,0,x1+7,y+7,232,"M_Trim")
+    for x in (s0,s1):look(f"Office_JambS{x}",x-7,y0-7,0,x+7,y0+T+7,232,"M_Trim")
+    box("Office_Roof",(x0-14,y0-14,R0),(x1+14,y1,R0+18),"M_Steel","metal");look("Office_Floor",x0+T,y0+T,-1,x1-T,y1,2,"M_Boards");ceiling_light(90,810,200,R0-2);ceiling_light(91,1080,200,R0-2)
+    # Raised ground.
+    for n,x0,y0,x1,y1,h in P.DECKS:
+        box(n,(x0,y0,0),(x1,y1,h),"M_Steel" if n=="Mid_Deck" else "M_Boards","metal" if n=="Mid_Deck" else "wood");look(n+"_Lip",x0,y0-5,h-10,x1,y0,h+1,"M_Trim")
+    look("Gallery_Edge",100,P.Y(2400),186,106,P.Y(2650),202,"M_Trim")
+    for n,lo,hi,y0,y1,h in P.RAMPS:
+        run=abs(hi-lo);a=math.atan2(h,run);size=math.hypot(run,h);t=16;s=1 if hi>lo else -1;cx,cz=(lo+hi)/2+s*math.sin(a)*t/2,h/2-math.cos(a)*t/2
+        wood="Gallery" in n;box(n,(cx-size/2,y0,cz-t/2),(cx+size/2,y1,cz+t/2),"M_Boards" if wood else "M_Steel","wood" if wood else "metal",(s*math.degrees(a),0,0));look(n+"_Edge",min(lo,hi),y0-6,0,max(lo,hi),y0,14,"M_Trim")
+    for n,x0,y0,x1,y1,z in P.DECK_BOXES:
+        a=box(n,(x0,y0,z),(x1,y1,z+118),"M_Container","metal");a.tags=["Step_metal","Plan"];look(n+"_Trim",x0-3,y0-3,z+108,x1+3,y1+3,z+121,"M_Trim")
+    # Roofs, their beams and lights.
+    for n,x0,y0,x1,y1,z in P.ROOFS:
+        box(n,(x0,y0,z),(x1,y1,z+20),"M_Steel","metal")
+        for i in range(1,int((x1-x0)/420)+1):x=x0+(x1-x0)*i/(int((x1-x0)/420)+1);look(f"{n}_Beam{i}",x-10,y0,z-30,x+10,y1,z,"M_Trim")
+    n=0
+    for x,y,z in [(x,y,HB-34) for x in (930,1500,1930) for y in (-3310,-2900,-2490)]+[(x,-3385,H-32) for x in (-2050,-1500,-900,-350)]+[(x,2450,HB-32) for x in (-1500,-800,-150)]:ceiling_light(n,x,P.Y(y),z);n+=1
+    # Lintels and frames where a street meets a site or the top of mid.
+    def gate(n,along,lo,hi,at,z,top,m,deep=20):
+        lo,hi,at=(lo,hi,P.Y(at)) if along=="x" else (P.Y(lo),P.Y(hi),at)
+        r=(lo,at-deep,z,hi,at+deep,top) if along=="x" else (at-deep,lo,z,at+deep,hi,top)
+        box("Lintel_"+n,r[:3],r[3:],m,"stone")
+        for k,v in enumerate((lo,hi)):look(f"Jamb_{n}_{k}",*((v-9,at-deep-7,0,v+9,at+deep+7,z) if along=="x" else (at-deep-7,v-9,0,at+deep+7,v+9,z)),"M_Trim")
+        look("Head_"+n,*((lo-9,at-deep-7,z-7,hi+9,at+deep+7,z+7) if along=="x" else (at-deep-7,lo-9,z-7,at+deep+7,hi+9,z+7)),"M_Trim")
+    gate("A_Mid","x",1010,1270,2230,265,H,"M_WallA");gate("A_Court","x",2330,2650,2230,265,H,"M_WallA");gate("B_Mid","x",1010,1270,-2230,265,HB,"M_WallB");gate("B_Court","x",2330,2650,-2230,265,HB,"M_WallB")
+    gate("Mid_1","y",150,450,-2320,275,H,"M_Concrete");gate("Mid_2","y",-500,-200,-2320,275,H,"M_Concrete");gate("Hall_In","x",-2250,-1850,-3130,265,H,"M_WallB");gate("Hall_Out","y",-3620,-3150,-170,280,H,"M_WallB");gate("Link","y",-2625,-2475,-1870,240,H,"M_WallB")
+    gate("Gallery_In","x",-1700,-1350,2670,270,HB,"M_WallA");gate("Conn_A","x",-350,-50,570,280,H,"M_Plaster");gate("Conn_B","x",350,700,-570,280,H,"M_Plaster");gate("Alley","x",-1700,-1350,-570,280,H,"M_Factory")
+    # Set dressing. Solid only against a wall, where someone could walk into it.
+    for x,y,yaw in ((-4690,-250,90),(-4690,0,90),(-4690,250,90),(3740,300,90),(3740,-300,90),(-3560,850,0)):place("concrete_road_barrier",(x,y,0),yaw,solid=True,tag="stone")
+    for x,y in ((-3460,2990+100),(-1730,3590),(500,3580),(440,3585),(2190,3570),(2310,3575),(2960,2300),(-3540,-960),(-2200,-3585),(-170,-2620),(560,-3580),(2190,-3570),(2960,-2280),(-1660,-2215),(1700,1270),(1700,-1310),(-1660,-590),(1230,1350),(1000,-1700)):place("barrel_03",(x,y,0),x%90,solid=True)
+    place("portable_generator",(3740,560,0),90,solid=True);place("utility_box_02",(2870,1900,0),90,solid=True);place("utility_box_02",(-3470,-700,0),90,solid=True);place("propane_tank",(3740,-560,0),0,solid=True);place("propane_tank",(1690,-2150,0),0,solid=True);place("metal_trash_can",(-1310,-2300,7),0,solid=True);place("metal_trash_can",(-380,600,7),0,solid=True)
+    for x,y,yaw in ((-3000,558,0),(-2100,-558,180),(-1200,-542,0),(200,-542,0),(1300,-542,0),(400,542,180),(-2700,3042,180) ,(-900,3058,0),(1700,2258,0),(2100,2258,0),(-3000,-2458,180),(-600,-2258,180),(1700,-2200,0),(2200,2200,180),(-900,-3158,180)):place("industrial_wall_lamp",(x,y,215),yaw,1.2)
+    for x,y,yaw in ((-3200,536,180),(-1500,536,180),(-2600,-536,0),(-900,-536,0),(1200,-536,0),(-2500,3064,0),(-600,1636,180),(800,-1636,0)):place("exterior_aircon_unit",(x,y,305),yaw)
+    for x,y,yaw in ((2222,2760,90),(1290,-2262,0),(-2348,520,-90),(-2348,-160,-90)):place("security_camera_01",(x,y,330),yaw)
+    # The port outside: container stacks and cranes over the walls, water to the east, the city to the west.
+    look("Ground_Far",-30000,-30000,-60,30000,30000,-45,"M_Asphalt")
+    for i in range(34):
+        side=i%4;a=R.uniform(-5200,4600);d=R.uniform(700,1900);n=R.randint(2,4)
+        x,y=((a,Y1+d),(a,Y0-d),(X1+d,a*.75),(X0-d,a*.75))[side];w,l=(620,250) if side<2 else (250,620)
+        for k in range(n):o1,o2=R.uniform(-20,20),R.uniform(-20,20);look(f"Stack_{i}_{k}",x-w/2+o1,y-l/2+o2,k*262,x+w/2+o1,y+l/2+o2,k*262+258,"M_Container")
+    for i,(x,y) in enumerate(((5600,-2600),(5900,900),(5500,3600),(-1200,6200),(1900,-6100))):
+        for dx in (-350,350):
+            for dy in (-260,260):look(f"Crane_{i}_{dx}_{dy}",x+dx-35,y+dy-35,0,x+dx+35,y+dy+35,2300,"M_Trim")
+            look(f"Crane_{i}_Leg_{dx}",x+dx-30,y-260,1150,x+dx+30,y+260,1210,"M_Trim")
+        look(f"Crane_{i}_Arm",x-1500,y-70,2300,x+2100,y+70,2420,"M_Steel");look(f"Crane_{i}_Cab",x-160,y-130,2130,x+120,y+130,2300,"M_Trim");look(f"Crane_{i}_Mast",x-50,y-50,2420,x+50,y+50,3000,"M_Trim")
+    for i in range(38):
+        a=2*math.pi*i/38+R.uniform(-.05,.05);d=R.uniform(9000,14500);w=R.uniform(700,1500);x,y=math.cos(a)*d,math.sin(a)*d
+        look(f"Tower_{i}",x-w/2,y-w/2,-200,x+w/2,y+w*R.uniform(.35,.6),R.uniform(900,3300)*(d/10500),"M_Tower")
+    for side,l in P.STARTS.items():
+        for i,(x,y) in enumerate(l):s=spawn(u.PlayerStart,(x,y,95),(0,180 if side=="Defend" else 0,0));s.set_editor_property("player_start_tag",side);s.set_actor_label(f"Start_{side}_{i}")
+    for n,l in dict(P.POINTS,Site_A=[P.SITE_A],Site_B=[P.SITE_B]).items():
+        for i,(x,y) in enumerate(l):s=spawn(u.TargetPoint,(x,y,0));s.tags=[n];s.set_actor_label(f"{n}_{i}")
+    for side,lane,depth,l in P.POSTS:post(side,lane,depth,*l)
+    say("A",(2224,3240,250),180,190);say("B",(2224,-3240,240),180,170)
+    for word,y in (("A  >",700),("<  B",-700)):say(word,(-3508,y,235),180,140)
+    say("MID",(-2348,0,300),180,80);say("A",(1140,2202,320),-90,75);say("A",(2490,2202,320),-90,75);say("B",(1140,-2202,320),90,75);say("B",(2490,-2202,320),90,75)
+    say("A",(-200,542,330),-90,75);say("B",(525,-542,330),90,75);say("B",(-1525,-542,330),90,75);say("CUSTOMS",(642,180,290),180,60)
+    air();close_map(u.OperatorMatch)
+
+def cala_town():
+    """Cala, from the cala-visual-overhaul branch. Its plan and architecture are used as they are; see cala_match.py."""
+    import sys
+    if not open_map(BASE+"/Maps/Operator_Cala","cala"):return
+    sys.path.insert(0,str(ROOT/"Tools"));import cala,cala_art,cala_match as P
+    from visual_kit import SURFACES
+    kit={n:(src,cm,metal,tint) for n,src,cm,metal,tint in SURFACES};looks={}
+    def finish(n):
+        if n in looks:return looks[n]
+        if n in cala.PALETTE:
+            c,rough,metal,glow=cala.PALETTE[n]
+            def plain(m):
+                to(color(m,c),P_.MP_BASE_COLOR);number(m,rough,P_.MP_ROUGHNESS);number(m,metal,P_.MP_METALLIC)
+                if glow:to(color(m,tuple(v*glow for v in c)),P_.MP_EMISSIVE_COLOR)
+            P_=u.MaterialProperty;looks[n]=material("M_Cala_"+n,plain)
+        else:
+            base,tint=cala.FINISHES.get(n,(n,None));src,cm,metal,own=kit[base]
+            if n in ("CastConcrete","HonedStone"):own=tuple(v*.62 for v in own)   # The paving glares otherwise.
+            coated("M_Cala_"+n,src,cm,tint or own,.15,1.15,metal=metal,grime=0 if n in ("Pavers","HonedStone","Wood") else .15);looks[n]=need(f"{SCENE}/Materials/M_Cala_{n}")
+        return looks[n]
+    def step(n):return "wood" if n in ("Wood","Timber","CrateWood") else "metal" if n in ("SatinSteel","Marine","Oxide","Lagoon") else "cobble" if n=="Pavers" else "stone"
+    finish("Pavers")
+    for i,b in enumerate(P.blocks()):
+        at,size=b["at"],b["size"];finish(b["material"]);name="M_Cala_"+b["material"]
+        a=box(f"{b['name']} {i}",[p-q/2 for p,q in zip(at,size)],[p+q/2 for p,q in zip(at,size)],name,step(b["material"]))
+        if at[2]+size[2]/2>60 and at[2]-size[2]/2<150:a.tags=[*a.tags,"Plan"]
+    folder=ROOT/"Saved/Cala";folder.mkdir(parents=True,exist_ok=True);rebuilt="cala" in REBUILD
+    for (group,solid),parts in P.architecture().items():
+        name="SM_Cala_"+group.replace(" ","_");lines,n=["vt 0 0"],0;names=list(parts);lo,hi=[1e9]*3,[-1e9]*3
+        for m,pts in parts.items():
+            lines.append(f"usemtl {m}")
+            for i in range(0,len(pts),3):
+                a,b,c=pts[i:i+3];d=cala_art.cross([q-r for q,r in zip(b,a)],[q-r for q,r in zip(c,a)]);k=math.sqrt(sum(v*v for v in d))
+                if k<1e-6:continue
+                for q in (a,b,c):
+                    lines.append("v %.2f %.2f %.2f"%(q[0],-q[1],q[2]));lo=[min(v,w) for v,w in zip(lo,q)];hi=[max(v,w) for v,w in zip(hi,q)]
+                lines.append("vn %.4f %.4f %.4f"%(d[0]/k,-d[1]/k,d[2]/k));n+=1;v=3*n;lines.append(f"f {v-2}/1/{n} {v}/1/{n} {v-1}/1/{n}")
+        (folder/(name+".obj")).write_text("\n".join(lines))
+        if rebuilt and lib.does_asset_exist(f"{SCENE}/Cala/{name}"):lib.delete_asset(f"{SCENE}/Cala/{name}")
+        mesh=imported(folder/(name+".obj"),name,SCENE+"/Cala",u.StaticMesh)
+        # Nanite is off in this project, and its stand-in mesh loses the windows and the clock face.
+        n_=mesh.get_editor_property("nanite_settings");n_.set_editor_property("enabled",False);mesh.set_editor_property("nanite_settings",n_)
+        u.log(f"OPERATOR cala {name} drawn triangles={mesh.get_num_triangles(0)} of {n}");g=mesh.get_bounding_box()
+        got=[g.min.x,g.min.y,g.min.z,g.max.x,g.max.y,g.max.z];slots=[str(x.material_slot_name) for x in mesh.static_materials]
+        u.log(f"OPERATOR cala {name} triangles={n} bounds off by {max(abs(p-q) for p,q in zip(got,lo+hi)):.1f} slots={len(slots)}/{len(names)}")
+        if max(abs(p-q) for p,q in zip(got,lo+hi))>5:raise RuntimeError(f"{name} came in turned: {got} not {lo+hi}")
+        for i,x in enumerate(slots):mesh.set_material(i,finish(next(m for m in names if m==x or x.startswith(m))))
+        mesh.get_editor_property("body_setup").set_editor_property("collision_trace_flag",u.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE);lib.save_loaded_asset(mesh)
+        a=spawn(u.StaticMeshActor,(0,0,0));a.set_actor_label("Cala "+group);a.static_mesh_component.set_static_mesh(mesh);a.tags=["Step_stone"]
+        if not solid:a.set_actor_enable_collision(False)
+        if group in ("Harbour","Catenary"):a.static_mesh_component.set_editor_property("cast_shadow",False)   # Far off or thin as string: not worth the cost.
+    for i,(x,y,z) in enumerate(cala.cala()[5]):lamp((x,y,z),9.,850.,(255,222,176))
+    for side,l in P.STARTS.items():
+        for i,(x,y) in enumerate(l):s=spawn(u.PlayerStart,(x,y,95),(0,180 if side=="Defend" else 0,0));s.set_editor_property("player_start_tag",side);s.set_actor_label(f"Start_{side}_{i}")
+    for n,l in dict(P.POINTS,Site_A=[P.SITE_A],Site_B=[P.SITE_B]).items():
+        for i,(x,y) in enumerate(l):s=spawn(u.TargetPoint,(x,y,0));s.tags=[n];s.set_actor_label(f"{n}_{i}")
+    for side,lane,depth,l in P.POSTS:post(side,lane,depth,*l)
+    air();close_map(u.OperatorMatch)
+
+sounds();materials();weapons();scenery();armoury();trophy();roster();range_map();arena();customs();cala_town()
 u.log("OPERATOR content ready")

@@ -1,14 +1,14 @@
 # Where to pick up
 
-Last worked on: 27 December 2026, branch `operator-foundation`. Delete lines here as they get done.
+Last worked on: 27 December 2026, branch `maps`. Delete lines here as they get done.
 
 ## State
 
 - The whole loop plays: menu, rules page, vote, buy, round, payout, side swap. Bots fill empty places.
-- Last checks, 27 December, after the first playtest's fixes: match script 39 of 39, client 32 of 32, range 28 of 28, client with 100 ms lag 11 of 11,
-  `VerifyLocal.ps1` passed, 240 rounds of bot games all finished.
-- Playable build on Andrew's PC, made 27 December: `Saved\PackageCheck\Windows\ContractLab.exe`. Match script 39 of 39 in the build itself.
-  To share it, send the whole `Windows` folder without `ContractLab\Saved`, which holds logs from this PC.
+- Last checks, 27 December in the evening, on all three maps: match script 39 of 39, online client 32 of 32, every site layout reachable. Feature
+  scripts on Customs and Cala all passed, client with 100 ms lag 11 of 11, `VerifyLocal.ps1` passed.
+- Playable build on Andrew's PC with all three maps: `Saved\PackageCheck\Windows\ContractLab.exe`. To share it, send the whole `Windows` folder
+  without `ContractLab\Saved`, which holds logs from this PC.
 - How things work: `OPERATOR.md`. Art still wanted: `ART_NEEDS.md`. Checks: `LOCAL_QA.md`.
 
 ## Start here
@@ -18,9 +18,12 @@ Last worked on: 27 December 2026, branch `operator-foundation`. Delete lines her
 
 ## Known faults
 
-- Bots still get stuck for 1–16 seconds in total per game, usually under 8.
-- Balance: attackers win about 44 % of simulated rounds (240 rounds, 38 to 54 % a game set), and half the rounds are over within about 31 seconds.
-  The arena is small, which shortens rounds; Andrew is making the map.
+- Bots still get stuck now and then, about 8 seconds in total per 12-round game on each map (all ten bots together).
+- Balance, bots only, since they stopped walking under low walkways: attackers won 50 % on the Arena (48 rounds), 72 % on Customs (192) and 69 % on
+  Cala (144). One set of 48 rounds can be off by 15 % either way, so play at least four sets before believing a change. Tried without a clear effect:
+  sites closer together, defenders leaving earlier, defenders reacting faster. Wait for games with people before tuning further.
+- Two larger maps, Customs and Cala (see `OPERATOR.md`), are committed on branch `maps` on Andrew's PC, not on GitHub.
+- The menu's map button has not been clicked by hand yet.
 - Bots throw grenades without taking them out first, and don't use the team gun pool until the round starts.
 - The trigger finger is about 2 cm short on the FAL and M249. Refitting it closer pulls the palm off the grip. It needs a slimmer grip on the models.
 - Objective tags now stack when two line up. That exact moment hasn't been caught in a picture since.

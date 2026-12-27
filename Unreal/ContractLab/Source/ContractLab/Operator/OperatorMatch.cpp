@@ -117,7 +117,7 @@ void AOperatorMatch::StartPlay(){
         if(It->ActorHasTag(TEXT("Drop")))DropSpots.Add(At);
         if(!It->ActorHasTag(TEXT("Post")))continue;
         const int32 T=It->ActorHasTag(TEXT("Defend"))?1:0;
-        for(int32 L=0;L<3;++L)for(int32 D=0;D<2;++D)if(It->ActorHasTag(Lanes[L])&&It->ActorHasTag(Depths[D])){Posts[T][L][D].Add(FTransform(It->GetActorRotation(),At));++Found;}
+        for(int32 L=0;L<3;++L)for(int32 D=0;D<2;++D)if(It->ActorHasTag(Lanes[L])&&It->ActorHasTag(Depths[D])){Posts[T][L][D].Add(FTransform(It->GetActorRotation(),It->GetActorLocation()-FVector(0,0,90)));++Found;}
     }
     bReady=Placed==4&&Area.IsValid&&Starts[0].Num()>=Size&&Starts[1].Num()>=Size&&!StashSpots[0].IsEmpty()&&!StashSpots[1].IsEmpty()&&!DropSpots.IsEmpty();
     if(!bReady)UE_LOG(LogTemp,Error,TEXT("OPERATOR match can't start: sites and exits=%d starts=%d/%d stashes=%d/%d drops=%d"),Placed,Starts[0].Num(),Starts[1].Num(),StashSpots[0].Num(),StashSpots[1].Num(),DropSpots.Num());
@@ -132,8 +132,9 @@ void AOperatorMatch::StartPlay(){
         for(int32 L=0;L<OC::Layouts().Num();++L){
             State()->SetLayout(L,L);const double From=FPlatformTime::Seconds();const bool Ok=Grid.Build(GetWorld(),Area,Starts[0][0].GetLocation()*FVector(1,1,0));const double Took=(FPlatformTime::Seconds()-From)*1000;
             const FVector Out=Starts[0][0].GetLocation()*FVector(1,1,0),In=Starts[1][0].GetLocation()*FVector(1,1,0);
-            auto Try=[&](const FVector& P,const FString& What){
-                const FVector S=Grid.Snap(P);TArray<FVector> Way;const float Off=FVector::Dist(S,P);
+            auto Try=[&](const FVector& P,const FString& What,bool bLift=false){
+                // A place on the way may be marked at floor level under a walkway. Bots are lifted onto it.
+                const FVector S=Grid.Snap(P);TArray<FVector> Way;const float Off=bLift&&S.Z>P.Z?FVector::Dist2D(S,P):FVector::Dist(S,P);
                 const bool Good=Ok&&Off<130&&Grid.Route(Out,S,1,Way)&&Grid.Route(S,Out,1,Way)&&Grid.Route(In,S,1,Way);
                 if(!Good){++Bad;UE_LOG(LogTemp,Error,TEXT("OPERATOR_LAYOUT %s: %s unreachable, nearest ground %.0f cm away at %s"),OC::Layouts()[L].Name,*What,Off,*S.ToCompactString());}
             };
@@ -142,7 +143,7 @@ void AOperatorMatch::StartPlay(){
                 for(const auto& P:Layout(I).Posts)Try(OC::Place(I,Sites[I],P.X,P.Y,P.Z),FString::Printf(TEXT("post %d-%d"),I,N++));
                 for(const auto& S:StashSpots[I])Try(S,TEXT("stash"));Try(Exits[I],TEXT("exit"));
             }
-            for(const auto& D:DropSpots)Try(D,TEXT("drop"));for(int32 T=0;T<2;++T)for(const auto& G:Posts[T][1])for(const auto& P:G)Try(Grid.Snap(P.GetLocation()),TEXT("mid post"));
+            for(const auto& D:DropSpots)Try(D,TEXT("drop"));for(int32 T=0;T<2;++T)for(const auto& Lane:Posts[T])for(const auto& G:Lane)for(const auto& P:G)Try(P.GetLocation(),TEXT("post on the way"),true);
             UE_LOG(LogTemp,Display,TEXT("OPERATOR_LAYOUT %s ground=%d measured in %.0f ms"),OC::Layouts()[L].Name,Grid.FreeCells(),Took);
         }
         UE_LOG(LogTemp,Display,TEXT("OPERATOR_LAYOUTS done bad=%d"),Bad);bReady=false;FPlatformMisc::RequestExit(false);return;
@@ -174,7 +175,7 @@ bool AOperatorMatch::Post(bool bAttack,int32 Lane,int32 Depth,FTransform& Out) c
             const auto& P=All[(First+I)%All.Num()];const FVector At=Grid.Snap(OC::Place(S,Sites[S],P.X,P.Y,P.Z));
             // One defender to a post, while there are enough of them.
             if(I<All.Num()&&((Turret&&FVector::Dist2D(Turret->GetActorLocation(),At)<100)||Bots.ContainsByPredicate([&](const auto& B){return B&&B->Holds(At);})))continue;
-            Out=FTransform(FRotator(0,S?-P.Yaw:P.Yaw,0),At);return true;
+            Out=FTransform(FRotator(0,OC::Flipped(S,Sites[S])?-P.Yaw:P.Yaw,0),At);return true;
         }
     }
     const auto& From=Posts[bAttack?0:1][FMath::Clamp(Lane,0,2)][FMath::Clamp(Depth,0,1)];if(From.IsEmpty())return false;
@@ -395,6 +396,7 @@ void AOperatorMatch::OnDown(AOperatorCharacter* Who,AController* By,bool bHead){
     if(S->Phase==EOperatorPhase::Live&&SideOf(Who->Team))for(int32 I=0;I<2;++I)if(Goal(I).Work==EOperatorWork::Hunt&&FVector::Dist2D(Who->GetActorLocation(),Sites[I])<OnSite){
         if(Who->bKit&&!bPatched[I]){bPatched[I]=true;Tell(Who->Team,TEXT("Their kit saved them from the hit list. That one didn't count"));Tell(S->Attack,TEXT("They had a kit. That one didn't count"));continue;}
         ++Fell[I];if(Fell[I]<Goal(I).Need)Tell(S->Attack,FString::Printf(TEXT("%d of %d down at %s"),Fell[I],Goal(I).Need,I?TEXT("B"):TEXT("A")));Reveal(1);}
+    if(SideOf(Who->Team))for(int32 I=0;I<2;++I)if(FVector::Dist2D(Who->GetActorLocation(),Sites[I])<1500)LostAt[I]=GetWorld()->GetTimeSeconds();
     if(!Accused.IsEmpty())++SentryKills;
     if(S->Phase==EOperatorPhase::Live){if(Lost)++Lost->Deaths;if(Won_&&Won_!=Lost){++Won_->Kills;Won_->HeadKills+=bHead;}
         if(const auto* All=Hits.Find(Who))for(const auto& H:*All)if(H.Key.IsValid()&&H.Key.Get()!=By&&H.Value>=40)if(auto* Help=H.Key->GetPlayerState<AOperatorPlayer>())++Help->Assists;}

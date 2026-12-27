@@ -192,6 +192,11 @@ public:
     AOperatorSentry* TheSentry() const{return Turret;}
     /** A bot tells its team what it has just seen. Not too often. */
     void Callout(const AOperatorBot* Bot,const FVector& Where);
+    /** What the defenders have told each other: attackers seen near a site in the last few seconds. */
+    void Report(AOperatorCharacter* Seen);
+    bool Pressed(int32 I) const;
+    /** Sites more than 45 m from each other, as on the larger maps. */
+    bool FarApart() const{return FVector::Dist2D(Sites[0],Sites[1])>4500;}
     uint8 Blame=255;                            // What is doing damage, when it isn't the gun in hand.
     int32 Thrown[4]={0,0,0,0};
     /** Sound is masked around here at the moment. */
@@ -260,7 +265,8 @@ private:
     FString LastPlace[2];
     static constexpr float OnSite=720;          // How far from the middle still counts as being on a site.
     bool bPatched[2]={false,false};             // A defender's kit has already spared the team one.
-    float SeekAt=0;
+    float SeekAt=0,LostAt[2]={-99,-99};
+    TMap<TWeakObjectPtr<AOperatorCharacter>,TPair<int32,float>> Sighted;
     int32 Fell[2]={0,0},SentryKills=0;          // Defenders down on each site, for a hit list.
     void PlaceBoxes();
     int32 CutAt(int32 Site) const;

@@ -130,6 +130,7 @@ private:
     FString MenuError;
     int32 MenuPage=0;   // 1 how to play, 2 credits, 3 older modes.
     int32 BotLevel=2;
+    int32 MapPick=0;   // Customs, Cala or the first arena.
     bool bClassicControl=false;
     bool bBuyCursor=false;
     // Opt-in local validation. Inactive during normal games.

@@ -1,13 +1,13 @@
 # Plays bot-only rounds faster than real time, several games side by side, and adds up the results.
 [CmdletBinding()]
-param([string]$EngineRoot="$HOME\Epic Games\UE_5.9",[int]$Games=4,[int]$Rounds=12,[ValidateRange(1,3)][int]$Level=2,[int]$Seed=1,[string]$Extra='')
+param([string]$EngineRoot="$HOME\Epic Games\UE_5.9",[int]$Games=4,[int]$Rounds=12,[ValidateRange(1,3)][int]$Level=2,[int]$Seed=1,[string]$Extra='',[ValidateSet('Customs','Cala','Arena')][string]$Map='Customs')
 $ErrorActionPreference='Stop'
 $Root=Split-Path -Parent $PSScriptRoot;$Out=Join-Path $Root "Saved\OperatorSim\$(Get-Date -Format yyyyMMdd-HHmmss)-L$Level-S$Seed"
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Exe=Join-Path $EngineRoot 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
 $Running=foreach($G in 1..$Games){
     $Log=Join-Path $Out "game$G.log"
-    Start-Process $Exe -PassThru -WindowStyle Hidden -ArgumentList "`"$Root\ContractLab.uproject`" /Game/Operator/Maps/Operator_Arena?Bots=$Level -game $Extra -nullrhi -nosound -unattended -nosplash -BENCHMARK -UseFixedTimeStep -FPS=60 -LogCmds=`"LogTemp Verbose`" -OperatorSim=$Rounds -OperatorSeed=$($Seed*100+$G) `"-abslog=$Log`""
+    Start-Process $Exe -PassThru -WindowStyle Hidden -ArgumentList "`"$Root\ContractLab.uproject`" /Game/Operator/Maps/Operator_${Map}?Bots=$Level -game $Extra -nullrhi -nosound -unattended -nosplash -BENCHMARK -UseFixedTimeStep -FPS=60 -LogCmds=`"LogTemp Verbose`" -OperatorSim=$Rounds -OperatorSeed=$($Seed*100+$G) `"-abslog=$Log`""
 }
 $Clock=[Diagnostics.Stopwatch]::StartNew()
 foreach($P in $Running){if(!$P.WaitForExit([Math]::Max(1,240000-$Clock.ElapsedMilliseconds))){Stop-Process -Id $P.Id -Force;Write-Host "Game $($P.Id) ran out of time"}}

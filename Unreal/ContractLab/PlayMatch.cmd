@@ -9,4 +9,4 @@ if not exist "%EXE%" (echo UE 5.9 was not found. & pause & exit /b 1)
 if not exist "%~dp0Content\Operator\Scenery\Materials" (
   powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Tools\SetupOperator.ps1" || (pause & exit /b 1)
 )
-start "" "%EXE%" "%~dp0ContractLab.uproject" /Game/Operator/Maps/Operator_Arena?Bots=%LEVEL% -game -fullscreen -nosplash
+start "" "%EXE%" "%~dp0ContractLab.uproject" /Game/Operator/Maps/Operator_Customs?Bots=%LEVEL% -game -fullscreen -nosplash

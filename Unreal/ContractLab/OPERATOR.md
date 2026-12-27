@@ -57,7 +57,7 @@ eye heights and the jump buffer are on `AOperatorCharacter`. Sound levels are on
 
 `SetupOperator.ps1` never replaces tuned assets. To start one group over, pass
 `-Rebuild weapons` (stats and prices), `guns` (models and icons), `materials`, `sounds`, `scenery` (textured materials),
-`map` (the range), `arena` or `roster`.
+`map` (the range), `arena`, `customs`, `cala` or `roster`.
 
 ## Adding a gun
 
@@ -224,6 +224,11 @@ skinned to the UE5 mannequin skeleton (`SK_Mannequin`) at the same height.
 The arena's mid has three ways through. The control room in the centre has offset doors and a window over the south lane, which
 leads to B. The walkway along the north wall is 1.4 m up with staggered cover, and its east ramp comes down by the link to A.
 Defenders enter from the east gate, attackers from the west one, each behind a screen. `CheckMatch.ps1 -Tour Mid` photographs it.
+
+Customs is about twice the arena, drawn as data in `Tools/customs_plan.py`. `Tools/measure_plan.py out.png` draws it and measures routes and
+long views without Unreal; add `cala_match` for Cala. Cala is the port town from the `cala-visual-overhaul` branch. `cala.py` and `cala_art.py`
+are that branch's files, unchanged; `cala_match.py` holds what our match adds or leaves out. Its site A is on the other side, so layouts mirror
+there (`OperatorContracts::Flipped`). The button under PLAY picks the map, and the check scripts take `-Level` or `-Map`.
 
 Set the level's game mode to `OperatorRange`. Tag floors and walls `Step_metal`, `Step_wood`,
 `Step_cobble` or `Step_stone` for footsteps and impacts. A TargetPoint tagged `Dummy`, a behaviour

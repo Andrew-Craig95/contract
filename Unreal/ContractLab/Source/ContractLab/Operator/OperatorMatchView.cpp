@@ -48,6 +48,7 @@ void AOperatorController::Tour(){
         if(!Cam.IsValid())Cam=GetWorld()->SpawnActor<ACameraActor>();
         TourStep=1;Cam->SetActorLocationAndRotation(From,(At-From).Rotation());SetViewTarget(Cam.Get());
     };
+    const bool Port=GetWorld()->GetMapName().Contains(TEXT("Cala"));const double Big=Port||GetWorld()->GetMapName().Contains(TEXT("Customs"))?1.4:1;
     static uint64 Frames=0;static double Since=0;
     auto Snap=[&](const TCHAR* Name,float Wait){
         if(Since>0)UE_LOG(LogTemp,Display,TEXT("OPERATOR_FPS %s %.0f"),Name,(GFrameCounter-Frames)/FMath::Max(.01,FPlatformTime::Seconds()-Since));
@@ -75,13 +76,13 @@ void AOperatorController::Tour(){
         Check(TEXT("bought from the bank"),Banked<=4000-OperatorContracts::Service(OperatorContracts::Jammer).Price&&P.Bought==4);
         Check(TEXT("perk on credit"),P.Deal==2);Check(TEXT("their contract hidden"),P.Job!=OperatorContracts::None&&P.Seen==OperatorContracts::None);
         Check(TEXT("sites built"),GS->Built[0]&&GS->Built[1]&&GS->Built[0]->Layout==GS->Layout[0]);Check(TEXT("buy screen closed"),!bShopOpen);Go(.1f);}break;}
-    case 3:Film(FVector(-3300,-100,5200),FVector(-150,0,0));Go(.4f);break;
+    case 3:Film(FVector(-3300,-100,5200)*Big,FVector(-150,0,0));Go(.4f);break;
     case 4:Snap(TEXT("02-overview"),.2f);break;
-    case 5:Film(FVector(700,1500,210),FVector(1650,1800,90));Go(.4f);break;
+    case 5:Film(FVector(GS->SiteAt[0])+FVector(-880,Port?390:-390,210),FVector(GS->SiteAt[0])+FVector(0,-90,90));Go(.4f);break;
     case 6:Snap(TEXT("03-site-a"),.2f);break;
-    case 7:Film(FVector(-1500,-200,170),FVector(300,60,150));Go(.4f);break;
+    case 7:Film(Port?FVector(-1900,300,170):Big>1?FVector(-2200,300,170):FVector(-1500,-200,170),Big>1?FVector(650,120,150):FVector(300,60,150));Go(.4f);break;
     case 8:Snap(TEXT("04-mid"),.2f);break;
-    case 9:Film(FVector(700,-1500,210),FVector(1650,-1800,90));Go(.4f);break;
+    case 9:Film(FVector(GS->SiteAt[1])+FVector(-880,Port?-390:390,210),FVector(GS->SiteAt[1])+FVector(0,90,90));Go(.4f);break;
     case 10:Snap(TEXT("05-site-b"),.2f);break;
     case 11:TourStep=-1;bScoreboard=false;Kills=GS->Feed.Num();
         {AOperatorCharacter* Mate=nullptr;for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->Team==0&&It->IsAlive()&&*It!=GetPawn())Mate=*It;
@@ -293,7 +294,7 @@ void AOperatorController::KitTour(){
     auto Go=[&](float Wait){++Step;At=Now+Wait;};
     auto Put=[&](AOperatorCharacter* C,const FVector& Feet){C->TeleportTo(Feet+FVector(0,0,95),FRotator::ZeroRotator,false,true);C->GetCharacterMovement()->StopMovementImmediately();};
     auto Bag=[&]{AOperatorItem* K=nullptr;for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)if(It->Kind==AOperatorItem::Kit&&!It->IsActorBeingDestroyed())K=*It;return K;};
-    const FVector Ring=M->Site(0)+FVector(-150,0,0),Away(FVector(GS->SiteAt[0])*FVector(.2f,.2f,0));
+    const FVector Ring=M->Site(0)+FVector(-150,0,0),Away(M->Grid.Snap(FVector(GS->SiteAt[0])*FVector(.2f,.2f,0)));
     switch(Step){
     case 0:if(!IsPlanning())break;M->Grant(PS->Team,20000);PlanKey(300);Go(.3f);break;
     case 1:{if(!GS->bLocked)break;const int32 Had=PS->Plan.Wallet;
@@ -334,17 +335,32 @@ void AOperatorController::KitTour(){
 
 void AOperatorController::MidTour(){
 #if !UE_BUILD_SHIPPING
-    // -OperatorMid=<folder> photographs mid from every way in.
+    // -OperatorMid=<folder> photographs mid from every way in, and all of Customs.
     static const bool Wanted=FParse::Value(FCommandLine::Get(),TEXT("OperatorMid="),CheckFolder);if(!Wanted)return;
     static int32 Step=0;static float At=2;static TWeakObjectPtr<ACameraActor> Cam;const float Now=GetWorld()->GetTimeSeconds();
     if(Now<At||!GetPawn())return;
     struct FView{const TCHAR* Name;FVector From,To;};
-    static const FView Views[]={
+    static const FView Small[]={
         {TEXT("40-west-gate"),{-1840,-330,164},{0,-200,120}},{TEXT("41-inside-the-gate"),{-1080,-300,164},{100,-250,130}},{TEXT("42-ramp"),{-1150,390,164},{-300,390,200}},{TEXT("43-on-the-walkway"),{-700,460,304},{300,440,120}},
         {TEXT("44-room"),{-340,160,164},{200,-60,130}},{TEXT("45-window"),{-60,-60,164},{-400,-500,90}},{TEXT("46-east-gate"),{1040,330,164},{0,150,120}},{TEXT("47-east-half"),{880,400,164},{100,-150,120}},{TEXT("48-from-the-a-link"),{285,900,164},{200,0,120}},{TEXT("49-from-the-b-link"),{-150,-950,164},{-60,0,140}},{TEXT("50-above"),{-1300,-1000,1500},{-150,0,0}}};
+    static const FView Large[]={   // Customs, lane by lane, the way each side walks it.
+        {TEXT("40-attack-start"),{-4500,0,164},{-3000,0,140}},{TEXT("41-street-to-a"),{-3800,700,164},{-3850,2400,130}},{TEXT("42-a-main"),{-3350,3250,164},{-1900,3300,140}},{TEXT("43-a-main-end"),{-1500,3350,164},{100,3250,140}},
+        {TEXT("44-gallery-ramp"),{-1530,2750,164},{-1000,2430,200}},{TEXT("45-gallery"),{-880,2420,364},{300,2500,250}},{TEXT("46-gallery-over-a"),{40,2480,364},{1500,2950,60}},{TEXT("47-mid-gate"),{-2700,250,164},{-1000,100,130}},
+        {TEXT("48-mid"),{-1650,-100,164},{600,100,140}},{TEXT("49-mid-deck"),{-1050,360,304},{650,120,150}},{TEXT("50-window"),{780,190,164},{-900,100,130}},{TEXT("51-office"),{1200,480,164},{700,60,130}},{TEXT("52-pass"),{1580,-230,164},{300,-400,120}},
+        {TEXT("53-connector-a"),{-200,620,164},{-150,1600,140}},{TEXT("54-connector-a-door"),{1000,1470,164},{1150,2400,140}},{TEXT("55-connector-b"),{525,-650,164},{560,-1600,130}},{TEXT("56-alley"),{-1520,-650,164},{-1520,-2300,130}},{TEXT("57-alley-end"),{-1200,-2450,164},{400,-2450,130}},
+        {TEXT("58-street-to-b"),{-3700,-900,164},{-3850,-2600,130}},{TEXT("59-b-lane"),{-3400,-2650,164},{-1900,-2650,130}},{TEXT("60-hall"),{-2000,-3300,164},{-300,-3400,130}},{TEXT("61-b-from-hall"),{100,-3350,164},{1500,-2900,130}},
+        {TEXT("62-court"),{3100,0,164},{2300,300,140}},{TEXT("63-court-to-a"),{2300,800,164},{2500,2300,140}},{TEXT("64-court-to-b"),{2250,-800,164},{2500,-2300,140}},{TEXT("65-a-from-defenders"),{2700,2500,164},{1400,2700,120}},{TEXT("66-b-from-defenders"),{2700,-2500,164},{1400,-2700,120}},{TEXT("67-above"),{-5600,-600,5200},{-300,0,0}}};
+    static const FView Town[]={   // Cala.
+        {TEXT("40-attack-start"),{-4650,0,164},{-2800,0,160}},{TEXT("41-long"),{-3800,-1900,164},{-2800,-2700,160}},{TEXT("42-long-arch"),{-3150,-2640,164},{-1500,-2700,160}},{TEXT("43-long-end"),{-1700,-3000,164},{1000,-2900,150}},{TEXT("44-a"),{700,-2850,164},{1900,-2700,110}},
+        {TEXT("45-mid"),{-1800,0,170},{600,-100,260}},{TEXT("46-mid-east"),{-500,-350,164},{1500,-350,300}},{TEXT("47-short"),{700,-900,164},{665,-2300,150}},{TEXT("48-cafe-arch"),{860,900,164},{900,2200,150}},{TEXT("49-choir"),{-1880,900,230},{-1880,2200,250}},
+        {TEXT("50-b-street"),{-3750,1500,164},{-2700,2500,150}},{TEXT("51-bakery"),{-1550,2800,164},{600,2750,150}},{TEXT("52-b"),{900,2750,164},{2200,2550,110}},{TEXT("53-lookout"),{1900,530,182},{-400,0,120}},{TEXT("54-exchange"),{3200,50,164},{1500,0,150}},
+        {TEXT("55-fort"),{4500,0,164},{3000,0,160}},{TEXT("56-fort-to-a"),{3050,-1500,164},{2700,-3000,120}},{TEXT("57-fort-to-b"),{3150,1300,164},{2500,1900,130}},{TEXT("58-above"),{-6200,-600,5600},{-300,0,0}}};
+    const bool Cala=GetWorld()->GetMapName().Contains(TEXT("Cala")),Big=GetWorld()->GetMapName().Contains(TEXT("Customs"));const TArrayView<const FView> Views=Cala?TArrayView<const FView>(Town):Big?TArrayView<const FView>(Large):TArrayView<const FView>(Small);
     if(!Cam.IsValid()){Cam=GetWorld()->SpawnActor<ACameraActor>();if(GetHUD())GetHUD()->bShowHUD=false;}
-    if(Step/2>=UE_ARRAY_COUNT(Views)){UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK done pass=0 fail=0"));At=1e9f;ConsoleCommand(TEXT("quit"));return;}
-    const auto& V=Views[Step/2];TourStep=1;bShopOpen=false;SetViewTarget(Cam.Get());
+    if(Step/2>=Views.Num()){UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK done pass=0 fail=0"));At=1e9f;ConsoleCommand(TEXT("quit"));return;}
+    FView V=Views[Step/2];TourStep=1;bShopOpen=false;
+    if(const auto* GS=GetWorld()->GetGameState<AOperatorState>();Big&&GS)for(FVector* P:{&V.From,&V.To})if(FMath::Abs(P->Y)>1850)P->Y-=FMath::Sign(P->Y)*(2900-GS->SiteAt[0].Y);   // The plan was drawn with the sites further out.
+    SetViewTarget(Cam.Get());
     if(Step%2==0){Cam->SetActorLocationAndRotation(V.From,(V.To-V.From).Rotation());At=Now+.5f;}else{Shoot(V.Name);At=Now+.25f;}
     ++Step;
 #endif

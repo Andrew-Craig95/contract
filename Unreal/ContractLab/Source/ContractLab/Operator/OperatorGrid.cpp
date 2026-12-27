@@ -21,7 +21,9 @@ bool FOperatorGrid::Build(UWorld* World,const FBox& Area,const FVector& Start){
     if(W<2||H<2||W*H>200000)return false;
     Floor.Init(None,W*H*Layers);Tight.Init(0,W*H*Layers);Drops.Reset();
     const FCollisionObjectQueryParams Walls(ECC_WorldStatic);
-    const auto Body=FCollisionShape::MakeCapsule(37,74);TArray<FHitResult> Hits;
+    constexpr float Tall=90;
+    const auto Body=FCollisionShape::MakeCapsule(37,Tall);   // Standing: bots don't crouch to pass under a walkway.
+    TArray<FHitResult> Hits;
     for(int32 C=0;C<W*H;++C){
         const double X=Low.X+(C%W+.5)*Cell,Y=Low.Y+(C/W+.5)*Cell;
         Hits.Reset();World->LineTraceMultiByObjectType(Hits,FVector(X,Y,560),FVector(X,Y,-60),Walls);
@@ -30,7 +32,9 @@ bool FOperatorGrid::Build(UWorld* World,const FBox& Area,const FVector& Start){
             const float Z=Hit.ImpactPoint.Z;
             if(L>=Layers||Hit.bStartPenetrating||Hit.ImpactNormal.Z<.72f||Z>260)continue;
             // Slopes lift a capsule slightly, so the test starts a little above the floor.
-            if(!World->OverlapAnyTestByObjectType(FVector(X,Y,Z+74+(Hit.ImpactNormal.Z>.99f?6:16)),FQuat::Identity,Walls,Body))Floor[C*Layers+L++]=Z;
+            // On stairs the next tread is in the way too, so a second try starts above one.
+            auto Fits=[&](float Lift){return !World->OverlapAnyTestByObjectType(FVector(X,Y,Z+Tall+Lift),FQuat::Identity,Walls,Body);};
+            if(Fits(Hit.ImpactNormal.Z>.99f?6.f:16.f)||Fits(24.f))Floor[C*Layers+L++]=Z;
         }
     }
     for(int32 N=0;N<Floor.Num();++N)if(Floor[N]>60){

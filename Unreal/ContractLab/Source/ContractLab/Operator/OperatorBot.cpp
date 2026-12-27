@@ -58,7 +58,16 @@ void AOperatorBot::GoHome(int32 To){
 void AOperatorBot::Answer(){
     // A takeover is announced to everyone, as it is on a player's screen. Each bot reacts in its own time.
     const int32 Hot=Match()->Alarm(bAttack);const float Now=GetWorld()->GetTimeSeconds();
-    if(Hot<0){Answered=-1;AnswerAt=0;return;}
+    if(Hot<0){
+        Answered=-1;
+        // Defenders move early when the others report several attackers at one site. Some stay put, in case it's a trick.
+        const bool Far=Match()->FarApart();   // The longer the walk, the sooner they have to go.
+        int32 Push=-1;if(!bAttack&&!bVisible&&Taste%(Far?8:4))for(int32 I=0;I<2;++I)if(Match()->Pressed(I)&&!Match()->Pressed(1-I)&&!(bHome&&Site==I))Push=I;
+        if(Push<0)AnswerAt=0;
+        else if(AnswerAt<=0)AnswerAt=Now+(Far?FMath::FRandRange(.3f,1.1f):FMath::FRandRange(.6f,2.2f));
+        else if(Now>=AnswerAt){AnswerAt=0;GoHome(Push);HoldUntil=0;if(ThreatAge>1.5f)bThreat=false;}
+        return;
+    }
     if(Hot==Answered)return;
     if(AnswerAt<=0){AnswerAt=Now+FMath::FRandRange(.35f,1.8f);return;}
     if(Now<AnswerAt)return;
@@ -109,6 +118,7 @@ void AOperatorBot::Sense(float Step){
         }
     }
     const bool Was=bVisible;bVisible=Best&&Target.Get()==Best;
+    if(bVisible&&!bAttack&&Match())Match()->Report(Best);
     if(bVisible){
         bThreat=true;Threat=Target->GetActorLocation();ThreatAge=0;
         if(Now>HeardCall){   // Call it out to anyone close.
@@ -228,6 +238,7 @@ void AOperatorBot::Tick(float Dt){
         if(FVector::Dist2D(LastPlace,C->GetActorLocation())<35){
             StuckSeconds+=.7f;UE_LOG(LogTemp,Verbose,TEXT("OPERATOR stuck at %s %s attack=%d errand=%d use=%d to=%s"),*LastPlace.ToCompactString(),*GetPlayerState<AOperatorPlayer>()->GetPlayerName(),bAttack,bErrand,bUse,Path.IsEmpty()?TEXT("none"):*Path.Last().ToCompactString());
             Path.Reset();Taste=FMath::Rand();RouteAt=0;StrafeWay=-StrafeWay;
+            CarefulUntil=Now+2.5f;   // Caught on an edge, most likely. Cut no corners for a moment.
             if(++StuckRow>1){EscapeUntil=Now+.6f;
                 for(int32 K=0;K<6;++K){Escape=FRotator(0,GetControlRotation().Yaw+70*(StuckRow+K)+FMath::FRandRange(-30.f,30.f),0).Vector();if(Match()->Grid.Clear(AOperatorMatch::Feet(C),AOperatorMatch::Feet(C)+Escape*90))break;}
             }
@@ -303,12 +314,12 @@ bool AOperatorBot::Follow(const FVector& To,FVector& Travel){
         const FVector& P=Path[PathAt];const float Off=FVector::Dist2D(Here,P),Rise=FMath::Abs(P.Z-Here.Z);
         if(Rise>=90)return false;
         if(Rise>40)return Off<30;
-        return Off<18||(Off<55&&(PathAt+1>=Path.Num()||Grid.Clear(Here,Path[PathAt+1])));
+        return Off<18||(Off<55&&Now>=CarefulUntil&&(PathAt+1>=Path.Num()||Grid.Clear(Here,Path[PathAt+1])));
     };
     while(PathAt<Path.Num()&&Reached())++PathAt;
     if(PathAt>=Path.Num()){const bool Done=!Path.IsEmpty();Path.Reset();return Done;}
     // Cut to a later corner as soon as the way is open.
-    if(PathAt+1<Path.Num()&&Grid.Clear(Here,Path[PathAt+1]))++PathAt;
+    if(PathAt+1<Path.Num()&&Now>=CarefulUntil&&Grid.Clear(Here,Path[PathAt+1]))++PathAt;
     // Pushed off the line, by a teammate or a fight: find a new way from here. Ways down are never clear, so leave those.
     if(FMath::Abs(Path[PathAt].Z-Here.Z)>40||Grid.Clear(Here,Path[PathAt]))OnLineAt=Now;
     else if(Now-OnLineAt>.35f&&Now>=RouteAt){OnLineAt=Now;RouteAt=Now+.4f;PathAt=0;PathTo=To;if(!Grid.Route(Here,To,Taste,Path)){Path.Reset();return false;}}

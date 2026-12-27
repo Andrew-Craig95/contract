@@ -12,6 +12,8 @@
 #include "Camera/CameraActor.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
@@ -20,13 +22,19 @@
 #include "Misc/Paths.h"
 #include "PhysicsEngine/PhysicsAsset.h"
 #include "UnrealClient.h"
+#include "Widgets/SWindow.h"
 
 void AOperatorController::Expect(bool bOk,const FString& What){
     (bOk?CheckPass:CheckFail)++;
     if(bOk)UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK pass %s"),*What)
     else UE_LOG(LogTemp,Error,TEXT("OPERATOR_CHECK FAIL %s"),*What);
 }
-void AOperatorController::Shoot(const TCHAR* Name){FScreenshotRequest::RequestScreenshot(FPaths::Combine(CheckFolder,FString(Name)+TEXT(".png")),false,false);}
+void AOperatorController::Shoot(const TCHAR* Name){
+    // A minimised window has no picture to copy, and asking for one stops the game.
+    const auto Window=GEngine&&GEngine->GameViewport?GEngine->GameViewport->GetWindow():nullptr;
+    if(Window&&Window->IsWindowMinimized()){UE_LOG(LogTemp,Warning,TEXT("OPERATOR picture %s skipped, the window is minimised"),Name);return;}
+    FScreenshotRequest::RequestScreenshot(FPaths::Combine(CheckFolder,FString(Name)+TEXT(".png")),false,false);
+}
 
 /** Hit volumes against the drawn body, front and side, in the pose of the moment. The plain mannequin volumes are measured too, for comparison. */
 static void CheckFit(TFunctionRef<void(bool,const FString&)> Say,AOperatorCharacter* Who,const TCHAR* Pose,const FString& Folder){
