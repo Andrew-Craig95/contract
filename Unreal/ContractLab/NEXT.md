@@ -7,8 +7,8 @@ Last worked on: 27 December 2026, branch `operator-foundation`. Delete lines her
 - The whole loop plays: menu, rules page, vote, buy, round, payout, side swap. Bots fill empty places.
 - Last checks, 27 December: match script 35 of 35, client 28 of 28, range 28 of 28, client with 100 ms lag 11 of 11,
   `VerifyLocal.ps1` passed, 192 rounds of bot games all finished.
-- Playable build on Andrew's PC: `Saved\PackageCheck\Windows\ContractLab.exe`. It isn't in the repository, and it is older than the
-  moving gun parts, new sounds and bot fixes. Package again before sending it to anyone.
+- Playable build on Andrew's PC, made 27 December: `Saved\PackageCheck\Windows\ContractLab.exe`. Match script 35 of 35 in the build itself.
+  To share it, send the whole `Windows` folder without `ContractLab\Saved`, which holds logs from this PC.
 - How things work: `OPERATOR.md`. Art still wanted: `ART_NEEDS.md`. Checks: `LOCAL_QA.md`.
 
 ## Start here
