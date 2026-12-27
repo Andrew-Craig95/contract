@@ -3,6 +3,7 @@
 #include "OperatorWeaponData.h"
 #include "OperatorCharacter.h"
 #include "OperatorMatch.h"
+#include "OperatorFx.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -28,7 +29,7 @@ AOperatorItem::AOperatorItem(){
 void AOperatorItem::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(AOperatorItem,Kind);DOREPLIFETIME(AOperatorItem,Site);DOREPLIFETIME(AOperatorItem,At);DOREPLIFETIME(AOperatorItem,Carrier);
-    DOREPLIFETIME(AOperatorItem,bHome);DOREPLIFETIME(AOperatorItem,bPlanted);DOREPLIFETIME(AOperatorItem,bOpen);
+    DOREPLIFETIME(AOperatorItem,bHome);DOREPLIFETIME(AOperatorItem,bPlanted);DOREPLIFETIME(AOperatorItem,Facing);DOREPLIFETIME(AOperatorItem,bOpen);
 }
 void AOperatorItem::Place(uint8 InKind,uint8 InSite,const FVector& Where){Kind=InKind;Site=InSite;At=Where;SetActorLocation(Where);OnRep_Kind();}
 FVector AOperatorItem::Where() const{return Carrier?Carrier->GetActorLocation()-FVector(0,0,Carrier->GetSimpleCollisionHalfHeight()):FVector(At);}
@@ -49,6 +50,7 @@ void AOperatorItem::OnRep_Kind(){
     case Bomb:Shape(Extra,TEXT("Cube"),FVector(34,24,14),FVector(0,0,8));Shape(Body,TEXT("Cube"),FVector(12,8,4),FVector(0,0,16));Tint=FLinearColor(1,.08f,.04f);break;
     case Kit:Shape(Extra,TEXT("Cube"),FVector(40,26,18),FVector(0,0,9));Shape(Body,TEXT("Cube"),FVector(42,8,20),FVector(0,0,9));Tint=FLinearColor(.3f,1.f,.4f);break;
     case Stash:Shape(Extra,TEXT("Cube"),FVector(46,34,104),FVector(0,0,52));Shape(Body,TEXT("Cube"),FVector(48,26,20),FVector(0,0,84));Tint=FLinearColor(.25f,.95f,1.f);break;
+    case FuseBox:Shape(Extra,TEXT("Cube"),FVector(26,58,96),FVector(0,0,92));Shape(Body,TEXT("Cube"),FVector(29,40,9),FVector(0,0,122));Tint=FLinearColor(.12f,.5f,.2f);break;
     default:Shape(Extra,TEXT("Cube"),FVector(74,52,42),FVector(0,0,21));Shape(Body,TEXT("Cylinder"),FVector(7,7,26),FVector(0,0,54));Tint=FLinearColor(1,.62f,.12f);
     }
     if(auto* Base=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Operator/Materials/M_Mark.M_Mark"))){
@@ -74,17 +76,25 @@ SetActorScale3D(FVector(.58f));
             SetActorScale3D(FVector(1));const FVector Ahead=Carrier->GetActorForwardVector();const bool Free=Carrier->bUnarmed;
             SetActorLocationAndRotation(Feet+Ahead*(Free?38:-34)+FVector(0,0,Free?88:82),FRotator(0,Carrier->GetActorRotation().Yaw+90,0));
         }
-    }else if(SetActorScale3D(FVector(1));true)SetActorLocationAndRotation(Feet+(Carrier?FVector(0,0,118)-Carrier->GetActorForwardVector()*24:FVector(0,0,Kind==Trophy&&bHome?78:0)),FRotator(0,Kind==Trophy&&bHome?Now*25:Kind==Gun?35:0,0));
+    }else if(SetActorScale3D(FVector(1));true)SetActorLocationAndRotation(Feet+(Carrier?FVector(0,0,118)-Carrier->GetActorForwardVector()*24:FVector(0,0,Kind==Trophy&&bHome?78:0)),FRotator(0,Kind==Trophy&&bHome?Now*25:Kind==Gun?35:Kind==FuseBox?Facing:0,0));
     if(GetNetMode()==NM_DedicatedServer)return;
-    const bool Lit=(Kind==Trophy&&!Carrier)||bPlanted||bOpen;
-    const float Blink=Kind==Bomb?(FMath::Fmod(Now,.8f)<.12f?1.f:.1f):Kind==Stash?(FMath::Fmod(Now,1.2f)<.7f?1.f:.35f):Kind==Drop?FMath::FRandRange(.7f,1.f):.6f;
+    const bool Lit=(Kind==Trophy&&!Carrier)||bPlanted||(Kind==FuseBox?!bOpen:bOpen);
+    if(Kind==FuseBox&&Look&&Shown!=int32(bOpen)){   // Green while it is on. Cut, it turns red and throws a few sparks.
+        const FLinearColor C=bOpen?FLinearColor(.12f,.5f,.2f):FLinearColor(.5f,.004f,.004f);Look->SetVectorParameterValue(TEXT("Tint"),C);Glow->SetLightColor(C);
+        if(Shown==1&&!bOpen)if(auto* Fx=GetWorld()->GetSubsystem<UOperatorFx>())for(int32 I=0;I<3;++I)Fx->Impact(Feet+FVector(0,0,115)+FMath::VRand()*12,FMath::VRand(),EOperatorSurface::Metal);
+        Shown=bOpen;
+    }
+    const float Blink=Kind==Bomb?(FMath::Fmod(Now,.8f)<.12f?1.f:.1f):Kind==Stash?(FMath::Fmod(Now,1.2f)<.7f?1.f:.35f):Kind==Drop?FMath::FRandRange(.7f,1.f):Kind==FuseBox?(FMath::FRand()<.08f?.1f:.8f):.6f;
     Glow->SetIntensity(Lit?Blink*(Kind==Drop?26:7):0);
     // A closed stash is plain furniture. A drop isn't there until it lands.
     SetActorHiddenInGame((Kind==Drop&&!bOpen)||(Kind==Bomb&&Carrier&&Carrier->IsViewed()));
     if(Kind==Stash)Body->SetVisibility(bOpen);
-    if((bOpen||bPlanted)&&Now>=DingAt){
+    if(bOpen!=bWasOpen){   // One sound when it opens. After that the light and the radar show where it is.
+        bWasOpen=bOpen;if(bOpen&&(Kind==Stash||Kind==Drop))if(const auto* GS=GetWorld()->GetGameState<AOperatorState>())GS->Sound(Kind==Stash?AOperatorState::Ding:AOperatorState::Flare,Feet);
+    }
+    if(bPlanted&&Now>=DingAt){
         const auto* GS=GetWorld()->GetGameState<AOperatorState>();
-        DingAt=Now+(bPlanted?FMath::Clamp((GS?GS->FuseEnds-float(GS->GetServerWorldTimeSeconds()):10)/22,.16f,1.f):Kind==Stash?3.f:4.f);
-        if(GS)GS->Sound(bPlanted?AOperatorState::Beep:Kind==Stash?AOperatorState::Ding:AOperatorState::Flare,Feet);
+        DingAt=Now+FMath::Clamp((GS?GS->FuseEnds-float(GS->GetServerWorldTimeSeconds()):10)/22,.2f,1.f);
+        if(GS)GS->Sound(AOperatorState::Beep,Feet);
     }
 }

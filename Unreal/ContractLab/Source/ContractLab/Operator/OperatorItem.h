@@ -12,7 +12,7 @@ UCLASS()
 class CONTRACTLAB_API AOperatorItem : public AActor {
     GENERATED_BODY()
 public:
-    enum EKind : uint8 {Trophy,Bomb,Stash,Drop,Gun,Kit};
+    enum EKind : uint8 {Trophy,Bomb,Stash,Drop,Gun,Kit,FuseBox};
     AOperatorItem();
     virtual void Tick(float Dt) override;
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
@@ -23,7 +23,9 @@ public:
     UPROPERTY(Replicated) TObjectPtr<AOperatorCharacter> Carrier;
     UPROPERTY(Replicated) bool bHome=true;                 // A trophy still on its plinth.
     UPROPERTY(Replicated) bool bPlanted=false;
-    UPROPERTY(Replicated) bool bOpen=false;                // A stash or drop that can be used now.
+    UPROPERTY(Replicated) bool bOpen=false;                // A stash or drop that can be used now, or a fuse box that is still on.
+
+    UPROPERTY(Replicated) float Facing=0;                  // A fuse box: which way it looks.
 
     FIntPoint Rounds=FIntPoint::ZeroValue;                 // Server: loaded and spare, for a gun.
     TWeakObjectPtr<AOperatorCharacter> Keeper;             // Server: only they may take it, while they carry the trophy.
@@ -36,5 +38,7 @@ private:
     UPROPERTY() TObjectPtr<UPointLightComponent> Glow;
     UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Look;
     float DingAt=0;
+    bool bWasOpen=false;
+    int32 Shown=-1;   // A fuse box: what its light shows.
     UFUNCTION() void OnRep_Kind();
 };

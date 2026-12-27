@@ -4,6 +4,7 @@
 #include "OperatorCharacter.h"
 #include "OperatorFx.h"
 #include "OperatorMatch.h"
+#include "ContractGame.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -56,6 +57,10 @@ AOperatorGrenade* AOperatorGrenade::Throw(AOperatorCharacter* Who,uint8 Kind,con
     auto* G=Who->GetWorld()->SpawnActor<AOperatorGrenade>();if(!G)return nullptr;
     FVector A,V;Launch(Who,Aim.GetSafeNormal(),A,V);
     G->Kind=Kind;G->From=A;G->Speed=V;G->Born=G->Clock();G->Thrower=Who;G->SetActorLocation(A);return G;
+}
+AOperatorGrenade* AOperatorGrenade::Trap(UWorld* World,const FVector& Where){
+    auto* G=World->SpawnActor<AOperatorGrenade>();if(!G)return nullptr;
+    G->Kind=Smoke;G->From=Where;G->Speed=FVector::ZeroVector;G->Born=G->Clock();G->Spot=Where;G->SetActorLocation(Where);G->Pop();return G;
 }
 void AOperatorGrenade::Tick(float Dt){
     Super::Tick(Dt);
@@ -171,7 +176,8 @@ void AOperatorGrenade::Dress(){
 void AOperatorGrenade::Play(const TCHAR* Name,float Reach,float Level) const{
     if(GetNetMode()==NM_DedicatedServer)return;
     auto* S=LoadObject<USoundBase>(nullptr,*FString::Printf(TEXT("/Game/Operator/Audio/%s.%s"),Name,Name));if(!S)return;
+    const auto* PC=Cast<AContractController>(UGameplayStatics::GetPlayerController(this,0));
     static TMap<int32,TWeakObjectPtr<USoundAttenuation>> Spaces;auto& Space=Spaces.FindOrAdd(int32(Reach));
     if(!Space.IsValid()){auto* A=NewObject<USoundAttenuation>();A->AddToRoot();A->Attenuation.bAttenuate=A->Attenuation.bSpatialize=true;A->Attenuation.AttenuationShapeExtents=FVector(200,0,0);A->Attenuation.FalloffDistance=Reach;Space=A;}
-    UGameplayStatics::PlaySoundAtLocation(this,S,GetActorLocation(),FRotator::ZeroRotator,Level,1,0,Space.Get());
+    UGameplayStatics::PlaySoundAtLocation(this,S,GetActorLocation(),FRotator::ZeroRotator,Level*.6f*(PC?PC->Volume:1.f),1,0,Space.Get());
 }

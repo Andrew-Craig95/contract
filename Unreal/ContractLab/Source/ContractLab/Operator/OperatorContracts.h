@@ -5,7 +5,7 @@
 
 /** What the use key does right now. */
 UENUM()
-enum class EOperatorUse : uint8 { None, TakeTrophy, PlantBomb, Defuse, OpenStash, OpenDrop, TakeGun, Deny };
+enum class EOperatorUse : uint8 { None, TakeTrophy, PlantBomb, Defuse, OpenStash, OpenDrop, TakeGun, Deny, CutBox, FixBox };
 
 /**
  * The contract people and what they offer. Everything here is plain data: to add a person, a job
@@ -18,7 +18,9 @@ enum class EOperatorWork : uint8 {
     Setup,    // Defence: what the site looks like.
     Carry,    // Take the trophy and bring it to the exit.
     Plant,    // Plant the bomb and guard it until it goes off.
-    Hold      // Stay on the site until the bar fills. The flags below change what counts.
+    Hold,     // Stay on the site until the bar fills. The flags below change what counts.
+    Cut,      // Switch off the fuse boxes spread over the site. Defenders can switch them back on.
+    Hunt      // Take down this many defenders while they stand on the site.
 };
 namespace OperatorHold {constexpr uint8 Vip=1,Quiet=2,Clear=4,Crew=8;constexpr int32 CrewSize=3;}
 
@@ -30,13 +32,16 @@ struct FOperatorGoal {
     uint8 Flags=0;
     bool bNearExit=false;               // Hand over at mid instead of at base.
     int8 Layout=0;
-    float Arm=3.5f;                     // How long the bomb takes to plant.
+    float Arm=3.5f;                     // How long the bomb takes to plant, or one fuse box to cut.
+    int32 Need=0;                       // Fuse boxes, or defenders.
 };
 /** Goal 0 is the easy one or the strong site, goal 1 the hard one or the weak site. */
 struct FOperatorJob {const TCHAR* Name;FOperatorGoal Goals[2];};
 /** The extra a contract person offers once hired. Pay now, or later: more after a win, much more after a loss. */
 struct FOperatorPerk {const TCHAR* Name;const TCHAR* Brief;int32 Price;int32 IfWon() const{return Price*3/2;}int32 IfLost() const{return Price*5/2;}};
-struct FOperatorBroker {const TCHAR* Name;const TCHAR* Trade;TArray<FOperatorJob> Jobs;FOperatorPerk Perk;};
+/** What a contract person brings along for free, whichever job it is. It is what makes hiring one unlike hiring another. */
+struct FOperatorGift {const TCHAR* Name;const TCHAR* Brief;const TCHAR* Hello;};
+struct FOperatorBroker {const TCHAR* Name;const TCHAR* Trade;TArray<FOperatorJob> Jobs;FOperatorPerk Perk;FOperatorGift Gift;};
 
 /** Things a team can buy with its bank before a round. */
 struct FOperatorService {const TCHAR* Name;const TCHAR* Brief;int32 Price;};
@@ -68,7 +73,11 @@ namespace OperatorContracts {
     // Whose perk is whose.
     enum EAttackPerk : uint8 {LightFingers,ShortFuse,BodyDouble,RushJob};
     enum EDefencePerk : uint8 {FloorPlates,Reinforced,TallTales,MuzzleWatch};
-    constexpr int32 Orgs=3;
+    // The gifts, in the same order.
+    enum EAttackGift : uint8 {QuickFeet,Fireworks,SuitedUp,OpenDoors};
+    enum EDefenceGift : uint8 {Sentry,Plated,SmokeTrap,Spotter};
+    constexpr int32 Orgs=3,Boxes=3;
+    constexpr float SpotEvery=14;       // Seconds between the spotter's looks.
     /** Seconds, as in Counter-Strike. A kit halves the defuse. */
     constexpr float Fuse=45,DefuseBare=10,DefuseKit=5;
     enum EOrg : uint8 {Vanguard,Spectre,Grid};
@@ -78,6 +87,8 @@ namespace OperatorContracts {
     CONTRACTLAB_API const TArray<FOperatorClause>& Clauses(int32 Side);
     /** A team this far under gets no more credit. */
     constexpr int32 CreditFloor=-10000;
+    /** What attackers get for winning without finishing the contract, and how many losses in a row raise the loss payment (13,000 at most). */
+    constexpr int32 PlainWin=15000,LossSteps=3;
     /** Side 0 is attack, 1 defence. */
     CONTRACTLAB_API const FOperatorBroker& Broker(int32 Side,int32 I);
     /** An offer in one byte: three bits job, two bits person, and bit 5 set when goal 0 is at site B. */

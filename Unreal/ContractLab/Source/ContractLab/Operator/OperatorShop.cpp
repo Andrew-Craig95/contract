@@ -150,13 +150,16 @@ bool AOperatorController::CanShop() const{
     const auto* C=Cast<AOperatorCharacter>(GetPawn());if(!C||!C->IsAlive()||bSettingsOpen||bScoreboard)return false;
     const auto* GS=GetWorld()->GetGameState<AOperatorState>();return !GS||(GS->Phase==EOperatorPhase::Ready&&GS->bLocked);
 }
+bool AOperatorController::WantsCursor() const{
+    const auto* GS=GetWorld()->GetGameState<AOperatorState>();
+    return bShopOpen||bSettingsOpen||IsPlanning()||bGuide||(GS&&GS->bBriefing);
+}
 void AOperatorController::ShopTick(){
     const auto* GS=GetWorld()->GetGameState<AOperatorState>();
     const bool Now=CanShop();if(GS&&Now&&!bCouldShop){bShopOpen=true;ShopColumn=-1;}   // Opens by itself in a match.
     bCouldShop=Now;if(!Now&&bShopOpen){bShopOpen=false;ShopColumn=-1;}
-    const bool Show=bShopOpen||bSettingsOpen||IsPlanning()||(GS&&(GS->bBriefing||bGuide));
-    if(Show==bShopCursor)return;
-    bShopCursor=Show;if(bSettingsOpen)return;   // The settings screen looks after its own cursor.
+    const bool Show=WantsCursor();if(Show==bShowMouseCursor&&bEnableClickEvents==bSettingsOpen)return;
+    bEnableClickEvents=bSettingsOpen;if(Show==bShowMouseCursor)return;   // Only the settings use click events.
     bShowMouseCursor=Show;
     if(Show){FInputModeGameAndUI Mode;Mode.SetHideCursorDuringCapture(false);SetInputMode(Mode);int32 X=0,Y=0;GetViewportSize(X,Y);if(!GetWorld()->IsNetMode(NM_DedicatedServer)&&X>0&&!IsScripted())SetMouseLocation(X/2,int32(Y*.6f));}
     else SetInputMode(FInputModeGameOnly());

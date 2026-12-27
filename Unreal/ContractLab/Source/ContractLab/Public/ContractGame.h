@@ -102,7 +102,7 @@ public:
     FString Feedback;
     float FeedbackEnd=0.f;
     bool IsBuyCursor() const{return bBuyCursor;}
-    void RefreshCursorMode();
+    virtual void RefreshCursorMode();
     void ToggleSettings();
     void ToggleFullscreen();
     void CycleFPSLimit();

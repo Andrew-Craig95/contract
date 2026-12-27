@@ -4,6 +4,7 @@
 #include "OperatorGrenade.h"
 #include "OperatorGun.h"
 #include "OperatorMatch.h"
+#include "OperatorSentry.h"
 #include "OperatorWeaponData.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
@@ -104,7 +105,7 @@ void AOperatorBot::Sense(float Step){
             const float A=FMath::FRandRange(0.f,2*PI),Off=Skill.Miss*FMath::FRandRange(.55f,1.25f)*(.7f+Flick/50);
             Slip=FVector2D(FMath::Cos(A),FMath::Sin(A)*.6f)*Off;
             Target=Best;bHead=C->Gun->Weapon()&&C->Gun->Weapon()->Zoom>0?FMath::FRand()<.6f:FMath::FRand()<Skill.HeadShare;BurstLeft=0;FireAt=Now+FMath::FRandRange(.02f,.09f);StrafeUntil=0;
-            if(Match())Match()->OnContact();
+            if(Match()){Match()->OnContact();Match()->Callout(this,Best->GetActorLocation());}
         }
     }
     const bool Was=bVisible;bVisible=Best&&Target.Get()==Best;
@@ -318,6 +319,17 @@ void AOperatorBot::Roam(float Dt,FVector& Travel){
     auto* C=Me();auto* G=C->Gun.Get();const auto* W=G->Weapon();if(!W)return;
     const float Now=GetWorld()->GetTimeSeconds();
     Slip*=FMath::Exp(-Dt*3);
+    // A sentry gun in view gets shot to pieces, unless there is someone more urgent.
+    if(const auto* Post=bAttack&&!C->bUnarmed?Match()->TheSentry():nullptr;Post&&Post->Works()&&W->Melee<=0&&(!bThreat||ThreatAge>.6f)&&FVector::Dist(C->Eye(),Post->Core())<AOperatorSentry::Reach+150
+        &&!GetWorld()->LineTraceTestByObjectType(C->Eye(),Post->Core(),FCollisionObjectQueryParams(ECC_WorldStatic))&&!AOperatorGrenade::Blocks(GetWorld(),C->Eye(),Post->Core())){
+        Steer(Post->Core(),Skill.Hand,Dt);Halt(Travel);C->DoWalk(false);
+        if(G->Loaded()<=0&&!G->IsReloading()){if(!G->InHand()&&G->Loaded()<=0&&G->Spare()<=0)G->Swap(1);else G->Reload();}
+        const FVector Aim=GetControlRotation().Vector();FVector2D Kick;
+        if(!G->IsReloading()&&Now>=FireAt&&C->GetVelocity().Size2D()<90&&FVector::DotProduct(Aim,(Post->Core()-C->Eye()).GetSafeNormal())>.9998f&&G->BotShoot(Aim,Kick)){
+            FRotator R=GetControlRotation();R.Yaw+=Kick.X*(1-Skill.Recoil);R.Pitch+=Kick.Y*(1-Skill.Recoil);SetControlRotation(R);FireAt=Now+W->Interval()*1.4f;}
+        if(G->Loaded()>0||G->Spare()>0)return;
+        Travel=FVector::ZeroVector;
+    }
     if(!G->IsReloading()&&(ThreatAge>1.1f||G->Loaded()<=0)){
         if(G->InHand()==1&&G->HasMain())G->Swap(0);
         else if(G->Loaded()<W->Magazine*.4f)G->Reload();

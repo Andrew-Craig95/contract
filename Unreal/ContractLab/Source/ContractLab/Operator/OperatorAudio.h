@@ -23,11 +23,11 @@ public:
     UOperatorAudio();
     virtual void BeginPlay() override;
 
-    UPROPERTY(EditAnywhere,Category="Mix") float OwnShot=.72f;
-    UPROPERTY(EditAnywhere,Category="Mix") float OtherShot=1.f;
-    UPROPERTY(EditAnywhere,Category="Mix") float Tail=.5f;
-    UPROPERTY(EditAnywhere,Category="Mix") float OwnStep=.34f;
-    UPROPERTY(EditAnywhere,Category="Mix") float OtherStep=.95f;
+    UPROPERTY(EditAnywhere,Category="Mix") float OwnShot=.5f;
+    UPROPERTY(EditAnywhere,Category="Mix") float OtherShot=.6f;
+    UPROPERTY(EditAnywhere,Category="Mix") float Tail=.28f;
+    UPROPERTY(EditAnywhere,Category="Mix") float OwnStep=.24f;
+    UPROPERTY(EditAnywhere,Category="Mix") float OtherStep=.8f;
 
     void Shot(const UOperatorWeaponData& Weapon,const FVector& Muzzle,bool bOwn);
     /** Crack or whizz if the round passed near the local listener. */

@@ -12,6 +12,7 @@
 class AOperatorBot;
 class AOperatorCharacter;
 class AOperatorItem;
+class AOperatorSentry;
 
 /** Ready is the planning phase: voting, buying, then a few seconds with the result. */
 UENUM()
@@ -49,7 +50,7 @@ public:
     /** How a round was won, for the scoreboard. */
     enum EWay : uint8 {Wiped,Bombed,Stolen,Held,Defused_,Clock};
     UPROPERTY(Replicated) TArray<uint8> History;   // One a round: the winner in the lowest bit, then the way.
-    UPROPERTY(Replicated) uint8 LossRow[2]={0,0};  // Losses in a row, four at most.
+    UPROPERTY(Replicated) uint8 LossRow[2]={0,0};  // Losses in a row, three at most.
     UPROPERTY(Replicated) float BlackAt=0;      // Server time the lights go out, 0 without a blackout.
     UPROPERTY(Replicated) int8 BlackBy=-1;
     /** How dark it is, 0 to 1. */
@@ -131,6 +132,10 @@ public:
     int32 Paid[2]={0,0};    // For what was bought this round, so it can be handed back.
     FString Note;
     float NoteAt=-100;
+    /** Someone talking to the team: a teammate calling out what they see, or the contract person. */
+    struct FLine{FString Who,Text;double At=0;bool bBoss=false;};
+    TArray<FLine> Radio;
+    UFUNCTION(Client,Unreliable) void ClientRadio(const FString& Who,const FString& Text,bool bBoss);
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
 };
 /**
@@ -180,6 +185,11 @@ public:
     void Grant(int32 Team,int32 Money){Bank[Team]=Money;ShowMoney();}
     static int32 PriceFor(const AOperatorCharacter* C,uint8 Item);
     bool IsLive() const{return State()&&State()->Phase==EOperatorPhase::Live;}
+    FString Accused;                            // A name for the kill feed when no operator did it.
+    void OnSentryDown(const AOperatorCharacter* By);
+    AOperatorSentry* TheSentry() const{return Turret;}
+    /** A bot tells its team what it has just seen. Not too often. */
+    void Callout(const AOperatorBot* Bot,const FVector& Where);
     uint8 Blame=255;                            // What is doing damage, when it isn't the gun in hand.
     int32 Thrown[4]={0,0,0,0};
     /** Sound is masked around here at the moment. */
@@ -194,7 +204,7 @@ public:
     /** With the VIP down, only eliminating the defenders wins. */
     /** The VIP is gone and no other goal is left. */
     bool Hunting() const{return bVipDown&&NeedsVip(0)&&NeedsVip(1);}
-    bool NeedsVip(int32 I) const{return Goal(I).Work==EOperatorWork::Hold&&Goal(I).Flags&OperatorHold::Vip;}
+    bool NeedsVip(int32 I) const{return (Goal(I).Flags&OperatorHold::Vip)&&!(Goal(I).Work==EOperatorWork::Carry&&State()->Loose==I);}   // Once lifted, anyone may carry it.
     bool IsVipDown() const{return bVipDown;}
     AOperatorCharacter* TheVip() const{return Vip.Get();}
     FVector HuntSpot() const;
@@ -219,6 +229,8 @@ private:
     UPROPERTY() TObjectPtr<AOperatorItem> Trophies[2];
     UPROPERTY() TObjectPtr<AOperatorItem> Bomb;
     UPROPERTY() TArray<TObjectPtr<AOperatorItem>> Caches;   // Stash A, stash B, drop.
+    UPROPERTY() TObjectPtr<AOperatorItem> Boxes[6];         // Three a site. Fuse boxes, always there, so that seeing them gives nothing away.
+    UPROPERTY() TObjectPtr<AOperatorSentry> Turret;
     UPROPERTY() TArray<TObjectPtr<AOperatorItem>> Guns;      // Left on the ground.
     UPROPERTY() TArray<TObjectPtr<AOperatorItem>> Kits;      // The same, for kits.
     TArray<FTransform> Starts[2],Posts[2][3][2];
@@ -238,6 +250,19 @@ private:
     TMap<TWeakObjectPtr<AOperatorCharacter>,float> Marked;   // Attackers a perk is showing to the defenders.
     int32 PerkUse[8][4]={};                     // For the report: taken, won, on credit, credit won.
     bool HasPerk(int32 Side,int32 Person) const;
+    // What the contract people bring along. See FOperatorGift.
+    bool HasGift(int32 Side,int32 Person) const{return OperatorContracts::Person(Job[Side])==Person;}
+    void GiveGifts();
+    bool bTrap[2]={false,false};
+    float SpotAt=0,CallAt[2]={0,0},SamePlace[2]={0,0};
+    FString LastPlace[2];
+    static constexpr float OnSite=720;          // How far from the middle still counts as being on a site.
+    int32 Fell[2]={0,0},SentryKills=0;          // Defenders down on each site, for a hit list.
+    void PlaceBoxes();
+    int32 CutAt(int32 Site) const;
+    FString PlaceName(const FVector& At) const;
+    void Say(int32 Team,const FString& Who,const FString& Text,bool bBoss=false) const;
+    void BossSays(int32 Team,const TCHAR* Text) const;
     // Org Contracts and Timed Clauses, by team. See OperatorOrg.cpp.
     struct FOrg{uint8 What=255,Kit=0,State=0;float At=0;};
     struct FBet{uint8 Offer[2]={0,3},Pick=0,State=0,Have=0;float From=0,To=0;TArray<float> Kills;};

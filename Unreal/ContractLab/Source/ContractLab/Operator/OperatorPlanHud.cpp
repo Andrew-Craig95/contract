@@ -47,10 +47,16 @@ void GoalPicture(const FPen& Pen,float X,float Y,float Size,int32 Site,const FOp
     switch(G.Work){
     case EOperatorWork::Carry:
         Pen.Triangle({CX-20,CY-28},{CX+20,CY-28},{CX,CY+12},Gold);Pen.Box(CX-3,CY+2,6,16,Gold);Pen.Box(CX-13,CY+18,26,7,Gold);
-        Pen.Line({CX-20,CY-24},{CX-29,CY-12},Gold,4);Pen.Line({CX-29,CY-12},{CX-12,CY-4},Gold,4);Pen.Line({CX+20,CY-24},{CX+29,CY-12},Gold,4);Pen.Line({CX+29,CY-12},{CX+12,CY-4},Gold,4);break;
+        Pen.Line({CX-20,CY-24},{CX-29,CY-12},Gold,4);Pen.Line({CX-29,CY-12},{CX-12,CY-4},Gold,4);Pen.Line({CX+20,CY-24},{CX+29,CY-12},Gold,4);Pen.Line({CX+29,CY-12},{CX+12,CY-4},Gold,4);if(G.Flags&OperatorHold::Vip){Pen.Box(CX-17,Y+Size-21,34,19,FPen::Plate(1));Pen.Text(TEXT("VIP"),CX,Y+Size-22,20,Gold,.5f);}break;
     case EOperatorWork::Plant:
         Pen.Box(CX-24,CY-10,48,30,FPen::Warn());Pen.Box(CX-16,CY-3,32,14,FLinearColor(.03f,.03f,.04f));Pen.Text(FString::Printf(TEXT("%.0f"),G.Seconds),CX,CY-7,22,FPen::Warn(),.5f);
         Pen.Line({CX+12,CY-10},{CX+20,CY-26},Ink,3);Pen.Diamond(CX+21,CY-28,5,Gold);break;
+    case EOperatorWork::Cut:   // A bolt over three switches.
+        Pen.Triangle({CX+8,Y+12},{CX-20,CY+4},{CX+4,CY+4},Gold);Pen.Triangle({CX-6,CY-4},{CX+20,CY-4},{CX-8,CY+30},Gold);
+        for(int32 I=0;I<3;++I)Pen.Box(CX-29+I*22,Y+Size-15,14,9,FPen::Warn());break;
+    case EOperatorWork::Hunt:
+        Ring(34,FPen::Warn());for(int32 I=0;I<G.Need;++I)Body(CX+(I-(G.Need-1)/2.f)*18,CY+3,FPen::Warn());
+        for(const FVector2D D:{FVector2D(1,0),FVector2D(-1,0),FVector2D(0,1),FVector2D(0,-1)})Pen.Line(FVector2D(CX,CY)+D*28,FVector2D(CX,CY)+D*42,Ink,3);break;
     default:
         Ring(34,Ink);
         if(G.Flags&OperatorHold::Clear){Body(CX,CY,FPen::Warn());Pen.Line({CX-24,CY-24},{CX+24,CY+24},Ink,5);}
@@ -65,11 +71,15 @@ void GoalPicture(const FPen& Pen,float X,float Y,float Size,int32 Site,const FOp
 void AOperatorHUD::DrawPlanning(const FPen& Pen,AOperatorController* PC,const AOperatorState* GS){
     const auto* PS=PC->GetPlayerState<AOperatorPlayer>();if(!PS||PS->Team<0)return;
     const auto& Ours=PS->Plan;const int32 Side=PS->Team==GS->Attack?0:1;const FLinearColor Tint=FPen::Team(PS->Team);
-    const float Gap=14,Wide=FMath::Min(400.f,(Pen.W-60-3*Gap)/4),High=404,All=4*Wide+3*Gap,X0=Pen.W/2-All/2,Y=214;
-    PC->ShopZones.Reset();auto Zone=[&](float X,float YY,float W,float H,int32 V){PC->ShopZones.Add({FBox2D(FVector2D(X,YY)*Pen.S,FVector2D(X+W,YY+H)*Pen.S),V});};
+    const float Gap=14,Wide=FMath::Min(400.f,(Pen.W-60-3*Gap)/4),High=440,All=4*Wide+3*Gap,X0=Pen.W/2-All/2,Y=214;
+    PC->ShopZones.Reset();float MX=-1,MY=-1;PC->GetMousePosition(MX,MY);
+    auto Zone=[&](float X,float YY,float W,float H,int32 V){   // Lights up under the mouse.
+        const FBox2D B(FVector2D(X,YY)*Pen.S,FVector2D(X+W,YY+H)*Pen.S);PC->ShopZones.Add({B,V});
+        if(B.IsInsideOrOn(FVector2D(MX,MY))){Pen.Box(X,YY,W,H,FLinearColor(1,1,1,.07f));Pen.Frame(X,YY,W,H,FLinearColor(1,1,1,.55f),2);}
+    };
     Pen.Box(X0,Y-92,All,78,FPen::Plate(.86f));Pen.Box(X0,Y-92,All,4,Tint);
     Pen.Text(Side?TEXT("DEFEND"):TEXT("ATTACK"),X0+20,Y-90,64,Tint);
-    const FString How=Side?TEXT("Vote for one contract. It sets up a strong site and a weak one"):TEXT("Vote for one contract. Finish either of its two jobs");
+    const FString How=Side?TEXT("Vote for one contract. It shapes both sites and brings a free extra"):TEXT("Vote for one contract. Finish either job. The free extra is yours all round");
     Pen.Text(How,X0+Pen.Measure(TEXT("DEFEND"),64)+44,Y-80,30,FPen::Ink());
     Pen.Text((GS->Round==ContractMatch::RoundsPerHalf+1?FString(TEXT("Sides have swapped and the money starts over.  ")):FString())+TEXT("Vote with a click or 1 to 4. The most votes wins. That contact isn't on offer next round."),X0+Pen.Measure(TEXT("DEFEND"),64)+44,Y-47,24,FPen::Soft(),0,false);
     Pen.Text(TEXT("TEAM BANK"),X0+All-20,Y-86,18,FPen::Soft(),1);Pen.Text(Money(Ours.Bank),X0+All-20,Y-70,46,Cash,1);
@@ -82,13 +92,15 @@ void AOperatorHUD::DrawPlanning(const FPen& Pen,AOperatorController* PC,const AO
         if(!On){Pen.Text(TEXT("RECOVERING"),X+Wide/2,Y+High/2-30,34,Fade(FPen::Soft(),.8f),.5f);Pen.Text(TEXT("Used last round. Back next round"),X+Wide/2,Y+High/2+8,22,Fade(FPen::Soft(),.8f),.5f,false);continue;}
         const uint8 O=Ours.Offers[I];Pen.Text(OC::Job(Side,O).Name,X+18,Y+68,36,FPen::Ink());
         for(int32 S=0;S<2;++S){   // The same two rows for both teams: site, how it is, what it is, what it pays.
-            const auto& G=OC::GoalAt(Side,O,S);const bool Second=OC::GoalIndex(O,S)==1;const float RY=Y+114+S*122;const FLinearColor Mood=Second?FPen::Alert():FLinearColor(.42f,.80f,.98f);
-            Pen.Box(X+10,RY,Wide-20,116,FLinearColor(1,1,1,.05f));Pen.Box(X+10,RY,4,116,Mood);
-            if(Side)SitePlan(Pen,X+22,RY+8,100,S,G.Layout,GS->Attack);else GoalPicture(Pen,X+22,RY+8,100,S,G);
+            const auto& G=OC::GoalAt(Side,O,S);const bool Second=OC::GoalIndex(O,S)==1;const float RY=Y+112+S*114;const FLinearColor Mood=Second?FPen::Alert():FLinearColor(.42f,.80f,.98f);
+            Pen.Box(X+10,RY,Wide-20,109,FLinearColor(1,1,1,.05f));Pen.Box(X+10,RY,4,109,Mood);
+            if(Side)SitePlan(Pen,X+22,RY+5,100,S,G.Layout,GS->Attack);else GoalPicture(Pen,X+22,RY+5,100,S,G);
             Pen.Text(FString(S?TEXT("B  "):TEXT("A  "))+(Side?(Second?TEXT("WEAK"):TEXT("STRONG")):Second?TEXT("HARD"):TEXT("EASY")),X+134,RY+4,26,Mood);
             if(!Side)Pen.Text(Money(G.Pay),X+Wide-20,RY+4,26,Cash,1);
             Lines(Pen,G.Brief,X+134,RY+34,Wide-152,24,FPen::Ink());
         }
+        Pen.Box(X+10,Y+342,Wide-20,52,Fade(FPen::Alert(),.13f));Pen.Box(X+10,Y+342,4,52,FPen::Alert());
+        Pen.Text(FString(TEXT("FREE  "))+Who.Gift.Name,X+22,Y+343,24,FPen::Alert());Pen.Text(Who.Gift.Brief,X+22,Y+367,22,FPen::Ink(),0,false);
         Pen.Text(Side?Money(OC::GoalAt(1,O,0).Pay)+TEXT("  if you stop them"):FString(TEXT("Finish either one")),X+18,Y+High-42,Side?28:24,Side?Cash:FPen::Soft());
         const int32 Votes=Ours.Votes[I];if(Votes)Pen.Text(FString::Printf(TEXT("%d VOTE%s"),Votes,Votes>1?TEXT("S"):TEXT("")),X+Wide-18,Y+High-43,28,Tint,1);
     }
@@ -104,9 +116,9 @@ void AOperatorHUD::DrawPlanning(const FPen& Pen,AOperatorController* PC,const AO
         Lines(Pen,Brief,X+16,SY+46,SW-28,23,FPen::Ink());
     }
     // Moving on.
-    const float BW=300,BY=SY+282;const bool Voted=Ours.Mine<4,In=PS->bReady;Zone(X0+All-BW,BY,BW,58,400);
+    const float BW=300,BY=SY+282;const bool Voted=Ours.Mine<4,In=PS->bReady;
     Pen.Box(X0,BY,All-BW-Gap,58,FPen::Plate(.86f));Pen.Text(TEXT("F5  how to play"),X0+All-BW-Gap-16,BY+15,24,FPen::Soft(),1);
-    Pen.Box(X0+All-BW,BY,BW,58,Voted&&!In?Fade(Tint,.85f):FLinearColor(.12f,.15f,.18f,.9f));Pen.Text(In?TEXT("WAITING"):Voted?TEXT("LOCK IN   Space"):TEXT("PICK ONE FIRST"),X0+All-BW/2,BY+10,34,Voted||In?FPen::Ink():FPen::Soft(),.5f);
+    Pen.Box(X0+All-BW,BY,BW,58,Voted&&!In?Fade(Tint,.85f):FLinearColor(.12f,.15f,.18f,.9f));Pen.Text(In?TEXT("WAITING"):Voted?TEXT("LOCK IN   Space"):TEXT("PICK ONE FIRST"),X0+All-BW/2,BY+10,34,Voted||In?FPen::Ink():FPen::Soft(),.5f);Zone(X0+All-BW,BY,BW,58,400);
     Pen.Text(Side?TEXT("Blue is raised ground, white is a wall. Attackers come from the top. Put more people on the weak site."):TEXT("You don't have to choose now. Read the round and go for whichever looks better."),X0+16,BY+14,24,FPen::Ink(),0,false);
     // One Org Contract, and one of two Timed Clauses.
     const float OY=SY+146,OW=(All-4*Gap)/5;
@@ -143,20 +155,20 @@ void AOperatorHUD::DrawGuide(const FPen& Pen,const AOperatorController* PC,const
     const float Y=180;Pen.Box(X,Y,All,148,FLinearColor(1,1,1,.05f));Pen.Box(X,Y,6,148,Tint);
     const TCHAR* Title=GS->Round>1?(Attack?TEXT("YOU ARE ATTACKING"):TEXT("YOU ARE DEFENDING")):(Attack?TEXT("YOU ATTACK FIRST"):TEXT("YOU DEFEND FIRST"));Pen.Text(Title,X+26,Y+10,44,FPen::Tone(FMath::Max(0,Team)));
     Pen.Text(Attack?TEXT("Finish one job, at site A or site B. You never have to say which: change your mind whenever you like."):TEXT("Stop both jobs, at site A and site B, until the clock runs out. One site is strong, the other needs more people."),X+26,Y+62,30,FPen::Ink(),0,false);
-    Pen.Text(Attack?TEXT("Taking out all five defenders wins the round too, but pays the team much less."):TEXT("Taking out all five attackers wins the round too. If the bomb is down, it still has to be defused."),X+26,Y+100,30,FPen::Soft(),0,false);
+    Pen.Text(Attack?TEXT("Taking out all five defenders wins the round too, but pays less than finishing a job."):TEXT("Taking out all five attackers wins the round too. If the bomb is down, it still has to be defused."),X+26,Y+100,30,FPen::Soft(),0,false);
     // The four kinds of job.
     static const struct {const TCHAR* Name;const TCHAR* Say;EOperatorWork Work;uint8 Flags;} Jobs[]={
         {TEXT("STEAL"),TEXT("Lift the trophy and carry it out. It slows you down."),EOperatorWork::Carry,0},{TEXT("BOMB"),TEXT("Plant it, then guard it until it goes off."),EOperatorWork::Plant,0},
-        {TEXT("HOLD"),TEXT("Stay in the ring until it fills. Some must be done quietly."),EOperatorWork::Hold,0},{TEXT("VIP"),TEXT("Keep one marked teammate alive in the ring."),EOperatorWork::Hold,OperatorHold::Vip}};
+        {TEXT("HOLD"),TEXT("Stay in the ring until it fills. Or switch off the site's three fuse boxes."),EOperatorWork::Hold,0},{TEXT("VIP"),TEXT("Keep one marked teammate alive in the ring."),EOperatorWork::Hold,OperatorHold::Vip}};
     const float JY=Y+168,JW=(All-3*Gap)/4;
     for(int32 I=0;I<4;++I){
         const float JX=X+I*(JW+Gap);Pen.Box(JX,JY,JW,128,FLinearColor(1,1,1,.05f));FOperatorGoal G{Jobs[I].Work,TEXT(""),0,45.f,Jobs[I].Flags};
         GoalPicture(Pen,JX+14,JY+14,100,0,G);Pen.Text(Jobs[I].Name,JX+130,JY+10,34,FPen::Alert());Lines(Pen,Jobs[I].Say,JX+130,JY+48,JW-142,25,FPen::Ink());
     }
     // A round, in order.
-    static const TCHAR* Steps[][2]={{TEXT("1  VOTE"),TEXT("The team picks a contract. It sets the job at each site and what it pays. The easy one pays less than the hard one.")},
+    static const TCHAR* Steps[][2]={{TEXT("1  VOTE"),TEXT("The team picks a contract. It sets the job at each site and what it pays, and whoever you hire brings something free for the round.")},
         {TEXT("2  BUY"),TEXT("The team shares one bank. A fifth of it is yours to spend on guns, armour, grenades and a kit. Live and you keep it all.")},
-        {TEXT("3  PLAY"),TEXT("You don't know what the other side chose. Terminals that ding and the drop with a flare tell attackers more.")}};
+        {TEXT("3  PLAY"),TEXT("You don't know what the other side chose. Terminals and the drop on your radar tell attackers more. Defenders can destroy them.")}};
     const float SY=JY+148,SW=(All-2*Gap)/3;
     for(int32 I=0;I<3;++I){const float SX=X+I*(SW+Gap);Pen.Box(SX,SY,SW,160,FLinearColor(1,1,1,.05f));Pen.Text(Steps[I][0],SX+20,SY+10,38,FPen::Ink());Lines(Pen,Steps[I][1],SX+20,SY+54,SW-36,30,FPen::Ink());}
     // Keys.
@@ -181,17 +193,18 @@ void AOperatorHUD::DrawContract(const FPen& Pen,const AOperatorController* PC,co
     if(GS->Phase==EOperatorPhase::Live&&!PC->bScoreboard){   // While playing, only what's needed at a glance. The scoreboard key brings back the rest.
         const float Time=float(GS->GetServerWorldTimeSeconds());
         auto Short=[](const FOperatorGoal& G)->FString{
-            if(G.Work==EOperatorWork::Carry)return G.bNearExit?TEXT("Trophy to mid"):TEXT("Trophy to base");if(G.Work==EOperatorWork::Plant)return TEXT("Plant the bomb");
+            if(G.Work==EOperatorWork::Carry)return FString(G.Flags&OperatorHold::Vip?TEXT("VIP lifts it, to "):TEXT("Trophy to "))+(G.bNearExit?TEXT("mid"):TEXT("base"));if(G.Work==EOperatorWork::Cut)return TEXT("Cut 3 fuse boxes");if(G.Work==EOperatorWork::Hunt)return FString::Printf(TEXT("Take down %d on it"),G.Need);if(G.Work==EOperatorWork::Plant)return TEXT("Plant the bomb");
             const TCHAR* What=G.Flags&OperatorHold::Clear?TEXT("Keep them off"):G.Flags&OperatorHold::Crew?TEXT("Three hold it"):G.Flags&OperatorHold::Vip?(G.Flags&OperatorHold::Quiet?TEXT("VIP, no noise"):TEXT("VIP holds it")):G.Flags&OperatorHold::Quiet?TEXT("Hold, no noise"):TEXT("Hold it");
             return FString::Printf(TEXT("%s  %.0f s"),What,G.Seconds);};
-        for(int32 I=0;I<34;++I)Pen.Box(I*10,346,10,172,FLinearColor(0,0,0,.5f*(1-I/34.f)));   // Fades out, so it reads over a bright wall without a box.
+        for(int32 I=0;I<34;++I)Pen.Box(I*10,346,10,200,FLinearColor(0,0,0,.5f*(1-I/34.f)));   // Fades out, so it reads over a bright wall without a box.
         Pen.Text(FString::Printf(TEXT("Round %d%s"),GS->Round,Side?TEXT("  Defending"):TEXT("  Attacking")),X,350,25,FPen::Tone(PS->Team));
         for(int32 S=0;S<2;++S){
             const auto& G=OC::GoalAt(Side,Ours.Job,S);const bool Second=OC::GoalIndex(Ours.Job,S)==1;const FLinearColor Mood=Second?FPen::Alert():FLinearColor(.42f,.80f,.98f);
             Pen.Text(S?TEXT("B"):TEXT("A"),X,Y,27,Mood);const float W=Pen.Text(Side?FString(OC::Layouts()[G.Layout].Name):Short(G),X+24,Y+1,25,FPen::Ink());
             Pen.Text(Side?FString(Second?TEXT("weak"):TEXT("strong")):Money(G.Pay),X+36+W,Y+4,21,Side?Mood:Cash);Y+=30;
         }
-        Y+=6;if(Ours.Seen!=OC::None){Pen.Text(FString(TEXT("They have "))+OC::Job(1-Side,Ours.Seen).Name,X,Y,22,FPen::Alert());Y+=27;}
+        {const auto& Gift=OC::Broker(Side,OC::Person(Ours.Job)).Gift;Pen.Text(Gift.Name,X,Y,22,FPen::Alert());Y+=27;}
+        if(Ours.Seen!=OC::None){Pen.Text(FString(TEXT("They have "))+OC::Job(1-Side,Ours.Seen).Name+TEXT(", ")+FString(OC::Broker(1-Side,OC::Person(Ours.Seen)).Gift.Name).ToLower(),X,Y,22,FPen::Warn());Y+=27;}
         if(Ours.ClauseState==1||Ours.ClauseState==2){
             const auto& B=OC::Clauses(Side)[Ours.Clauses[Ours.Clause&1]];const bool Done=Ours.ClauseState==2,Soon=Ours.ClauseFrom>Time;const float Ends=Soon?Ours.ClauseFrom:Ours.ClauseTo;
             FString Line=B.Name;if(Done)Line+=TEXT("  +")+Money(B.Pay);else{if(B.Need>1)Line+=FString::Printf(TEXT("  %d/%d"),Ours.ClauseHave,B.Need);if(Ends>0)Line+=FString::Printf(TEXT("  %s%.0f s"),Soon?TEXT("in "):TEXT(""),FMath::CeilToFloat(FMath::Max(0.f,Ends-Time)));}
@@ -212,7 +225,8 @@ void AOperatorHUD::DrawContract(const FPen& Pen,const AOperatorController* PC,co
         if(!Side)Pen.Text(Money(G.Pay),X+16,RY+21,20,Cash);
         Lines(Pen,Side?OC::Layouts()[G.Layout].Name:G.Brief,X+104,RY,Wide-112,18,FPen::Ink());
     }
-    Y+=164;Pen.Box(X,Y,Wide,54,FPen::Plate(.62f));
+    Y+=164;{const auto& Gift=OC::Broker(Side,OC::Person(Ours.Job)).Gift;Pen.Box(X,Y,Wide,48,FPen::Plate(.62f));Pen.Box(X,Y,4,48,FPen::Alert());Pen.Text(FString(TEXT("FREE  "))+Gift.Name,X+16,Y+3,20,FPen::Alert());Pen.Text(Gift.Brief,X+16,Y+24,18,FPen::Ink(),0,false);}
+    Y+=54;Pen.Box(X,Y,Wide,54,FPen::Plate(.62f));
     if(Ours.Seen==OC::None)Pen.Text(TEXT("THEIR CONTRACT IS UNKNOWN"),X+16,Y+4,18,FPen::Soft());else Pen.Text(FString(TEXT("THEIR CONTRACT  "))+OC::Job(1-Side,Ours.Seen).Name,X+16,Y+4,20,FPen::Alert());
     Pen.Text((Ours.Bank<0?TEXT("OWED  "):TEXT("OUR BANK  "))+Money(FMath::Abs(Ours.Bank)),X+16,Y+27,20,Ours.Bank<0?FPen::Warn():Cash);
     Y+=60;
@@ -241,7 +255,7 @@ void AOperatorHUD::DrawContract(const FPen& Pen,const AOperatorController* PC,co
 }
 
 void AOperatorHUD::DrawPrompt(const FPen& Pen,const AOperatorCharacter* C){
-    static const TCHAR* Words[]={TEXT(""),TEXT("take the trophy"),TEXT("plant the bomb"),TEXT("defuse the bomb"),TEXT("read the terminal"),TEXT("open the drop"),TEXT("pick up the gun"),TEXT("destroy the intel")};
+    static const TCHAR* Words[]={TEXT(""),TEXT("take the trophy"),TEXT("plant the bomb"),TEXT("defuse the bomb"),TEXT("read the terminal"),TEXT("open the drop"),TEXT("pick up the gun"),TEXT("destroy the intel"),TEXT("switch off the fuse box"),TEXT("switch the fuse box back on")};
     if(!C->IsAlive())return;
     if(const auto* GS=GetWorld()->GetGameState<AOperatorState>();GS&&GS->Phase>EOperatorPhase::Live)return;   // Nothing left to do.
     if(C->bHauling){
@@ -281,11 +295,13 @@ void AOperatorHUD::DrawGoalMarks(const FPen& Pen,const AOperatorController* PC,c
         Pen.Text(FString::Printf(TEXT("%.0f m"),FVector::Dist2D(From,At)/100),Q.X,Q.Y+9,18,Fade(FPen::Ink(),A*.85f),.5f);
     };
     const FLinearColor Gold(1.f,.78f,.25f);const APawn* Mine=PC->GetPawn();
+    if(!Attack&&Ours.Seen!=OC::None)for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)if(It->Kind==AOperatorItem::FuseBox&&!It->bOpen&&OC::GoalAt(0,Ours.Seen,It->Site).Work==EOperatorWork::Cut)Mark(It->Where()+FVector(0,0,160),TEXT("SWITCH ON"),FPen::Warn());
     if(!Attack){if(GS->Loose>=0)Mark(FVector(GS->Tracked)+FVector(0,0,150),TEXT("TROPHY"),Gold);return;}
     if(Ours.Job==OC::None)return;auto Asks=[&](EOperatorWork W,int32 I){return OC::GoalAt(0,Ours.Job,I).Work==W;};
     for(TActorIterator<AOperatorItem> It(GetWorld());It;++It){
         if(It->Carrier&&It->Carrier==Mine)continue;
         if(It->Kind==AOperatorItem::Trophy&&(It->bHome?GS->Loose<0&&Asks(EOperatorWork::Carry,It->Site):true))Mark(It->Where()+FVector(0,0,It->Carrier?230:It->bHome?175:95),It->bHome?(It->Site?TEXT("TROPHY  B"):TEXT("TROPHY  A")):TEXT("TROPHY"),Gold);
+        if(It->Kind==AOperatorItem::FuseBox&&It->bOpen&&Asks(EOperatorWork::Cut,It->Site)&&FVector::Dist2D(It->Where(),From)<2200)Mark(It->Where()+FVector(0,0,160),TEXT("FUSE BOX"),FPen::Alert());
         if(It->Kind==AOperatorItem::Bomb&&(Asks(EOperatorWork::Plant,0)||Asks(EOperatorWork::Plant,1))&&(It->bPlanted||(!It->Carrier&&It->At.Z>-500)))Mark(It->Where()+FVector(0,0,70),TEXT("BOMB"),FPen::Warn());
     }
     if(GS->Loose>=0)Mark(FVector(GS->Exit)+FVector(0,0,120),TEXT("DELIVER"),Cash);

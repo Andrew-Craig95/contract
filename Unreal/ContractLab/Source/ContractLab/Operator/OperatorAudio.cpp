@@ -70,11 +70,11 @@ void UOperatorAudio::BeginPlay(){
     for(const TCHAR* S:{TEXT("S_MagOut"),TEXT("S_MagIn"),TEXT("S_Bolt")})Reloads.Add(Load(S));
     for(const TCHAR* S:{TEXT("S_HitTick"),TEXT("S_HeadTick"),TEXT("S_KillTick")})Ticks.Add(Load(S));
     TailIn=Load(TEXT("S_Tail_In"));TailOut=Load(TEXT("S_Tail_Out"));Dry=Load(TEXT("S_Dry"));Wound=Load(TEXT("S_Wound"));
-    GunSpace=Space(this,350,9000,.5f,1900);
-    FarSpace=Space(this,1500,22000,.72f,1500);
+    GunSpace=Space(this,350,7000,.35f,1500);   // Walls take most of a fight on the far side of the map.
+    FarSpace=Space(this,1200,14000,.45f,1200);
     StepSpace=Space(this,140,2600,.55f,1300);   // Audible to about 26 m, muffled behind a wall.
     SmallSpace=Space(this,120,2400,.5f,1700);
-    TailVoices=Voices(this,3);ShotVoices=Voices(this,5);ImpactVoices=Voices(this,6);
+    TailVoices=Voices(this,2);ShotVoices=Voices(this,4);ImpactVoices=Voices(this,4);
 }
 USoundBase* UOperatorAudio::Pick(const FBank& Bank,int32 First,int32 Count){
     if(Count<0)Count=Bank.Num();
@@ -125,7 +125,7 @@ void UOperatorAudio::Shot(const UOperatorWeaponData& W,const FVector& Muzzle,boo
     const float Room=Enclosure(),Loud=W.Loudness,Pitch=Vary(.018f);
     if(bOwn){
         Flat(Report,OwnShot*Loud,Pitch,ShotVoices);
-        Flat(Pick(Mech),.34f*Loud,Vary(.05f));
+        Flat(Pick(Mech),.24f*Loud,Vary(.05f));
         Flat(TailOut,Tail*Loud*(1-Room),Vary(.03f),TailVoices);
         Flat(TailIn,Tail*1.25f*Loud*Room,Vary(.03f),TailVoices);
         const FVector Feet=GetOwner()->GetActorLocation()+GetOwner()->GetActorRightVector()*70-FVector(0,0,80);
@@ -149,12 +149,12 @@ void UOperatorAudio::PassBy(const FVector& From,const FVector& To){
     // Skip rounds that stopped short of the listener or were fired from beside them.
     if(Miss>320||FVector::Distance(From,Near)<500||FVector::Distance(To,Near)<20)return;
     const float Close=1-Miss/320;
-    Placed(Pick(Cracks),Near,.4f+.6f*Close,Vary(.05f),SmallSpace);
-    if(Miss>90)Later(.02f,[this,Near,Close]{Placed(Pick(Whizzes),Near,.3f+.4f*Close,Vary(.08f),SmallSpace);});
+    Placed(Pick(Cracks),Near,.22f+.35f*Close,Vary(.05f),SmallSpace);
+    if(Miss>90)Later(.02f,[this,Near,Close]{Placed(Pick(Whizzes),Near,.18f+.25f*Close,Vary(.08f),SmallSpace);});
 }
 void UOperatorAudio::Impact(EOperatorSurface S,const FVector& At){
     const int32 Row=S==EOperatorSurface::Metal?1:S==EOperatorSurface::Wood?2:S==EOperatorSurface::Flesh?3:0;
-    Placed(Pick(Impacts,Row*3,3),At,Row==3?.8f:.62f,Vary(.07f),SmallSpace,ImpactVoices);
+    Placed(Pick(Impacts,Row*3,3),At,Row==3?.55f:.38f,Vary(.07f),SmallSpace,ImpactVoices);
 }
 void UOperatorAudio::Step(EOperatorSurface S,const FVector& Feet,float Speed01,bool bQuiet,bool bOwn){
     const int32 Row=FMath::Min(int32(S),3);
@@ -182,5 +182,5 @@ void UOperatorAudio::Swap(bool bOwn){
     if(bOwn){Flat(Pick(Cloth),.42f,Vary(.08f));Later(.2f,[this]{Flat(Pick(Mech),.2f,.8f);});}
     else Placed(Pick(Cloth),GetOwner()->GetActorLocation(),.4f,Vary(.08f),SmallSpace);
 }
-void UOperatorAudio::Confirm(bool bHead,bool bKill){Flat(Ticks.IsValidIndex(2)?Ticks[bKill?2:bHead?1:0].Get():nullptr,bKill?.5f:bHead?.46f:.36f);}
-void UOperatorAudio::Hurt(){Flat(Wound,.8f,Vary(.04f));}
+void UOperatorAudio::Confirm(bool bHead,bool bKill){Flat(Ticks.IsValidIndex(2)?Ticks[bKill?2:bHead?1:0].Get():nullptr,bKill?.36f:bHead?.32f:.24f);}
+void UOperatorAudio::Hurt(){Flat(Wound,.5f,Vary(.04f));}

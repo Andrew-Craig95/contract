@@ -1,9 +1,11 @@
 #include "OperatorGun.h"
+#include "OperatorSentry.h"
 #include "OperatorArmory.h"
 #include "OperatorAudio.h"
 #include "OperatorBot.h"
 #include "OperatorCharacter.h"
 #include "OperatorFx.h"
+#include "OperatorLife.h"
 #include "OperatorWeaponData.h"
 #include "ContractWeaponMath.h"
 #include "Engine/DamageEvents.h"
@@ -206,7 +208,7 @@ void UOperatorGun::ShowShot(const FVector& End,const FVector& Normal,EOperatorSu
         if(bHit){if(auto* Fx=GetWorld()->GetSubsystem<UOperatorFx>())Fx->Impact(End,Normal,Surface);C->Audio->Impact(Surface,End);}
         return;
     }
-    C->Audio->Shot(*W,Muzzle,bOwn);C->FlashMuzzle(FirstPerson);
+    C->Audio->Shot(*W,Muzzle,bOwn);C->FlashMuzzle(FirstPerson);if(auto* Life=!W->bQuiet?GetWorld()->GetSubsystem<UOperatorLife>():nullptr)Life->Startle(Muzzle);
     if(FirstPerson&&!bOwn)C->KickView(W->ViewKick);
     if(!bOwn)C->Audio->PassBy(Muzzle,End);
     if(auto* Fx=GetWorld()->GetSubsystem<UOperatorFx>()){
@@ -255,7 +257,7 @@ void UOperatorGun::ServerFire_Implementation(FVector_NetQuantizeNormal Aim,uint1
         const float Amount=Behind?W->BackStab:W->DamageAt(Hit.Distance,Zone);
         const FPointDamageEvent Event(Amount,Hit,Path,UDamageType::StaticClass());
         if(Victim->TakeDamage(Amount,Event,C->Controller,C)>0)ClientConfirm(Zone>1.f,!Victim->IsAlive());
-    }
+    }else if(auto* Post=bHit?Cast<AOperatorSentry>(Hit.GetActor()):nullptr)if(Post->TakeDamage(W->DamageAt(Hit.Distance,1),FDamageEvent(),C->Controller,C)>0)ClientConfirm(false,!Post->Works());
 }
 bool UOperatorGun::BotShoot(const FVector& Aim,FVector2D& Kick){
     const auto* W=Weapon();if(!W||!GetOwner()->HasAuthority())return false;

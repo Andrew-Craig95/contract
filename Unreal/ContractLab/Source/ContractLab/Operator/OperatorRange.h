@@ -35,8 +35,12 @@ public:
     int32 ShopColumn=-1;
     TArray<TPair<FBox2D,int32>> ShopZones;
     bool CanShop() const;
+    /** Something on screen can be clicked. */
+    bool WantsCursor() const;
 private:
-    bool bCouldShop=false,bShopCursor=false;
+    bool bCouldShop=false;
+    /** One place decides about the mouse. The older game's rules would hide it every frame. */
+    virtual void RefreshCursorMode() override{}
     void ShopTick();
     void ShopKey(int32 N);
     void ShopClick();
@@ -57,6 +61,7 @@ private:
     void Album();
     void OrgTour();
     void LootTour();
+    void GiftTour();
     void KitTour();
     void MidTour();
     void ResetRange();
@@ -82,6 +87,7 @@ private:
     void DrawWorldMarks(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
     void DrawRadar(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
     void DrawFeed(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
+    void DrawRadio(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
     void DrawMessages(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
     void DrawBoard(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
     void DrawPlanning(const FOperatorPen& Pen,AOperatorController* PC,const AOperatorState* GS);

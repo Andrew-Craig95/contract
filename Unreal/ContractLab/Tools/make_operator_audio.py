@@ -139,5 +139,10 @@ def main():
     save("S_Fire",mix(6,(1,0,[v*min(1,i/(.05*SR))*min(1,(n-i)/(.7*SR)) for i,v in enumerate(norm(roar))]),(.5,0,norm(pops)),(.8,0,norm(decay(biquad(noise(int(.5*SR),49),"bp",900,.6),.12)))),-6)
     save("S_Alert",mix(.75,(1,0,ring([(740,1),(1480,.3)],.13,.3,28)),(1,.17,ring([(988,1),(1976,.3)],.2,.5,29))),-7)
     save("S_Money",mix(.6,(.8,0,ring([(1319,1),(2638,.3)],.06,.2,30)),(1,.08,ring([(1760,1),(3520,.3)],.15,.4,31))),-7)
+    # Air for the arena: a slow wind and a far-off city, soft enough to forget. Its end is blended into its start, so it loops.
+    n=int(14*SR);over=int(2*SR);wind=biquad(biquad(noise(n+over,801),"bp",420,.5),"lp",900);hum=biquad(biquad(noise(n+over,802),"lp",130),"lp",130);hum=norm(hum);wind=norm(wind)
+    air=[wind[i]*(.55+.3*math.sin(i/SR*.61)+.15*math.sin(i/SR*1.7+1))*.7+hum[i]*.55 for i in range(n+over)]
+    for i in range(over):t=i/over;air[i]=air[i]*math.sqrt(t)+air[n+i]*math.sqrt(1-t)
+    save("S_Air",air[:n],-12)
     print(len(list(OUT.glob("*.wav"))),"files in",OUT)
 if __name__=="__main__":main()

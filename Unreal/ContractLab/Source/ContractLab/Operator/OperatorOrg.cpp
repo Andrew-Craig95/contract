@@ -87,7 +87,7 @@ void AOperatorMatch::Deploy(int32 T){
     using namespace OperatorArmory;const int32 Kit=Orgs[T].Kit;
     PS->Own[0]=Kit==2?uint8(Side?M4:Ak):Kit==1?uint8(Ump):None;PS->Own[1]=Kit?Free(!Side):uint8(P250);for(uint8& N:PS->Nade)N=0;
     C->Armor=Kit?100:0;C->bHelmet=Kit==2;
-    C->Revive(*At);Equip(PS,C);C->bFrozen=false;C->SetUsing(false);
+    C->Revive(*At);C->bQuick=!Side&&HasGift(0,OC::QuickFeet);Equip(PS,C);C->bFrozen=false;C->SetUsing(false);
     const FRotator Face(0,At->Rotator().Yaw,0);By->SetControlRotation(Face);if(auto* PC=Cast<APlayerController>(By))PC->ClientSetRotation(Face);
     if(auto* B=Cast<AOperatorBot>(By))B->NewRound(!Side,Target,Side?(Target?2:0):Target?2:0,1,Level);
     const bool Was=C==Vip.Get()&&bVipDown;if(Was)bVipDown=false;

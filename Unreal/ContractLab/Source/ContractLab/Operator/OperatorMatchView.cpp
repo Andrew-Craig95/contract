@@ -4,6 +4,8 @@
 #include "OperatorItem.h"
 #include "OperatorGun.h"
 #include "OperatorMatch.h"
+#include "OperatorSentry.h"
+#include "OperatorGrenade.h"
 #include "OperatorRange.h"
 #include "OperatorWeaponData.h"
 #include "Camera/CameraActor.h"
@@ -41,7 +43,7 @@ void AOperatorController::Tour(){
     static const bool Wanted=FParse::Value(FCommandLine::Get(),TEXT("OperatorTour="),CheckFolder);if(!Wanted)return;
     if(!GS||GS->Phase==EOperatorPhase::Waiting||Now<TourAt)return;
     static int32 Step=0;static TWeakObjectPtr<ACameraActor> Cam;static int32 Kills=0;
-    if(APawn* P=GetPawn()){P->DisableInput(this);bShowMouseCursor=true;}
+    if(APawn* P=GetPawn())P->DisableInput(this);
     auto Film=[&](const FVector& From,const FVector& At){
         if(!Cam.IsValid())Cam=GetWorld()->SpawnActor<ACameraActor>();
         TourStep=1;Cam->SetActorLocationAndRotation(From,(At-From).Rotation());SetViewTarget(Cam.Get());
@@ -60,14 +62,14 @@ void AOperatorController::Tour(){
         ServerVote(1);Go(1.2f);break;}
     case 1:{
         const auto* PS=GetPlayerState<AOperatorPlayer>();const auto& P=PS->Plan;static const float Until=Now+3;if(P.Mine!=1&&Now<Until)break;int32 Offers=0;for(int32 I=0;I<4;++I)Offers+=P.Offers[I]!=OperatorContracts::None&&OperatorContracts::Person(P.Offers[I])==I;
-        Check(TEXT("one offer from each person"),Offers==4);Check(TEXT("vote counted"),P.Mine==1&&P.Votes[1]==1);
+        Check(TEXT("one offer from each person"),Offers==4);Check(TEXT("cursor shown while voting"),bShowMouseCursor);Check(TEXT("vote counted"),P.Mine==1&&P.Votes[1]==1);
         ServerBuy(OperatorContracts::Jammer);Snap(TEXT("01-planning"),.6f);break;}
     case 2:{   // Buying: a vest for part of the share, a gun, and the gun back.
         static int32 Part=0,Banked=0,Had=0;static float At=0;auto* Me=Cast<AOperatorCharacter>(GetPawn());const auto& Mine=GetPlayerState<AOperatorPlayer>()->Plan;
         if(Part==0&&GS->bLocked&&GS->Phase==EOperatorPhase::Ready&&!Mine.Purse.IsEmpty()&&Me){Banked=Mine.Bank;Had=Mine.Wallet;int32 Sum=0;for(int32 P:Mine.Purse)Sum+=P;Check(TEXT("a fifth each"),Had==(4000-OperatorContracts::Service(OperatorContracts::Jammer).Price)/5&&FMath::Abs(Sum-Banked)<5);Check(TEXT("buy screen opens"),bShopOpen);ServerShop(OperatorArmory::P250);Part=1;At=Now+1;}
         else if(Part==1&&(Now>At+2||(Now>At&&Me->Gun->Held(1)==OperatorArmory::P250&&Mine.Wallet==Had-300))){UE_LOG(LogTemp,Display,TEXT("OPERATOR_BUY held=%d wallet=%d had=%d waited=%.2f"),Me->Gun->Held(1),Mine.Wallet,Had,Now-At+1);Check(TEXT("gun bought"),Me->Gun->Held(1)==OperatorArmory::P250&&Mine.Wallet==Had-300);Shoot(TEXT("01b-buying"));Part=2;At=Now+.3f;}
         else if(Part==2&&Now>At){ServerShop(OperatorArmory::P250);ServerShop(OperatorArmory::Ak);Part=3;At=Now+1;}
-        else if(Part==3&&Now>At){Check(TEXT("gun handed back"),Me->Gun->Held(1)==OperatorArmory::Glock&&Mine.Wallet==Had);Check(TEXT("can't overspend"),Me->Gun->Held(0)==OperatorArmory::None);ServerGive(uint8((Me->Seat+1)%5));Part=4;At=Now+1;}
+        else if(Part==3&&Now>At){Check(TEXT("cursor shown while buying"),bShowMouseCursor);Check(TEXT("gun handed back"),Me->Gun->Held(1)==OperatorArmory::Glock&&Mine.Wallet==Had);Check(TEXT("can't overspend"),Me->Gun->Held(0)==OperatorArmory::None);ServerGive(uint8((Me->Seat+1)%5));Part=4;At=Now+1;}
         else if(Part==4&&Now>At){Check(TEXT("money given"),Mine.Wallet==FMath::Max(0,Had-500));ServerPerk(false);ServerPerk(true);Part=5;}
         if(GS->Phase==EOperatorPhase::Live){const auto& P=GetPlayerState<AOperatorPlayer>()->Plan;
         Check(TEXT("bought from the bank"),Banked<=4000-OperatorContracts::Service(OperatorContracts::Jammer).Price&&P.Bought==4);
@@ -112,9 +114,9 @@ void AOperatorController::Tour(){
         if(Board<3){if(Board==1)Shoot(TEXT("10b-scoreboard"));else bScoreboard=false;++Board;TourAt=Now+.4f;break;}
         {const auto& P=GetPlayerState<AOperatorPlayer>()->Plan;int32 Resting=0;for(int32 I=0;I<4;++I)Resting+=P.Offers[I]==OperatorContracts::None;Check(TEXT("last round's person rests"),Resting==1);Check(TEXT("round paid"),P.Bank>2800-7500);ServerVote(0);}
         const auto* Mine=Cast<AOperatorCharacter>(GetPawn());
-        Check(TEXT("back for round two"),Mine&&Mine->IsAlive()&&Mine->Health>=100&&GetViewTarget()==Mine&&Mine->Gun->Loaded()==Mine->Gun->Weapon()->Magazine);
+        Check(TEXT("cursor back for the next vote"),bShowMouseCursor);Check(TEXT("back for round two"),Mine&&Mine->IsAlive()&&Mine->Health>=100&&GetViewTarget()==Mine&&Mine->Gun->Loaded()==Mine->Gun->Weapon()->Magazine);
         Check(TEXT("held before the round"),Mine&&Mine->bFrozen);Snap(TEXT("11-round-two"),.4f);break;}
-    case 22:if(GS->Phase==EOperatorPhase::Live){const auto* Mine=Cast<AOperatorCharacter>(GetPawn());if(Mine&&Mine->bFrozen)break;Check(TEXT("released"),Mine&&Mine->CanAct());
+    case 22:if(GS->Phase==EOperatorPhase::Live){const auto* Mine=Cast<AOperatorCharacter>(GetPawn());if(Mine&&Mine->bFrozen)break;Check(TEXT("cursor hidden in play"),!bShowMouseCursor);Check(TEXT("released"),Mine&&Mine->CanAct());
         if(!HasAuthority()){Step=29;break;}   // The rest moves the player, which only the host may do.
         GetPawn()->SetCanBeDamaged(false);GetPawn()->TeleportTo(FVector(GS->SiteAt[0])+FVector(-105,0,95+OperatorContracts::Layouts()[GS->Layout[0]].Height),FRotator(0,0,0));SetControlRotation(FRotator(-14,0,0));Go(.6f);}break;
     case 23:{auto* Mine=Cast<AOperatorCharacter>(GetPawn());static bool Held=false;
@@ -167,6 +169,66 @@ void AOperatorController::OrgTour(){
     case 12:GS->BlackBy=int8(1-PS->Team);Go(.3f);break;
     case 13:Shoot(TEXT("26-blackout-theirs"));Go(7);break;
     case 14:Check(TEXT("light again"),GS->Dark()==0);Shoot(TEXT("27-after"));Go(.4f);break;
+    default:UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK done pass=%d fail=%d"),Good,Bad);At=1e9f;ConsoleCommand(TEXT("quit"));
+    }
+#endif
+}
+
+void AOperatorController::GiftTour(){
+#if !UE_BUILD_SHIPPING
+    // -OperatorGifts=<folder> with -OperatorJob and -OperatorSetup tries what the hired people bring, and the counted jobs.
+    static const bool Wanted=FParse::Value(FCommandLine::Get(),TEXT("OperatorGifts="),CheckFolder);if(!Wanted)return;
+    static int32 Step=0,Good=0,Bad=0,Part=0;static float At=0;const float Now=GetWorld()->GetTimeSeconds();static bool Heard=false;
+    auto* GS=GetWorld()->GetGameState<AOperatorState>();auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>();auto* PS=GetPlayerState<AOperatorPlayer>();auto* Me=Cast<AOperatorCharacter>(GetPawn());
+    if(!GS||!M||!PS||!Me)return;Heard|=!PS->Radio.IsEmpty();if(Now<At)return;
+    namespace OC=OperatorContracts;const auto& P=PS->Plan;Me->DisableInput(this);const int32 Side=PS->Team==GS->Attack?0:1;
+    auto Check=[&](const TCHAR* Name,bool Ok){(Ok?Good:Bad)++;UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK %s %s"),Ok?TEXT("PASS"):TEXT("FAIL"),Name);};
+    auto Go=[&](float Wait){++Step;At=Now+Wait;};
+    auto Freeze=[&]{for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It){It->SetCanBeDamaged(false);if(*It!=Me){if(It->Controller)It->Controller->SetActorTickEnabled(false);It->GetCharacterMovement()->StopMovementImmediately();}}};
+    auto Stand=[&](const FVector& Where,const FVector& Look){Me->TeleportTo(M->Grid.Snap(Where)+FVector(0,0,95),FRotator::ZeroRotator);SetControlRotation((Look-Me->Eye()).Rotation());};
+    const uint8 Job=P.Job;const int32 Person=Job==OC::None?0:OC::Person(Job);
+    auto* Post=M->TheSentry();
+    auto FindSite=[&](EOperatorWork W){for(int32 I=0;I<2;++I)if(OC::GoalAt(0,Job,I).Work==W)return I;return -1;};
+    switch(Step){
+    case 0:if(!IsPlanning())break;Go(.6f);break;
+    case 1:Shoot(TEXT("40-voting"));Go(.4f);break;
+    case 2:if(GS->bLocked&&Job!=OC::None){At=Now+1.2f;++Step;}break;
+    case 3:Shoot(TEXT("41-buying"));Go(.3f);break;
+    case 4:if(GS->Phase!=EOperatorPhase::Live)break;Freeze();
+        if(!Side){
+            if(Person==OC::QuickFeet)Check(TEXT("the team runs faster"),Me->bQuick&&Me->GetCharacterMovement()->GetMaxSpeed()>Me->Gun->Weapon()->RunSpeed*1.05f);
+            if(Person==OC::Fireworks)Check(TEXT("frag and fire for free"),Me->Nades[2]>0&&Me->Nades[3]>0);
+            if(Person==OC::OpenDoors)Check(TEXT("smoke and flash for free"),Me->Nades[0]>0&&Me->Nades[1]>0);
+            if(Person==OC::SuitedUp)Check(TEXT("the VIP is suited up"),M->TheVip()&&M->TheVip()->Armor==100&&M->TheVip()->bHelmet&&M->TheVip()->bKit);
+        }else if(Person==OC::Plated)Check(TEXT("vest and helmet for free"),Me->Armor==100&&Me->bHelmet);
+        Go(1.5f);break;
+    case 5:Check(TEXT("the contract person speaks"),Heard);Shoot(TEXT("42-live"));if(Side){Step=20;At=Now+.3f;break;}Go(.3f);break;
+    case 6:if(!Post){Step=9;break;}Check(TEXT("sentry stands"),Post->Works());Stand(Post->GetActorLocation()+Post->GetActorForwardVector()*430,Post->Core());Me->SetCanBeDamaged(true);Go(.5f);break;
+    case 7:Shoot(TEXT("43-sentry"));Go(2.2f);break;
+    case 8:{Check(TEXT("sentry hurts"),Me->Health<100);Me->SetCanBeDamaged(false);Post->TakeDamage(500,FDamageEvent(),this,Me);Check(TEXT("sentry can be destroyed"),!Post->Works());Go(.4f);break;}
+    case 9:if(Post)Shoot(TEXT("44-sentry-down"));Go(.3f);break;
+    case 10:{const int32 I=FindSite(EOperatorWork::Cut);if(I<0){Step=14;break;}   // Three boxes, one after the other.
+        static TWeakObjectPtr<AOperatorItem> Box;
+        if(Part%2==0){Box=nullptr;for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)if(It->Kind==AOperatorItem::FuseBox&&It->Site==I&&It->bOpen)Box=*It;
+            if(!Box.IsValid()){Check(TEXT("a box is left"),false);Step=14;break;}
+            const FVector To=Box->Where(),Off=FRotator(0,Box->Facing,0).Vector();Stand(To+Off*88,To+FVector(0,0,110));Me->SetUsing(false);++Part;At=Now+.5f;break;}
+        if(!Me->IsUsing()){Check(TEXT("fuse box can be cut"),Me->Prompt==EOperatorUse::CutBox);if(Part==1)Shoot(TEXT("45-fuse-box"));Me->SetUsing(true);At=Now+.4f;break;}
+        if(Box.IsValid()&&Box->bOpen&&GS->Phase==EOperatorPhase::Live){static float Until=0;static int32 For=-1;if(For!=Part){For=Part;Until=Now+12;}if(Now>Until){Check(TEXT("cut in time"),false);Step=14;}break;}
+        Me->SetUsing(false);++Part;if(Part<6){if(Part==4)Shoot(TEXT("46-two-cut"));At=Now+.5f;break;}
+        Check(TEXT("power cut wins the round"),GS->Phase==EOperatorPhase::Over&&GS->Winner==PS->Team&&GS->Reason.Contains(TEXT("Power cut")));Go(1.4f);break;}
+    case 11:Shoot(TEXT("47-power-cut"));Step=30;At=Now+.5f;break;
+    case 14:{const int32 I=FindSite(EOperatorWork::Hunt);if(I<0){Step=30;break;}   // Into the ring, then defenders fall there.
+        Stand(M->Site(I)+FVector(-260,0,0),M->Site(I)+FVector(300,0,100));Go(1.3f);break;}
+    case 15:{const int32 I=FindSite(EOperatorWork::Hunt);
+        if(GS->Built[I]&&FParse::Param(FCommandLine::Get(),TEXT("OperatorTrap"))){bool Smoke=false;for(TActorIterator<AOperatorGrenade> It(GetWorld());It;++It)Smoke|=It->Kind==AOperatorGrenade::Smoke&&It->Gone>0;Check(TEXT("smoke trap goes off"),Smoke);Shoot(TEXT("48-smoke-trap"));}
+        Part=0;Go(.4f);break;}
+    case 16:{const int32 I=FindSite(EOperatorWork::Hunt),Need=OC::GoalAt(0,Job,I).Need;
+        if(Part<Need){for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->IsAlive()&&It->Team!=PS->Team){It->TeleportTo(M->Grid.Snap(M->Site(I)+FVector(200,120-Part*90,0))+FVector(0,0,95),FRotator::ZeroRotator);It->SetCanBeDamaged(true);It->TakeDamage(500,FDamageEvent(),this,Me);break;}
+            ++Part;if(Part==Need-1){At=Now+.4f;break;}At=Now+.3f;if(Part==Need)At=Now+.6f;break;}
+        Check(TEXT("a cleared site wins the round"),GS->Phase==EOperatorPhase::Over&&GS->Winner==PS->Team&&GS->Reason.Contains(TEXT("cleared")));Shoot(TEXT("49-cleared"));Step=30;At=Now+.5f;break;}
+    // Defending: the spotter, and money for keeping them out.
+    case 20:if(Person!=OC::Spotter){Step=30;break;}if(P.SpottedAt<0){if(GS->Left()<20){Check(TEXT("spotter calls out"),false);Step=30;}break;}Check(TEXT("spotter calls out"),P.Spotted.Num()>0);Shoot(TEXT("50-spotter"));Step=30;At=Now+.5f;break;
+    case 30:Step=31;At=Now+.3f;break;
     default:UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK done pass=%d fail=%d"),Good,Bad);At=1e9f;ConsoleCommand(TEXT("quit"));
     }
 #endif
