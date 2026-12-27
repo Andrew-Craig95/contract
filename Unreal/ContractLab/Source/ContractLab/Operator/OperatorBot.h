@@ -45,6 +45,7 @@ public:
 private:
     FOperatorSkill Skill=FOperatorSkill::For(2);
     bool bAttack=false,bHome=false;
+    bool bGathered=false;
     int32 Site=0,Answered=-1,Lane=0,Depth=0,BurstLeft=0,StrafeWay=1,PathAt=0,StuckRow=0;
     uint32 Taste=0;
     float Patience=1,SenseAt=0,Awareness=0,FireAt=0,StrafeUntil=0,HoldUntil=0,ThreatAge=99,RouteAt=0,LookAt=0,StuckAt=0,CrouchUntil=0,HeardCall=0,AnswerAt=0,CarefulUntil=0;

@@ -36,8 +36,8 @@ void AOperatorState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
     DOREPLIFETIME(AOperatorState,Exit);DOREPLIFETIME(AOperatorState,Loose);DOREPLIFETIME(AOperatorState,Tracked);
     DOREPLIFETIME(AOperatorState,Winner);DOREPLIFETIME(AOperatorState,Reason);DOREPLIFETIME(AOperatorState,History);DOREPLIFETIME(AOperatorState,LossRow);DOREPLIFETIME(AOperatorState,BlackAt);DOREPLIFETIME(AOperatorState,BlackBy);
 }
-void AOperatorState::MulticastKill_Implementation(const FString& By,const FString& Down,int8 ByTeam,bool bHead){
-    Feed.Add({By,Down,ByTeam,bHead,GetWorld()->GetTimeSeconds()});if(Feed.Num()>5)Feed.RemoveAt(0);
+void AOperatorState::MulticastKill_Implementation(const FString& By,const FString& Down,int8 ByTeam,bool bHead,uint8 With){
+    Feed.Add({By,Down,ByTeam,bHead,With,GetWorld()->GetTimeSeconds()});if(Feed.Num()>5)Feed.RemoveAt(0);
 }
 void AOperatorState::OnRep_Layout(){
     for(int32 I=0;I<2;++I){
@@ -70,6 +70,7 @@ void AOperatorPlayer::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
     DOREPLIFETIME(AOperatorPlayer,Team);DOREPLIFETIME(AOperatorPlayer,bReady);DOREPLIFETIME(AOperatorPlayer,Kills);DOREPLIFETIME(AOperatorPlayer,Deaths);DOREPLIFETIME(AOperatorPlayer,Assists);DOREPLIFETIME(AOperatorPlayer,HeadKills);DOREPLIFETIME(AOperatorPlayer,Damage);
     DOREPLIFETIME_CONDITION(AOperatorPlayer,Plan,COND_OwnerOnly);
 }
+void AOperatorPlayer::ClientDown_Implementation(const FString& By,int8 ByTeam,uint8 With,bool bHead,int32 Left,int32 Dealt,int32 Took){End={By,ByTeam,With,bHead,Left,Dealt,Took,GetWorld()->GetTimeSeconds()};}
 void AOperatorPlayer::ClientNote_Implementation(const FString& Text){Note=Text;NoteAt=GetWorld()->GetTimeSeconds();}
 
 // --- Setting up -----------------------------------------------------------------------
@@ -86,7 +87,7 @@ void AOperatorMatch::Tell(int32 Team,const FString& Text) const{EachPlayer([&](A
 void AOperatorMatch::InitGame(const FString& Map,const FString& Options,FString& Error){
     Super::InitGame(Map,Options,Error);
     Size=FMath::Clamp(UGameplayStatics::GetIntOption(Options,TEXT("Size"),5),1,5);
-    RoundTime=FMath::Clamp(UGameplayStatics::GetIntOption(Options,TEXT("Time"),ContractMatch::LiveSeconds),20,300);
+    RoundTime=FMath::Clamp(UGameplayStatics::GetIntOption(Options,TEXT("Time"),115),20,300);
     PlanTime=FMath::Clamp(UGameplayStatics::GetIntOption(Options,TEXT("Plan"),40),3,90);LockTime=PlanTime*.55f;
     // Time to read the rules, once, before the first vote. Everyone pressing on ends it early.
     BriefTime=FMath::Clamp(UGameplayStatics::GetIntOption(Options,TEXT("Brief"),UGameplayStatics::HasOption(Options,TEXT("Plan"))?0:45),0,120);
@@ -329,7 +330,8 @@ void AOperatorMatch::StartRound(){
     for(auto& K:Kits)if(K)K->Destroy();
     Hits.Reset();Kits.Reset();Guns.Reset();Marked.Reset();bDoubled=false;MarkAt=0;bIntel=false;Hands.Reset();NoiseAt=-10;PushUntil=0;
     FillTeams();FirstContact=-1;
-    GoAt=FMath::FRand()<.25f?FMath::FRandRange(6.f,11.f):FMath::FRandRange(20.f,45.f);   // Sometimes a rush.
+    // Sometimes a rush. Otherwise they look around first, longer where there is more to look at.
+    GoAt=FMath::FRand()<.2f?FMath::FRandRange(6.f,11.f):FarApart()?FMath::FRandRange(34.f,62.f):FMath::FRandRange(24.f,48.f);
     TArray<AController*> Teams[2];
     for(FConstControllerIterator It=GetWorld()->GetControllerIterator();It;++It)
         if(auto* C=It->Get())if(const auto* PS=C->GetPlayerState<AOperatorPlayer>();PS&&PS->Team>=0)Teams[PS->Team].Add(C);
@@ -361,7 +363,7 @@ void AOperatorMatch::GoLive(){
     for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)It->bFrozen=false;
     LiveAt=NextTick=GetWorld()->GetTimeSeconds();PingAt=0;BlastAt=LiveAt+6;DropAt=LiveAt+FMath::FRandRange(18.f,30.f);
     SetPhase(EOperatorPhase::Live,RoundTime);StartBets();
-    for(int32 T=0;T<2;++T){BossSays(T,OC::Broker(SideOf(T),OC::Person(Job[SideOf(T)])).Gift.Hello);CallAt[T]=LiveAt+2;SamePlace[T]=0;}
+    for(int32 T=0;T<2;++T){BossSays(T,OC::Broker(SideOf(T),OC::Person(Job[SideOf(T)])).Gift.Hello);CallAt[T]=LiveAt+2;SamePlace[T]=WarnAt[T]=0;}
 }
 
 // --- Playing --------------------------------------------------------------------------
@@ -373,7 +375,7 @@ bool AOperatorMatch::MayGo(const AOperatorCharacter* C) const{return LiveFor()>=
 bool AOperatorMatch::IsQuiet(int32 I) const{return Goal(I).Work==EOperatorWork::Hold&&Goal(I).Flags&OperatorHold::Quiet;}
 void AOperatorMatch::Rethink(){
     // Only before they set off. The weak site gets likelier once somebody has seen it.
-    if(!Going()&&FMath::FRand()<.7f)Target=OC::GoalIndex(Job[1],1);
+    if(!Going()&&!Gathering()&&FMath::FRand()<.7f)Target=OC::GoalIndex(Job[1],1);
 }
 bool AOperatorMatch::IsLoud(const FVector& At) const{
     for(int32 I=0;I<2;++I)if(GetWorld()->GetTimeSeconds()<LoudUntil[I]&&FVector::Dist2D(At,Sites[I])<1500)return true;
@@ -400,8 +402,13 @@ void AOperatorMatch::OnDown(AOperatorCharacter* Who,AController* By,bool bHead){
     if(!Accused.IsEmpty())++SentryKills;
     if(S->Phase==EOperatorPhase::Live){if(Lost)++Lost->Deaths;if(Won_&&Won_!=Lost){++Won_->Kills;Won_->HeadKills+=bHead;}
         if(const auto* All=Hits.Find(Who))for(const auto& H:*All)if(H.Key.IsValid()&&H.Key.Get()!=By&&H.Value>=40)if(auto* Help=H.Key->GetPlayerState<AOperatorPlayer>())++Help->Assists;}
-    if(const auto* K=By?Cast<AOperatorCharacter>(By->GetPawn()):nullptr;K&&Won_!=Lost)if(const uint8 G=Blame!=255?Blame:K->Gun->Held(K->Gun->InHand());G<OperatorArmory::Items)++GunKills[G];
-    S->MulticastKill(Won_&&Won_!=Lost?Won_->GetPlayerName():Accused,Lost?Lost->GetPlayerName():FString(TEXT("?")),Won_?Won_->Team:Accused.IsEmpty()?-1:1-Who->Team,bHead);
+    const auto* Doer=By&&Won_!=Lost?Cast<AOperatorCharacter>(By->GetPawn()):nullptr;const uint8 With=Blame!=255?Blame:Doer?Doer->Gun->Held(Doer->Gun->InHand()):OperatorArmory::None;
+    if(Doer&&With<OperatorArmory::Items)++GunKills[With];
+    if(Lost&&Cast<APlayerController>(Who->Controller)){
+        auto Dealt=[&](const AOperatorCharacter* To,const AController* From){const auto* All=To?Hits.Find(const_cast<AOperatorCharacter*>(To)):nullptr;const float* N=All&&From?All->Find(const_cast<AController*>(From)):nullptr;return N?FMath::RoundToInt(*N):0;};
+        Lost->ClientDown(Doer&&Won_?Won_->GetPlayerName():Accused,Doer?Doer->Team:int8(1-Who->Team),With,bHead,Doer?FMath::CeilToInt(Doer->Health):0,Dealt(Doer,Who->Controller),Dealt(Who,By));
+    }
+    S->MulticastKill(Won_&&Won_!=Lost?Won_->GetPlayerName():Accused,Lost?Lost->GetPlayerName():FString(TEXT("?")),Won_?Won_->Team:Accused.IsEmpty()?-1:1-Who->Team,bHead,With);
     if(const auto* B=By&&S->Phase==EOperatorPhase::Live?Cast<AOperatorBot>(By):nullptr;B&&Won_&&Won_!=Lost&&GetWorld()->GetTimeSeconds()>CallAt[Won_->Team]&&FMath::FRand()<.5f){
         CallAt[Won_->Team]=GetWorld()->GetTimeSeconds()+3;Say(Won_->Team,Won_->GetPlayerName(),FString::Printf(TEXT("%s, %s"),FMath::RandBool()?TEXT("Got one"):TEXT("One down"),*PlaceName(Who->GetActorLocation())));}
     if(Who->Team>=0){BetOnKill(Won_&&Won_!=Lost?Won_->Team:-1,Who->Team,bHead);if(S->Phase==EOperatorPhase::Live)Fallen(Who);}
@@ -718,7 +725,9 @@ void AOperatorMatch::Tick(float Dt){
 #if !UE_BUILD_SHIPPING
         // For Tools/CheckMatch.ps1: people go down early in round one, so spectating can be checked.
         if(static const bool Drop=FParse::Param(FCommandLine::Get(),TEXT("OperatorDrop"));Drop&&S->Round==1&&LiveFor()>3)
-            for(auto It=GetWorld()->GetPlayerControllerIterator();It;++It)if(auto* P=It->Get()?Cast<AOperatorCharacter>(It->Get()->GetPawn()):nullptr;P&&P->IsAlive())P->TakeDamage(500,FDamageEvent(),nullptr,nullptr);
+            for(auto It=GetWorld()->GetPlayerControllerIterator();It;++It)if(auto* P=It->Get()?Cast<AOperatorCharacter>(It->Get()->GetPawn()):nullptr;P&&P->IsAlive()){
+                AOperatorCharacter* Foe=nullptr;for(TActorIterator<AOperatorCharacter> F(GetWorld());F;++F)if(F->IsAlive()&&!F->IsFriend(P)&&F->Health>50)Foe=*F;
+                if(Foe){Foe->TakeDamage(30,FDamageEvent(),P->GetController(),P);P->TakeDamage(500,FDamageEvent(),Foe->GetController(),Foe);}else P->TakeDamage(500,FDamageEvent(),nullptr,nullptr);}
 #endif
         if(Now<NextTick)break;
         const float Step=FMath::Clamp(Now-NextTick+.1f,.1f,.4f);NextTick=Now+.1f;

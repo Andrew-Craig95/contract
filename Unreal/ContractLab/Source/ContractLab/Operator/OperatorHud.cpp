@@ -32,6 +32,10 @@ const TCHAR* Tag(const AOperatorController* PC,const AOperatorState* GS,int32 I)
     const auto* P=PlanOf(PC);if(!P||P->Job==OperatorContracts::None)return TEXT("");
     const bool Second=OperatorContracts::GoalIndex(P->Job,I)==1;return Attacks(PC,GS)?(Second?TEXT("HARD"):TEXT("EASY")):Second?TEXT("WEAK"):TEXT("STRONG");
 }
+UTexture2D* Weapon(uint8 Item){const auto* W=Item<OperatorArmory::Guns?OperatorArmory::Gun(Item):nullptr;return W?W->Icon.Get():nullptr;}
+void Picture(const FPen& Pen,UCanvas* Canvas,UTexture2D* Art,float X,float Y,float W,float H,FLinearColor Ink){
+    FCanvasTileItem Tile(FVector2D(X,Y)*Pen.S,Art->GetResource(),FVector2D(W,H)*Pen.S,Ink);Tile.BlendMode=SE_BLEND_Translucent;Canvas->DrawItem(Tile);
+}
 }
 
 void AOperatorHUD::DrawHUD(){
@@ -319,10 +323,12 @@ void AOperatorHUD::DrawFeed(const FPen& Pen,const AOperatorController* PC,const 
     for(const auto& K:GS->Feed){
         const float A=FMath::Clamp(float(7-(Now-K.At)),0.f,1.f);if(A<=0)continue;
         const bool ByMe=K.By==Me,IsMe=K.Down==Me;
-        const FString By=ByMe?TEXT("You"):K.By,Down=IsMe?TEXT("You"):K.Down,Mid=K.By.IsEmpty()?TEXT("down"):K.bHead?TEXT("HEADSHOT"):TEXT("killed");
-        const float WB=By.IsEmpty()?-14:Pen.Measure(By,26),WM=Pen.Measure(Mid,20),WD=Pen.Measure(Down,26),Wide=WB+WM+WD+52,X=Pen.W-36-Wide;
+        const FString By=ByMe?TEXT("You"):K.By,Down=IsMe?TEXT("You"):K.Down,Mid=K.By.IsEmpty()?TEXT("down"):K.bHead?TEXT("HEADSHOT"):Weapon(K.With)?TEXT(""):K.With==OperatorArmory::None?TEXT("killed"):OperatorArmory::NameOf(K.With);
+        UTexture2D* Art=K.By.IsEmpty()?nullptr:Weapon(K.With);const float WA=Art?80+(Mid.IsEmpty()?0:8):0;
+        const float WB=By.IsEmpty()?-14:Pen.Measure(By,26),WM=(Mid.IsEmpty()?0:Pen.Measure(Mid,20))+WA,WD=Pen.Measure(Down,26),Wide=WB+WM+WD+52,X=Pen.W-36-Wide;
         Pen.Box(X,Y,Wide,34,Fade(FPen::Plate(.68f),A));if(ByMe||IsMe)Pen.Frame(X,Y,Wide,34,Fade(ByMe?FPen::Ink():FPen::Warn(),A));
-        Pen.Text(By,X+12,Y,26,Fade(FPen::Team(K.ByTeam),A));Pen.Text(Mid,X+26+WB,Y+4,20,Fade(K.bHead?FPen::Alert():FPen::Soft(),A));
+        Pen.Text(By,X+12,Y,26,Fade(FPen::Team(K.ByTeam),A));if(Art)Picture(Pen,Canvas,Art,X+26+WB,Y+2,80,30,Fade(FPen::Ink(),A));
+        Pen.Text(Mid,X+26+WB+WA,Y+4,20,Fade(K.bHead?FPen::Alert():FPen::Soft(),A));
         Pen.Text(Down,X+40+WB+WM,Y,26,Fade(FPen::Team(K.ByTeam<0?-1:1-K.ByTeam),A));Y+=40;
     }
 }
@@ -374,12 +380,21 @@ void AOperatorHUD::DrawMessages(const FPen& Pen,const AOperatorController* PC,co
         Pen.Box(X-NW/2,NY,NW,42,Fade(FPen::Plate(.78f),A));Pen.Box(X-NW/2,NY,4,42,Fade(FPen::Alert(),A));Pen.Text(PS->Note,X,NY+4,28,Fade(FPen::Ink(),A),.5f);
     }
     const auto* Seen=Cast<AOperatorCharacter>(PC->GetViewTarget());const auto* Own=Cast<AOperatorCharacter>(PC->GetPawn());
-    if(Own&&!Own->IsAlive()&&Seen==Own){
-        for(int32 I=GS->Feed.Num()-1;I>=0;--I)if(PS&&GS->Feed[I].Down==PS->GetPlayerName()){
-            const auto& K=GS->Feed[I];const FString Line=K.By.IsEmpty()?FString(TEXT("You went down")):FString::Printf(TEXT("%s got you%s"),*K.By,K.bHead?TEXT(" with a headshot"):TEXT(""));
-            Pen.Text(Line,X,Pen.H*.66f,40,FPen::Team(K.ByTeam),.5f);break;
+    if(PS&&Own&&!Own->IsAlive()&&GS->Phase==EOperatorPhase::Live)if(const float Age=GetWorld()->GetTimeSeconds()-PS->End.At;Age<8){
+        // Who it was, with what, and how close it had been.
+        const auto& E=PS->End;const float A=FMath::Min(1.f,(8-Age)*1.5f),W=560,H=E.By.IsEmpty()?58:132,L=X-W/2,Y=Pen.H-(E.By.IsEmpty()?230:300);auto* Art=Weapon(E.With);
+        if(Seen==Own)Pen.Box(0,0,Pen.W,Pen.H,FLinearColor(.28f,.01f,.005f,.34f));
+        Pen.Box(L,Y,W,H,Fade(FPen::Plate(.82f),A));Pen.Box(L,Y,5,H,Fade(E.By.IsEmpty()?FPen::Soft():FPen::Team(E.Team),A));
+        if(E.By.IsEmpty())Pen.Text(TEXT("You went down"),X,Y+8,32,Fade(FPen::Ink(),A),.5f);
+        else{
+            Pen.Text(E.bHead?TEXT("KILLED BY A HEADSHOT FROM"):TEXT("KILLED BY"),L+24,Y+10,18,Fade(FPen::Soft(),A));Pen.Text(E.By,L+24,Y+28,42,Fade(FPen::Team(E.Team),A));
+            if(Art)Picture(Pen,Canvas,Art,L+W-184,Y+10,160,60,Fade(FPen::Ink(),A));else if(E.With!=OperatorArmory::None)Pen.Text(OperatorArmory::NameOf(E.With),L+W-24,Y+28,34,Fade(FPen::Ink(),A),1);
+            Pen.Box(L+24,Y+84,W-48,1,Fade(FPen::Ink(),A*.2f));
+            Pen.Text(FString::Printf(TEXT("You did %d, they did %d"),E.Dealt,E.Took),L+24,Y+92,24,Fade(FPen::Ink(),A),0,false);
+            Pen.Text(E.Left>0?FString::Printf(TEXT("%d health left"),E.Left):FString(TEXT("They are down too")),L+W-24,Y+92,24,Fade(E.Left>0&&E.Left<=30?FPen::Alert():FPen::Ink(),A),1,false);
         }
-    }else if(Seen&&Seen!=Own)if(const auto* Who=Seen->GetPlayerState()){
+    }
+    if(Seen&&Seen!=Own)if(const auto* Who=Seen->GetPlayerState()){
         Pen.Text(TEXT("WATCHING"),X,Pen.H-100,18,FPen::Soft(),.5f);Pen.Text(Who->GetPlayerName(),X,Pen.H-86,42,FPen::Tone(Seen->Team),.5f);
         int32 Mates=0;for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)Mates+=It->Team==Seen->Team&&It->IsAlive();
         if(Mates>1)Pen.Text(TEXT("E  next teammate"),X,Pen.H-40,20,FPen::Ink(),.5f,false);

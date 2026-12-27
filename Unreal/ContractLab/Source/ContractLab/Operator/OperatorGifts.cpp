@@ -82,6 +82,13 @@ bool AOperatorMatch::Pressed(int32 I) const{
     for(const auto& P:Sighted)N+=P.Key.IsValid()&&P.Key->IsAlive()&&P.Value.Key==I&&Now-P.Value.Value<Fresh;
     return N>=(FarApart()?2:3);
 }
+void AOperatorMatch::Warn(const AOperatorCharacter* Who,uint8 Kind,const FVector& Aim,bool bShort){
+    const auto* PS=Who->GetPlayerState<AOperatorPlayer>();const float Now=GetWorld()->GetTimeSeconds();if(!PS||PS->Team<0||State()->Phase!=EOperatorPhase::Live||Now<WarnAt[PS->Team])return;
+    WarnAt[PS->Team]=Now+.7f;FVector P,V;bool Ground=false,Hit=false;AOperatorGrenade::Launch(Who,Aim,P,V,bShort);
+    for(int32 I=0;I<130&&!Ground;++I)AOperatorGrenade::Step(GetWorld(),P,V,Ground,Hit);
+    static const TCHAR* Names[]={TEXT("Flash"),TEXT("Smoke"),TEXT("Frag"),TEXT("Fire")};const FString Place=PlaceName(P);
+    Say(PS->Team,PS->GetPlayerName(),FString::Printf(TEXT("%s %s %s"),Names[Kind&3],Place.StartsWith(TEXT("the way"))?TEXT("on"):TEXT("at"),*Place));
+}
 void AOperatorMatch::Callout(const AOperatorBot* Bot,const FVector& Where){
     const auto* PS=Bot->GetPlayerState<AOperatorPlayer>();if(!PS||PS->Team<0||State()->Phase!=EOperatorPhase::Live)return;
     const int32 T=PS->Team;const float Now=GetWorld()->GetTimeSeconds();const FString Place=PlaceName(Where);

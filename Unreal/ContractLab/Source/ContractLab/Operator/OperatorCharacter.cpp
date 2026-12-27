@@ -215,7 +215,8 @@ void AOperatorCharacter::ThrowNade(){
 void AOperatorCharacter::ServerThrow_Implementation(uint8 Kind,FVector_NetQuantizeNormal Aim,bool bShort){
     if(NadeAim>=0){NadeAim=-1;OnRep_Nade();}
     if(Kind>=4||!CanAct()||!Nades[Kind])return;
-    const auto* Match=GetWorld()->GetAuthGameMode<AOperatorMatch>();if(Match&&!Match->IsLive())return;
+    auto* Match=GetWorld()->GetAuthGameMode<AOperatorMatch>();if(Match&&!Match->IsLive())return;
+    if(Match)Match->Warn(this,Kind,Aim,bShort);
     if(Match){--Nades[Kind];if(auto* PS=GetPlayerState<AOperatorPlayer>())PS->Nade[Kind]=Nades[Kind];}   // The range never runs out.
     Gun->Stow();AOperatorGrenade::Throw(this,Kind,Aim,bShort);
 }

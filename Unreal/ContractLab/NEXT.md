@@ -5,7 +5,7 @@ Last worked on: 27 December 2026, branch `maps`. Delete lines here as they get d
 ## State
 
 - The whole loop plays: menu, rules page, vote, buy, round, payout, side swap. Bots fill empty places.
-- Last checks, 27 December in the evening, on all three maps: match script 39 of 39, online client 32 of 32, every site layout reachable. Feature
+- Last checks, 27 December in the evening, on all three maps: match script 41 of 41, online client 33 of 33, every site layout reachable. Feature
   scripts on Customs and Cala all passed, client with 100 ms lag 11 of 11, `VerifyLocal.ps1` passed.
 - Playable build on Andrew's PC with all three maps: `Saved\PackageCheck\Windows\ContractLab.exe`. To share it, send the whole `Windows` folder
   without `ContractLab\Saved`, which holds logs from this PC.
@@ -19,9 +19,13 @@ Last worked on: 27 December 2026, branch `maps`. Delete lines here as they get d
 ## Known faults
 
 - Bots still get stuck now and then, about 8 seconds in total per 12-round game on each map (all ten bots together).
-- Balance, bots only, since they stopped walking under low walkways: attackers won 50 % on the Arena (48 rounds), 72 % on Customs (192) and 69 % on
-  Cala (144). One set of 48 rounds can be off by 15 % either way, so play at least four sets before believing a change. Tried without a clear effect:
-  sites closer together, defenders leaving earlier, defenders reacting faster. Wait for games with people before tuning further.
+- Pace, after comparing with a CS2 match: rounds run 1:55 at most. Bot attackers look around for 34 to 62 seconds on the large maps, close up
+  outside a site, throw smokes, then go. One round in five is a rush. Bot rounds: median about 50 seconds on Customs and Cala (was 37), 34 % go past a
+  minute (was 10 %). The Arena still plays fast, about 32 seconds.
+- Balance, bots only: attackers win 42 % on the Arena (48 rounds) and about 72 % on Customs (96) and Cala (48). One set of 48 rounds can be off by
+  15 % either way, so play at least four sets before believing a change. Wait for games with people before tuning further.
+- Next from that comparison: smoke that fills the space it lands in and takes the light, then a visual pass on Customs (warm light inside, painted
+  arrows, posters, a colour for each area).
 - Two larger maps, Customs and Cala (see `OPERATOR.md`), are committed on branch `maps` on Andrew's PC, not on GitHub.
 - The menu's map button has not been clicked by hand yet.
 - Bots throw grenades without taking them out first, and don't use the team gun pool until the round starts.

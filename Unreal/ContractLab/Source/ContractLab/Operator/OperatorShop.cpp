@@ -5,6 +5,7 @@
 #include "OperatorGun.h"
 #include "OperatorItem.h"
 #include "OperatorMatch.h"
+#include "OperatorGrenade.h"
 #include "OperatorPen.h"
 #include "OperatorRange.h"
 #include "OperatorWeaponData.h"
@@ -143,7 +144,8 @@ void AOperatorMatch::BotShop(AOperatorBot* Bot){
     }
     if(!Purchase(PS,Shop::FullArmour))Purchase(PS,Shop::Vest);
     if(!C->bKit&&FMath::FRand()<(Attacks?.25f:.5f))Purchase(PS,Shop::Toolkit);
-    for(int32 I=0;I<2;++I){const int32 K=FMath::RandRange(0,3);if(PS->Nade[K]<Shop::Nade(K).Most&&Cash()>=Shop::Nade(K).Price+200&&FMath::FRand()<.6f)Purchase(PS,uint8(Shop::Flash+K));}
+    for(int32 I=0;I<3;++I){const int32 K=I||FMath::FRand()<.25f?FMath::RandRange(0,3):int32(AOperatorGrenade::Smoke);   // Smoke first, as a rule.
+        if(PS->Nade[K]<Shop::Nade(K).Most&&Cash()>=Shop::Nade(K).Price+200&&FMath::FRand()<.6f)Purchase(PS,uint8(Shop::Flash+K));}
 }
 
 // --- Keys ------------------------------------------------------------------------------

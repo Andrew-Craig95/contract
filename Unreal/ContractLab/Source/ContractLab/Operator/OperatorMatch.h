@@ -18,7 +18,7 @@ class AOperatorSentry;
 UENUM()
 enum class EOperatorPhase : uint8 { Waiting, Ready, Live, Over, Finished };
 
-struct FOperatorKill {FString By,Down;int8 ByTeam=-1;bool bHead=false;double At=0;};
+struct FOperatorKill {FString By,Down;int8 ByTeam=-1;bool bHead=false;uint8 With=255;double At=0;};
 
 UCLASS()
 class CONTRACTLAB_API AOperatorState : public AGameStateBase {
@@ -68,7 +68,7 @@ public:
     float Left() const{return FMath::Max(0.f,EndsAt-float(GetServerWorldTimeSeconds()));}
     void SetLayout(int32 A,int32 B){Layout[0]=uint8(A);Layout[1]=uint8(B);OnRep_Layout();}
     void Sound(ESound What,const FVector& At) const;
-    UFUNCTION(NetMulticast,Reliable) void MulticastKill(const FString& By,const FString& Down,int8 ByTeam,bool bHead);
+    UFUNCTION(NetMulticast,Reliable) void MulticastKill(const FString& By,const FString& Down,int8 ByTeam,bool bHead,uint8 With);
     UFUNCTION(NetMulticast,Reliable) void MulticastSound(uint8 What,FVector_NetQuantize At);
     UFUNCTION() void OnRep_Layout();
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
@@ -132,6 +132,10 @@ public:
     int32 Paid[2]={0,0};    // For what was bought this round, so it can be handed back.
     FString Note;
     float NoteAt=-100;
+    /** How this player went down, for the card that says so. Left is the other one's health, Dealt and Took what passed between the two. */
+    struct FEnd{FString By;int8 Team=-1;uint8 With=255;bool bHead=false;int32 Left=0,Dealt=0,Took=0;double At=-100;};
+    FEnd End;
+    UFUNCTION(Client,Reliable) void ClientDown(const FString& By,int8 ByTeam,uint8 With,bool bHead,int32 Left,int32 Dealt,int32 Took);
     /** Someone talking to the team: a teammate calling out what they see, or the contract person. */
     struct FLine{FString Who,Text;double At=0;bool bBoss=false;};
     TArray<FLine> Radio;
@@ -192,6 +196,8 @@ public:
     AOperatorSentry* TheSentry() const{return Turret;}
     /** A bot tells its team what it has just seen. Not too often. */
     void Callout(const AOperatorBot* Bot,const FVector& Where);
+    /** Tells the team where a grenade is going to land, whoever throws it. */
+    void Warn(const AOperatorCharacter* Who,uint8 Kind,const FVector& Aim,bool bShort);
     /** What the defenders have told each other: attackers seen near a site in the last few seconds. */
     void Report(AOperatorCharacter* Seen);
     bool Pressed(int32 I) const;
@@ -218,6 +224,11 @@ public:
     int32 GoalSite() const{return Target;}
     /** Attackers take ground first, then move onto the site together. */
     bool Going() const{return LiveFor()>=GoAt;}
+    /** The last seconds before that, when they close up and throw their smokes. */
+    bool Gathering() const{return !Going()&&LiveFor()>=GoAt-12;}
+    float UntilGo() const{return GoAt-LiveFor();}
+    /** Early enough to look around without hurry. */
+    bool Probing() const{return GoAt>15&&LiveFor()<GoAt-12;}
     bool MayGo(const AOperatorCharacter* C) const;
     /** Site where something is happening that everyone can tell, or -1. */
     int32 Alarm(bool bAttack) const;
@@ -229,7 +240,7 @@ public:
     static FVector Feet(const AOperatorCharacter* C);
 private:
     int32 Size=5,Level=2,SimRounds=0,ForceJob=-1,ForceSetup=-1;
-    float PlanTime=16,LockTime=4,BriefTime=0,RoundTime=ContractMatch::LiveSeconds,OverTime=6;
+    float PlanTime=16,LockTime=4,BriefTime=0,RoundTime=115,OverTime=6;
     float LiveAt=0,GoAt=0,FirstContact=-1,NextTick=0;
     bool bReady=false;
     UPROPERTY() TArray<TObjectPtr<AOperatorBot>> Bots;
@@ -261,7 +272,7 @@ private:
     bool HasGift(int32 Side,int32 Person) const{return OperatorContracts::Person(Job[Side])==Person;}
     void GiveGifts();
     bool bTrap[2]={false,false};
-    float SpotAt=0,CallAt[2]={0,0},SamePlace[2]={0,0};
+    float SpotAt=0,CallAt[2]={0,0},SamePlace[2]={0,0},WarnAt[2]={0,0};
     FString LastPlace[2];
     static constexpr float OnSite=720;          // How far from the middle still counts as being on a site.
     bool bPatched[2]={false,false};             // A defender's kit has already spared the team one.

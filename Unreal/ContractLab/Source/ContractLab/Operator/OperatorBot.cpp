@@ -23,7 +23,7 @@ AOperatorMatch* AOperatorBot::Match() const{return GetWorld()->GetAuthGameMode<A
 void AOperatorBot::UpdateControlRotation(float Dt,bool bUpdatePawn){if(bUpdatePawn&&GetPawn())GetPawn()->FaceRotation(GetControlRotation(),Dt);}
 
 void AOperatorBot::NewRound(bool bInAttack,int32 InSite,int32 InLane,float InPatience,int32 Level){
-    bAttack=bInAttack;Site=InSite;bHome=false;Answered=-1;AnswerAt=0;
+    bAttack=bInAttack;Site=InSite;bHome=bGathered=false;Answered=-1;AnswerAt=0;
     Skill=FOperatorSkill::For(Level);Lane=InLane;Patience=InPatience;Depth=-1;Taste=FMath::Rand();
     Target.Reset();Candidate.Reset();Path.Reset();StopPassing(true);
     bVisible=bThreat=bPosted=bErrand=bUse=false;ErrandAt=0;Awareness=0;BurstLeft=0;HoldUntil=FireAt=StrafeUntil=RouteAt=LookAt=CrouchUntil=0;
@@ -175,7 +175,15 @@ void AOperatorBot::ThinkThrow(){
     const int32 Hot=Match()->Alarm(bAttack);
     if(!bAttack&&Hot>=0&&FVector::Dist2D(Here,Match()->Site(Hot))<2100&&FMath::FRand()<.5f){To=Match()->Site(Hot);Kind=First({G::Fire,G::Frag,G::Flash});}   // Push them off the ring.
     else if(bThreat&&ThreatAge<4&&FVector::Dist2D(Here,Threat)>600&&FVector::Dist2D(Here,Threat)<2100&&FMath::FRand()<.35f){To=Threat-FVector(0,0,85);Kind=First({G::Frag,G::Flash,G::Fire});}
-    else if(bAttack&&bHome&&FVector::Dist2D(Here,Match()->Site(Site))>800&&FVector::Dist2D(Here,Match()->Site(Site))<2100&&FMath::FRand()<.3f){To=Match()->Site(Site)+FVector(350,0,0);Kind=First({G::Smoke,G::Flash});}   // Cover the way in.
+    else if(const FVector Mid=Match()->Site(Site);bAttack&&(bHome||(bGathered&&Match()->UntilGo()<4))&&FVector::Dist2D(Here,Mid)>800&&FVector::Dist2D(Here,Mid)<2700&&FMath::FRand()<.4f){
+        // Cover the way in: smoke between the ring and where defenders like to stand, each in a place of its own.
+        const auto& All=Match()->Layout(Site).Posts;const auto& P=All[FMath::RandRange(0,All.Num()-1)];
+        To=Match()->Grid.Snap(FMath::Lerp(Mid,OperatorContracts::Place(Site,Mid,P.X,P.Y,P.Z),.6f));Kind=First({G::Smoke,G::Flash});
+        if(Kind==G::Smoke)for(TActorIterator<AOperatorGrenade> It(GetWorld());It;++It)if(It->Kind==G::Smoke&&FVector::Dist2D(It->GetActorLocation(),To)<380)return;
+    }else if(!bAttack&&Match()->Pressed(Site)&&FVector::Dist2D(Here,Mid)<1500&&FMath::FRand()<.25f){
+        // Two or more at the door: close it for a while.
+        FTransform Door;if(Match()->Post(true,Site*2,1,Door)){To=Door.GetLocation();Kind=First({G::Smoke,G::Fire});}
+    }
     if(Kind<0)return;
     ThrowAt=Now+.6f;FVector Aim;if(!Lob(To,Aim))return;
     if(Kind==G::Frag||Kind==G::Fire)for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->IsAlive()&&C->IsFriend(*It)&&FVector::Dist(It->GetActorLocation(),To)<380)return;
@@ -353,11 +361,13 @@ void AOperatorBot::Roam(float Dt,FVector& Travel){
     const float Rush=bAttack?Match()->Rush():1;   // Only attackers are hurried by the clock.
     // Someone standing on the site has a reason to stay there. Everyone else may give chase.
     const bool OnSite=bHome&&FVector::Dist2D(C->GetActorLocation(),Match()->Site(Site))<Match()->Radius(Site)*.95f;
-    if(bThreat&&!OnSite&&ThreatAge>1.2f&&(Answered>=0||(bAttack&&Match()->MayGo(C))))bThreat=false;
+    if(bThreat&&!OnSite&&ThreatAge>1.2f&&(Answered>=0||(bAttack&&(Match()->MayGo(C)||Match()->Probing()))))bThreat=false;   // Nor do they give chase while they are still looking around.
     // Defenders guard ground. A sound far from their post isn't worth leaving it for.
     if(bThreat&&!bAttack&&Now>=HoldUntil&&FVector::Dist2D(Threat,C->GetActorLocation())>900){bThreat=false;bPosted=false;Path.Reset();RouteAt=0;}
     // Time to go: stop holding ground, wherever this one is.
     if(bAttack&&!bHome&&!bThreat&&!Match()->Hunting()&&Match()->MayGo(C))GoHome(Match()->GoalSite());
+    // Just before that they close up outside the site they picked. One in five stays out on another side.
+    if(bAttack&&!bHome&&!bGathered&&!bThreat&&!Match()->Hunting()&&Match()->Gathering()){bGathered=true;Site=Match()->GoalSite();if(Taste%5)Lane=Site*2;Depth=0;HoldUntil=0;NextPost();}
     const bool Waiting=OnSite||(Now<HoldUntil&&(Rush>.05f||bThreat));
     // With nobody around, run for it without the gun.
     if(C->IsBurdened()&&!bThreat)Match()->DropKey(C);
@@ -385,7 +395,7 @@ void AOperatorBot::Roam(float Dt,FVector& Travel){
     }
     if(const FVector Off=Goal-AOperatorMatch::Feet(C);Follow(Goal,Travel)||(Off.Size2D()<70&&FMath::Abs(Off.Z)<90)){
         bPosted=true;Path.Reset();
-        HoldUntil=Now+(bAttack?FMath::FRandRange(.4f,4.5f)*(Depth==0?.25f:1.f)*Rush:FMath::FRandRange(9.f,22.f))*Patience;
+        HoldUntil=Now+(bAttack?(Match()->Probing()?FMath::FRandRange(6.f,Depth==0?20.f:13.f):FMath::FRandRange(.4f,4.5f)*(Depth==0?.25f:1.f))*Rush:FMath::FRandRange(9.f,22.f))*Patience;
         if(FMath::FRand()<.25f)CrouchUntil=FMath::Min(HoldUntil,Now+5);
     }
     if(Now>=LookAt){LookAt=Now+.2f;LookPoint=Ahead(Goal);}

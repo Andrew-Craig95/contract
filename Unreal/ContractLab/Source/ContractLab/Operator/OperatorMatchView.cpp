@@ -21,7 +21,7 @@ void AOperatorController::Watch(){
     if(TourStep>=0)return;
     if(Mine&&Mine->IsAlive()){DiedAt=-1;if(GetViewTarget()!=Mine)SetViewTarget(Mine);return;}
     if(DiedAt<0)DiedAt=Now;
-    if(Now-DiedAt<1.8f&&Mine)return;   // See what happened first.
+    if(Now-DiedAt<2.5f&&Mine)return;   // See what happened first.
     const auto* Seen=Cast<AOperatorCharacter>(GetViewTarget());
     if(!Seen||Seen==Mine||!Seen->IsAlive()||(Mine&&Seen->Team!=Mine->Team))WatchNext();
 }
@@ -102,6 +102,7 @@ void AOperatorController::Tour(){
         Check(TEXT("ten operators"),Operators==10);
         Check(TEXT("team known"),PS&&PS->Team>=0&&Mine&&Mine->Team==PS->Team);
         Check(TEXT("down in round one"),Mine&&!Mine->IsAlive());
+        Check(TEXT("told who did it and how close it was"),PS&&!PS->End.By.IsEmpty()&&PS->End.With!=OperatorArmory::None&&PS->End.Dealt==30&&PS->End.Took>=1&&PS->End.Left>0);
         Check(TEXT("watching a living teammate"),Mates==0||(Seen&&Seen!=Mine&&Seen->IsAlive()&&PS&&Seen->Team==PS->Team));
         WatchNext();Check(TEXT("next teammate"),Mates<2||GetViewTarget()!=Seen);Go(.4f);break;}
     case 19:if(GS->Phase==EOperatorPhase::Over&&(GetPlayerState<AOperatorPlayer>()->Plan.Collected||GS->Left()<3.5f)){Check(TEXT("round result shown"),!GS->Reason.IsEmpty()&&GS->Blue+GS->Orange==1);const auto* PS=GetPlayerState<AOperatorPlayer>();const auto& Perk=OperatorContracts::Broker(PS->Team==GS->Attack?0:1,OperatorContracts::Person(PS->Plan.Job)).Perk;Check(TEXT("credit collected"),PS->Plan.Collected==(GS->Winner==PS->Team?Perk.IfWon():Perk.IfLost()));Snap(TEXT("10-round-end"),.6f);}break;
@@ -130,7 +131,9 @@ void AOperatorController::Tour(){
         Mine->SetCanBeDamaged(false);Mine->Gun->Press();}Go(.12f);break;
     case 25:Snap(TEXT("13-hurt-and-firing"),.3f);break;
     case 26:if(auto* Mine=Cast<AOperatorCharacter>(GetPawn());Mine&&HasAuthority()&&!Mine->bUnarmed){
-        Mine->Gun->Release();Mine->ServerDrop();Check(TEXT("full speed without the gun"),Mine->bUnarmed&&Mine->GetCharacterMovement()->GetMaxSpeed()>500);TourAt=Now+.5f;break;}
+        Mine->Gun->Release();Mine->Nades[1]=1;Mine->ServerThrow(1,FRotator(35,180,0).Vector(),false);
+        {const auto* PS=GetPlayerState<AOperatorPlayer>();const FString Line=PS&&PS->Radio.Num()?PS->Radio.Last().Text:FString();Check(*FString::Printf(TEXT("team told of the grenade: %s"),*Line),Line.StartsWith(TEXT("Smoke ")));}
+        Mine->ServerDrop();Check(TEXT("full speed without the gun"),Mine->bUnarmed&&Mine->GetCharacterMovement()->GetMaxSpeed()>500);TourAt=Now+.5f;break;}
         Shoot(TEXT("13b-gun-dropped"));Go(.3f);break;
     case 27:if(HasAuthority()){Cast<AOperatorCharacter>(GetPawn())->SetCanBeDamaged(false);GetPawn()->TeleportTo(FVector(GS->Exit)+FVector(0,0,95),FRotator(0,0,0));}Go(.8f);break;
     case 28:if(HasAuthority())Check(TEXT("trophy delivered"),GS->Phase!=EOperatorPhase::Live&&GS->Winner==GS->Attack&&GS->Reason==TEXT("Trophy delivered"));Snap(TEXT("14-delivered"),.4f);break;
@@ -158,7 +161,7 @@ void AOperatorController::OrgTour(){
     case 2:Shoot(TEXT("20-planning"));Go(.3f);break;
     case 3:if(GS->Phase!=EOperatorPhase::Live)break;Check(TEXT("no change after the vote"),!M->TakeOrg(PS,OC::Spectre,0));Check(TEXT("clause running"),P.ClauseState==1);Everyone(false);Go(1);break;
     case 4:Shoot(TEXT("21-live"));Go(.3f);break;
-    case 5:Me->SetCanBeDamaged(true);Me->TakeDamage(500,FDamageEvent(),nullptr,nullptr);Check(TEXT("first to fall is called back"),!Me->IsAlive()&&P.OrgState==1);Go(2.5f);break;
+    case 5:Me->SetCanBeDamaged(true);{AOperatorCharacter* Foe=nullptr;for(TActorIterator<AOperatorCharacter> F(GetWorld());F;++F)if(F->IsAlive()&&!F->IsFriend(Me))Foe=*F;Me->TakeDamage(500,FDamageEvent(),Foe?Foe->GetController():nullptr,Foe);Shoot(TEXT("70-killed"));}Check(TEXT("first to fall is called back"),!Me->IsAlive()&&P.OrgState==1);Go(2.5f);break;
     case 6:Shoot(TEXT("22-sixth-man-coming"));Go(4.2f);break;
     case 7:Me->SetCanBeDamaged(false);Check(TEXT("back in the round"),Me->IsAlive()&&Me->CanAct()&&GetViewTarget()==Me);
         Check(TEXT("full kit"),Me->Gun->Held(0)==(GS->Attack==PS->Team?OperatorArmory::Ak:OperatorArmory::M4)&&Me->Armor==100&&Me->bHelmet);Check(TEXT("once only"),P.OrgState==2);if(M->TheVip()==Me)Check(TEXT("still the VIP"),!M->IsVipDown());Go(.6f);break;
