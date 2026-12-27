@@ -93,6 +93,7 @@ public:
     UPROPERTY() TObjectPtr<class USoundBase> HurtSound;
     UPROPERTY() TObjectPtr<class USoundBase> ShellSound;
     float ExposureEV=-1.25f;
+    void SoftenOldLight();
     void ApplyExposure(class UCameraComponent* Camera) const;
     void StepResolution(int32 Direction);
     float Sensitivity=.18f,Fov=103.f,Volume=1.f,CrosshairSize=8.f,CrosshairGap=5.f;

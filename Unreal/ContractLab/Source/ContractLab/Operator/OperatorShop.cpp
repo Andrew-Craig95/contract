@@ -38,7 +38,7 @@ void AOperatorMatch::SendBotsShopping(int32 Team){
 bool AOperatorMatch::HasPerk(int32 Side,int32 Person) const{return Deal[Side?1-State()->Attack:State()->Attack]&&OC::Person(Job[Side])==Person;}
 bool AOperatorMatch::HasCredit(int32 Team) const{
     // Not when the bank is about to be reset, or the loan would be free.
-    const int32 R=State()->Round;return Bank[Team]>OC::CreditFloor&&(SimRounds>0||(R!=ContractMatch::MaxRounds/2&&R<ContractMatch::MaxRounds));
+    const int32 R=State()->Round;return Bank[Team]>OC::CreditFloor&&R!=ContractMatch::MaxRounds/2&&R<ContractMatch::MaxRounds;
 }
 bool AOperatorMatch::Settle(int32 T,bool bLater){
     const int32 Side=SideOf(T);const auto& Perk=OC::Broker(Side,OC::Person(Job[Side])).Perk;

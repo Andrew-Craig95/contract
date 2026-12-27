@@ -370,7 +370,7 @@ def armoury():
         if clip:q=json.loads((ROOT/"ArtSource/Operator/mags.json").read_text())[n];mag=dict(magazine_model=c,mag_at=u.Vector(*q["at"]),mag_way=u.Vector(*q["way"]),mag_half=q["half"])
         else:mag=dict(magazine_model=None)
         if slide:q=json.loads((ROOT/"ArtSource/Operator/bolts.json").read_text())[n];mag.update(bolt_model=o,bolt_kind=getattr(u.OperatorBolt,q["kind"].upper()),bolt_travel=q["travel"],bolt_lock=q["lock"],bolt_axis=u.Vector(*q["axis"]),bolt_at=u.Vector(*q["at"]))
-        else:mag.update(bolt_model=None,bolt_kind=u.OperatorBolt.NONE)
+        else:mag.update(bolt_model=None,bolt_at=u.Vector(0,0,0),bolt_kind=u.OperatorBolt.NONE)
         return dict(**mag,model=m,icon=t,seat=u.Vector(*g["seat"]),left_hand=u.Transform(u.Vector(*w[:3]),u.Quat(*w[3:]).rotator(),u.Vector(1,1,1)),fingers=[u.Quat(*q) for q in g["fingers"]])
     V=u.Vector2D
     def climb(scale,first=.62,sway=1.,n=24):

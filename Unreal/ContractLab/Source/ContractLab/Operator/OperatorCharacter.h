@@ -108,6 +108,7 @@ public:
     bool InputAllowed() const;
     /** Where bullets start, and where the camera sits. */
     FVector Eye() const{return GetActorLocation()+FVector(0,0,EyeOffset);}
+    UStaticMesh* ShownModel() const;
     FVector MuzzlePoint(bool bOwn) const;
     static float ZoneScale(FName Bone,const UOperatorWeaponData& Weapon);
 

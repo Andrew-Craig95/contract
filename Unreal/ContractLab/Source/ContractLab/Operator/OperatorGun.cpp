@@ -44,8 +44,8 @@ void UOperatorGun::Put(int32 I,uint8 Item,const FIntPoint& Rounds){
 }
 void UOperatorGun::OnRep_Carried(){Unpack();if(HasBegunPlay())BeginSwap();}
 void UOperatorGun::Give(uint8 First,uint8 Second){
-    const bool Same=Carried[0]==First&&Carried[1]==Second;Carried[0]=First;Carried[1]=Second;Unpack();
-    Slot=HasMain()?0:1;ShownSlot=Slot;LastSlot=1-Slot;Refill();if(!Same)BeginSwap();
+    const uint8 Was=Slot;const bool Same=Carried[0]==First&&Carried[1]==Second;Carried[0]=First;Carried[1]=Second;Unpack();
+    Slot=HasMain()?0:1;ShownSlot=Slot;LastSlot=1-Slot;Refill();if(!Same||Slot!=Was)BeginSwap();
 }
 void UOperatorGun::Scope(bool bOn){const auto* W=Weapon();bScoped=bOn&&W&&W->Zoom>0&&!bReloading&&Me()->CanAct()&&!Me()->bUnarmed&&EquipAge()>=W->EquipTime*.5f;}
 void UOperatorGun::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
@@ -110,7 +110,8 @@ void UOperatorGun::TickComponent(float Dt,ELevelTick Type,FActorComponentTickFun
         Me()->Audio->ReloadCue(NextCue++,IsOwn());
         if(auto* Fx=GetWorld()->GetSubsystem<UOperatorFx>();Fx&&NextCue==1&&W->BoltKind==EOperatorBolt::Cylinder&&GetNetMode()!=NM_DedicatedServer){
             const FRotationMatrix Look(Me()->GetBaseAimRotation());const FVector From=Me()->MuzzlePoint(IsOwn()||Me()->IsViewed())-Look.GetUnitAxis(EAxis::X)*16-Look.GetUnitAxis(EAxis::Y)*4;
-            for(int32 I=0;I<6;++I)Fx->Case(From+FMath::VRand()*1.5f,Me()->GetVelocity()-Look.GetUnitAxis(EAxis::X)*FMath::FRandRange(20.f,60.f)-Look.GetUnitAxis(EAxis::Y)*FMath::FRandRange(0.f,50.f));
+            const int32 Spent=Ammo.IsValidIndex(Slot)?W->Magazine-Loaded():W->Magazine;   // Others don't know how many were fired.
+            for(int32 I=0;I<Spent;++I)Fx->Case(From+FMath::VRand()*1.5f,Me()->GetVelocity()-Look.GetUnitAxis(EAxis::X)*FMath::FRandRange(20.f,60.f)-Look.GetUnitAxis(EAxis::Y)*FMath::FRandRange(0.f,50.f));
         }
     }
 }
@@ -156,7 +157,7 @@ void UOperatorGun::Swap(int32 To){
     bTrigger=false;QueuedUntil=-1;ServerSwap(To);
 }
 void UOperatorGun::BeginSwap(){
-    bScoped=false;SwapAt=Now();Heat=ServerHeat=0;NextCue=3;Predicted.Equip();PendingKick=FVector2D::ZeroVector;
+    bScoped=false;SwapAt=Now();SeenShotAt=-10;Heat=ServerHeat=0;NextCue=3;Predicted.Equip();PendingKick=FVector2D::ZeroVector;
     if(auto* C=Me())C->OnWeaponChanged();
 }
 void UOperatorGun::OnRep_Slot(){if(ShownSlot!=Slot){LastSlot=ShownSlot;ShownSlot=Slot;}BeginSwap();if(auto* C=Me();C&&C->HasActorBegunPlay())C->Audio->Swap(IsOwn());}

@@ -76,6 +76,9 @@ def loose(name,P):
             if keep.any():u,i=np.unique(p["I"][keep],return_inverse=True);to.append({**p,"V":p["V"][u],"N":p["N"][u],"UV":p["UV"][u],"I":i.reshape(-1,3)})
     for p in bolt:   # Painted brass in the original.
         if "steel" in s and s["steel"] in p["name"]:p.update(m=-1,tint=(.30,.31,.33),metal=.9,name="Steel")
+    if s["kind"]=="cylinder":   # The original is hollow behind. Close it, with six chambers.
+        bolt.append(solid(lathe([(3.3,0),(3.3,1.9),(3.9,1.9)],(0,0,6.9),1,30),[0,5.5,6.9],(.26,.27,.29),"Steel",.9))
+        for a in np.arange(6)*np.pi/3+np.pi/6:c=(np.sin(a)*1.18,0,6.9+np.cos(a)*1.18);bolt.append(solid(lathe([(3.27,0),(3.27,.5)],c,1,16),[c[0],5.5,c[2]],(.012,.012,.014),"Clip"))
     if "knob" in s:   # A round knob: from, to (sideways, left is +), how far forward, how high, how thick.
         x0,x1,y,z,t=s["knob"];w=np.sign(x1);bolt.append(solid(lathe([(x0,.6*t),(x1-.9*w,.6*t),(x1-.9*w,t),(x1-.15*w,t),(x1,.8*t),(x1,0)],(0,y,z),0),[(x0+x1)/2,y,z],(.030,.032,.036),"Clip"))
     if not bolt:raise RuntimeError("Nothing that moves found on "+name)

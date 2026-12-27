@@ -186,8 +186,8 @@ void AOperatorHUD::DrawScore(const FPen& Pen,const AOperatorController* PC,const
     if(GS->Phase!=EOperatorPhase::Live)return;
     const bool Mate=Mine==GS->Attack;
     auto Status=[&](const FString& Word,const FString& Right,float Part,const FLinearColor& Tint){
-        Pen.Box(X-190,Row,380,52,FPen::Plate(.78f));Pen.Box(X-190,Row,5,52,Tint);
-        Pen.Text(Word,X-174,Row+3,28,Tint);Pen.Text(Right,X+178,Row+3,28,FPen::Ink(),1);Pen.Bar(X-174,Row+38,352,8,Part,Tint);Row+=58;
+        const float Tall=Part<0?40:52;Pen.Box(X-190,Row,380,Tall,FPen::Plate(.78f));Pen.Box(X-190,Row,5,Tall,Tint);
+        Pen.Text(Word,X-174,Row+3,28,Tint);Pen.Text(Right,X+178,Row+3,28,FPen::Ink(),1);if(Part>=0)Pen.Bar(X-174,Row+38,352,8,Part,Tint);Row+=Tall+6;
     };
     const float Time=float(GS->GetServerWorldTimeSeconds());
     if(const float Dusk=GS->BlackAt>0?GS->BlackAt+OperatorContracts::DarkFor-Time:0;Dusk>0)Status(Time<GS->BlackAt?TEXT("LIGHTS OUT"):TEXT("BLACKOUT"),FString::Printf(TEXT("%.0f s"),FMath::CeilToFloat(Time<GS->BlackAt?GS->BlackAt-Time:Dusk)),FMath::Min(1.f,Dusk/OperatorContracts::DarkFor),FLinearColor(.62f,.70f,1.f));
@@ -198,7 +198,10 @@ void AOperatorHUD::DrawScore(const FPen& Pen,const AOperatorController* PC,const
     if(GS->FuseSite>=0&&GS->FuseEnds>0){
         const float Fuse=FMath::Max(0.f,GS->FuseEnds-float(GS->GetServerWorldTimeSeconds()));
         Status(FString::Printf(TEXT("BOMB AT %s  %s"),GS->FuseSite?TEXT("B"):TEXT("A"),Mate?TEXT("GUARD IT"):TEXT("DEFUSE IT")),FString::Printf(TEXT("%.0f s"),FMath::CeilToFloat(Fuse)),Fuse/OperatorContracts::Fuse,FPen::Warn());
-    }else if(GS->Loose>=0)Status(Mate?TEXT("BRING THE TROPHY HOME"):TEXT("THE TROPHY IS STOLEN"),TEXT(""),0,Mate?FPen::Team(GS->Attack):FPen::Warn());
+    }else if(const auto* P=PlanOf(PC);GS->Loose>=0){
+        const bool Near=P&&P->Job!=OperatorContracts::None&&Mate&&OperatorContracts::GoalAt(0,P->Job,GS->Loose).bNearExit;
+        Status(!Mate?TEXT("THE TROPHY IS STOLEN"):Near?TEXT("TAKE THE TROPHY TO MID"):TEXT("TAKE THE TROPHY TO BASE"),TEXT(""),-1,Mate?FPen::Team(GS->Attack):FPen::Warn());
+    }
     for(int32 I=0;I<2;++I)if(GS->FuseSite<0&&Hot(PC,GS,I))
         Status(FString::Printf(TEXT("SITE %s  %s"),I?TEXT("B"):TEXT("A"),GS->Taking[I]==2?TEXT("CONTESTED"):Mate?TEXT("HOLDING"):TEXT("BEING HELD")),FString::Printf(TEXT("%d%%"),int32(GS->Capture[I])),GS->Capture[I]/100.f,SiteInk(PC,GS,I));
 }
@@ -254,7 +257,7 @@ void AOperatorHUD::DrawRadar(const FPen& Pen,const AOperatorController* PC,const
     const float High=300,Scale=High/(Plan.Max.X-Plan.Min.X),Wide=(Plan.Max.Y-Plan.Min.Y)*Scale,X0=36,Y0=36,Way=Mine==GS->Attack||Mine<0?1:-1;
     const FVector2D Core=Plan.GetCenter();
     auto Spot=[&](const FVector2D& P){return FVector2D(X0+Wide/2+(P.Y-Core.Y)*Scale*Way,Y0+High/2-(P.X-Core.X)*Scale*Way);};
-    Pen.Box(X0-8,Y0-8,Wide+16,High+16,FPen::Plate(.5f));Pen.Frame(X0-8,Y0-8,Wide+16,High+16,Fade(FPen::Tone(Mine),.35f),1);
+    Pen.Box(X0-8,Y0-8,Wide+16,High+16,FPen::Plate(.8f));Pen.Frame(X0-8,Y0-8,Wide+16,High+16,Fade(FPen::Tone(Mine),.35f),1);
     const auto* Mind=PlanOf(PC);
     if(const bool Cut=GS->BlackBy>=0&&GS->BlackBy!=Mine&&GS->Dark()>0;Mind&&(Cut||Mind->bJammed)&&GS->Phase==EOperatorPhase::Live){Pen.Text(Cut?TEXT("NO POWER"):TEXT("JAMMED"),X0+Wide/2,Y0+High/2-26,46,FPen::Warn(),.5f);return;}
     for(const auto& W:Walls){

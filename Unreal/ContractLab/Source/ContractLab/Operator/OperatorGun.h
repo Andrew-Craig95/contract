@@ -65,6 +65,7 @@ public:
     float EquipAge() const;
     float ShotAge() const;
     int32 ShotsFired() const{return Fired;}
+    uint8 CarriedAt(int32 I) const{return Carried[I&1];}
 
     /** Fires toward a point without needing a player. Used by range dummies. Server only. */
     void FireAt(const FVector& Target,bool bHarmless);

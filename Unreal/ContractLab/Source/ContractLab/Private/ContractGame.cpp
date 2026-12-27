@@ -15,6 +15,9 @@
 #include "GameFramework/GameUserSettings.h"
 #include "Engine/Engine.h"
 #include "Components/PointLightComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/SkyLightComponent.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "EngineUtils.h"
@@ -104,7 +107,9 @@ void AContractController::BeginPlay(){
         Volume=FMath::Clamp(Volume,0.f,1.f);CrosshairSize=FMath::Clamp(CrosshairSize,3.f,16.f);CrosshairGap=FMath::Clamp(CrosshairGap,2.f,18.f);
         SetInputMode(FInputModeGameOnly());
         bShowMouseCursor=false;
-        if(GetWorld()->GetMapName().Contains(TEXT("Contract_Menu")))ShowFrontEnd();
+        const FString Map=GetWorld()->GetMapName();
+        if(Map.Contains(TEXT("Contract_Menu")))ShowFrontEnd();
+        else if(!Map.Contains(TEXT("Operator_")))SoftenOldLight();
     }
 }
 void AContractController::ClientImpact_Implementation(uint8 Bearing,uint8 Loss,uint8 HpLeft,uint8 Absorbed,uint8 Flags){
@@ -186,6 +191,14 @@ void AContractController::StepResolution(int32 Direction){
     Settings->SetFullscreenMode(Full?EWindowMode::Fullscreen:Selected==Desk?EWindowMode::WindowedFullscreen:EWindowMode::Windowed);
     Settings->SetScreenResolution(Selected);
     Settings->ApplyResolutionSettings(false);Settings->ConfirmVideoMode();Settings->SaveSettings();
+}
+/** The older maps were lit so hard that sunny floors went white and the sky black. Changed here, so the maps stay as they are. */
+void AContractController::SoftenOldLight(){
+    for(TActorIterator<AActor> It(GetWorld());It;++It){
+        if(auto* Sun=It->FindComponentByClass<UDirectionalLightComponent>())Sun->SetIntensity(Sun->Intensity*.3f);
+        if(auto* Fill=It->FindComponentByClass<USkyLightComponent>())Fill->SetIntensity(Fill->Intensity*.8f);
+        if(auto* Air=It->FindComponentByClass<USkyAtmosphereComponent>())Air->SetSkyLuminanceFactor(FLinearColor(9.f,9.f,9.f));
+    }
 }
 void AContractController::ApplyExposure(UCameraComponent* Camera) const{
     if(!Camera)return;

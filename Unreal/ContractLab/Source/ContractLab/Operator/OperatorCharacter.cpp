@@ -413,9 +413,10 @@ FVector AOperatorCharacter::MuzzlePoint(bool bOwn) const{
     const float Widen=FMath::Tan(FMath::DegreesToRadians(Camera->FieldOfView*.5f))/FMath::Tan(FMath::DegreesToRadians(GunFov*.5f));
     return Eye.TransformPosition(FVector(Local.X,Local.Y*Widen,Local.Z*Widen));
 }
+UStaticMesh* AOperatorCharacter::ShownModel() const{return Models[0]->GetStaticMesh();}
 void AOperatorCharacter::FlashMuzzle(bool bOwn){
     FlashLeft=.032f;FlashFrame=GFrameCounter;   // Always drawn at least once, even on a slow frame.
-    FlashLight->SetWorldLocation(MuzzlePoint(bOwn));FlashLight->SetIntensity(2600);
+    FlashLight->SetWorldLocation(MuzzlePoint(bOwn));FlashLight->SetIntensity(bOwn?1300:2600);   // Close to your own sleeves.
     const float Size=FMath::FRandRange(.13f,.2f)*(Gun->Weapon()->Grip==EOperatorGrip::Rifle?1:.8f),Roll=FMath::FRandRange(0.f,360.f);
     for(int32 I=0;I<4;++I){
         const bool Mine=I<2;if(Mine!=bOwn)continue;

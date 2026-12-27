@@ -306,19 +306,19 @@ void AOperatorMatch::StartRound(){
     auto* S=State();++S->Round;S->Reason.Reset();S->Winner=-1;S->bLastPush=S->bLocked=false;S->FuseEnds=0;S->FuseSite=S->Loose=-1;
     // Halves of six, then overtime with the sides alternating every round.
     const int32 Past=S->Round-1;S->bOvertime=SimRounds==0&&Past>=ContractMatch::MaxRounds;
-    S->Attack=int8(SimRounds>0||S->bOvertime?Past%2:ContractMatch::Attacker(Past));
+    S->Attack=int8(S->bOvertime?Past%2:ContractMatch::Attacker(Past));
     for(int32 I=0;I<2;++I){Capture[I]=0;S->Capture[I]=S->Taking[I]=0;LoudUntil[I]=0;}
     for(auto& G:Guns)if(G)G->Destroy();
     for(TActorIterator<AOperatorGrenade> It(GetWorld());It;++It)It->Destroy();
     for(auto& K:Kits)if(K)K->Destroy();
     Hits.Reset();Kits.Reset();Guns.Reset();Marked.Reset();bDoubled=false;MarkAt=0;bIntel=false;Hands.Reset();NoiseAt=-10;PushUntil=0;
     FillTeams();FirstContact=-1;
-    GoAt=FMath::FRand()<.25f?FMath::FRandRange(6.f,11.f):FMath::FRandRange(12.f,28.f);   // Sometimes a rush.
+    GoAt=FMath::FRand()<.25f?FMath::FRandRange(6.f,11.f):FMath::FRandRange(20.f,45.f);   // Sometimes a rush.
     TArray<AController*> Teams[2];
     for(FConstControllerIterator It=GetWorld()->GetControllerIterator();It;++It)
         if(auto* C=It->Get())if(const auto* PS=C->GetPlayerState<AOperatorPlayer>();PS&&PS->Team>=0)Teams[PS->Team].Add(C);
     // A new half starts even, as does the whole match. Overtime guarantees a full buy.
-    const bool Fresh=S->Round==1||(SimRounds==0&&S->Round==ContractMatch::MaxRounds/2+1);
+    const bool Fresh=S->Round==1||S->Round==ContractMatch::MaxRounds/2+1;
     if(Fresh)for(int32 T=0;T<2;++T){Bank[T]=4000;Losses[T]=0;S->LossRow[T]=0;}
     if(S->bOvertime)for(int32& B:Bank)B=FMath::Max(B,20000);
     for(int32 T=0;T<2;++T){

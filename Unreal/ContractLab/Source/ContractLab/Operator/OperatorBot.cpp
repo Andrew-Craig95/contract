@@ -34,7 +34,7 @@ void AOperatorBot::NewRound(bool bInAttack,int32 InSite,int32 InLane,float InPat
 void AOperatorBot::StopPassing(bool bAll){
     for(int32 I=Passing.Num()-1;I>=0;--I){
         auto* P=Passing[I].Get();if(P&&P->IsAlive()&&Me()&&!bAll&&FVector::Dist2D(P->GetActorLocation(),Me()->GetActorLocation())<=78)continue;
-        if(P&&Me())Me()->MoveIgnoreActorRemove(P);
+        if(P&&Me()){Me()->MoveIgnoreActorRemove(P);P->MoveIgnoreActorRemove(Me());}
         Passing.RemoveAt(I);
     }
 }
@@ -128,7 +128,8 @@ void AOperatorBot::Hear(const FVector& At,float Doubt){
     bThreat=true;ThreatAge=0;
     if(Fresh){
         LookAt=GetWorld()->GetTimeSeconds()+FMath::FRandRange(.12f,.3f);
-        HoldUntil=GetWorld()->GetTimeSeconds()+(FMath::FRand()<(bAttack?.6f:.92f)?FMath::FRandRange(1.5f,5.f)*Patience:0.f);Path.Reset();
+        // A defender on the way to save a site keeps running.
+        HoldUntil=!bAttack&&Answered>=0?0:GetWorld()->GetTimeSeconds()+(FMath::FRand()<(bAttack?.6f:.92f)?FMath::FRandRange(1.5f,5.f)*Patience:0.f);Path.Reset();
     }
 }
 void AOperatorBot::Hurt(AOperatorCharacter* By){if(By&&!bVisible){ThreatAge=99;Hear(By->GetActorLocation(),60);HoldUntil=0;}}
@@ -192,6 +193,13 @@ void AOperatorBot::Tick(float Dt){
     }
     if(Now<EscapeUntil&&!Travel.IsNearlyZero())Travel=Escape;
     StopPassing(false);
+    // Never come to rest inside a teammate.
+    if(Travel.IsNearlyZero())for(const auto& P:Passing)if(P.IsValid()){
+        const FVector Gap=C->GetActorLocation()-P->GetActorLocation(),Feet=AOperatorMatch::Feet(C);if(Gap.Size2D()>70)continue;
+        const FVector Off=Gap.Size2D()<2?C->GetActorRightVector():Gap.GetSafeNormal2D();
+        for(const float Turn:{0.f,70.f,-70.f,140.f,-140.f}){const FVector Way=FRotator(0,Turn,0).RotateVector(Off);if(Match()->Grid.Clear(Feet,Feet+Way*70)){Travel=Way;break;}}
+        break;
+    }
     if(!Travel.IsNearlyZero()){
         const FVector Way=Travel.GetSafeNormal2D(),Feet=AOperatorMatch::Feet(C);
         for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(*It!=C&&!Passing.Contains(*It)&&It->IsAlive()){
@@ -209,7 +217,7 @@ void AOperatorBot::Tick(float Dt){
         else if(Now-FreeAt>.25f){
             FreeAt=Now;
             for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)
-                if(*It!=C&&It->IsAlive()&&C->IsFriend(*It)&&Cast<AOperatorBot>(It->GetController())&&FVector::Dist(It->GetActorLocation(),C->GetActorLocation())<85){Passing.AddUnique(*It);C->MoveIgnoreActorAdd(*It);}
+                if(*It!=C&&It->IsAlive()&&C->IsFriend(*It)&&Cast<AOperatorBot>(It->GetController())&&FVector::Dist(It->GetActorLocation(),C->GetActorLocation())<85){Passing.AddUnique(*It);C->MoveIgnoreActorAdd(*It);It->MoveIgnoreActorAdd(C);}
         }
     }else FreeAt=Now;
     const bool Low=Now<CrouchUntil;if(Low!=C->bIsCrouched){if(Low)C->Crouch();else C->UnCrouch();}

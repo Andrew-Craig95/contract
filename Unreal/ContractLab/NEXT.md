@@ -1,12 +1,12 @@
 # Where to pick up
 
-Last worked on: 26 December 2026, branch `operator-foundation`. Delete lines here as they get done.
+Last worked on: 27 December 2026, branch `operator-foundation`. Delete lines here as they get done.
 
 ## State
 
 - The whole loop plays: menu, rules page, vote, buy, round, payout, side swap. Bots fill empty places.
-- Last checks, 26 December: match script 35 of 35, client 28 of 28, range 27 of 27, client with 100 ms lag 11 of 11, `VerifyLocal.ps1`
-  passed, 144 rounds of bot games all finished. The objective tags and wall lamps were touched after the client and range runs.
+- Last checks, 27 December: match script 35 of 35, client 28 of 28, range 28 of 28, client with 100 ms lag 11 of 11,
+  `VerifyLocal.ps1` passed, 192 rounds of bot games all finished.
 - Playable build on Andrew's PC: `Saved\PackageCheck\Windows\ContractLab.exe`. It isn't in the repository, and it is older than the
   moving gun parts, new sounds and bot fixes. Package again before sending it to anyone.
 - How things work: `OPERATOR.md`. Art still wanted: `ART_NEEDS.md`. Checks: `LOCAL_QA.md`.
@@ -18,12 +18,14 @@ Last worked on: 26 December 2026, branch `operator-foundation`. Delete lines her
 
 ## Known faults
 
-- Bots still get stuck for 2–8 seconds in total per game, down from 6–16.
-- Balance: in 144 simulated rounds attackers won about 60 %, and half the rounds were over within 24–29 seconds.
-  Check that against real play before changing numbers.
-- The trigger finger is about 2 cm short on the FAL and M249.
+- Bots still get stuck for 1–16 seconds in total per game, usually under 8.
+- Balance: attackers win about 55 % of simulated rounds (105 of 192), and half the rounds are over within 30 seconds. Only bot behaviour
+  was changed to get there, no rules or prices. Simulated matches now keep sides for six rounds like real ones, so older numbers don't compare.
+- The trigger finger is about 2 cm short on the FAL and M249. Refitting it closer pulls the palm off the grip. It needs a slimmer grip on the models.
 - Objective tags now stack when two line up. That exact moment hasn't been caught in a picture since.
-- The older modes (Breach, Rifle Duel) still have rough guns and over-bright floors. They sit under "Older modes" in the menu.
+- The older modes still have rough guns, the Rifle Duel walls are nearly white, and one sign reads backwards. They sit under "Older modes" in the menu.
+- During a reload the left hand covers the middle of the screen for a moment on the P90, G36C and AK.
+- The voting screen shows a lot at once for a first round. See what new players make of it.
 
 ## Still to do
 

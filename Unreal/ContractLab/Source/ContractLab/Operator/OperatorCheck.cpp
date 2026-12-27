@@ -186,7 +186,13 @@ void AOperatorController::RunCheck(float Dt){
     if(CheckStep==7&&C->GetVelocity().Size2D()<C->Gun->Weapon()->RunSpeed*.12f&&CheckMark<=0)CheckMark=Now-CheckValue;
     if(Now<CheckAt)return;
     switch(CheckStep){
-    case 0:Stand(FVector(-1500,0,95),0);Expect(D!=nullptr&&C->Gun->Weapon()!=nullptr,TEXT("range, dummy and weapon exist"));Next(1.2f);break;
+    case 0:Stand(FVector(-1500,0,95),0);Expect(D!=nullptr&&C->Gun->Weapon()!=nullptr,TEXT("range, dummy and weapon exist"));
+        {   // A new round hands back the same guns to someone who still holds the pistol.
+            using namespace OperatorArmory;const uint8 A=C->Gun->CarriedAt(0),B=C->Gun->CarriedAt(1);
+            C->Gun->Give(Ak,Glock);C->Gun->Swap(1);const bool Pistol=C->Gun->Weapon()==Gun(Glock);C->Gun->Give(Ak,Glock);
+            Expect(Pistol&&C->Gun->Weapon()==Gun(Ak)&&C->ShownModel()==Gun(Ak)->Model,TEXT("the gun shown is the gun held after a new round"));C->Gun->Give(A,B);
+        }
+        Next(1.2f);break;
     case 1:Shoot(TEXT("01-rifle-idle"));Next(.4f);break;
     case 2:C->Gun->Press();Shoot(TEXT("02-rifle-firing"));Next(.018f);break;
     case 3:Next(.75f);break;

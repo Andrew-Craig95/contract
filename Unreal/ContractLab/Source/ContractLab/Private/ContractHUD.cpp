@@ -149,7 +149,7 @@ void AContractHUD::DrawHUD(){
         Center(ClockText,MX,33,2.35f,Armed||(Seconds<=10&&GS->Phase==EContractPhase::Live)?Danger:White);
         Center(FString::FromInt(GS->OrangeScore),MX+128,39,2.55f,White);
         Center(FString::Printf(TEXT("%s  /  ROUND %02d"),GS->bOvertime?TEXT("OVERTIME"):Phase,GS->Round),MX,77,.9f,GS->bOvertime?Gold:Muted);
-        for(int I=0;I<5;++I){Rect(X+14+I*19,75,14,8,I<GS->BlueAlive?Ice:Edge);Rect(X+369+I*19,75,14,8,I<GS->OrangeAlive?Orange:Edge);}
+        for(int I=0;I<5;++I){Rect(X+14+I*16,75,12,8,I<GS->BlueAlive?Ice:Edge);Rect(X+388+I*16,75,12,8,I<GS->OrangeAlive?Orange:Edge);}
         if(GS->bBreach&&GS->Phase==EContractPhase::Live){
             const TCHAR* Objective=Armed?(Attack?TEXT("PROTECT"):TEXT("RETAKE")):(Attack?TEXT("ARM A OR B"):TEXT("GUARD A AND B"));
             const FString TargetLabel=Armed?FString::Printf(TEXT("%s   /   %s ARMED"),Objective,GS->ArmedSite==0?TEXT("A"):TEXT("B")):FString(Objective);

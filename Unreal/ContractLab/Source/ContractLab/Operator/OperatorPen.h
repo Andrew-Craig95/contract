@@ -34,7 +34,7 @@ struct FOperatorPen {
     }
     /** The kit: a bag with a handle and a cross. */
     void Bag(float X,float Y,const FLinearColor& Ink,float K=1) const{
-        Box(X-28*K,Y-14*K,56*K,38*K,Ink);Frame(X-12*K,Y-25*K,24*K,13*K,Ink,4*K);Box(X-4*K,Y-6*K,8*K,22*K,Plate(1));Box(X-11*K,Y+1*K,22*K,8*K,Plate(1));
+        Box(X-28*K,Y-14*K,56*K,38*K,Ink);Frame(X-12*K,Y-25*K,24*K,13*K,Ink,4*K);Box(X-28*K,Y+1*K,56*K,4*K,Plate(1));Box(X-8*K,Y-3*K,16*K,12*K,Plate(1));Box(X-4*K,Y+1*K,8*K,4*K,Ink);   // A toolbox.
     }
 
     void Box(float X,float Y,float Wide,float High,const FLinearColor& C) const{
