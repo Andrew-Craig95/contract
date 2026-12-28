@@ -290,6 +290,106 @@ void AOperatorController::LootTour(){
 #endif
 }
 
+void AOperatorController::RuleTour(){
+#if !UE_BUILD_SHIPPING
+    // -OperatorRules=<folder> tries the rules people argue about. -OperatorJob=8: hands, walls, the clock, the fuse and late damage on a bomb.
+    // 0: a trophy carrier's guns. 9, and 41 with the sites the other way round: finishing one job with the other site's bomb ticking.
+    static const bool Wanted=FParse::Value(FCommandLine::Get(),TEXT("OperatorRules="),CheckFolder);if(!Wanted)return;
+    static int32 Step=0,Good=0,Bad=0,Had=0,Cuts=0;static float At=0,From=0;const float Now=GetWorld()->GetTimeSeconds();static TWeakObjectPtr<AOperatorCharacter> Foe;static TWeakObjectPtr<AOperatorItem> At_;static FVector In,Out;static FIntPoint Mine;
+    auto* GS=GetWorld()->GetGameState<AOperatorState>();auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>();auto* PS=GetPlayerState<AOperatorPlayer>();auto* Me=Cast<AOperatorCharacter>(GetPawn());
+    if(!GS||!M||!PS||!Me||Now<At)return;
+    using namespace OperatorArmory;namespace OC=OperatorContracts;Me->DisableInput(this);auto* G=Me->Gun.Get();
+    auto Check=[&](const FString& Name,bool Ok){(Ok?Good:Bad)++;UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK %s %s"),Ok?TEXT("PASS"):TEXT("FAIL"),*Name);};
+    auto Go=[&](float Wait){++Step;At=Now+Wait;};auto Jump=[&](int32 To,float Wait){Step=To;At=Now+Wait;};
+    auto Put=[&](AOperatorCharacter* C,const FVector& Feet){C->TeleportTo(Feet+FVector(0,0,95),FRotator::ZeroRotator,false,true);C->GetCharacterMovement()->StopMovementImmediately();};
+    auto Thing=[&](uint8 Kind,int32 Site){AOperatorItem* K=nullptr;for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)if(It->Kind==Kind&&(Site<0||It->Site==Site)&&!It->IsActorBeingDestroyed())K=*It;return K;};
+    auto Lying=[&](uint8 Item){int32 N=0;for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)N+=It->Kind==AOperatorItem::Gun&&It->Site==Item&&!It->IsActorBeingDestroyed();return N;};
+    auto Again=[&]{Me->SetUsing(false);Me->SetUsing(true);};
+    auto Work=[&](int32 I){return OC::GoalAt(0,PS->Plan.Job,I).Work;};
+    const FVector Away(M->Grid.Snap(FVector(GS->SiteAt[0])*FVector(.2f,.2f,0)));const int32 CutSite=Work(1)==EOperatorWork::Cut?1:0;
+    switch(Step){
+    case 0:if(!IsPlanning())break;M->Grant(PS->Team,20000);PlanKey(300);Go(.3f);break;
+    case 1:if(!GS->bLocked)break;M->Purchase(PS,Ak);M->Purchase(PS,Flash);Go(0);break;
+    case 2:if(GS->Phase!=EOperatorPhase::Live)break;GS->EndsAt+=200;
+        for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It){It->bKit=false;if(*It==Me)continue;if(It->Controller)It->Controller->SetActorTickEnabled(false);It->GetCharacterMovement()->StopMovementImmediately();It->SetUsing(false);if(It->Team==1-PS->Team)Foe=*It;}
+        Me->SetCanBeDamaged(false);Foe->SetCanBeDamaged(false);   // Some setups bring a sentry gun or a trap.
+        Check(TEXT("rifle in hand"),G->Held(0)==Ak);
+        if(Work(0)==EOperatorWork::Carry){Put(Me,FVector(Thing(AOperatorItem::Trophy,0)->At)-FVector(80,0,0));Jump(40,.6f);break;}
+        if(Work(0)!=Work(1)){Put(Me,M->Site(1-CutSite)+FVector(-120,0,0));Jump(60,.6f);break;}
+        Put(Me,M->Site(0)+FVector(-150,0,0));Go(.6f);break;
+    // Hands: each of these has to start the plant over.
+    case 3:Me->SetUsing(true);Go(1.2f);break;
+    case 4:{Check(FString::Printf(TEXT("planting, %d %%"),Me->PromptPart),Me->Prompt==EOperatorUse::PlantBomb&&Me->PromptPart>=20);FVector2D Kick;G->BotShoot(FVector(1,0,.2f).GetSafeNormal(),Kick);Go(.12f);break;}
+    case 5:Check(FString::Printf(TEXT("a shot starts it over, %d %%"),Me->PromptPart),Me->PromptPart<8&&!Me->IsUsing());Again();Go(1.3f);break;
+    case 6:Check(TEXT("planting again"),Me->PromptPart>=20);G->Reload();Go(.4f);break;
+    case 7:Check(FString::Printf(TEXT("so does reloading, %d %%"),Me->PromptPart),G->IsReloading()&&Me->PromptPart<8&&!Me->IsUsing());Go(4);break;
+    case 8:{static bool Pressed=false;if(!Pressed){Pressed=true;Check(TEXT("nothing resumes without a new press"),Me->PromptPart<8);Again();At=Now+1.2f;break;}
+        Check(TEXT("planting again after the reload"),Me->PromptPart>=20&&GS->FuseSite<0);Again();Go(.12f);break;}
+    case 9:Check(FString::Printf(TEXT("so does letting go for a moment, %d %%"),Me->PromptPart),Me->PromptPart<12&&GS->FuseSite<0);Go(1.2f);break;
+    case 10:Me->ReadyNade(0);Go(.3f);break;
+    case 11:Check(FString::Printf(TEXT("so does a grenade in hand, %d %%"),Me->PromptPart),Me->NadeAim>=0&&Me->PromptPart<8);Me->PutNadeAway();Me->SetUsing(false);Go(.6f);break;
+    // A gun on the other side of a thin wall, then the same gun at the same distance in the open.
+    case 12:{bool Found=false;const FVector Mid=FVector(GS->SiteAt[0])*.5f+FVector(GS->SiteAt[1])*.5f;const float Far=FVector::Dist2D(FVector(GS->SiteAt[0]),FVector(GS->SiteAt[1]))/2+1500;
+        for(float X=-Far;X<Far&&!Found;X+=50)for(float Y=-Far;Y<Far&&!Found;Y+=50)for(const FVector& Way:{FVector(118,0,0),FVector(0,118,0)}){
+            const FVector P(Mid.X+X,Mid.Y+Y,0),Q=P+Way,R=P-Way;if(!M->Grid.Free(P)||!M->Grid.Free(Q)||!M->Grid.Free(R))continue;
+            const FVector A=M->Grid.Snap(P),B=M->Grid.Snap(Q),C=M->Grid.Snap(R);if(FVector::Dist2D(A,B)>126||FVector::Dist2D(A,C)>126||FMath::Abs(A.Z-B.Z)>5||FMath::Abs(A.Z-C.Z)>5)continue;
+            auto Shut=[&](const FVector& To){int32 N=0;for(float Z:{25.f,70.f,115.f}){FHitResult H;N+=GetWorld()->LineTraceSingleByObjectType(H,To+FVector(0,0,Me->StandingEye),A+FVector(0,0,Z),FCollisionObjectQueryParams(ECC_WorldStatic));}return N;};
+            if(Shut(B)==3&&Shut(C)==0){In=A;Out=B;From=0;Found=true;break;}}
+        Check(TEXT("a thin wall to try"),Found);if(!Found){Jump(16,0);break;}
+        Put(Foe.Get(),In);Go(.3f);break;}
+    case 13:{G->Halt();for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)if(It->Kind==AOperatorItem::Gun)Had=1;
+        Foe->Gun->Put(0,M4,FIntPoint(30,90));Foe->SetActorRotation(FRotator::ZeroRotator);M->DropKey(Foe.Get());auto* Gun=Thing(AOperatorItem::Gun,M4);if(Gun)Gun->At=In;Put(Foe.Get(),Away);Put(Me,Out);Go(1.4f);break;}
+    case 14:Check(TEXT("nothing to take through the wall"),Thing(AOperatorItem::Gun,M4)&&!M->GunFor(Me)&&Me->Prompt!=EOperatorUse::TakeGun);Put(Me,In+(In-Out));Go(.4f);break;
+    case 15:Check(TEXT("the same gun, as far away, in the open"),M->GunFor(Me)&&M->GunFor(Me)->Site==M4&&Me->Prompt==EOperatorUse::TakeGun);Go(0);break;
+    // The clock runs out in the middle of a plant.
+    case 16:Put(Me,M->Site(0)+FVector(-150,0,0));Go(.5f);break;
+    case 17:Me->SetUsing(true);Go(1.2f);break;
+    case 18:GS->EndsAt=float(GS->GetServerWorldTimeSeconds())+.2f;Go(1);break;
+    case 19:Check(FString::Printf(TEXT("a plant under way outlives the clock, %d %%"),Me->PromptPart),GS->Phase==EOperatorPhase::Live&&GS->bLastPush);From=Now;Go(0);break;
+    case 20:if(GS->FuseSite<0){if(Now-From>5){Check(TEXT("planted in the last push"),false);Step=99;}break;}
+        Check(TEXT("planted in the last push"),GS->Phase==EOperatorPhase::Live);Me->SetUsing(false);Put(Me,Away);if(auto* B=Thing(AOperatorItem::Bomb,-1))Put(Foe.Get(),FVector(B->At)-FVector(70,0,0));Go(.5f);break;
+    // Ten seconds of work with 9.95 on the fuse.
+    case 21:Foe->SetUsing(true);GS->FuseEnds=float(GS->GetServerWorldTimeSeconds())+OC::DefuseBare-.05f;Had=Me->Armor;Go(1);break;
+    case 22:if(GS->Phase==EOperatorPhase::Live){if(GS->Left()<=0&&GS->GetServerWorldTimeSeconds()>GS->FuseEnds+2){Check(TEXT("the round ended"),false);Step=99;}break;}
+        Check(FString::Printf(TEXT("a defuse 0.05 s too late loses: %s"),*GS->Reason),GS->Winner==GS->Attack&&GS->Reason.Contains(TEXT("blown up")));Me->SetCanBeDamaged(true);{const float Was=Me->Health;
+        Check(TEXT("nobody is hurt once it is decided"),Me->IsAlive()&&Me->CanBeDamaged()&&Me->TakeDamage(500,FDamageEvent(),Foe.IsValid()?Foe->GetController():nullptr,Foe.Get())==0&&Me->Health==Was&&G->Held(0)==Ak);}Step=99;break;
+    // A trophy carrier's guns: the rifle is kept on the ground, a pistol comes along, and nothing doubles or vanishes.
+    case 40:Me->SetUsing(true);Go(2.6f);break;
+    case 41:Me->SetUsing(false);Check(TEXT("trophy lifted"),Me->bHauling);Mine=G->AmmoIn(0);M->DropKey(Me);Go(.3f);break;
+    case 42:Check(TEXT("rifle laid down"),Me->bUnarmed&&Lying(Ak)==1);
+        Foe->Gun->Put(0,None,FIntPoint::ZeroValue);Foe->Gun->Put(1,P250,FIntPoint(7,11));Put(Foe.Get(),M->Grid.Snap(M->Feet(Me)-FVector(260,0,0)));M->DropKey(Foe.Get());Go(1.4f);break;
+    case 43:{auto* Gun=Thing(AOperatorItem::Gun,P250);Check(TEXT("a pistol on the ground"),Gun!=nullptr);Put(Foe.Get(),Away);if(!Gun){Step=99;break;}Put(Me,FVector(Gun->At)-FVector(15,0,0));Go(.4f);break;}
+    case 44:Me->SetUsing(true);Go(.8f);break;
+    case 45:Me->SetUsing(false);Check(TEXT("pistol taken, with its rounds"),!Me->bUnarmed&&G->Held(1)==P250&&G->AmmoIn(1)==FIntPoint(7,11)&&Lying(P250)==0);
+        Check(TEXT("one rifle, and it is on the ground"),!G->HasMain()&&Lying(Ak)==1&&Thing(AOperatorItem::Gun,Ak)->Rounds==Mine);
+        M->DropKey(Me);M->DropKey(Me);Go(.4f);break;   // The pistol down, then the trophy.
+    case 46:Check(TEXT("trophy put down"),!Me->bHauling);if(auto* Gun=Thing(AOperatorItem::Gun,Ak))Put(Me,FVector(Gun->At)-FVector(15,0,0));if(auto* T=Thing(AOperatorItem::Trophy,GS->Loose))Put(Foe.Get(),FVector(T->At));Go(.4f);break;
+    case 47:Me->SetUsing(true);Go(.8f);break;
+    case 48:Me->SetUsing(false);Check(TEXT("rifle back, with its rounds"),G->Held(0)==Ak&&G->AmmoIn(0)==Mine&&Lying(Ak)==0);
+        Check(TEXT("one pistol, one place"),(G->Held(1)==P250)+Lying(P250)==1);Go(1);break;
+    // The clock again, this time letting go.
+    case 49:Check(TEXT("a defender brings the trophy back"),GS->Loose<0);Put(Foe.Get(),Away);if(auto* T=Thing(AOperatorItem::Trophy,0))Put(Me,FVector(T->At)-FVector(80,0,0));Go(.6f);break;
+    case 50:Me->SetUsing(true);GS->EndsAt=float(GS->GetServerWorldTimeSeconds())+.3f;Go(.7f);break;
+    case 51:Check(TEXT("lifting outlives the clock"),GS->Phase==EOperatorPhase::Live&&GS->bLastPush);Me->SetUsing(false);Go(.3f);break;
+    case 52:Check(FString::Printf(TEXT("letting go ends it: %s"),*GS->Reason),GS->Phase!=EOperatorPhase::Live&&GS->Winner!=GS->Attack&&GS->Reason==TEXT("Last push stopped"));Step=99;break;
+    // Bomb at one site, power at the other.
+    case 60:Me->SetUsing(true);From=Now;Go(0);break;
+    case 61:if(GS->FuseSite<0){if(Now-From>10){Check(TEXT("planted"),false);Step=99;}break;}Me->SetUsing(false);Check(TEXT("bomb ticking at the other site"),GS->FuseSite==1-CutSite);Had=PS->Plan.Bank;Cuts=0;Go(.2f);break;
+    case 62:{AOperatorItem* Box=nullptr;for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)if(It->Kind==AOperatorItem::FuseBox&&It->Site==CutSite&&It->bOpen)Box=*It;
+        if(!Box||Cuts>=3){Check(FString::Printf(TEXT("three boxes to cut, %d done"),Cuts),false);Step=99;break;}
+        bool Stood=false;for(int32 I=0;I<8&&!Stood;++I){const FVector P=FVector(Box->At)+FRotator(0,I*45.f,0).RotateVector(FVector(95,0,0));FHitResult H;
+            if(M->Grid.Free(P)&&!GetWorld()->LineTraceSingleByObjectType(H,M->Grid.Snap(P)+FVector(0,0,Me->StandingEye),FVector(Box->At)+FVector(0,0,115),FCollisionObjectQueryParams(ECC_WorldStatic))){Put(Me,M->Grid.Snap(P));Stood=true;}}
+        At_=Box;Check(TEXT("a fuse box somebody can stand at"),Stood);Go(.4f);break;}
+    case 63:Me->SetUsing(true);From=Now;Go(0);break;
+    case 64:{const float Arm=OC::GoalAt(0,PS->Plan.Job,CutSite).Arm*M->Drag();if(GS->Phase==EOperatorPhase::Live&&At_.IsValid()&&At_->bOpen&&Now-From<Arm+1.5f)break;
+        Check(FString::Printf(TEXT("cut in %.2f, expected %.2f (prompt %d, %d %%, %.0f cm off, %.0f up)"),Now-From,Arm,int32(Me->Prompt),Me->PromptPart,At_.IsValid()?FVector::Dist2D(At_->At,M->Feet(Me)):-1,At_.IsValid()?M->Feet(Me).Z-At_->At.Z:0),FMath::Abs(Now-From-Arm)<.35f);}
+        Me->SetUsing(false);++Cuts;if(GS->Phase==EOperatorPhase::Live){Jump(62,.2f);break;}
+        {const int32 Want=FMath::Min(40000,Had+OC::GoalAt(0,PS->Plan.Job,CutSite).Pay);
+        Check(FString::Printf(TEXT("%s: bank %d, expected %d"),*GS->Reason,PS->Plan.Bank,Want),GS->Winner==GS->Attack&&GS->Reason.Contains(TEXT("Power cut"))&&PS->Plan.Bank==Want);}Step=99;break;
+    default:UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK done pass=%d fail=%d"),Good,Bad);At=1e9f;ConsoleCommand(TEXT("quit"));
+    }
+#endif
+}
 void AOperatorController::KitTour(){
 #if !UE_BUILD_SHIPPING
     // -OperatorKit=<folder> measures what a kit does. With -OperatorJob=8 on the bomb, with 24 on a hold.

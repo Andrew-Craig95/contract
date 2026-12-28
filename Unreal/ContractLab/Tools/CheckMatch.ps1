@@ -1,5 +1,6 @@
 # Plays the start of a match by script: once on screen with screenshots, and once as a client of a
 # separate dedicated server with added delay. -Tour Orgs runs only the script for that part of the game. Checks spectating, round changes and what reaches the client.
+# -Tour Rules with -Job 8 (hands, walls, clock, fuse), 0 (a carrier's guns), 9 or 41 (one job finished with the other bomb ticking) tries the rules of a round.
 # -Tour Gifts with -Job, -Setup and -Defend picks contracts and tries what they bring.
 # -Package <folder> plays a packaged build instead of the editor's copy. That one can't be a dedicated server, so it plays alone.
 [CmdletBinding()]
