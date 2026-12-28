@@ -6,7 +6,10 @@ practice maps and `AContractCharacter` are unchanged.
 - `PlayMatch.cmd`: 5v5 contract rounds against bots. `PlayMatch.cmd 1` is easy, `3` is hard.
 - `PlayOperator.cmd`: the practice range.
 
-First-time setup, or after pulling: `powershell -ExecutionPolicy Bypass -File Tools\SetupOperator.ps1`
+Both build the code and make the scenery first when either is missing or older than the checkout. `Tools\Play.ps1` does the same and can also host a
+lobby (`-Mode Host`) or run a dedicated server (`-Mode Server`), on any map (`-Level Customs`, `Cala` or `Arena`). `-CheckOnly` just says what is out of date.
+
+To do the setup by hand: `powershell -ExecutionPolicy Bypass -File Tools\SetupOperator.ps1`. It ends by checking that everything the maps need exists.
 It copies the mannequin and guns from your own UE 5.9 install, so those files stay out of Git.
 
 ## Where things live
@@ -71,12 +74,16 @@ gun in first person, on a dummy, and on the buy screen. `-Nades` throws one of e
 ## The match
 
 Before each round both teams vote on a contract (keys 1 to 4), on the same kind of card. Each contract person
-knows six jobs and offers one of them. Whoever is hired has just paid out, so they sit out the next round.
+knows five or six jobs (21 for attackers and 24 for defenders in all) and offers one of them. Whoever is hired has just paid out, so they sit out the next round.
 Every offer covers both sites:
 
 - **Defenders** get one strong site and one weak one.
 - **Attackers** get one easy goal and one hard one that pays about twice as much. Finishing either wins. They never
   commit to one; they can change their minds all round.
+
+A match hosted from the menu waits in a lobby until the host presses Space, or until all seats are taken. Whoever joins later plays from the next
+round and has no say in this one. When both teams are full, newcomers look on until a seat comes free. If someone leaves, what they carried
+stays where they stood, and a bot takes the seat next round.
 
 Which site gets which is drawn at random with the offer. The goals are:
 
@@ -85,12 +92,20 @@ Which site gets which is drawn at random with the offer. The goals are:
   defenders' radar every three seconds.
 - **Bomb**: plant, then guard it for 45 seconds. Defusing takes 10 seconds, or 5 with a kit. The hard one takes longer to plant.
   With no defenders left it goes off at once.
+  A defuse that is finished by the time the fuse ends wins; the defenders get an exact tie.
 - **VIP**: one player has to stay on the site. If they go down, that goal is gone, unless the Sixth Man brings them back.
 - **Hold** a site: plainly, without a shot or a running step, by keeping every defender away from it, or with three
   of you in the ring together (all who are left, once there are fewer).
 
 - **Cut the power**: switch off three fuse boxes around the site. Defenders can switch them back on.
-- **Hit list**: take down two or three defenders while they are on the site.
+- **Hit list**: take down two or three defenders while they are on the site (7.2 m from its middle). Falls, their own fire and friendly fire don't count.
+
+Work with `E` needs both hands: moving, letting go, shooting, reloading, changing guns or taking out a grenade starts it over, and so does turning to
+something else. Nothing can be used or picked up through a wall.
+
+When the clock runs out a job under way may still be finished, for 20 seconds at most (LAST PUSH): a trophy being lifted or carried, a hold that is filling
+or contested, a bomb being planted, a fuse box being cut. It ends the moment nobody is working on it. A hit list has nothing under way, so it ends with the clock.
+Once a round is decided nobody takes damage any more, so survivors keep what they carried out of it.
 
 The four offers are drawn so that they repeat each other as little as possible (`MakeOffers`).
 
@@ -128,12 +143,15 @@ not after:
 | Intel Sweep | $2,500 | `F` in the round: after a 2 second warning to both teams, shows how many of them are at each site |
 | Blackout | $3,000 | `F` in the round: after the same warning, 8 seconds of dusk for everyone, and the other team loses its radar and site markers |
 
+With two people or more on a team, one asks for a service, an Org Contract or the perk and a second one has to click it too. The screen says what it
+would leave everyone. Clicking your own request again takes it back. Alone, or with bots, you decide by yourself.
+
 Next to it are two Timed Clauses, an easier and a harder one (`9` and `0`). They cost nothing to miss and pay a bonus straight away
 if the team pulls it off. The other team hears about one only once it's done. The list is `Clauses()` in `OperatorOrg.cpp`.
 
 What is left is split five ways and the buy screen opens. Click, or press a column and then a row. Pressing a gun again hands
-it back. `GIVE $500` passes money to a teammate, `B` closes and reopens the screen, and READY shortens the wait once everyone
-has pressed it. Survivors keep their gear and the dead lose it. A vest covers the body and arms, a helmet the head, and
+it back. `GIVE $500` passes money to a teammate, `B` closes and reopens the screen, and READY or Space shortens the wait once everyone
+has pressed it. IF YOU LOSE, NEXT ROUND counts the loss payment, any debt, the fresh start at half time and overtime's minimum. Survivors keep their gear and the dead lose it. A vest covers the body and arms, a helmet the head, and
 nothing covers the legs. Each gun has its own strength against armour.
 
 `G` drops your gun. Before the round it goes into the team pool on the buy screen, free for anyone on the team; whatever is not
@@ -172,9 +190,9 @@ you keep if you live. At the range they never run out.
 | Grenade | Key | Price | Carry | Does |
 |---|---|---|---|---|
 | Flash | `Z` | $200 | 2 | Blinds anyone facing it, much less if they turn away. Weaker on teammates |
-| Smoke | `C` | $300 | 1 | Blocks the view, for bots too, for 16 seconds |
+| Smoke | `C` | $300 | 1 | Blocks the view, for bots too, for as long as you can see it: about 16 seconds |
 | Frag | `X` | $300 | 1 | Heavy damage up close, nothing past about 5 m |
-| Fire | `V` | $500 | 1 | Burns the ground for 6 seconds |
+| Fire | `V` | $500 | 1 | Burns the ground for 6 seconds, wherever flames stand. Not through walls. Armour doesn't help, on purpose |
 
 Each half starts at $4,000. A win without finishing the contract pays $15,000, and a loss pays $9,000, then $11,000, then $13,000 with
 each loss in a row, so any win pays more than any loss. The bank holds at most $40,000. Overtime rounds start with at least $20,000.
@@ -185,6 +203,8 @@ shows four people at a time; more than that needs a rule for who turns up.
 
 Sides swap after six rounds and seven wins takes it. A 6-6 match goes to overtime pairs, one attack
 each, for up to six rounds.
+
+Bots of a team decide together whether to save, before any of them shops. They don't know how a site is laid out until one of them has seen it or read a terminal.
 
 Bots know only what they see, hear or are told by a nearby teammate, plus the takeover warning that
 every player gets. Difficulty is one line per level in `FOperatorSkill::For`.
@@ -236,7 +256,8 @@ Set the level's game mode to `OperatorRange`. Tag floors and walls `Step_metal`,
 
 ## Hits over the internet
 
-The server checks each shot against where every body was on the shooter's screen, up to 200 ms back (`UOperatorGun::TraceBack`).
+The server checks each shot against where every body was on the shooter's screen, up to 200 ms back (`UOperatorGun::TraceBack`), pose included: a head that
+has just ducked is still up for whoever saw it there. It also refuses shots with a grenade in hand, scoped accuracy without the scope, and throws before the grenade is out.
 Anyone slower than that has to aim ahead. The price is the usual one: now and then you are hit just after reaching cover.
 `CheckOperator.ps1 -Lag 100` shoots at a running dummy that way, and `-NoRewind` shows the difference: 13 of 16 against 2 of 16.
 Knife stabs use it too. Grenades don't need it.
@@ -248,7 +269,9 @@ Knife stabs use it too. Grenades don't need it.
 
 `Tools\CheckMatch.ps1` plays the start of a match on screen and again as a client of a dedicated
 server. `Tools\SimulateMatch.ps1 -Level 2` plays 48 bot-only rounds in a minute or two and reports
-round length, how rounds ended, and how each contract did. `CheckMatch.ps1 -Photos` photographs every layout, `-Tour Orgs` tries every Org Contract, `-Tour Kit -Job 8` times the bomb and kit, `-Tour Kit -Job 24` does it for a hold, `-Tour Loot` the knife and picking up a gun, and `-Tour Gifts -Job 9 -Setup 0` (or 25 and 16, or `-Job 0 -Setup 24 -Defend`) the free extras, fuse boxes, hit list and team pool. Bots show pacing problems, not competitive balance.
+round length, how rounds ended, and how each contract did. `CheckMatch.ps1 -Photos` photographs every layout, `-Tour Orgs` tries every Org Contract, `-Tour Kit -Job 8` times the bomb and kit, `-Tour Kit -Job 24` does it for a hold, `-Tour Loot` the knife and picking up a gun, and `-Tour Gifts -Job 9 -Setup 0` (or 25 and 16, or `-Job 0 -Setup 24 -Defend`) the free extras, fuse boxes, hit list and team pool. Bots show pacing problems, not competitive balance. `SimulateMatch.ps1` fails when a game didn't finish.
+
+`python Tests\run_portable.py` checks the rules that need no engine (`ContractRoundRules.h` for this game). It finds the Visual Studio compiler by itself.
 
 The shopping list and artist briefs are in `ART_NEEDS.md`.
 

@@ -1,6 +1,28 @@
-# Contract alpha 0.9.0 — Breach and Pressroom
+# Contract alpha 0.9.0
 
-Contract is a private tactical shooter for Unreal Engine 5.9. Practice solo, take a fixed rifle into a 1v1 on Pressroom, or play Breach or Control with two crews of up to five. Both modes combine personal equipment purchases with prepaid crew contracts.
+Contract is a private 5v5 tactical shooter for Unreal Engine 5.9. Every round both teams hire someone: attackers get a job at each of two
+sites and finish either one, defenders choose how both sites are built. Everything is paid from one team bank.
+
+## Play the current game
+
+You need UE 5.9 with the Visual Studio C++ tools. From this folder:
+
+| Do this | To |
+|---|---|
+| Double-click `PlayMatch.cmd` | Play 5v5 against bots on Customs |
+| Double-click `PlayOperator.cmd` | Practise at the firing range |
+| `powershell -ExecutionPolicy Bypass -File Tools\Play.ps1 -Mode Host -Level Cala` | Host a lobby for friends. They choose Join in the menu; you press Space when everyone is in |
+| `powershell -ExecutionPolicy Bypass -File Tools\Play.ps1 -Mode Server -Level Customs` | Run a dedicated server with a lobby, on UDP port 7777 |
+
+The first start builds the code and makes the scenery, which takes a while. Later starts only do that again when a pull changed something.
+The maps are Customs, Cala and Arena. A server always needs the map named, as above: the project's default server map belongs to the older mode.
+How everything works is in [OPERATOR.md](OPERATOR.md), and where to pick up is in [NEXT.md](NEXT.md).
+
+# The older modes: Breach and Pressroom
+
+Everything below is about the modes from before the current game. They are under "Older modes" in the menu and kept for comparison.
+
+Practice solo, take a fixed rifle into a 1v1 on Pressroom, or play Breach or Control with two crews of up to five. Both modes combine personal equipment purchases with prepaid crew contracts.
 
 **0.9.0 is a source alpha.** It still needs a Windows build, a rendered inspection and multiplayer testing in Unreal.
 
