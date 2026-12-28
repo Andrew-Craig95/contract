@@ -1,4 +1,27 @@
-# Contract alpha 0.9.0 — Breach and Pressroom
+# Contract alpha 0.9.0 · Operator
+
+**Operator** is the current Unreal 5.9 game. Attackers can finish either of two jobs. Defenders choose the site layouts. Teams share a bank and survivors keep their equipment until halftime.
+
+## Start on Windows
+
+Install UE 5.9, Visual Studio C++ game development tools and the Windows SDK. Save your work and close the project before setup. Run commands from `Unreal\ContractLab`.
+
+- **PlayMatch.cmd** prepares the game and launches Customs with bots. Use `PlayMatch.cmd 1` for easy or `PlayMatch.cmd 3` for hard.
+- **PlayOperator.cmd** opens the firing range.
+- **To choose a map or play with friends**, prepare both computers on the same revision and open the menu with the commands below. Add `-EngineRoot "D:\Epic\UE_5.9"` to each command for a custom installation.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\Tools\BuildRelease.ps1
+powershell -ExecutionPolicy Bypass -File .\Tools\RunPrivate.ps1 -Mode Menu
+```
+
+Select **Customs**, **Cala** or **Arena** below PLAY. Choose **Host a match for friends** and wait while others enter your reachable address and click **Join**. The host presses **Space** to start. Bots fill the empty seats.
+
+Read the [private playtest guide](PLAYTEST.md), [Operator rules](OPERATOR.md) and [review results](Reviews/2026-12-28/CODEX_RESULTS.md). This branch still requires a Windows build, visual inspection and network checks.
+
+## Earlier modes and their test procedure
+
+The following sections describe Breach, Control, Pressroom and the older practice mode. Their ready keys and objectives apply only to those modes.
 
 Contract is a private tactical shooter for Unreal Engine 5.9. Practice solo, take a fixed rifle into a 1v1 on Pressroom, or play Breach or Control with two crews of up to five. Both modes combine personal equipment purchases with prepaid crew contracts.
 
@@ -37,7 +60,7 @@ Run the [Windows checks](LOCAL_QA.md) to import the additional hit cues and exer
 
 For engine-independent tests, run `python Tests/run_portable.py` with Python 3 and a C++17 compiler. These tests cannot verify a Windows build, audio, rendering or network play.
 
-## Windows — build and launch
+## Windows build for the earlier modes
 
 Close all running Contract instances. From the existing repository, run:
 

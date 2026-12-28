@@ -391,5 +391,5 @@ void AOperatorHUD::DrawShop(const FOperatorPen& Pen,AOperatorController* PC,cons
         if(W)Pen.Text(W->DisplayName.ToString(),X+MW-96,MY+27,18,FPen::Soft(),1);
         Pen.Box(X+MW-88,MY+10,78,32,Can?FLinearColor(1,1,1,On?.3f:.15f):FLinearColor(1,1,1,.05f));Pen.Text(TEXT("GIVE $500"),X+MW-49,MY+14,19,Can?FPen::Ink():Fade(FPen::Soft(),.6f),.5f);
     }
-    const bool On=Zone(X0+All-190,MY,190,52,200);Pen.Box(X0+All-190,MY,190,52,Fade(Tint,On?1.f:.75f));Pen.Text(PS->bReady?TEXT("WAITING"):TEXT("READY"),X0+All-95,MY+9,34,FPen::Ink(),.5f);
+    const bool On=Zone(X0+All-190,MY,190,52,200);Pen.Box(X0+All-190,MY,190,52,Fade(Tint,On?1.f:.75f));Pen.Text(PS->bReady?TEXT("WAITING"):TEXT("READY   Space"),X0+All-95,MY+9,28,FPen::Ink(),.5f);
 }

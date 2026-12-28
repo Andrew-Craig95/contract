@@ -70,8 +70,8 @@ gun in first person, on a dummy, and on the buy screen. `-Nades` throws one of e
 
 ## The match
 
-Before each round both teams vote on a contract (keys 1 to 4), on the same kind of card. Each contract person
-knows six jobs and offers one of them. Whoever is hired has just paid out, so they sit out the next round.
+Before each round both teams vote on a contract (keys 1 to 4), on the same kind of card. The tables contain 21 attack jobs and 24 defence setups.
+Each available contact offers one of their jobs. Whoever is hired has just paid out, so they sit out the next round.
 Every offer covers both sites:
 
 - **Defenders** get one strong site and one weak one.
@@ -84,13 +84,13 @@ Which site gets which is drawn at random with the offer. The goals are:
   gives you full movement back but leaves you unarmed; `G` again puts the trophy down. Its place shows on the
   defenders' radar every three seconds.
 - **Bomb**: plant, then guard it for 45 seconds. Defusing takes 10 seconds, or 5 with a kit. The hard one takes longer to plant.
-  With no defenders left it goes off at once.
+  With no defenders left the fuse shortens to at most two seconds. A defuse must finish strictly before detonation. The bomb wins an exact tie.
 - **VIP**: one player has to stay on the site. If they go down, that goal is gone, unless the Sixth Man brings them back.
 - **Hold** a site: plainly, without a shot or a running step, by keeping every defender away from it, or with three
   of you in the ring together (all who are left, once there are fewer).
 
 - **Cut the power**: switch off three fuse boxes around the site. Defenders can switch them back on.
-- **Hit list**: take down two or three defenders while they are on the site.
+- **Hit list**: kill two or three opposing defenders strictly within 7.2 m of the site centre. The first qualifying kit wearer per site is exempt. Self-inflicted and unattributed deaths do not count. A revived defender can count on a later qualifying kill.
 
 The four offers are drawn so that they repeat each other as little as possible (`MakeOffers`).
 
@@ -104,7 +104,7 @@ Whoever a team hires also brings something free for the round (`OperatorGifts.cp
 | The Landlord | A smoke and a flash each | Longshot | Attackers show on the radar every 14 seconds |
 
 Eliminating the other side also wins, but pays attackers less than finishing the contract. When time runs
-out the defenders win, unless a goal is under way. Hold `E` to use things.
+out the defenders win unless a goal is under way. A live fuse follows its own clock. Last Push allows up to 20 extra seconds for a plant, trophy lift or cut begun before expiry, a carried trophy, or a hold with progress that is filling or contested. Losing all qualifying activity ends the extension. Hold `E` with a clear path to one target. Releasing it, switching targets, shooting, swapping, reloading or drawing utility interrupts progress.
 
 Neither side knows the other's contract at first. After ten seconds a terminal opens near each site. It sounds once and then shows on the radar.
 These side objectives give intel and nothing else. The terminal near B tells attackers what A looks like, and the
@@ -131,9 +131,10 @@ not after:
 Next to it are two Timed Clauses, an easier and a harder one (`9` and `0`). They cost nothing to miss and pay a bonus straight away
 if the team pulls it off. The other team hears about one only once it's done. The list is `Clauses()` in `OperatorOrg.cpp`.
 
-What is left is split five ways and the buy screen opens. Click, or press a column and then a row. Pressing a gun again hands
-it back. `GIVE $500` passes money to a teammate, `B` closes and reopens the screen, and READY shortens the wait once everyone
-has pressed it. Survivors keep their gear and the dead lose it. A vest covers the body and arms, a helmet the head, and
+With two or more humans on a side, services, Org bookings, changes, cancellations and perks need a second player. Check the quoted remaining bank and wallets. The proposer can cancel with `Y`. Another player presses `Y` to approve. The quote expires after six seconds or when wallets or phases change. The clause is free and does not need approval.
+
+What is left is split across the configured seats and the buy screen opens. Click, or press a column and then a row. Pressing a gun again hands
+it back. `GIVE $500` passes money to a teammate, `B` closes and reopens the screen, and Space or READY closes the shop and shortens the wait once everyone has confirmed. Survivors keep their gear and the dead lose it. A vest covers the body and arms, a helmet the head, and
 nothing covers the legs. Each gun has its own strength against armour.
 
 `G` drops your gun. Before the round it goes into the team pool on the buy screen, free for anyone on the team; whatever is not
@@ -143,8 +144,7 @@ Anyone who goes down leaves their main gun, or their pistol if they paid for one
 in it; yours stays there instead. `3` is the knife: the fastest you can move, 45 damage a stab and a kill from behind.
 
 Whoever you hired also offers a perk on the buy screen, above the guns. Pay from the bank now with `7`, or later with `8`:
-half as much again if you win the round, two and a half times the price if you lose. A bank can go below zero, and the next
-pay goes towards the debt. Nobody lends to a team more than $10,000 under, or in the last round before the money resets.
+half as much again if you win the round, two and a half times the price if you lose. Paying now requires each wallet to cover its share. Refund or transfer before retrying. Credit is unavailable in rounds 6 and 12 or in overtime. Repayment follows the $40,000 bank cap. On a first loss with $0 left, $9,000 less a $7,500 repayment leaves $300 each in 5v5. The estimate excludes future purchases and bonuses.
 Bot teammates hold off buying for a few seconds so there is money left for it.
 
 | Attack | Perk | Defence | Perk |
@@ -236,10 +236,7 @@ Set the level's game mode to `OperatorRange`. Tag floors and walls `Step_metal`,
 
 ## Hits over the internet
 
-The server checks each shot against where every body was on the shooter's screen, up to 200 ms back (`UOperatorGun::TraceBack`).
-Anyone slower than that has to aim ahead. The price is the usual one: now and then you are hit just after reaching cover.
-`CheckOperator.ps1 -Lag 100` shoots at a running dummy that way, and `-NoRewind` shows the difference: 13 of 16 against 2 of 16.
-Knife stabs use it too. Grenades don't need it.
+The server rewinds component transforms by up to 200 ms. It still traces the current skeletal pose. The impact returns to the original shot ray. Launch both peers with `-OperatorTraceShots` and match `OPERATOR_SHOT` rows by shooter and ID. `OPERATOR_POSE` logs stance and head error in centimetres. Repeat with `-OperatorNoRewind` using the same cover, stance, turn and latency. Grenades are simulated forward.
 
 ## Checks
 
@@ -247,7 +244,7 @@ Knife stabs use it too. Grenades don't need it.
 `Saved/OperatorCheck`. It can't tell you how the game feels or sounds.
 
 `Tools\CheckMatch.ps1` plays the start of a match on screen and again as a client of a dedicated
-server. `Tools\SimulateMatch.ps1 -Level 2` plays 48 bot-only rounds in a minute or two and reports
+server. `Tools\SimulateMatch.ps1 -Level 2` plays four independent games of 12 rounds. A single `-Rounds 48` request also uses four games with six attacks per side per game. The script rejects incomplete logs and reports
 round length, how rounds ended, and how each contract did. `CheckMatch.ps1 -Photos` photographs every layout, `-Tour Orgs` tries every Org Contract, `-Tour Kit -Job 8` times the bomb and kit, `-Tour Kit -Job 24` does it for a hold, `-Tour Loot` the knife and picking up a gun, and `-Tour Gifts -Job 9 -Setup 0` (or 25 and 16, or `-Job 0 -Setup 24 -Defend`) the free extras, fuse boxes, hit list and team pool. Bots show pacing problems, not competitive balance.
 
 The shopping list and artist briefs are in `ART_NEEDS.md`.

@@ -1,4 +1,38 @@
-# Contract — private playtest alpha 0.9.0
+# Contract private playtest · Operator · alpha 0.9.0
+
+Use [the Windows setup](README.md#start-on-windows) on each PC. For a package, keep the entire Windows folder together and start `ContractLab.exe`. Use the same build on every machine.
+
+## Host and join
+
+Choose a map under **PLAY** and click **Host a match for friends**. Other players enter the host’s LAN or private VPN address, for example `192.168.1.12:7777`, and click **Join**. The port defaults to UDP 7777. There is no public matchmaking or relay. Closing the listen host ends the session.
+
+The lobby shows occupied seats. Only the host can start it with **Space**. Spare seats go to bots. A late arrival with a reserved seat joins at the next round boundary. A full side cannot receive an extra wallet. If both sides are full, rejoin after a seat opens. In watch mode **E** cycles living players on either side.
+
+For a smaller source test, run the host command on one PC and the join command on the other, replacing the example address. Both PCs need the prepared project.
+
+```powershell
+.\Tools\RunPrivate.ps1 -Mode Host -Size 2 -Map /Game/Operator/Maps/Operator_Cala
+.\Tools\RunPrivate.ps1 -Mode Join -HostAddress 192.168.1.12
+```
+
+For an editor-based dedicated test, use the following from the project directory with the installed editor path. A dedicated lobby waits for both teams to fill. Omit `?Lobby=1` to allow bot fill after the first connection. The Windows client package does not ship a dedicated server.
+
+```powershell
+& "$HOME\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe" "$PWD\ContractLab.uproject" "/Game/Operator/Maps/Operator_Customs?Lobby=1?Size=5" -server -log -port=7777
+```
+
+## First round
+
+1. Press **Space** through the rules. Vote with **1–4**, then press **Space** to lock in. Each chosen contract covers A and B.
+2. Read the shared spending request before pressing **Y**. It approves a teammate’s request or cancels your own. When you are the only human on a side, purchases go through immediately.
+3. Buy gear from your wallet. **B** toggles the shop. **Space** or **READY** closes it and marks you ready.
+4. Hold **E** at the objective, stay still and cover whoever is working. Gunfire, reloading, swapping and drawing a grenade interrupt the action. **F5** brings back the rules.
+
+See [Operator](OPERATOR.md) for the contracts, equipment and economy.
+
+## Earlier modes
+
+Everything below describes the older Breach, Control, Pressroom and practice modes. The Y and Enter ready sequence does not apply to Operator.
 
 Contract is a round-based tactical shooter for two crews, up to five players each. Fight to take either terminal site, defend both sites, or eliminate the opposition. Crew credits persist across rounds: buy guns/armour/utility together, or prepay a service from an Org. A purchased service expires after the round even if unused.
 

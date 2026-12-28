@@ -66,5 +66,33 @@ def test_committed_cala():
         assert imported == ["SM_Cala_Arcades"] and expected <= packages
         print("CALA: clean and partial installs resolved", len(expected), "scenery references without actor changes")
 
+def test_routes_and_catalogue():
+    def read(path):
+        return (project / path).read_text(encoding="utf8")
+
+    engine = read("Config/DefaultEngine.ini")
+    packaging = read("Config/DefaultGame.ini")
+    release = read("Tools/BuildRelease.ps1")
+    private = read("Tools/RunPrivate.ps1")
+    menu = read("Source/ContractLab/Private/ContractFrontEnd.cpp")
+    for name in ("Customs", "Cala", "Arena", "Range"):
+        path = "/Game/Operator/Maps/Operator_" + name
+        assert path in release and path in packaging and path in menu, name
+    assert "ServerDefaultMap=/Game/Operator/Maps/Operator_Customs" in engine
+    assert 'Map="/Game/Operator/Maps/Operator_Customs"' in private
+    assert "?Lobby=1" in menu and "?Lobby=1" in private
+    assert release.index("SetupOperator.ps1") < release.index("BuildCookRun")
+    for launcher in ("PlayMatch.cmd", "PlayOperator.cmd"):
+        assert "SetupOperator.ps1" in read(launcher)
+
+    catalogue = read("Source/ContractLab/Operator/OperatorContracts.cpp")
+    jobs = re.findall(r'^\s*\{TEXT\("[^"]+"\),\{(?:Kill|Stay|Bomb|Power|Take)\(', catalogue, re.M)
+    setups = re.findall(r'^\s*Pair\(TEXT\(', catalogue, re.M)
+    assert (len(jobs), len(setups)) == (21, 24)
+    assert f"{len(jobs)} attack jobs and {len(setups)} defence setups" in read("OPERATOR.md")
+    print("OPERATOR: map routes, release order and 21/24 contract catalogue passed")
+
+
 if __name__ == "__main__":
     test_committed_cala()
+    test_routes_and_catalogue()

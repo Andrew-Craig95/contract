@@ -42,7 +42,7 @@ const FButtonStyle& Face(bool bMain){
 const TCHAR* HowTo[][2]={
     {TEXT("5 against 5, first to 7 rounds"),TEXT("Sides swap after six. One life a round.")},
     {TEXT("Vote"),TEXT("Before each round your team picks a contract from one of four people. It sets a job at site A and a job at site B: steal a trophy, plant a bomb, hold a ring or keep a VIP alive. The easy one pays less than the hard one.")},
-    {TEXT("Buy"),TEXT("Your team shares one bank. Extras come out of it first. A fifth of the rest is yours, for guns, armour, grenades and a kit that speeds up every objective.")},
+    {TEXT("Buy"),TEXT("Extras use the team bank. Press Y to approve a teammate's request or cancel your own. Split the rest evenly for guns, armour, grenades and kits.")},
     {TEXT("Attack"),TEXT("Finish either job, or take out all five defenders. The job pays far more. You never have to announce which site.")},
     {TEXT("Defend"),TEXT("Stop both jobs until time runs out. One site is strong and the other weak, and you know which. The attackers don't.")},
     {TEXT("Find things out"),TEXT("Neither side knows the other's contract. Terminals and the supply drop tell attackers more, and give away where they are.")},

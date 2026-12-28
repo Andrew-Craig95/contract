@@ -105,7 +105,7 @@ void AOperatorHUD::DrawPlanning(const FPen& Pen,AOperatorController* PC,const AO
         const int32 Votes=Ours.Votes[I];if(Votes)Pen.Text(FString::Printf(TEXT("%d VOTE%s"),Votes,Votes>1?TEXT("S"):TEXT("")),X+Wide-18,Y+High-43,28,Tint,1);
     }
     Pen.Box(X0,Y+High+12,All,30,FPen::Plate(.9f));Pen.Text(TEXT("OPTIONAL EXTRAS"),X0+14,Y+High+13,25,FPen::Alert());
-    Pen.Text(TEXT("Paid from the team bank. Whatever is left is what you buy guns with."),X0+190,Y+High+15,22,FPen::Ink(),0,false);
+    Pen.Text(TEXT("Shared bank. Y approves a teammate or cancels your request."),X0+190,Y+High+15,22,FPen::Ink(),0,false);
     const float SY=Y+High+50,SW=(All-3*Gap)/4;
     for(int32 I=0;I<OC::Services;++I){
         const auto& V=OC::Service(I);const float X=X0+I*(SW+Gap);const bool Own=(Ours.Bought&(1<<I))!=0,Can=Ours.Bank>=V.Price;
@@ -193,7 +193,7 @@ void AOperatorHUD::DrawContract(const FPen& Pen,const AOperatorController* PC,co
     if(GS->Phase==EOperatorPhase::Live&&!PC->bScoreboard){   // While playing, only what's needed at a glance. The scoreboard key brings back the rest.
         const float Time=float(GS->GetServerWorldTimeSeconds());
         auto Short=[](const FOperatorGoal& G)->FString{
-            if(G.Work==EOperatorWork::Carry)return FString(G.Flags&OperatorHold::Vip?TEXT("VIP lifts it, to "):TEXT("Trophy to "))+(G.bNearExit?TEXT("mid"):TEXT("base"));if(G.Work==EOperatorWork::Cut)return TEXT("Cut 3 fuse boxes");if(G.Work==EOperatorWork::Hunt)return FString::Printf(TEXT("Take down %d on it"),G.Need);if(G.Work==EOperatorWork::Plant)return TEXT("Plant the bomb");
+            if(G.Work==EOperatorWork::Carry)return FString(G.Flags&OperatorHold::Vip?TEXT("VIP lifts it, to "):TEXT("Trophy to "))+(G.bNearExit?TEXT("mid"):TEXT("base"));if(G.Work==EOperatorWork::Cut)return TEXT("Cut 3 fuse boxes");if(G.Work==EOperatorWork::Hunt)return FString::Printf(TEXT("Kill %d within 7.2 m"),G.Need);if(G.Work==EOperatorWork::Plant)return TEXT("Plant the bomb");
             const TCHAR* What=G.Flags&OperatorHold::Clear?TEXT("Keep them off"):G.Flags&OperatorHold::Crew?TEXT("Three hold it"):G.Flags&OperatorHold::Vip?(G.Flags&OperatorHold::Quiet?TEXT("VIP, no noise"):TEXT("VIP holds it")):G.Flags&OperatorHold::Quiet?TEXT("Hold, no noise"):TEXT("Hold it");
             return FString::Printf(TEXT("%s  %.0f s"),What,G.Seconds);};
         for(int32 I=0;I<34;++I)Pen.Box(I*10,346,10,200,FLinearColor(0,0,0,.5f*(1-I/34.f)));   // Fades out, so it reads over a bright wall without a box.
