@@ -85,7 +85,7 @@ From `VerifyLocal.ps1`: menu, all six older weapons, after-shot, buy, live and b
 
 No check fails on the final code. One did on the way: rules job 9 failed once with "planted", after passing earlier. The setup is random, and with tall stacks
 at the bomb site a crate stood where the script wanted to plant. It failed every time with that setup forced (58), passed with three others, and passes
-with all of them since the script looks for free ground. The game was right to refuse.
+with 58 since the script looks for free ground. The game was right to refuse.
 
 Known and still open:
 
