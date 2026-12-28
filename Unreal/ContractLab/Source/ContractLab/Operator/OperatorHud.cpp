@@ -55,7 +55,14 @@ void AOperatorHUD::DrawHUD(){
     if(Choosing||Buying)Pen.Box(0,0,Pen.W,Pen.H,FLinearColor(.004f,.008f,.013f,.72f));   // The world steps back while there is something to read.
     if(GS){if(!Choosing){if(!Buying&&!PC->bScoreboard){DrawWorldMarks(Pen,PC,GS);DrawGoalMarks(Pen,PC,GS);}}PaintRings(PC,GS);}
     if(C){if(!Choosing&&!Buying)DrawAim(Pen,PC,C);if(!Choosing)DrawVitals(Pen,PC,C,!Buying);DrawPrompt(Pen,C);}
-    if(GS){if(!Choosing)DrawRadar(Pen,PC,GS);DrawScore(Pen,PC,GS);DrawFeed(Pen,PC,GS);if(Choosing)DrawPlanning(Pen,PC,GS);else{DrawContract(Pen,PC,GS);if(Buying)DrawShop(Pen,PC,GS);else{DrawMessages(Pen,PC,GS);DrawRadio(Pen,PC,GS);}}if(PC->bScoreboard||GS->Phase==EOperatorPhase::Finished)DrawBoard(Pen,PC,GS);return;}
+    if(GS){if(!Choosing)DrawRadar(Pen,PC,GS);DrawScore(Pen,PC,GS);DrawFeed(Pen,PC,GS);if(Choosing)DrawPlanning(Pen,PC,GS);else{DrawContract(Pen,PC,GS);if(Buying)DrawShop(Pen,PC,GS);else{DrawMessages(Pen,PC,GS);DrawRadio(Pen,PC,GS);}}if(PC->bScoreboard||GS->Phase==EOperatorPhase::Finished)DrawBoard(Pen,PC,GS);
+        if(Me&&Me->Plan.RequestId&&GS->Phase==EOperatorPhase::Ready&&!PC->bScoreboard){
+            const FString& Line=Me->Plan.RequestText;
+            const float Font=FMath::Min(23.f,23.f*(Pen.W-60)/FMath::Max(1.f,Pen.Measure(Line,23)));
+            Pen.Box(0,0,Pen.W,36,FPen::Plate(.98f));
+            Pen.Text(Line,Pen.W/2,5,Font,FPen::Alert(),.5f);
+        }
+        return;}
     if(Buying){DrawShop(Pen,PC,nullptr);return;}
     if(C)Pen.Text(FString::Printf(TEXT("%.1f m/s"),C->GetVelocity().Size2D()/100),Pen.W/2,Pen.H-64,24,FPen::Soft(),.5f);
     if(!PC->bHelp)return;

@@ -9,6 +9,19 @@ constexpr int AssignTeam(int Blue,int Orange,int Size) {
 constexpr bool CanWatch(int Team,int Pending,int Seen) {
     return Seen>=0 && (Team>=0 ? Seen==Team : Pending>=0 ? Seen==Pending : Team==-1);
 }
+// A paid perk cannot shift a fast buyer's share onto the last teammate.
+constexpr int Share(int Price,int Seats,int Seat) {
+    return Price/Seats + (Seat<Price%Seats ? 1 : 0);
+}
+constexpr int AfterLoss(int Bank,int PriorLosses,int Debt,int Seats,bool Reset,bool Overtime) {
+    const int Paid=Bank+9000+2000*(PriorLosses>2?2:PriorLosses);
+    const int Left=(Paid>40000?40000:Paid)-Debt;
+    return (Reset?4000:Overtime&&Left<20000?20000:Left<0?0:Left)/Seats;
+}
+constexpr bool LastRoundOnLoss(int Round,int Us,int Them,int Regulation,int ToWin) {
+    return Round<=Regulation ? Them+1>=ToWin :
+        (Round-Regulation)%2==0 && (Us!=Them+1 || Round-Regulation>=6);
+}
 constexpr bool BeforeFuse(double Finish,double Expiry) {
     return Expiry<=0 || Finish<Expiry; // The explosion wins an exact tie.
 }

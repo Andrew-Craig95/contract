@@ -18,6 +18,20 @@ int main(){
     assert(!CanWatch(-2,-1,0)&&!CanWatch(-2,-1,1));
     assert(CanWatch(-2,1,1)&&!CanWatch(-2,1,0));
     assert(CanWatch(0,-1,0)&&!CanWatch(0,-1,1));
+    for(int seats=1;seats<=5;++seats){
+        int charged=0;
+        for(int i=0;i<seats;++i)charged+=Share(3001,seats,i);
+        assert(charged==3001);
+    }
+    assert(Share(3000,5,4)==600);
+    assert(AfterLoss(0,0,7500,5,false,false)==300);
+    assert(AfterLoss(0,0,7500,2,false,false)==750);
+    assert(AfterLoss(39000,2,7500,5,false,false)==6500);
+    assert(AfterLoss(8000,2,0,2,true,false)==2000);
+    assert(AfterLoss(0,0,0,5,false,true)==4000);
+    assert(LastRoundOnLoss(11,4,6,12,7)&&!LastRoundOnLoss(12,6,5,12,7));
+    assert(!LastRoundOnLoss(13,6,6,12,7)&&LastRoundOnLoss(14,6,7,12,7));
+    assert(!LastRoundOnLoss(14,7,6,12,7)&&LastRoundOnLoss(18,9,8,12,7));
     for(double duration : {5.,10.}){
         for(double shift : {0.001,0.05,0.1}){
             const double start = 100.-duration;

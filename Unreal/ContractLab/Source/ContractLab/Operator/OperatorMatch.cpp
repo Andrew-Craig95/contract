@@ -239,6 +239,7 @@ void AOperatorMatch::Depart(AController* Leaving){
     const int32 Team=PS->Team;
     PS->PendingTeam=-1;PS->Team=-2;
     if(Team<0)return; // PawnLeavingGame can precede Logout.
+    ClearRequest(Team);
     if(Returning[Team].Get()==Leaving){
         Returning[Team].Reset();
         if(Orgs[Team].What==OC::Vanguard&&Orgs[Team].State==1){
@@ -280,6 +281,7 @@ void AOperatorMatch::SetPhase(EOperatorPhase To,float For){auto* S=State();S->Ph
 
 // --- Planning -------------------------------------------------------------------------
 void AOperatorMatch::MakeOffers(){
+    ClearRequest(0);ClearRequest(1);
     const int32 Round=State()->Round;
     {using namespace OperatorArmory;static const uint8 Wanted[]={Ak,Ak,M4,M4,G36c,Fal,Ump,Mp5,Mac10,P90,Scout,M249};
     for(int32 T=0;T<2;++T){Banned[T]=OC::None;BanOffer[T]=Wanted[FMath::RandRange(0,UE_ARRAY_COUNT(Wanted)-1)];}}
@@ -307,19 +309,21 @@ void AOperatorMatch::MakeOffers(){
     OfferOrgs();
 }
 void AOperatorMatch::Vote(AOperatorPlayer* Who,int32 B){
-    auto* S=State();if(!Who||S->Phase!=EOperatorPhase::Ready||S->bLocked||B<0||B>3||Who->Team<0||Offer[SideOf(Who->Team)][B]==OC::None)return;
+    auto* S=State();if(!Who||S->Phase!=EOperatorPhase::Ready||S->bBriefing||S->bLocked||B<0||B>3||Who->Team<0||Offer[SideOf(Who->Team)][B]==OC::None)return;
     Who->Plan.Mine=uint8(B);uint8 Count[4]={};
     EachPlayer([&](AOperatorPlayer& P){if(P.Team==Who->Team&&P.Plan.Mine<4)++Count[P.Plan.Mine];});
     EachPlayer([&](AOperatorPlayer& P){if(P.Team==Who->Team)for(int32 I=0;I<4;++I)P.Plan.Votes[I]=Count[I];});
 }
 void AOperatorMatch::Buy(AOperatorPlayer* Who,int32 I){
-    auto* S=State();if(!Who||S->Phase!=EOperatorPhase::Ready||S->bLocked||I<0||I>=OC::Services||Who->Team<0)return;
+    auto* S=State();if(!Who||S->Phase!=EOperatorPhase::Ready||S->bBriefing||S->bLocked||I<0||I>=OC::Services||Who->Team<0)return;
     const int32 T=Who->Team,Price=OC::Service(I).Price;if(Who->Plan.Bought&(1<<I)||Bank[T]<Price)return;
+    if(!Authorize(Who,I,OC::Service(I).Name,Price))return;
     Bank[T]-=Price;
     EachPlayer([&](AOperatorPlayer& P){if(P.Team==T){P.Plan.Bank=Bank[T];P.Plan.Bought|=1<<I;}});
     EachPlayer([&](AOperatorPlayer& P){if(P.Team==T&&&P!=Who)P.ClientNote(FString::Printf(TEXT("%s bought %s"),*Who->GetPlayerName(),OC::Service(I).Name));});
 }
 void AOperatorMatch::Lock(){
+    ClearRequest(0);ClearRequest(1);
     auto* S=State();S->bLocked=true;EachPlayer([](AOperatorPlayer& P){P.bReady=false;});
     for(int32 Side=0;Side<2;++Side){
         const int32 Team=Side?1-S->Attack:S->Attack;int32 Count[4]={},Best=-1;
@@ -432,6 +436,7 @@ void AOperatorMatch::StartRound(){
 void AOperatorMatch::GoLive(){
     for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)It->bFrozen=false;
     LiveAt=NextTick=GetWorld()->GetTimeSeconds();PingAt=0;BlastAt=LiveAt+6;DropAt=LiveAt+FMath::FRandRange(18.f,30.f);
+    ClearRequest(0);ClearRequest(1);
     SetPhase(EOperatorPhase::Live,RoundTime);StartBets();
     for(int32 T=0;T<2;++T){BossSays(T,OC::Broker(SideOf(T),OC::Person(Job[SideOf(T)])).Gift.Hello);CallAt[T]=LiveAt+2;SamePlace[T]=WarnAt[T]=0;}
 }
@@ -855,6 +860,7 @@ void AOperatorMatch::Tick(float Dt){
         if(CanStart&&Now>1&&(SimRounds>0||GetNumPlayers()>0))StartRound();
         break;}
     case EOperatorPhase::Ready:
+        for(int32 T=0;T<2;++T)if(Requests[T].Id&&Now>=Requests[T].Expires)ClearRequest(T);
         if(S->bBriefing){
             if(S->Left()<=0){S->bBriefing=false;EachPlayer([](AOperatorPlayer& P){P.bReady=false;});SetPhase(EOperatorPhase::Ready,PlanTime);}
         }else if(!S->bLocked){

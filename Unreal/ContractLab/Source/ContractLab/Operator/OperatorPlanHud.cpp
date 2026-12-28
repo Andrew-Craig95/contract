@@ -83,7 +83,7 @@ void AOperatorHUD::DrawPlanning(const FPen& Pen,AOperatorController* PC,const AO
     Pen.Text(How,X0+Pen.Measure(TEXT("DEFEND"),64)+44,Y-80,30,FPen::Ink());
     Pen.Text((GS->Round==ContractMatch::RoundsPerHalf+1?FString(TEXT("Sides have swapped and the money starts over.  ")):FString())+TEXT("Vote with a click or 1 to 4. The most votes wins. That contact isn't on offer next round."),X0+Pen.Measure(TEXT("DEFEND"),64)+44,Y-47,24,FPen::Soft(),0,false);
     Pen.Text(TEXT("TEAM BANK"),X0+All-20,Y-86,18,FPen::Soft(),1);Pen.Text(Money(Ours.Bank),X0+All-20,Y-70,46,Cash,1);
-    Pen.Text(TEXT("EACH OF YOU CAN SPEND"),X0+All-200,Y-86,18,FPen::Soft(),1);Pen.Text(Money(FMath::Max(0,Ours.Bank)/5),X0+All-200,Y-70,46,FPen::Ink(),1);
+    Pen.Text(TEXT("EACH OF YOU CAN SPEND"),X0+All-200,Y-86,18,FPen::Soft(),1);Pen.Text(Money(FMath::Max(0,Ours.Bank)/GS->SeatsPerTeam),X0+All-200,Y-70,46,FPen::Ink(),1);
     for(int32 I=0;I<4;++I){
         const float X=X0+I*(Wide+Gap);const auto& Who=OC::Broker(Side,I);const bool On=Ours.Offers[I]!=OC::None,Mine=Ours.Mine==I;
         Pen.Box(X,Y,Wide,High,FPen::Plate(On?.86f:.6f));if(Mine)Pen.Frame(X,Y,Wide,High,Tint,4);if(On)Zone(X,Y,Wide,High,300+I);
@@ -167,7 +167,7 @@ void AOperatorHUD::DrawGuide(const FPen& Pen,const AOperatorController* PC,const
     }
     // A round, in order.
     static const TCHAR* Steps[][2]={{TEXT("1  VOTE"),TEXT("The team picks a contract. It sets the job at each site and what it pays, and whoever you hire brings something free for the round.")},
-        {TEXT("2  BUY"),TEXT("The team shares one bank. A fifth of it is yours to spend on guns, armour, grenades and a kit. Live and you keep it all.")},
+        {TEXT("2  BUY"),TEXT("The team shares one bank. An equal share is yours to spend on guns, armour, grenades and a kit. Live and you keep it all.")},
         {TEXT("3  PLAY"),TEXT("You don't know what the other side chose. Terminals and the drop, on your radar, tell you more. Push out and take them, on either side.")}};
     const float SY=JY+148,SW=(All-2*Gap)/3;
     for(int32 I=0;I<3;++I){const float SX=X+I*(SW+Gap);Pen.Box(SX,SY,SW,160,FLinearColor(1,1,1,.05f));Pen.Text(Steps[I][0],SX+20,SY+10,38,FPen::Ink());Lines(Pen,Steps[I][1],SX+20,SY+54,SW-36,30,FPen::Ink());}

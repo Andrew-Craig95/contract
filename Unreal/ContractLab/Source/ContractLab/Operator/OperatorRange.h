@@ -26,6 +26,8 @@ public:
     UFUNCTION(Server,Reliable) void ServerPool(class AOperatorItem* Gun);
     TArray<TWeakObjectPtr<class AOperatorItem>> PoolShown;
     UFUNCTION(Server,Reliable) void ServerReady();
+    UFUNCTION(Server,Reliable) void ServerRespond(int32 Id);
+    void RespondPressed();
     UFUNCTION(Server,Reliable) void ServerPerk(bool bLater);
     UFUNCTION(Server,Reliable) void ServerBook(uint8 What,uint8 Kit);
     UFUNCTION(Server,Reliable) void ServerClause(uint8 I);

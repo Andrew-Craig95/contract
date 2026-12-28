@@ -86,6 +86,8 @@ struct FOperatorPlan {
     UPROPERTY() uint8 Job=255;                      // The team's contract, once voted.
     UPROPERTY() uint8 Seen=255;                     // The other team's contract, once known.
     UPROPERTY() uint8 SeenSites=0;                  // Bit per site whose layout is known.
+    UPROPERTY() int32 RequestId=0;
+    UPROPERTY() FString RequestText;
     UPROPERTY() uint8 Bought=0;                     // Bit per service.
     UPROPERTY() bool bJammed=false;
     UPROPERTY() uint8 Fooled=0;                     // Bit per site: a terminal lied, and described the other one.
@@ -176,6 +178,7 @@ public:
     void OnContact(){if(FirstContact<0)FirstContact=LiveFor();}
     void DropKey(AOperatorCharacter* Who);
     void UseChanged(AOperatorCharacter* Who);
+    void Respond(AOperatorPlayer* Who,int32 Id);
     void Depart(AController* Leaving);
     virtual void Logout(AController* Exiting) override;
     bool PutInPool(AOperatorPlayer* Who);
@@ -268,6 +271,17 @@ private:
 
     // This round's contracts. Side 0 attacks, 1 defends.
     uint8 Offer[2][4];int32 Rested[2][4];uint8 Job[2]={0,0};int32 Target=0;
+    struct FSpendRequest {
+        TWeakObjectPtr<AOperatorPlayer> Owner;
+        int32 Key=-1,Id=0;
+        double Expires=0;
+        FString Quote;
+    };
+    FSpendRequest Requests[2];
+    int32 NextRequest=0,Approving=0;
+    bool Authorize(AOperatorPlayer* Who,int32 Key,const FString& Label,int32 Cost);
+    void ClearRequest(int32 Team);
+    int32 ShopShare[2]={};
     int32 Bank[2],Losses[2],Purse[2][5]={};     // By team, then seat.
     uint8 Banned[2]={255,255},BanOffer[2]={255,255};
     int32 Sold[24]={},GunKills[24]={};

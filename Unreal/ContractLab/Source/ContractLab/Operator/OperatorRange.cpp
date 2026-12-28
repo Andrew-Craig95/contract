@@ -82,6 +82,7 @@ void AOperatorController::SetupInputComponent(){
     InputComponent->BindAction(TEXT("PracticeRunway"),IE_Pressed,this,&AOperatorController::ToggleHelp);
     InputComponent->BindAction(TEXT("SpectateNext"),IE_Pressed,this,&AOperatorController::UsePressed);
     InputComponent->BindAction(TEXT("SpectateNext"),IE_Released,this,&AOperatorController::UseReleased);
+    InputComponent->BindKey(EKeys::Y,IE_Pressed,this,&AOperatorController::RespondPressed);
     InputComponent->BindKey(EKeys::SpaceBar,IE_Pressed,this,&AOperatorController::GoOn).bConsumeInput=false;
     InputComponent->BindKey(EKeys::B,IE_Pressed,this,&AOperatorController::ShopToggle).bConsumeInput=false;
     InputComponent->BindKey(EKeys::LeftMouseButton,IE_Pressed,this,&AOperatorController::ShopClick).bConsumeInput=false;
@@ -119,6 +120,13 @@ void AOperatorController::PawnLeavingGame(){
     // Unreal may destroy the pawn before GameMode::Logout sees it.
     if(auto* Match=GetWorld()->GetAuthGameMode<AOperatorMatch>())Match->Depart(this);
     Super::PawnLeavingGame();
+}
+void AOperatorController::RespondPressed(){
+    const auto* PS=GetPlayerState<AOperatorPlayer>();
+    if(!bSettingsOpen&&!bGuide&&!bScoreboard&&PS&&PS->Plan.RequestId)ServerRespond(PS->Plan.RequestId);
+}
+void AOperatorController::ServerRespond_Implementation(int32 Id){
+    if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())M->Respond(GetPlayerState<AOperatorPlayer>(),Id);
 }
 void AOperatorController::GoOn(){
     const auto* GS=GetWorld()->GetGameState<AOperatorState>();if(!GS||bSettingsOpen)return;

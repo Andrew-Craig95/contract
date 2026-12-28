@@ -5,6 +5,7 @@
 #include "OperatorGun.h"
 #include "OperatorItem.h"
 #include "OperatorMatch.h"
+#include "OperatorRules.h"
 #include "OperatorGrenade.h"
 #include "OperatorPen.h"
 #include "OperatorRange.h"
@@ -17,6 +18,47 @@
 namespace Shop=OperatorArmory;namespace OC=OperatorContracts;
 
 // --- Rules -----------------------------------------------------------------------------
+void AOperatorMatch::ClearRequest(int32 Team){
+    Requests[Team]=FSpendRequest{};
+    EachPlayer([&](AOperatorPlayer& P){if(P.Team==Team){P.Plan.RequestId=0;P.Plan.RequestText.Reset();}});
+}
+bool AOperatorMatch::Authorize(AOperatorPlayer* Who,int32 Key,const FString& Label,int32 Cost){
+    const int32 T=Who->Team;
+    int32 People=0;EachPlayer([&](AOperatorPlayer& P){People+=P.Team==T;});
+    if(People<2){ClearRequest(T);return true;}
+    FString Quote=Label+FString::Printf(TEXT("   |   Bank $%d   |   Wallets after"),Bank[T]-Cost);
+    for(int32 I=0;I<Size;++I){
+        const int32 Cash=State()->bLocked?Purse[T][I]-OperatorRules::Share(Cost,Size,I):(Bank[T]-Cost)/Size;
+        Quote+=FString::Printf(TEXT("  $%d"),Cash);
+    }
+    auto& R=Requests[T];
+    if(Approving&&Approving==R.Id&&R.Key==Key&&R.Owner.IsValid()&&R.Owner.Get()!=Who&&R.Quote==Quote){
+        ClearRequest(T);return true;
+    }
+    if(Approving){ClearRequest(T);Tell(T,TEXT("Wallets changed. Request again."));return false;}
+    if(R.Id&&R.Owner.IsValid()&&R.Owner.Get()!=Who){Who->ClientNote(TEXT("A teammate already has a request open"));return false;}
+    R.Expires=GetWorld()->GetTimeSeconds()+6;R.Owner=Who;R.Id=++NextRequest;R.Key=Key;R.Quote=Quote;
+    EachPlayer([&](AOperatorPlayer& P){
+        if(P.Team!=T)return;
+        P.Plan.RequestId=R.Id;
+        P.Plan.RequestText=Who->GetPlayerName().Left(14)+TEXT("   /   ")+Quote+(&P==Who?TEXT("    [Y] Cancel"):TEXT("    [Y] Approve"));
+        P.ForceNetUpdate();
+    });
+    return false;
+}
+void AOperatorMatch::Respond(AOperatorPlayer* Who,int32 Id){
+    if(!Who||Who->Team<0||Id<=0||State()->Phase!=EOperatorPhase::Ready)return;
+    const int32 T=Who->Team;const auto& R=Requests[T];
+    if(R.Id!=Id)return;
+    if(GetWorld()->GetTimeSeconds()>=R.Expires||!R.Owner.IsValid()||R.Owner.Get()==Who){ClearRequest(T);return;}
+    // Re-run the original transaction including phase, funds and quote validation.
+    const int32 Key=R.Key;
+    TGuardValue<int32> Guard(Approving,Id);
+    if(Key<OC::Services)Buy(Who,Key);
+    else if(Key>=10&&Key<10+3*OC::Orgs)TakeOrg(Who,(Key-10)/3,(Key-10)%3);
+    else if(Key==30||Key==31)TakePerk(Who,Key==31);
+    if(R.Id==Id)ClearRequest(T);
+}
 void AOperatorMatch::OpenShop(){
     // The bank is split evenly. What a team can't cover, it owes, and nobody has anything to spend.
     for(int32 T=0;T<2;++T)for(int32& P:Purse[T])P=FMath::Max(0,Bank[T])/Size;
@@ -34,6 +76,7 @@ void AOperatorMatch::OpenShop(){
 }
 void AOperatorMatch::SendBotsShopping(int32 Team){
     if(!bBotsShop[Team])return;
+    ShopShare[Team]=FMath::Max(0,Bank[Team])/Size;
     bBotsShop[Team]=false;for(auto& B:Bots)if(B)if(const auto* PS=B->GetPlayerState<AOperatorPlayer>();PS&&PS->Team==Team)BotShop(B);
     ShowMoney();
 }
@@ -47,9 +90,8 @@ bool AOperatorMatch::Settle(int32 T,bool bLater){
     if(Deal[T])return false;
     if(bLater){if(!HasCredit(T))return false;}
     else{
-        int32 Left=0;for(int32 I=0;I<Size;++I)Left+=Purse[T][I];if(Left<Perk.Price)return false;
-        // Everyone puts in the same, and whoever has more covers whoever can't.
-        int32 Due=Perk.Price;while(Due>0){int32 Full=0;for(int32 I=0;I<Size;++I)Full+=Purse[T][I]>0;const int32 Each=FMath::Max(1,Due/Full);for(int32 I=0;I<Size&&Due>0;++I){const int32 V=FMath::Min3(Each,Due,Purse[T][I]);Purse[T][I]-=V;Due-=V;}}
+        for(int32 I=0;I<Size;++I)if(Purse[T][I]<OperatorRules::Share(Perk.Price,Size,I))return false;
+        for(int32 I=0;I<Size;++I)Purse[T][I]-=OperatorRules::Share(Perk.Price,Size,I);
         Bank[T]-=Perk.Price;
     }
     Deal[T]=bLater?2:1;auto& Use=PerkUse[Side*4+OC::Person(Job[Side])];++Use[0];Use[2]+=bLater;
@@ -58,14 +100,24 @@ bool AOperatorMatch::Settle(int32 T,bool bLater){
     return true;
 }
 bool AOperatorMatch::TakePerk(AOperatorPlayer* Who,bool bLater){
-    auto* S=State();if(!Who||Who->Team<0||S->Phase!=EOperatorPhase::Ready||!S->bLocked||!Settle(Who->Team,bLater))return false;
+    auto* S=State();if(!Who||Who->Team<0||S->Phase!=EOperatorPhase::Ready||!S->bLocked||Deal[Who->Team]||(bLater&&!HasCredit(Who->Team)))return false;
     const int32 T=Who->Team;const auto& Man=OC::Broker(SideOf(T),OC::Person(Job[SideOf(T)]));
+    if(!bLater)for(int32 I=0;I<Size;++I)if(Purse[T][I]<OperatorRules::Share(Man.Perk.Price,Size,I)){
+        Who->ClientNote(TEXT("Each player needs their share. Refund or transfer funds first."));return false;
+    }
+    const FString Label=FString(Man.Perk.Name)+(bLater?FString::Printf(TEXT(" credit (win $%d / loss $%d)"),Man.Perk.IfWon(),Man.Perk.IfLost()):FString(TEXT(" now")));
+    if(!Authorize(Who,bLater?31:30,Label,bLater?0:Man.Perk.Price)||!Settle(T,bLater))return false;
     EachPlayer([&](AOperatorPlayer& P){if(P.Team==T&&&P!=Who)P.ClientNote(FString::Printf(TEXT("%s took %s %s"),*Who->GetPlayerName(),Man.Perk.Name,bLater?TEXT("on credit"):TEXT("and paid")));});
     SendBotsShopping(T);ShowMoney();return true;
 }
 void AOperatorMatch::ShowMoney(){
     EachPlayer([&](AOperatorPlayer& P){
         const auto* C=Cast<AOperatorCharacter>(P.GetPawn());
+        if(Requests[P.Team].Id){
+            for(int32 I=0;I<Size;++I)if(!P.Plan.Purse.IsValidIndex(I)||P.Plan.Purse[I]!=Purse[P.Team][I]){
+                ClearRequest(P.Team);Tell(P.Team,TEXT("Wallets changed. Request again."));break;
+            }
+        }
         P.Plan.Bank=Bank[P.Team];P.Plan.Purse.SetNum(5);for(int32 I=0;I<5;++I)P.Plan.Purse[I]=I<Size?Purse[P.Team][I]:-1;
         P.Plan.Wallet=C?Purse[P.Team][C->Seat%5]:0;
     });
@@ -143,7 +195,7 @@ void AOperatorMatch::BotShop(AOperatorBot* Bot){
     if(PS->Own[0]==Shop::None||(PS->Own[0]<=Shop::P90&&Cash()>4500)){
         using namespace OperatorArmory;
         // On a thin round a team holds back together, so that the next one is worth something.
-        const int32 Even=FMath::Max(0,Bank[PS->Team])/Size;const bool Save=Even<1700&&Losses[PS->Team]>0&&State()->Round%2==0;
+        const int32 Even=ShopShare[PS->Team];const bool Save=Even<1700&&Losses[PS->Team]>0&&State()->Round%2==0;
         const bool Long=FMath::FRand()<.1f;
         if(!Save&&!(Long&&Try({{Scout,1}},700))&&!Try({{Ak,Attacks?6:2},{M4,Attacks?2:6},{Fal,1},{M249,1},{G36c,2},{P90,1}},1000)&&!Try({{G36c,5},{Ak,1},{Ump,2},{Mp5,2},{Mac10,2}},700)&&!Try({{Ump,3},{Mp5,3},{Mac10,3}},700)&&FMath::FRand()<.5f)
             Try({{P250,3},{Deagle,2},{Revolver,1}},Cash()>=1400?700:0);
@@ -237,14 +289,17 @@ void AOperatorHUD::DrawShop(const FOperatorPen& Pen,AOperatorController* PC,cons
     auto Zone=[&](float X,float Y,float W,float H,int32 Id){PC->ShopZones.Add({FBox2D(FVector2D(X,Y)*Pen.S,FVector2D(X+W,Y+H)*Pen.S),Id});return Mouse.X>=X&&Mouse.X<=X+W&&Mouse.Y>=Y&&Mouse.Y<=Y+H;};
     Pen.Box(X0,Y0-92,All,78,FPen::Plate(.86f));Pen.Box(X0,Y0-92,All,4,Tint);
     Pen.Text(TEXT("BUY"),X0+20,Y0-90,64,Tint);
-    Pen.Text(GS?TEXT("Your fifth of the team bank"):TEXT("Everything is free at the range"),X0+130,Y0-80,30,FPen::Ink());
+    Pen.Text(GS?TEXT("Your share of the team bank"):TEXT("Everything is free at the range"),X0+130,Y0-80,30,FPen::Ink());
     Pen.Text(TEXT("Click, or press a column then a row. Again hands it back. B closes."),X0+130,Y0-47,23,FPen::Soft(),0,false);
     if(Known){Pen.Text(TEXT("YOU HAVE"),X0+All-20,Y0-86,18,FPen::Soft(),1);Pen.Text(Money(Wallet),X0+All-20,Y0-70,46,Cash,1);
         Pen.Text(Known->Bank<0?TEXT("TEAM OWES"):TEXT("TEAM BANK"),X0+All-190,Y0-86,18,FPen::Soft(),1);Pen.Text(Money(FMath::Abs(Known->Bank)),X0+All-190,Y0-70,46,Known->Bank<0?FPen::Warn():FPen::Ink(),1);
         // What a loss would leave, so nobody spends the next round by accident.
-        const bool Reset=GS->Round==ContractMatch::RoundsPerHalf||GS->Round==ContractMatch::MaxRounds;const int32 Owed=Known->Deal==2&&Known->Job!=OC::None?OC::Broker(PS->Team==GS->Attack?0:1,OC::Person(Known->Job)).Perk.IfLost():0;
-        const int32 Next=FMath::Max(0,FMath::Min(40000,Known->Bank+7000+2000*FMath::Min(int32(GS->LossRow[PS->Team&1])+1,OC::LossSteps))-Owed)/5;
-        Pen.Text(TEXT("IF YOU LOSE, NEXT ROUND"),X0+All-370,Y0-86,18,FPen::Soft(),1);Pen.Text(Reset?FString(TEXT("Fresh start")):Money(Next)+TEXT(" each"),X0+All-370,Y0-66,34,FPen::Ink(),1);}
+        const int32 Owed=Known->Deal==2&&Known->Job!=OC::None?OC::Broker(PS->Team==GS->Attack?0:1,OC::Person(Known->Job)).Perk.IfLost():0;
+        const int32 Next=OperatorRules::AfterLoss(Known->Bank,GS->LossRow[PS->Team&1],Owed,GS->SeatsPerTeam,
+            GS->Round==ContractMatch::RoundsPerHalf,GS->Round>=ContractMatch::MaxRounds);
+        const bool Last=OperatorRules::LastRoundOnLoss(GS->Round,PS->Team?GS->Orange:GS->Blue,PS->Team?GS->Blue:GS->Orange,ContractMatch::MaxRounds,ContractMatch::WinScore);
+        Pen.Text(TEXT("IF YOU LOSE, NEXT ROUND"),X0+All-370,Y0-86,18,FPen::Soft(),1);
+        Pen.Text(Last?FString(TEXT("Match ends")):Money(Next)+TEXT(" each"),X0+All-370,Y0-66,34,FPen::Ink(),1);}
     int32 Over=-1;
     for(int32 K=0;K<Shop::Columns;++K){
         const auto& Col=Shop::Column(K);const float X=X0+K*(Wide+Gap);const bool Picked=PC->ShopColumn==K;
@@ -301,16 +356,17 @@ void AOperatorHUD::DrawShop(const FOperatorPen& Pen,AOperatorController* PC,cons
     // The contract person's offer, above the shop.
     if(Known->Job!=OC::None){
         const int32 Side=PS->Team==GS->Attack?0:1;const auto& Man=OC::Broker(Side,OC::Person(Known->Job));const auto& Perk=Man.Perk;const float PY=Y0-190,PH=88;
-        int32 Pool=0;for(int32 V:Known->Purse)Pool+=FMath::Max(0,V);
+        bool Funded=true;
+        for(int32 I=0;I<GS->SeatsPerTeam;++I)if(!Known->Purse.IsValidIndex(I)||Known->Purse[I]<OperatorRules::Share(Perk.Price,GS->SeatsPerTeam,I))Funded=false;
         Pen.Box(X0,PY,All,PH,FPen::Plate(.86f));Pen.Box(X0,PY,4,PH,FPen::Alert());
         Pen.Text(FString(Man.Name).ToUpper()+TEXT(" OFFERS"),X0+20,PY+7,18,FPen::Soft());Pen.Text(Perk.Name,X0+20,PY+23,34,FPen::Alert());Pen.Text(Perk.Brief,X0+20,PY+59,21,FPen::Ink(),0,false);
         const FString Later=FString::Printf(TEXT("Win: %s   Lose: %s"),*Money(Perk.IfWon()),*Money(Perk.IfLost()));
         if(Known->Deal){Pen.Text(Known->Deal==1?TEXT("PAID"):TEXT("ON CREDIT"),X0+All-20,PY+10,34,Cash,1);if(Known->Deal==2)Pen.Text(Later,X0+All-20,PY+50,22,FPen::Warn(),1);}
         else for(int32 I=0;I<2;++I){
-            const float BW=I?330:220,BX=X0+All-10-(I?330:560);const bool Can=I?Known->bCredit:Pool>=Perk.Price,Hot=Zone(BX,PY+10,BW,PH-20,201+I)&&Can;
+            const float BW=I?330:220,BX=X0+All-10-(I?330:560);const bool Can=I?Known->bCredit:Funded,Hot=Zone(BX,PY+10,BW,PH-20,201+I)&&Can;
             Pen.Box(BX,PY+10,BW,PH-20,FLinearColor(1,1,1,Can?(Hot?.3f:.15f):.05f));const FLinearColor Ink=Can?FPen::Ink():Fade(FPen::Soft(),.6f);
             Pen.Text(I?TEXT("8  PAY LATER"):TEXT("7  PAY NOW"),BX+14,PY+15,28,Ink);
-            Pen.Text(I?(Can?Later:FString(TEXT("No credit this round"))):Money(Perk.Price)+TEXT(" from the bank"),BX+14,PY+48,21,Can?(I?FPen::Warn():Cash):Ink);
+            Pen.Text(I?(Can?Later:FString(TEXT("No credit this round"))):(Funded?Money(Perk.Price)+TEXT(" shared"):FString(TEXT("Need all shares"))),BX+14,PY+48,21,Can?(I?FPen::Warn():Cash):Ink);
         }
     }
     {   // Guns the team has dropped, in the gap under the main guns.
