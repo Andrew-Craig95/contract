@@ -169,7 +169,7 @@ bool AOperatorBot::Lob(const FVector& To,FVector& Aim) const{
 }
 void AOperatorBot::ThinkThrow(){
     auto* C=Me();const float Now=GetWorld()->GetTimeSeconds();using G=AOperatorGrenade;
-    if(bVisible||Now<BlindUntil||C->bUnarmed||!(C->Nades[0]|C->Nades[1]|C->Nades[2]|C->Nades[3]))return;
+    if(bVisible||Now<BlindUntil||C->bUnarmed||C->IsUsing()||!(C->Nades[0]|C->Nades[1]|C->Nades[2]|C->Nades[3]))return;
     FVector To;int32 Kind=-1;const FVector Here=C->GetActorLocation();
     auto First=[&](std::initializer_list<int32> List){for(const int32 K:List)if(C->Nades[K])return K;return -1;};
     const int32 Hot=Match()->Alarm(bAttack);
@@ -349,7 +349,7 @@ void AOperatorBot::Roam(float Dt,FVector& Travel){
         if(G->Loaded()>0||G->Spare()>0)return;
         Travel=FVector::ZeroVector;
     }
-    if(!G->IsReloading()&&(ThreatAge>1.1f||G->Loaded()<=0)){
+    if(!G->IsReloading()&&!C->IsUsing()&&(ThreatAge>1.1f||G->Loaded()<=0)){   // Not with both hands on something: that would start it over.
         if(G->InHand()==1&&G->HasMain())G->Swap(0);
         else if(G->Loaded()<W->Magazine*.4f)G->Reload();
     }

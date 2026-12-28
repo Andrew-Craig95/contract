@@ -1,0 +1,32 @@
+#pragma once
+// Engine-independent rules of the 5v5 contract match (Operator). The server decides with these and the
+// HUD predicts with the same ones. Checked by Tests/round_test.cpp.
+#include <algorithm>
+#include "ContractMatchRules.h"
+namespace ContractRound {
+constexpr int StartMoney=4000,BankMost=40000,OvertimeFloor=20000,LossBase=7000,LossStep=2000,LossSteps=3;
+
+/** A defuse counts if it was finished by the time the bomb goes off, however late the server looks. The defenders get the tie. */
+constexpr bool DefuseInTime(float since,float takes,float fuseEnds){return since+takes<=fuseEnds;}
+/** A clause with a time limit. to is 0 without one. */
+constexpr bool InTime(float now,float to){return to<=0||now<=to;}
+
+constexpr bool FreshStart(int round){return round==1||round==ContractMatch::MaxRounds/2+1;}
+constexpr bool Overtime(int round){return round>ContractMatch::MaxRounds;}
+/** What a team starts this round with, given what the last one left. */
+constexpr int OpeningBank(int round,int bank){return FreshStart(round)?StartMoney:Overtime(round)?std::max(bank,OvertimeFloor):bank;}
+/** inARow counts the loss being paid for. */
+constexpr int LossPay(int inARow){return LossBase+LossStep*std::min(std::max(inARow,0),LossSteps);}
+/** The cap comes before the debt, so credit always costs its full price. */
+constexpr int AfterRound(int bank,int pay,int owed){return std::min(BankMost,bank+pay)-owed;}
+constexpr int Share(int bank,int players){return std::max(0,bank)/std::max(1,players);}
+/** What each player could spend next round if this one is lost. lossesBefore doesn't count this round. */
+constexpr int ShareAfterLoss(int round,int bank,int lossesBefore,int owed,int players){
+    return Share(OpeningBank(round+1,AfterRound(bank,LossPay(lossesBefore+1),owed)),players);
+}
+/** Team bank purchases: one person decides alone, two or more need a second one. */
+enum class Consent{Go,Ask,Withdraw};
+constexpr Consent Agree(int people,bool sameThing,bool sameAsker){
+    return people<2||(sameThing&&!sameAsker)?Consent::Go:sameThing?Consent::Withdraw:Consent::Ask;
+}
+}

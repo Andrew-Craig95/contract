@@ -48,11 +48,14 @@ void AOperatorMatch::PlaceBoxes(){
             auto& B=Boxes[I*OC::Boxes+N];if(!B)B=GetWorld()->SpawnActor<AOperatorItem>();
             // Spread round the site, against whatever is there.
             FVector At=Site(I);bool Found=false;
-            for(int32 Try=0;Try<40&&!Found;++Try){
-                const float A=First+N*120+(Try%8-3.5f)*13,R=560-Try/8*70;const FVector P=Sites[I]+FRotator(0,A,0).Vector()*R;
+            // First in its own third, further in each time; then anywhere round the site. Never two within reach of each other.
+            for(int32 Try=0;Try<220&&!Found;++Try){
+                const bool Own=Try<40;const int32 K=Try-40;const float A=Own?First+N*120+(Try%8-3.5f)*13:First+N*120+K%30*12,R=Own?560-Try/8*70:620-K/30*90;const FVector P=Sites[I]+FRotator(0,A,0).Vector()*R;
                 if(!Grid.Free(P)||Used.ContainsByPredicate([&](const FVector& U){return FVector::Dist2D(U,P)<260;}))continue;
-                At=Grid.Snap(P);Found=true;
+                TArray<FVector> Way;const FVector Q=Grid.Snap(P);if(!Grid.Route(Starts[0][0].GetLocation()*FVector(1,1,0),Q,1,Way))continue;
+                At=Q;Found=true;
             }
+            if(!Found)UE_LOG(LogTemp,Error,TEXT("OPERATOR no room for fuse box %d at site %d with layout %s"),N,I,Layout(I).Name);
             Used.Add(At);B->bOpen=true;B->Facing=FMath::RadiansToDegrees(FMath::Atan2(Sites[I].Y-At.Y,Sites[I].X-At.X));B->Place(AOperatorItem::FuseBox,uint8(I),At);B->ForceNetUpdate();
         }
     }

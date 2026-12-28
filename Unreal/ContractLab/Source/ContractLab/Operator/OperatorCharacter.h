@@ -111,6 +111,10 @@ public:
     void SetPrompt(EOperatorUse What,uint8 Part){Prompt=What;PromptPart=Part;}
     void SetUsing(bool bOn);
     bool IsUsing() const{return bUsing;}
+    /** Server: every press starts the work over, also one that came between two looks at it. */
+    int32 Presses=0;float UsingSince=0;
+    /** Shooting, reloading, changing guns or holding a grenade. */
+    bool HandsBusy() const;
     void SetTeam(int32 To,int32 InSeat){Team=int8(To);Seat=uint8(InSeat);OnRep_Team();}
     bool IsFriend(const AOperatorCharacter* Other) const{return Other&&Team>=0&&Other->Team==Team;}
     /** True when the local screen shows this operator's own view, by playing or spectating. */

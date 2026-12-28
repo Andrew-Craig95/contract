@@ -78,6 +78,7 @@ void AOperatorMatch::Fallen(AOperatorCharacter* Who){
 void AOperatorMatch::Deploy(int32 T){
     auto* By=Returning[T].Get();auto* C=By?Cast<AOperatorCharacter>(By->GetPawn()):nullptr;auto* PS=By?By->GetPlayerState<AOperatorPlayer>():nullptr;
     if(!C||!PS||C->IsAlive()||PS->Team!=T)return;
+    Hits.Remove(C);for(auto& H:Hits)H.Value.Remove(By);   // A new life: what was done to and by the last one earns nobody an assist now. The totals stay.
     // The start furthest from anyone on the other side.
     const int32 Side=SideOf(T);const FTransform* At=nullptr;float Best=-1;
     for(const auto& P:Starts[Side]){
@@ -138,14 +139,14 @@ void AOperatorMatch::SettleBet(int32 T,bool bWon){
 }
 void AOperatorMatch::Feat(int32 T,EOperatorFeat What){
     if(T<0||State()->Phase!=EOperatorPhase::Live)return;
-    auto& B=Bets[T];const auto& C=Clause(T);if(B.State!=1||C.What!=What)return;
+    auto& B=Bets[T];const auto& C=Clause(T);if(B.State!=1||C.What!=What||!ContractRound::InTime(State()->GetServerWorldTimeSeconds(),B.To))return;
     if(++B.Have>=C.Need)SettleBet(T,true);else ShowBet(T);
 }
 void AOperatorMatch::BetOnKill(int32 By,int32 Down,bool bHead){
     if(State()->Phase!=EOperatorPhase::Live)return;
     const float Now=State()->GetServerWorldTimeSeconds();
     if(Down>=0&&Clause(Down).What==EOperatorFeat::Intact)SettleBet(Down,false);
-    for(int32 T=0;T<2;++T)if(Clause(T).What==EOperatorFeat::FirstKill)SettleBet(T,By==T&&Down!=T);   // Whoever gets it, it's gone.
+    for(int32 T=0;T<2;++T)if(Clause(T).What==EOperatorFeat::FirstKill&&By>=0&&By!=Down)SettleBet(T,By==T&&ContractRound::InTime(Now,Bets[T].To));   // Whoever gets it, it's gone. A death that is nobody's kill leaves it open.
     if(By<0||By==Down)return;
     if(bHead)Feat(By,EOperatorFeat::Heads);
     auto& B=Bets[By];const auto& C=Clause(By);if(B.State!=1||C.What!=EOperatorFeat::Streak)return;
@@ -161,7 +162,7 @@ void AOperatorMatch::TickBets(){
             int32 On[2]={0,0};for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->IsAlive()&&It->Controller&&It->Team==State()->Attack)for(int32 I=0;I<2;++I)On[I]+=FVector::Dist2D(It->GetActorLocation(),Sites[I])<720;
             const int32 Most=FMath::Max(On[0],On[1]);
             if(C.What==Shut&&Most){SettleBet(T,false);continue;}
-            if(C.What==Arrive&&Now>=B.From){if(Most>=C.Need){SettleBet(T,true);continue;}if(B.Have!=Most){B.Have=uint8(Most);ShowBet(T);}}
+            if(C.What==Arrive&&Now>=B.From&&ContractRound::InTime(Now,B.To)){if(Most>=C.Need){SettleBet(T,true);continue;}if(B.Have!=Most){B.Have=uint8(Most);ShowBet(T);}}
         }
         if(B.To>0&&Now>=B.To)SettleBet(T,C.What==Intact||C.What==Shut);
     }

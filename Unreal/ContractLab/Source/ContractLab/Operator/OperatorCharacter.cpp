@@ -279,9 +279,10 @@ void AOperatorCharacter::Primary(){PutNadeAway();if(InputAllowed()&&!bFrozen)Gun
 void AOperatorCharacter::Sidearm(){PutNadeAway();if(InputAllowed()&&!bFrozen)Gun->Swap(1);}
 void AOperatorCharacter::Last(){if(NadeAim>=0){PutNadeAway();return;}if(InputAllowed())Gun->SwapLast();}
 
-void AOperatorCharacter::SetUsing(bool bOn){if(bUsing==bOn)return;bUsing=bOn;if(!HasAuthority())ServerUse(bOn);}
+void AOperatorCharacter::SetUsing(bool bOn){if(bUsing==bOn)return;bUsing=bOn;if(!HasAuthority())ServerUse(bOn);else if(bOn){++Presses;UsingSince=GetWorld()->GetTimeSeconds();}}
 void AOperatorCharacter::ServerDrop_Implementation(){if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())M->DropKey(this);}
-void AOperatorCharacter::ServerUse_Implementation(bool bOn){bUsing=bOn;}
+void AOperatorCharacter::ServerUse_Implementation(bool bOn){bUsing=bOn;if(bOn){++Presses;UsingSince=GetWorld()->GetTimeSeconds();}}
+bool AOperatorCharacter::HandsBusy() const{const auto* W=Gun->Weapon();return NadeAim>=0||Gun->IsReloading()||Gun->ShotAge()<.25f||(W&&Gun->EquipAge()<W->EquipTime);}
 
 // --- Movement events -------------------------------------------------------------------
 void AOperatorCharacter::OnStartCrouch(float H,float Scaled){
@@ -475,6 +476,8 @@ float AOperatorCharacter::ZoneScale(FName Bone,const UOperatorWeaponData& W){
 }
 float AOperatorCharacter::TakeDamage(float Amount,const FDamageEvent& Event,AController* From,AActor* Causer){
     if(!HasAuthority()||!IsAlive()||Amount<=0||!CanBeDamaged())return 0;
+    // Once a round is decided it is over: survivors keep what they carried out of it. Late bullets, fire and blasts do nothing.
+    if(const auto* Match=GetWorld()->GetAuthGameMode<AOperatorMatch>();Match&&!Match->IsLive())return 0;
     auto* Shooter=Cast<AOperatorCharacter>(Causer);
     if(Shooter&&Shooter!=this&&IsFriend(Shooter))return 0;
     FVector Way=GetActorForwardVector()*-1;FName Bone=TEXT("spine_03");

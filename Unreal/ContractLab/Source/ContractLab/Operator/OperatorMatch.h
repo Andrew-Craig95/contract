@@ -5,6 +5,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "ContractMatchRules.h"
+#include "ContractRoundRules.h"
 #include "OperatorContracts.h"
 #include "OperatorGrid.h"
 #include "OperatorMatch.generated.h"
@@ -315,7 +316,8 @@ private:
     float Capture[2]={0,0},NoiseAt=-10,PingAt=0,BlastAt=0,DropAt=0,PushUntil=0,LoudUntil[2]={0,0};
     bool bVipDown=false,bIntel=false,bRacket[2]={false,false};
     TWeakObjectPtr<AOperatorCharacter> Vip;
-    struct FHands{EOperatorUse What=EOperatorUse::None;float Since=0;};
+    /** What each player is working on: which use, on which thing, and since which press of the key. */
+    struct FHands{EOperatorUse What=EOperatorUse::None;TWeakObjectPtr<AOperatorItem> On;int32 Press=0;float Since=0;};
     TMap<TWeakObjectPtr<AOperatorCharacter>,FHands> Hands;
     TMap<TWeakObjectPtr<AOperatorCharacter>,TMap<TWeakObjectPtr<AController>,float>> Hits;   // Who hurt whom this round, for assists.
     // For the simulation report.
@@ -334,17 +336,22 @@ private:
     void MakeOffers();
     void Lock();
     void GoLive();
-    void EndRound(int32 Winner,const FString& Why,int32 AtSite=-1);
+    /** AtSite is the site whose job was finished, or -1. The way is for the scoreboard; the text is only read by people. */
+    void EndRound(int32 Winner,AOperatorState::EWay Way,const FString& Why,int32 AtSite=-1);
     void Alive(int32 (&Count)[2]) const;
     void TickGoal(float Step);
     void TickHands(float Step);
     /** Walking over a kit picks it up, whoever dropped it. */
     void TickKits();
     void TickSides();
-    void Use(AOperatorCharacter* C,EOperatorUse What);
+    void Use(AOperatorCharacter* C,EOperatorUse What,AOperatorItem* On);
     /** Puts a gun someone holds on the ground, with the rounds left in it. */
     AOperatorItem* Leave(AOperatorCharacter* Who,int32 Slot,const FVector& Where);
-    EOperatorUse CanUse(const AOperatorCharacter* C) const;
+    /** On receives the thing itself, so that what was prompted is what gets used. */
+    EOperatorUse CanUse(const AOperatorCharacter* C,AOperatorItem** On=nullptr) const;
+    /** Nothing solid between their eyes and something lying here. No reaching through walls. */
+    bool InReach(const AOperatorCharacter* C,const FVector& At) const;
+    bool Reaches(const FVector& Eye,const FVector& At) const;
     float UseTime(EOperatorUse What,int32 Near,bool bKit) const;
     int32 SideOf(int32 Team) const;
     /** Attackers may change their minds. Bots do it on what their team has learned. */

@@ -395,7 +395,7 @@ void AOperatorMatch::OnHurt(AOperatorCharacter* Who,AController* By,float Amount
 }
 void AOperatorMatch::OnDown(AOperatorCharacter* Who,AController* By,bool bHead){
     auto* Lost=Who->GetPlayerState<AOperatorPlayer>();auto* Won_=By?By->GetPlayerState<AOperatorPlayer>():nullptr;auto* S=State();
-    if(S->Phase==EOperatorPhase::Live&&SideOf(Who->Team))for(int32 I=0;I<2;++I)if(Goal(I).Work==EOperatorWork::Hunt&&FVector::Dist2D(Who->GetActorLocation(),Sites[I])<OnSite){
+    if(S->Phase==EOperatorPhase::Live&&SideOf(Who->Team))for(int32 I=0;I<2;++I)if(Goal(I).Work==EOperatorWork::Hunt&&Won_&&Won_->Team==S->Attack&&FVector::Dist2D(Who->GetActorLocation(),Sites[I])<OnSite){   // Taken down by an attacker, not by a fall or their own fire.
         if(Who->bKit&&!bPatched[I]){bPatched[I]=true;Tell(Who->Team,TEXT("Their kit saved them from the hit list. That one didn't count"));Tell(S->Attack,TEXT("They had a kit. That one didn't count"));continue;}
         ++Fell[I];if(Fell[I]<Goal(I).Need)Tell(S->Attack,FString::Printf(TEXT("%d of %d down at %s"),Fell[I],Goal(I).Need,I?TEXT("B"):TEXT("A")));Reveal(1);}
     if(SideOf(Who->Team))for(int32 I=0;I<2;++I)if(FVector::Dist2D(Who->GetActorLocation(),Sites[I])<1500)LostAt[I]=GetWorld()->GetTimeSeconds();
@@ -431,13 +431,13 @@ void AOperatorMatch::OnDown(AOperatorCharacter* Who,AController* By,bool bHead){
     }
 }
 AOperatorItem* AOperatorMatch::Leave(AOperatorCharacter* Who,int32 Slot,const FVector& Where){
-    if(Guns.Num()>=16){if(Guns[0])Guns[0]->Destroy();Guns.RemoveAt(0);}
+    if(Guns.Num()>=16){int32 Old=Guns.IndexOfByPredicate([](const auto& X){return !X||!X->Keeper.IsValid();});if(Old==INDEX_NONE)Old=0;if(Guns[Old])Guns[Old]->Destroy();Guns.RemoveAt(Old);}   // Never one that is being kept for somebody.
     auto* G=GetWorld()->SpawnActor<AOperatorItem>();G->PickAfter=GetWorld()->GetTimeSeconds()+.6f;G->Rounds=Who->Gun->AmmoIn(Slot);G->Place(AOperatorItem::Gun,Who->Gun->Held(Slot),Grid.Snap(Where));Guns.Add(G);return G;
 }
 AOperatorItem* AOperatorMatch::GunFor(const AOperatorCharacter* C) const{
     AOperatorItem* Best=nullptr;const FVector Me=Feet(C);float Near=130;const bool Own=C->bUnarmed;
     for(const auto& G:Guns)if(G&&GetWorld()->GetTimeSeconds()>=G->PickAfter&&FMath::Abs(G->At.Z-Me.Z)<110)
-        if(const float D=FVector::Dist2D(G->At,Me);D<Near&&(!G->Keeper.IsValid()||G->Keeper==C)&&(Own||G->Site!=C->Gun->Held(OperatorArmory::SlotOf(G->Site)))){Near=D;Best=G;}
+        if(const float D=FVector::Dist2D(G->At,Me);D<Near&&(!G->Keeper.IsValid()||G->Keeper==C)&&(Own||G->Site!=C->Gun->Held(OperatorArmory::SlotOf(G->Site)))&&InReach(C,G->At)){Near=D;Best=G;}
     return Best;
 }
 void AOperatorMatch::DropKey(AOperatorCharacter* Who){
@@ -469,66 +469,85 @@ float AOperatorMatch::UseTime(EOperatorUse What,int32 Near,bool bKit) const{
     const float Slow=HasPerk(1,OC::Reinforced)?1.35f:1,Quick=bKit?.6f:1,Half=bKit?.5f:1;
     switch(What){case EOperatorUse::TakeTrophy:return Goal(Near).Seconds*(HasPerk(0,OC::LightFingers)?.5f:1)*Slow*Quick;case EOperatorUse::Deny:return 2.5f*Half;case EOperatorUse::PlantBomb:return Goal(Near).Arm*(HasPerk(0,OC::ShortFuse)?.5f:1)*Slow*Quick;case EOperatorUse::Defuse:return bKit?OC::DefuseKit:OC::DefuseBare;case EOperatorUse::OpenStash:return 2.5f*Half;case EOperatorUse::OpenDrop:return 2*Half;case EOperatorUse::TakeGun:return .35f;case EOperatorUse::CutBox:return Goal(Near).Arm*(HasPerk(0,OC::ShortFuse)?.5f:1)*Slow*Quick;case EOperatorUse::FixBox:return 5*Half;default:return 1;}
 }
-EOperatorUse AOperatorMatch::CanUse(const AOperatorCharacter* C) const{
-    const FVector Me=Feet(C);const int32 Side=SideOf(C->Team);
-    auto Close=[&](const AOperatorItem* I,float R){const FVector W=I->Where();return FVector::Dist2D(W,Me)<R&&FMath::Abs(W.Z-Me.Z)<110;};
-    if(!Side)for(int32 I=0;I<2;++I)if(Goal(I).Work==EOperatorWork::Carry&&Trophies[I]->bHome&&State()->Loose<0&&(!(Goal(I).Flags&OperatorHold::Vip)||Vip.Get()==C)&&Close(Trophies[I],190))return EOperatorUse::TakeTrophy;
-    if(!Side&&Bomb->Carrier==C&&!Bomb->bPlanted)for(int32 I=0;I<2;++I)if(Goal(I).Work==EOperatorWork::Plant&&FVector::Dist2D(Me,Sites[I])<Radius(I)&&FMath::Abs(Me.Z-Site(I).Z)<80)return EOperatorUse::PlantBomb;
-    if(Side&&Bomb->bPlanted&&Close(Bomb,140))return EOperatorUse::Defuse;
-    for(const auto& B:Boxes)if(B&&Goal(B->Site).Work==EOperatorWork::Cut&&B->bOpen==!Side&&Close(B,130))return Side?EOperatorUse::FixBox:EOperatorUse::CutBox;
-    for(int32 I=0;I<3;++I)if(Caches[I]->bOpen&&Close(Caches[I],150))return Side?EOperatorUse::Deny:I<2?EOperatorUse::OpenStash:EOperatorUse::OpenDrop;
-    if((C->bUnarmed||!C->bHauling)&&GunFor(C))return EOperatorUse::TakeGun;
+bool AOperatorMatch::InReach(const AOperatorCharacter* C,const FVector& At) const{return Reaches(Feet(C)+FVector(0,0,C->bIsCrouched?C->CrouchedEye:C->StandingEye),At);}
+bool AOperatorMatch::Reaches(const FVector& Eye,const FVector& At) const{
+    // Any part of it will do: low ones show over a railing, tall ones past a crate. The last hand's width is forgiven, for things that stand against a wall.
+    for(const float Z:{25.f,70.f,115.f}){
+        const FVector To=At+FVector(0,0,Z);FHitResult Hit;
+        if(!GetWorld()->LineTraceSingleByObjectType(Hit,Eye,To,FCollisionObjectQueryParams(ECC_WorldStatic))||FVector::Dist(Hit.ImpactPoint,To)<14)return true;
+    }
+    return false;
+}
+EOperatorUse AOperatorMatch::CanUse(const AOperatorCharacter* C,AOperatorItem** On) const{
+    const FVector Me=Feet(C);const int32 Side=SideOf(C->Team);AOperatorItem* Found=nullptr;
+    auto Close=[&](AOperatorItem* I,float R){const FVector W=I->Where();if(FVector::Dist2D(W,Me)>=R||FMath::Abs(W.Z-Me.Z)>=110||(Found&&FVector::Dist2D(Found->Where(),Me)<=FVector::Dist2D(W,Me))||!InReach(C,W))return false;Found=I;return true;};
+    auto Give=[&](EOperatorUse What){if(On)*On=Found;return What;};if(On)*On=nullptr;
+    if(!Side)for(int32 I=0;I<2;++I)if(Goal(I).Work==EOperatorWork::Carry&&Trophies[I]->bHome&&State()->Loose<0&&(!(Goal(I).Flags&OperatorHold::Vip)||Vip.Get()==C)&&Close(Trophies[I],190))return Give(EOperatorUse::TakeTrophy);
+    if(!Side&&Bomb->Carrier==C&&!Bomb->bPlanted)for(int32 I=0;I<2;++I)if(Goal(I).Work==EOperatorWork::Plant&&FVector::Dist2D(Me,Sites[I])<Radius(I)&&FMath::Abs(Me.Z-Site(I).Z)<80){Found=Bomb;return Give(EOperatorUse::PlantBomb);}
+    if(Side&&Bomb->bPlanted&&Close(Bomb,140))return Give(EOperatorUse::Defuse);
+    for(const auto& B:Boxes)if(B&&Goal(B->Site).Work==EOperatorWork::Cut&&B->bOpen==!Side)Close(B,130);
+    if(Found)return Give(Side?EOperatorUse::FixBox:EOperatorUse::CutBox);
+    for(int32 I=0;I<3;++I)if(Caches[I]->bOpen)Close(Caches[I],150);
+    if(Found)return Give(Side?EOperatorUse::Deny:Found->Kind==AOperatorItem::Stash?EOperatorUse::OpenStash:EOperatorUse::OpenDrop);
+    if(C->bUnarmed||!C->bHauling)if(Found=GunFor(C);Found)return Give(EOperatorUse::TakeGun);
     return EOperatorUse::None;
 }
-void AOperatorMatch::Use(AOperatorCharacter* C,EOperatorUse What){
-    auto* S=State();const FVector Me=Feet(C);const int32 Side=SideOf(C->Team);
+void AOperatorMatch::Use(AOperatorCharacter* C,EOperatorUse What,AOperatorItem* On){
+    if(!On)return;auto* S=State();const FVector Me=Feet(C);const int32 Side=SideOf(C->Team);
     switch(What){
     case EOperatorUse::TakeTrophy:{
-        const int32 I=FVector::Dist2D(Me,Sites[0])<FVector::Dist2D(Me,Sites[1])?0:1;
+        const int32 I=On->Site;
         Trophies[I]->Carrier=C;C->bHauling=true;Trophies[I]->bHome=false;S->Loose=int8(I);S->Exit=Exits[Goal(I).bNearExit?1:0];PingAt=0;S->MulticastSound(AOperatorState::Alert,Me);Reveal(1);
         EachPlayer([&](AOperatorPlayer& P){if(P.Team==C->Team)P.ClientNote(&P==C->GetPlayerState()?FString(TEXT("You have the trophy")):C->GetPlayerState()->GetPlayerName()+TEXT(" has the trophy"));});break;}
     case EOperatorUse::PlantBomb:{
         const int32 I=FVector::Dist2D(Me,Sites[0])<FVector::Dist2D(Me,Sites[1])?0:1;
-        Bomb->Carrier=nullptr;Bomb->At=Me+C->GetActorForwardVector()*30;Bomb->bPlanted=true;Bomb->Site=uint8(I);
+        // In front of the feet, unless that is inside something or off an edge.
+        const FVector Ahead=Me+C->GetActorForwardVector()*30,Put=Grid.Snap(Ahead);
+        Bomb->Carrier=nullptr;Bomb->At=Grid.Free(Ahead)&&FMath::Abs(Put.Z-Me.Z)<30&&InReach(C,Put)?Put:Me;Bomb->bPlanted=true;Bomb->Site=uint8(I);
         S->FuseSite=int8(I);S->FuseEnds=S->GetServerWorldTimeSeconds()+Goal(I).Seconds-(HasPerk(0,OC::ShortFuse)?5:0);S->MulticastSound(AOperatorState::Alert,Me);Reveal(1);
         int32 Count[2];Alive(Count);UE_LOG(LogTemp,Display,TEXT("OPERATOR_PLANT at=%.1f fuse=%.0f attackers=%d defenders=%d"),LiveFor(),S->FuseEnds-S->GetServerWorldTimeSeconds(),Count[S->Attack],Count[1-S->Attack]);break;}
     case EOperatorUse::Defuse:
-        Bomb->bPlanted=false;S->FuseEnds=0;S->MulticastSound(AOperatorState::Defused,Me);EndRound(C->Team,TEXT("Bomb defused"));break;
+        Bomb->bPlanted=false;S->FuseEnds=0;S->MulticastSound(AOperatorState::Defused,Me);EndRound(C->Team,AOperatorState::Defused_,TEXT("Bomb defused"));break;
     case EOperatorUse::CutBox:case EOperatorUse::FixBox:{
-        AOperatorItem* B=nullptr;for(const auto& X:Boxes)if(X&&X->bOpen==!Side&&FVector::Dist2D(X->At,Me)<150&&(!B||FVector::Dist2D(X->At,Me)<FVector::Dist2D(B->At,Me)))B=X;if(!B)break;
+        AOperatorItem* B=On;
         B->bOpen=Side!=0;B->ForceNetUpdate();const int32 I=B->Site,Cut=CutAt(I);Capture[I]=float(Cut)/OC::Boxes;S->Capture[I]=uint8(FMath::RoundToInt(Capture[I]*100));
         S->MulticastSound(AOperatorState::Defused,Me);if(!Side)Reveal(1);
         if(Cut<OC::Boxes){Tell(S->Attack,Side?FString::Printf(TEXT("They switched a fuse box back on at %s"),I?TEXT("B"):TEXT("A")):FString::Printf(TEXT("%d of %d boxes off at %s"),Cut,OC::Boxes,I?TEXT("B"):TEXT("A")));if(Side)Tell(C->Team,TEXT("Fuse box back on"));else Tell(1-C->Team,FString::Printf(TEXT("They are cutting the power at %s"),I?TEXT("B"):TEXT("A")));}
-        else EndRound(S->Attack,FString::Printf(TEXT("Power cut at %s"),I?TEXT("B"):TEXT("A")),I);
+        else EndRound(S->Attack,AOperatorState::Held,FString::Printf(TEXT("Power cut at %s"),I?TEXT("B"):TEXT("A")),I);
         break;}
     case EOperatorUse::OpenStash:{
-        Feat(C->Team,EOperatorFeat::Intel);        ++Opened;const auto It=Caches.IndexOfByPredicate([&](const auto& I){return I->Kind==AOperatorItem::Stash&&I->bOpen&&FVector::Dist2D(I->At,Me)<170;});if(It==INDEX_NONE)break;
-        Caches[It]->bOpen=false;S->MulticastSound(AOperatorState::Money,Me);
-        const int32 About=Caches[It]->Site;const bool Lie=HasPerk(1,OC::TallTales);const int32 Told=Lie?1-About:About;
+        Feat(C->Team,EOperatorFeat::Intel);++Opened;On->bOpen=false;S->MulticastSound(AOperatorState::Money,Me);
+        const int32 About=On->Site;const bool Lie=HasPerk(1,OC::TallTales);const int32 Told=Lie?1-About:About;
         EachPlayer([&](AOperatorPlayer& P){if(P.Team==C->Team){if(!(P.Plan.SeenSites&(1<<About))&&Lie)P.Plan.Fooled|=1<<About;P.Plan.SeenSites|=1<<About;P.ClientNote(FString::Printf(TEXT("Intel: site %s is %s, their %s site"),About?TEXT("B"):TEXT("A"),*FString(Layout(Told).Name).ToLower(),OC::GoalIndex(Job[1],Told)?TEXT("weak"):TEXT("strong")));}});
         Rethink();if(Lie&&!Going()&&Target==OC::GoalIndex(Job[1],1)&&FMath::FRand()<.7f)Target=1-Target;break;}
     case EOperatorUse::OpenDrop:{
-        ++Opened;Caches[2]->bOpen=false;S->MulticastSound(AOperatorState::Money,Me);
+        ++Opened;On->bOpen=false;S->MulticastSound(AOperatorState::Money,Me);
         TArray<FVector_NetQuantize> Seen;for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->IsAlive()&&It->Controller&&It->Team==1-C->Team)Seen.Add(It->GetActorLocation());
         EachPlayer([&](AOperatorPlayer& P){if(P.Team==C->Team){P.Plan.Spotted=Seen;P.Plan.SpottedAt=S->GetServerWorldTimeSeconds();P.ClientNote(TEXT("Intel: every defender marked on your radar"));}});break;}
-    case EOperatorUse::Deny:
-        Feat(C->Team,EOperatorFeat::Intel);
-        for(int32 I=0;I<3;++I)if(Caches[I]->bOpen&&FVector::Dist2D(Caches[I]->At,Me)<170){
+    case EOperatorUse::Deny:{
+            Feat(C->Team,EOperatorFeat::Intel);const int32 I=On==Caches[2]?2:On->Site;
             // Worth going forward for: the first terminal gives away their contract, anything after that shows where they are.
-            ++Denied;Caches[I]->bOpen=false;S->MulticastSound(AOperatorState::Money,Me);
+            ++Denied;On->bOpen=false;S->MulticastSound(AOperatorState::Money,Me);
             bool Known=false;EachPlayer([&](AOperatorPlayer& P){Known|=P.Team==C->Team&&P.Plan.Seen!=OC::None;});
             if(I<2&&!Known){Reveal(1);Tell(C->Team,TEXT("Terminal taken. You know their contract"));}
             else{for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->IsAlive()&&It->Controller&&It->Team==S->Attack)Marked.Add(*It,GetWorld()->GetTimeSeconds()+4);Tell(C->Team,I<2?TEXT("Terminal taken. Attackers on your radar"):TEXT("Drop taken. Attackers on your radar"));}
             Tell(1-C->Team,I<2?TEXT("They took one of your terminals"):TEXT("They took the drop and can see you"));break;}
-        break;
     case EOperatorUse::TakeGun:
-        if(auto* G=GunFor(C)){
+        if(auto* G=On;Guns.Contains(G)){
             const int32 Slot=OperatorArmory::SlotOf(G->Site);
             if(G->Keeper!=C){
                 // Whatever was in that hand stays here instead, unless it's the free pistol or already on the ground.
-                bool Out=false;for(auto& O:Guns)if(O&&O->Keeper==C){O->Keeper=nullptr;Out=OperatorArmory::SlotOf(O->Site)==Slot;}
+                bool Out=false;auto* PS=C->GetPlayerState<AOperatorPlayer>();
+                for(int32 K=Guns.Num()-1;K>=0;--K)if(auto* O=Guns[K].Get();O&&O->Keeper==C){
+                    // The one that was being kept stays where it lies, so it leaves the hands. It can't be in both places.
+                    const int32 Was=OperatorArmory::SlotOf(O->Site);const uint8 Spare=OperatorArmory::Free(!Side);O->Keeper=nullptr;
+                    if(Was==1&&O->Site==Spare){Guns.RemoveAt(K);O->Destroy();continue;}   // The free pistol: everyone has one.
+                    if(Was==Slot){Out=true;continue;}
+                    if(Was){const auto* W=OperatorArmory::Gun(Spare);C->Gun->Put(1,Spare,FIntPoint(W->Magazine,W->Reserve));}else C->Gun->Put(0,OperatorArmory::None,FIntPoint::ZeroValue);
+                    if(PS)PS->Own[Was]=Was?Spare:uint8(OperatorArmory::None);
+                }
                 if(!Out&&C->Gun->Held(Slot)!=OperatorArmory::None&&C->Gun->Held(Slot)!=OperatorArmory::Free(!Side))Leave(C,Slot,Me+C->GetActorRightVector()*45);
-                C->Gun->Put(Slot,G->Site,G->Rounds);if(auto* PS=C->GetPlayerState<AOperatorPlayer>())PS->Own[Slot]=G->Site;++Picked;
+                C->Gun->Put(Slot,G->Site,G->Rounds);if(PS)PS->Own[Slot]=G->Site;++Picked;
             }
             Guns.Remove(G);G->Destroy();C->bUnarmed=false;C->ForceNetUpdate();
         }
@@ -540,23 +559,25 @@ void AOperatorMatch::TickHands(float Step){
     const float Now=GetWorld()->GetTimeSeconds();
     for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It){
         auto* C=*It;if(!C->Controller||C->Team<0)continue;
-        const auto What=C->IsAlive()?CanUse(C):EOperatorUse::None;auto& H=Hands.FindOrAdd(C);
-        // Hands need to be still. Moving or letting go starts it over.
-        if(What==EOperatorUse::None||What!=H.What||!C->IsUsing()||C->GetVelocity().Size2D()>70){H.What=What;H.Since=Now;}
+        AOperatorItem* On=nullptr;const auto What=C->IsAlive()?CanUse(C,&On):EOperatorUse::None;auto& H=Hands.FindOrAdd(C);
+        // Hands need to be still and free. Moving, letting go, shooting, reloading, changing guns or turning to another thing starts it over.
+        if(What==EOperatorUse::None||What!=H.What||On!=H.On.Get()||!C->IsUsing()||C->GetVelocity().Size2D()>70||C->HandsBusy())H={What,On,C->Presses,Now};
+        else if(H.Press!=C->Presses){H.Press=C->Presses;H.Since=C->UsingSince;}   // Pressed since the last look: count from the press itself.
         else if(Now-H.Since>.3f&&Now-H.Since<.5f&&Cast<AOperatorBot>(C->Controller)&&Now>CallAt[C->Team]){   // Bots say what they are busy with.
             const TCHAR* Line=What==EOperatorUse::PlantBomb?TEXT("Planting, cover me"):What==EOperatorUse::Defuse?TEXT("I'm on the bomb, cover me"):What==EOperatorUse::TakeTrophy?TEXT("Lifting it, watch my back"):What==EOperatorUse::CutBox?TEXT("Cutting a fuse box"):What==EOperatorUse::FixBox?TEXT("Switching it back on"):nullptr;
             if(Line){CallAt[C->Team]=Now+3;Say(C->Team,C->GetPlayerState()->GetPlayerName(),Line);}
         }
         const float Takes=UseTime(What,FVector::Dist2D(C->GetActorLocation(),Sites[0])<FVector::Dist2D(C->GetActorLocation(),Sites[1])?0:1,C->bKit);
         C->SetPrompt(What,uint8(FMath::Clamp((Now-H.Since)/Takes,0.f,1.f)*100));
-        if(What!=EOperatorUse::None&&Now-H.Since>=Takes){H.What=EOperatorUse::None;C->SetPrompt(EOperatorUse::None,0);Use(C,What);if(State()->Phase!=EOperatorPhase::Live)return;}
+        if(What==EOperatorUse::Defuse&&!ContractRound::DefuseInTime(H.Since,Takes,State()->FuseEnds))continue;   // Too late, even if this look comes before the bang. World and server time are the same here.
+        if(What!=EOperatorUse::None&&Now-H.Since>=Takes){H.What=EOperatorUse::None;C->SetPrompt(EOperatorUse::None,0);Use(C,What,On);if(State()->Phase!=EOperatorPhase::Live)return;}
     }
 }
 void AOperatorMatch::TickKits(){
     for(int32 I=Kits.Num()-1;I>=0;--I){
         auto* K=Kits[I].Get();if(!K||GetWorld()->GetTimeSeconds()<K->PickAfter)continue;
         for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It){
-            if(!It->IsAlive()||!It->Controller||It->Team<0||It->bKit||FVector::Dist2D(K->At,It->GetActorLocation())>90||FMath::Abs(K->At.Z-Feet(*It).Z)>110)continue;
+            if(!It->IsAlive()||!It->Controller||It->Team<0||It->bKit||FVector::Dist2D(K->At,It->GetActorLocation())>90||FMath::Abs(K->At.Z-Feet(*It).Z)>110||!InReach(*It,K->At))continue;
             It->bKit=true;It->ForceNetUpdate();if(auto* PS=It->GetPlayerState<AOperatorPlayer>();PS&&It->IsPlayerControlled())PS->ClientNote(TEXT("You picked up a kit"));
             K->Destroy();Kits.RemoveAt(I);break;
         }
@@ -621,12 +642,12 @@ void AOperatorMatch::TickGoal(float Step){
         if(S->GetServerWorldTimeSeconds()<S->FuseEnds)return;
         const FVector At=Bomb->At;const int32 I=S->FuseSite;Bomb->bPlanted=false;Bomb->At=FVector(0,0,-2000);Blast(At,2);
         for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(const float D=FVector::Dist(It->GetActorLocation(),At);It->IsAlive()&&D<900)It->TakeDamage(220*(1-D/900),FDamageEvent(),nullptr,nullptr);
-        EndRound(S->Attack,FString::Printf(TEXT("Site %s blown up"),I?TEXT("B"):TEXT("A")),I);return;
+        EndRound(S->Attack,AOperatorState::Bombed,FString::Printf(TEXT("Site %s blown up"),I?TEXT("B"):TEXT("A")),I);return;
     }
     for(AOperatorItem* I:{S->Loose>=0?Trophies[S->Loose].Get():nullptr,Wants(EOperatorWork::Plant)?Bomb.Get():nullptr}){
         if(!I)continue;const bool Trophy=I->Kind==AOperatorItem::Trophy;
         if(!I->Carrier&&Now>=I->PickAfter)for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It){
-            if(!It->IsAlive()||!It->Controller||It->Team<0||FVector::Dist2D(I->At,It->GetActorLocation())>(Trophy&&It->bKit&&It->Team!=S->Attack?180:90)||FMath::Abs(I->At.Z-Feet(*It).Z)>110)continue;
+            if(!It->IsAlive()||!It->Controller||It->Team<0||FVector::Dist2D(I->At,It->GetActorLocation())>(Trophy&&It->bKit&&It->Team!=S->Attack?180:90)||FMath::Abs(I->At.Z-Feet(*It).Z)>110||!InReach(*It,I->At))continue;
             if(It->Team==S->Attack){I->Carrier=*It;if(Trophy)It->bHauling=true;break;}
             if(!Trophy)continue;
             I->bHome=true;I->At=Site(I->Site);S->Loose=-1;S->MulticastSound(AOperatorState::Defused,I->At);
@@ -634,11 +655,11 @@ void AOperatorMatch::TickGoal(float Step){
         }
         if(!Trophy||S->Loose<0)continue;
         if(PingAt<Now){PingAt=Now+3;S->Tracked=I->Where();}   // The trophy is tagged. Defenders get its position now and then.
-        if(I->Carrier&&FVector::Dist2D(I->Where(),FVector(S->Exit))<380){const int32 From=I->Site;I->Carrier=nullptr;EndRound(S->Attack,TEXT("Trophy delivered"),From);return;}
+        if(I->Carrier&&FVector::Dist2D(I->Where(),FVector(S->Exit))<380){const int32 From=I->Site;I->Carrier=nullptr;EndRound(S->Attack,AOperatorState::Stolen,TEXT("Trophy delivered"),From);return;}
     }
     for(int32 I=0;I<2;++I){
         const auto& G=Goal(I);
-        if(G.Work==EOperatorWork::Hunt){Capture[I]=FMath::Min(1.f,float(Fell[I])/G.Need);S->Capture[I]=uint8(FMath::RoundToInt(Capture[I]*100));if(Fell[I]>=G.Need){EndRound(S->Attack,FString::Printf(TEXT("Site %s cleared out"),I?TEXT("B"):TEXT("A")),I);return;}}
+        if(G.Work==EOperatorWork::Hunt){Capture[I]=FMath::Min(1.f,float(Fell[I])/G.Need);S->Capture[I]=uint8(FMath::RoundToInt(Capture[I]*100));if(Fell[I]>=G.Need){EndRound(S->Attack,AOperatorState::Held,FString::Printf(TEXT("Site %s cleared out"),I?TEXT("B"):TEXT("A")),I);return;}}
         if(G.Work==EOperatorWork::Cut)S->Taking[I]=Capture[I]>0?1:0;   // Known to everyone from the first box on.
         if(G.Work!=EOperatorWork::Hold)continue;
         const bool Escort=G.Flags&OperatorHold::Vip,Clear=G.Flags&OperatorHold::Clear;
@@ -662,16 +683,16 @@ void AOperatorMatch::TickGoal(float Step){
         else if(!Clear&&Way==0)Capture[I]=FMath::Max(0.f,Capture[I]-Step/35);
         if(Capture[I]>(G.Flags&OperatorHold::Quiet?.5f:.05f))Reveal(1);   // A quiet hold stays secret for longer.
         S->Taking[I]=uint8(Way);S->Capture[I]=uint8(FMath::RoundToInt(Capture[I]*100));
-        if(Capture[I]>=1){++Takeovers;EndRound(S->Attack,Escort?TEXT("VIP kept safe"):FString::Printf(TEXT("Site %s held"),I?TEXT("B"):TEXT("A")),I);return;}
+        if(Capture[I]>=1){++Takeovers;EndRound(S->Attack,AOperatorState::Held,Escort?TEXT("VIP kept safe"):FString::Printf(TEXT("Site %s held"),I?TEXT("B"):TEXT("A")),I);return;}
     }
 }
-void AOperatorMatch::EndRound(int32 Winner,const FString& Why,int32 AtSite){
+void AOperatorMatch::EndRound(int32 Winner,AOperatorState::EWay Way,const FString& Why,int32 AtSite){
     auto* S=State();if(S->Phase!=EOperatorPhase::Live)return;
     EndBets(Winner);for(int32 T=0;T<2;++T)if(Orgs[T].What!=OC::None)OrgUse[Orgs[T].What][1]+=T==Winner;
     S->Winner=int8(Winner);S->Reason=Why;
     if(Winner==0)++S->Blue;else if(Winner==1)++S->Orange;
     int32 Count[2];Alive(Count);const bool Attack=Winner==S->Attack;
-    if(S->FuseSite>=0&&Attack)AtSite=S->FuseSite;   // Planted and won is a finished job.
+    if(AtSite<0&&S->FuseSite>=0&&Attack)AtSite=S->FuseSite;   // Planted and won is a finished job. A job finished at the other site is its own.
     const bool bGoal=Attack&&AtSite>=0;
     for(int32 T=0;T<2;++T){
         // Any win pays more than any loss. Finishing the contract pays more again.
@@ -685,8 +706,7 @@ void AOperatorMatch::EndRound(int32 Winner,const FString& Why,int32 AtSite){
         Tell(T,FString::Printf(TEXT("%s  +$%s"),T!=Winner?TEXT("Loss payment"):T==S->Attack&&!bGoal?TEXT("Won the round, contract unfinished"):TEXT("Contract paid"),*FText::AsNumber(Pay).ToString())+(Owed?FString::Printf(TEXT("   %s takes $%s"),Man.Name,*FText::AsNumber(Owed).ToString()):FString()));
     }
     for(int32 T=0;T<2;++T)S->LossRow[T]=uint8(FMath::Min(Losses[T],OC::LossSteps));
-    if(Winner>=0){using W=AOperatorState;const auto Has=[&](const TCHAR* V){return Why.Contains(V);};
-        S->History.Add(uint8(Winner|(Has(TEXT("eliminated"))?W::Wiped:Has(TEXT("blown"))?W::Bombed:Has(TEXT("Trophy"))?W::Stolen:Has(TEXT("held"))||Has(TEXT("VIP"))||Has(TEXT("Power"))||Has(TEXT("cleared"))?W::Held:Has(TEXT("defused"))?W::Defused_:W::Clock)<<1));}
+    if(Winner>=0)S->History.Add(uint8(Winner|Way<<1));
     AttackWins+=Attack;
     for(int32 T=0;T<2;++T){   // The contract person has an opinion.
         static const TCHAR* Done[]={TEXT("That's what I paid for. Lovely work."),TEXT("Contract finished, money's in. Call me again."),TEXT("Clean. The full amount is yours.")},*Plain[]={TEXT("You won. You also forgot what I hired you for."),TEXT("Good fight. Finish the job next time and I'll pay in full.")},
@@ -736,14 +756,15 @@ void AOperatorMatch::Tick(float Dt){
         const int32 A=S->Attack;int32 Count[2];Alive(Count);const bool Fuse=S->FuseSite>=0;
         // Nobody left to defuse it: let it go off, so the round ends on the bomb.
         if(!Count[1-A]&&Bomb->bPlanted)S->FuseEnds=FMath::Min(S->FuseEnds,float(S->GetServerWorldTimeSeconds())+2);
-        else if(!Count[1-A])EndRound(Count[A]||Fuse?A:1-A,TEXT("Defenders eliminated"));
-        else if(!Count[A]&&!Fuse)EndRound(1-A,TEXT("Attackers eliminated"));   // A planted bomb still has to be defused.
+        else if(!Count[1-A])EndRound(Count[A]||Fuse?A:1-A,AOperatorState::Wiped,TEXT("Defenders eliminated"));
+        else if(!Count[A]&&!Fuse)EndRound(1-A,AOperatorState::Wiped,TEXT("Attackers eliminated"));   // A planted bomb still has to be defused.
         else if(S->Left()<=0&&!Fuse){
-            // A goal under way may finish, but it ends the moment nobody is working on it.
+            // A job under way may finish, for 20 seconds at most: carrying the trophy, a hold that is filling or contested, or hands on a trophy,
+            // the bomb or a fuse box. It ends the moment nobody is working on it. A bomb that gets planted runs its own clock from there.
             bool Active=S->Loose>=0&&Trophies[S->Loose]->Carrier!=nullptr;for(int32 I=0;I<2;++I)Active|=Goal(I).Work==EOperatorWork::Hold&&Capture[I]>0&&Capture[I]<1&&(S->Taking[I]==1||S->Taking[I]==2);
-            for(const auto& H:Hands)Active|=H.Key.IsValid()&&H.Key->IsAlive()&&H.Value.What==EOperatorUse::CutBox&&H.Key->PromptPart>0;
+            for(const auto& H:Hands)Active|=H.Key.IsValid()&&H.Key->IsAlive()&&(H.Value.What==EOperatorUse::CutBox||H.Value.What==EOperatorUse::PlantBomb||H.Value.What==EOperatorUse::TakeTrophy)&&H.Key->IsUsing()&&H.Key->PromptPart>0;
             if(!S->bLastPush)PushUntil=Now+20;
-            if(!Active||Now>PushUntil)EndRound(1-A,S->bLastPush?TEXT("Last push stopped"):TEXT("Time ran out"));else S->bLastPush=true;
+            if(!Active||Now>PushUntil)EndRound(1-A,AOperatorState::Clock,S->bLastPush?TEXT("Last push stopped"):TEXT("Time ran out"));else S->bLastPush=true;
         }
         break;}
     case EOperatorPhase::Over:if(S->Left()<=0)StartRound();break;
@@ -759,7 +780,12 @@ bool AOperatorMatch::Errand(const AOperatorBot* Bot,FVector& Where,bool& bUse) c
         for(const auto& B:Bots)if(B&&B!=Bot)if(const auto* O=Cast<AOperatorCharacter>(B->GetPawn());O&&O->IsAlive()&&C->IsFriend(O)&&FVector::Dist(Feet(O),To)<FVector::Dist(Me,To))return false;
         return true;
     };
-    auto Beside=[&](const AOperatorItem* I){Where=Grid.Snap(I->Where()+(Me-I->Where()).GetSafeNormal2D()*85);bUse=FVector::Dist2D(Me,I->Where())<135;};
+    auto Beside=[&](const AOperatorItem* I){
+        // The nearest side of it that isn't behind a wall.
+        const FVector At=I->Where(),Off=(Me-At).GetSafeNormal2D()*85;Where=Grid.Snap(At+Off);
+        for(const float Turn:{0.f,45.f,-45.f,90.f,-90.f,135.f,-135.f,180.f}){const FVector P=At+FRotator(0,Turn,0).RotateVector(Off);if(!Grid.Free(P))continue;const FVector Q=Grid.Snap(P);if(Reaches(Q+FVector(0,0,C->StandingEye),At)){Where=Q;break;}}
+        bUse=FVector::Dist2D(Me,At)<125&&InReach(C,At);
+    };
     if(C->bUnarmed&&!C->bHauling)for(const auto& G:Guns)if(G&&G->Keeper==C){Beside(G);return true;}
     // Down to a pistol: a better gun close by is worth the walk.
     if(!C->Gun->HasMain()&&!C->bHauling&&Alarm(!SideOf(C->Team))<0)for(const auto& G:Guns)if(G&&!G->Keeper.IsValid()&&!OperatorArmory::SlotOf(G->Site)&&FVector::Dist2D(G->At,Me)<900&&Nearest(G->At)){Beside(G);return true;}
