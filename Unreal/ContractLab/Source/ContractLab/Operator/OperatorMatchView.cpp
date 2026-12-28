@@ -23,13 +23,14 @@ void AOperatorController::Watch(){
     if(DiedAt<0)DiedAt=Now;
     if(Now-DiedAt<2.5f&&Mine)return;   // See what happened first.
     const auto* Seen=Cast<AOperatorCharacter>(GetViewTarget());
-    if(!Seen||Seen==Mine||!Seen->IsAlive()||(Mine&&Seen->Team!=Mine->Team))WatchNext();
+    if(!Seen||Seen==Mine||!MayWatch(GetPlayerState<AOperatorPlayer>(),Seen))WatchNext();
 }
+bool AOperatorController::MayWatch(const AOperatorPlayer* Who,const AOperatorCharacter* Whom){return Who&&Whom&&Whom->IsAlive()&&Whom->Team>=0&&(Who->Team<0||Whom->Team==Who->Team);}
 void AOperatorController::WatchNext(){
     const auto* Mine=Cast<AOperatorCharacter>(GetPawn());const auto* PS=GetPlayerState<AOperatorPlayer>();
     if(!PS||(Mine&&Mine->IsAlive())||!GetWorld()->GetGameState<AOperatorState>())return;
     TArray<AOperatorCharacter*> Mates;
-    for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->IsAlive()&&(It->Team==PS->Team||(PS->Team<0&&It->Team>=0)))Mates.Add(*It);
+    for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(MayWatch(PS,*It))Mates.Add(*It);
     if(Mates.IsEmpty())return;
     Mates.Sort([](const AOperatorCharacter& A,const AOperatorCharacter& B){return A.GetFName().LexicalLess(B.GetFName());});
     SetViewTarget(Mates[(Mates.Find(Cast<AOperatorCharacter>(GetViewTarget()))+1)%Mates.Num()]);
@@ -131,7 +132,8 @@ void AOperatorController::Tour(){
         Mine->SetCanBeDamaged(false);Mine->Gun->Press();}Go(.12f);break;
     case 25:Snap(TEXT("13-hurt-and-firing"),.3f);break;
     case 26:if(auto* Mine=Cast<AOperatorCharacter>(GetPawn());Mine&&HasAuthority()&&!Mine->bUnarmed){
-        Mine->Gun->Release();Mine->Nades[1]=1;Mine->ServerThrow(1,FRotator(35,180,0).Vector(),false);
+        static bool Pulled=false;if(!Pulled){Pulled=true;Mine->Gun->Release();Mine->Nades[1]=1;Mine->ReadyNade(1);TourAt=Now+.6f;break;}
+        Check(TEXT("grenade in hand"),Mine->NadeAim==1);Mine->ServerThrow(1,FRotator(35,180,0).Vector(),false);
         {const auto* PS=GetPlayerState<AOperatorPlayer>();const FString Line=PS&&PS->Radio.Num()?PS->Radio.Last().Text:FString();Check(*FString::Printf(TEXT("team told of the grenade: %s"),*Line),Line.StartsWith(TEXT("Smoke ")));}
         Mine->ServerDrop();Check(TEXT("full speed without the gun"),Mine->bUnarmed&&Mine->GetCharacterMovement()->GetMaxSpeed()>500);TourAt=Now+.5f;break;}
         Shoot(TEXT("13b-gun-dropped"));Go(.3f);break;

@@ -178,7 +178,9 @@ void AOperatorBot::ThinkThrow(){
     else if(const FVector Mid=Match()->Site(Site);bAttack&&(bHome||(bGathered&&Match()->UntilGo()<4))&&FVector::Dist2D(Here,Mid)>800&&FVector::Dist2D(Here,Mid)<2700&&FMath::FRand()<.4f){
         // Cover the way in: smoke between the ring and where defenders like to stand, each in a place of its own.
         const auto& All=Match()->Layout(Site).Posts;const auto& P=All[FMath::RandRange(0,All.Num()-1)];
-        To=Match()->Grid.Snap(FMath::Lerp(Mid,OperatorContracts::Place(Site,Mid,P.X,P.Y,P.Z),.6f));Kind=First({G::Smoke,G::Flash});
+        // Without having seen the site they can only guess where that is.
+        const FVector Post=Match()->Knows(bAttack,Site)?OperatorContracts::Place(Site,Mid,P.X,P.Y,P.Z):Mid+FRotator(0,FMath::FRandRange(0.f,360.f),0).Vector()*FMath::FRandRange(250.f,600.f);
+        To=Match()->Grid.Snap(FMath::Lerp(Mid,Post,.6f));Kind=First({G::Smoke,G::Flash});
         if(Kind==G::Smoke)for(TActorIterator<AOperatorGrenade> It(GetWorld());It;++It)if(It->Kind==G::Smoke&&FVector::Dist2D(It->GetActorLocation(),To)<380)return;
     }else if(!bAttack&&Match()->Pressed(Site)&&FVector::Dist2D(Here,Mid)<1500&&FMath::FRand()<.25f){
         // Two or more at the door: close it for a while.
@@ -293,7 +295,7 @@ void AOperatorBot::Engage(float Dt,FVector& Travel){
     if(GetWorld()->LineTraceSingleByChannel(Hit,Eye,Eye+Aim*D,ECC_Visibility,Query)&&C->IsFriend(Cast<AOperatorCharacter>(Hit.GetActor()))){StrafeUntil=Now+.3f;return;}
     if(BurstLeft<=0)BurstLeft=!W->bAutomatic?FMath::RandRange(2,4):D<900?FMath::RandRange(5,10):D<2200?FMath::RandRange(3,5):FMath::RandRange(1,3);
     FVector2D Kick;
-    if(!G->BotShoot(Aim,Kick))return;
+    if(!G->BotShoot(Aim,Kick,D>900))return;   // Up close there is no time for the scope.
     FRotator R=GetControlRotation();R.Yaw+=Kick.X*(1-Skill.Recoil);R.Pitch+=Kick.Y*(1-Skill.Recoil);SetControlRotation(R);
     if(--BurstLeft>0)FireAt=FMath::Max(FireAt,Now-Dt)+W->Interval()+(W->bAutomatic?0:FMath::FRandRange(.03f,.12f));
     else{
@@ -344,7 +346,7 @@ void AOperatorBot::Roam(float Dt,FVector& Travel){
         Steer(Post->Core(),Skill.Hand,Dt);Halt(Travel);C->DoWalk(false);
         if(G->Loaded()<=0&&!G->IsReloading()){if(!G->InHand()&&G->Loaded()<=0&&G->Spare()<=0)G->Swap(1);else G->Reload();}
         const FVector Aim=GetControlRotation().Vector();FVector2D Kick;
-        if(!G->IsReloading()&&Now>=FireAt&&C->GetVelocity().Size2D()<90&&FVector::DotProduct(Aim,(Post->Core()-C->Eye()).GetSafeNormal())>.9998f&&G->BotShoot(Aim,Kick)){
+        if(!G->IsReloading()&&Now>=FireAt&&C->GetVelocity().Size2D()<90&&FVector::DotProduct(Aim,(Post->Core()-C->Eye()).GetSafeNormal())>.9998f&&G->BotShoot(Aim,Kick,true)){
             FRotator R=GetControlRotation();R.Yaw+=Kick.X*(1-Skill.Recoil);R.Pitch+=Kick.Y*(1-Skill.Recoil);SetControlRotation(R);FireAt=Now+W->Interval()*1.4f;}
         if(G->Loaded()>0||G->Spare()>0)return;
         Travel=FVector::ZeroVector;

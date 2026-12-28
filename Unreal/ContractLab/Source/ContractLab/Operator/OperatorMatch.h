@@ -214,6 +214,8 @@ public:
     bool FarApart() const{return FVector::Dist2D(Sites[0],Sites[1])>4500;}
     uint8 Blame=255;                            // What is doing damage, when it isn't the gun in hand.
     int32 Thrown[4]={0,0,0,0};
+    /** Whether a side knows how a site is laid out. Defenders do; attackers have to see it or be told. */
+    bool Knows(bool bAttack,int32 I) const{return !bAttack||(SiteKnown&(1<<I));}
     /** Sound is masked around here at the moment. */
     bool IsLoud(const FVector& At) const;
 
@@ -279,6 +281,8 @@ private:
     TMap<TWeakObjectPtr<AOperatorCharacter>,float> Marked;   // Attackers a perk is showing to the defenders.
     int32 PerkUse[8][4]={};                     // For the report: taken, won, on credit, credit won.
     bool HasPerk(int32 Side,int32 Person) const;
+    uint8 Services_[2]={0,0},SiteKnown=0;           // Services by team, also for a team of bots. Sites the attackers have seen, a bit each.
+    bool bSave[2]={false,false};                // The bots of a team hold back together this round.
     // What the contract people bring along. See FOperatorGift.
     bool HasGift(int32 Side,int32 Person) const{return OperatorContracts::Person(Job[Side])==Person;}
     void GiveGifts();

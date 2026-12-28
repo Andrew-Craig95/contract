@@ -34,6 +34,8 @@ void AOperatorMatch::OpenShop(){
 }
 void AOperatorMatch::SendBotsShopping(int32 Team){
     if(!bBotsShop[Team])return;
+    // Decided once for all of them. Judged one by one, those who shop last would see a bank the first have emptied.
+    const int32 Even=ContractRound::Share(Bank[Team],Size);bSave[Team]=Even<1700&&Losses[Team]>0&&State()->Round%2==0;
     bBotsShop[Team]=false;for(auto& B:Bots)if(B)if(const auto* PS=B->GetPlayerState<AOperatorPlayer>();PS&&PS->Team==Team)BotShop(B);
     ShowMoney();
 }
@@ -142,7 +144,7 @@ void AOperatorMatch::BotShop(AOperatorBot* Bot){
     if(PS->Own[0]==Shop::None||(PS->Own[0]<=Shop::P90&&Cash()>4500)){
         using namespace OperatorArmory;
         // On a thin round a team holds back together, so that the next one is worth something.
-        const int32 Even=FMath::Max(0,Bank[PS->Team])/Size;const bool Save=Even<1700&&Losses[PS->Team]>0&&State()->Round%2==0;
+        const bool Save=bSave[PS->Team];
         const bool Long=FMath::FRand()<.1f;
         if(!Save&&!(Long&&Try({{Scout,1}},700))&&!Try({{Ak,Attacks?6:2},{M4,Attacks?2:6},{Fal,1},{M249,1},{G36c,2},{P90,1}},1000)&&!Try({{G36c,5},{Ak,1},{Ump,2},{Mp5,2},{Mac10,2}},700)&&!Try({{Ump,3},{Mp5,3},{Mac10,3}},700)&&FMath::FRand()<.5f)
             Try({{P250,3},{Deagle,2},{Revolver,1}},Cash()>=1400?700:0);
