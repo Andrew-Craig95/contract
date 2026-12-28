@@ -814,8 +814,9 @@ def customs():
 
 def cala_town():
     """Cala, from the cala-visual-overhaul branch. Its plan and architecture are used as they are; see cala_match.py."""
+    # The map is in Git but its materials and meshes are not, so an existing map still needs them made.
     import sys
-    if not open_map(BASE+"/Maps/Operator_Cala","cala"):return
+    level=open_map(BASE+"/Maps/Operator_Cala","cala")
     sys.path.insert(0,str(ROOT/"Tools"));import cala,cala_art,cala_match as P
     from visual_kit import SURFACES
     kit={n:(src,cm,metal,tint) for n,src,cm,metal,tint in SURFACES};looks={}
@@ -836,11 +837,14 @@ def cala_town():
     finish("Pavers")
     for i,b in enumerate(P.blocks()):
         at,size=b["at"],b["size"];finish(b["material"]);name="M_Cala_"+b["material"]
+        if not level:continue
         a=box(f"{b['name']} {i}",[p-q/2 for p,q in zip(at,size)],[p+q/2 for p,q in zip(at,size)],name,step(b["material"]))
         if at[2]+size[2]/2>60 and at[2]-size[2]/2<150:a.tags=[*a.tags,"Plan"]
     folder=ROOT/"Saved/Cala";folder.mkdir(parents=True,exist_ok=True);rebuilt="cala" in REBUILD
     for (group,solid),parts in P.architecture().items():
-        name="SM_Cala_"+group.replace(" ","_");lines,n=["vt 0 0"],0;names=list(parts);lo,hi=[1e9]*3,[-1e9]*3
+        name="SM_Cala_"+group.replace(" ","_")
+        if not level and lib.does_asset_exist(f"{SCENE}/Cala/{name}"):continue
+        lines,n=["vt 0 0"],0;names=list(parts);lo,hi=[1e9]*3,[-1e9]*3
         for m,pts in parts.items():
             lines.append(f"usemtl {m}")
             for i in range(0,len(pts),3):
@@ -860,9 +864,11 @@ def cala_town():
         if max(abs(p-q) for p,q in zip(got,lo+hi))>5:raise RuntimeError(f"{name} came in turned: {got} not {lo+hi}")
         for i,x in enumerate(slots):mesh.set_material(i,finish(next(m for m in names if m==x or x.startswith(m))))
         mesh.get_editor_property("body_setup").set_editor_property("collision_trace_flag",u.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE);lib.save_loaded_asset(mesh)
+        if not level:continue
         a=spawn(u.StaticMeshActor,(0,0,0));a.set_actor_label("Cala "+group);a.static_mesh_component.set_static_mesh(mesh);a.tags=["Step_stone"]
         if not solid:a.set_actor_enable_collision(False)
         if group in ("Harbour","Catenary"):a.static_mesh_component.set_editor_property("cast_shadow",False)   # Far off or thin as string: not worth the cost.
+    if not level:return
     for i,(x,y,z) in enumerate(cala.cala()[5]):lamp((x,y,z),9.,850.,(255,222,176))
     for side,l in P.STARTS.items():
         for i,(x,y) in enumerate(l):s=spawn(u.PlayerStart,(x,y,95),(0,180 if side=="Defend" else 0,0));s.set_editor_property("player_start_tag",side);s.set_actor_label(f"Start_{side}_{i}")
@@ -872,4 +878,20 @@ def cala_town():
     air();close_map(u.OperatorMatch)
 
 sounds();materials();weapons();scenery();armoury();trophy();roster();range_map();arena();customs();cala_town()
+
+def unresolved():
+    """Everything the maps lead to must exist, or the game opens with holes in it."""
+    reg=u.AssetRegistryHelpers.get_asset_registry();reg.scan_paths_synchronous(["/Game"],True)
+    options=u.AssetRegistryDependencyOptions(include_soft_package_references=True,include_hard_package_references=True,include_searchable_names=False,include_soft_management_references=False,include_hard_management_references=False)
+    todo=[f"{BASE}/Maps/Operator_{n}" for n in ("Range","Arena","Customs","Cala")];seen=set(todo);missing=[]
+    while todo:
+        path=todo.pop()
+        if not lib.does_asset_exist(path):missing.append(path);continue
+        for d in reg.get_dependencies(path,options) or []:
+            d=str(d)
+            if d.startswith("/Game/") and d not in seen:
+                seen.add(d);todo.append(d);
+                if not lib.does_asset_exist(d):u.log_error(f"OPERATOR unresolved {d}, needed by {path}")
+    u.log(f"OPERATOR dependencies checked={len(seen)} missing={len(missing)}");return missing
+if unresolved():raise RuntimeError("Some content the maps need is missing")
 u.log("OPERATOR content ready")

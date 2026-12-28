@@ -19,6 +19,8 @@ if (!(Test-Path (Join-Path $EngineRoot "Engine\Binaries\Win64\UnrealEditor.exe")
     if($Builds -and $Builds.'5.9'){$EngineRoot=$Builds.'5.9'}
 }
 & (Join-Path $Root "SetupLab.ps1") -EngineRoot $EngineRoot -NoLaunch
+# The 5v5 maps are in Git, the scenery they use is not. Without this step they would be packaged with holes in them.
+& (Join-Path $PSScriptRoot "SetupOperator.ps1") -EngineRoot $EngineRoot -SkipBuild
 if(!$SkipChecks){& (Join-Path $PSScriptRoot "RunChecks.ps1") -EngineRoot $EngineRoot}
 if($Smoke){& (Join-Path $PSScriptRoot "SmokePrivate.ps1") -EngineRoot $EngineRoot}
 if(!$Package){
@@ -35,8 +37,12 @@ if($ExtraMap){
     if(!(Test-Path $MapFile)){throw "Custom map not found $ExtraMap"}
     $Maps+="+"+$ExtraMap
 }
-& $UAT BuildCookRun "-project=$Project" -noP4 -platform=Win64 -clientconfig=Development -build -cook -stage -pak -package -archive "-archivedirectory=$Out" "-map=$Maps" -utf8output -unattended
-if($LASTEXITCODE -ne 0){throw "Packaging failed ($LASTEXITCODE). Read the first UAT error."}
+foreach($M in $Maps -split '\+' | Where-Object {$_}){if(!(Test-Path (Join-Path $Root ("Content"+$M.Substring(5)+".umap")))){throw "A map to package is missing: $M"}}
+$PackLog=Join-Path $Root 'Saved\Logs\Package.log'
+& $UAT BuildCookRun "-project=$Project" -noP4 -platform=Win64 -clientconfig=Development -build -cook -stage -pak -package -archive "-archivedirectory=$Out" "-map=$Maps" -utf8output -unattended | Tee-Object -FilePath $PackLog
+if($LASTEXITCODE -ne 0){throw "Packaging failed ($LASTEXITCODE). Read the first UAT error in $PackLog."}
+$Holes=@(Select-String -LiteralPath $PackLog -Pattern "Can't find file for asset|Failed to load '/Game|missing package|references a missing" | Select-Object -First 8)
+if($Holes){$Holes | ForEach-Object {Write-Host $_.Line};throw "The package refers to content that isn't there. See $PackLog"}
 $Exe=Get-ChildItem $Out -Filter ContractLab.exe -File -Recurse | Select-Object -First 1
 if(!$Exe){throw "Packaging returned success but ContractLab.exe not found"}
 Copy-Item (Join-Path $Root "PLAYTEST.md") (Join-Path $Out "PLAYTEST.md") -Force
