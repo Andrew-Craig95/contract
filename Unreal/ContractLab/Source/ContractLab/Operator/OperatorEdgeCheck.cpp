@@ -114,7 +114,9 @@ void AOperatorMatch::EdgeCheck(){
                 // Run needs a frame between being done and leaving. The rest happen in this very frame.
                 const double Lead=C.What==Run?-.02+.09:0,Fuse=Now-C.Event+Lead;
                 if(!C.bNoBomb)S->FuseEnds=Fuse;
-                auto Begin=[&](AOperatorCharacter* Who,double Done){Who->SetUsing(true);if(auto* H=Hands.Find(Who)){H->Since=Fuse+Done-H->Duration;return true;}return false;};
+                // Both keys down first: pressing one hands out whatever the other had already finished.
+                if(C.Defuse<9)Def->SetUsing(true);if(C.Cutting<9)Cut->SetUsing(true);
+                auto Begin=[&](AOperatorCharacter* Who,double Done){if(auto* H=Hands.Find(Who)){H->Since=Fuse+Done-H->Duration;return true;}return false;};
                 bool Ok=true;if(C.Defuse<9)Ok&=Begin(Def,C.Defuse);if(C.Cutting<9)Ok&=Begin(Cut,C.Cutting);
                 if(!Ok){Check(FString(TEXT("could not begin: "))+C.Name,false);++Row;Step=2;return;}
                 NextTick=float(Fuse+.06);EventAt=Fuse+C.Event;Fired=false;Was=100;++Step;
