@@ -29,7 +29,7 @@ void AOperatorController::WatchNext(){
     const auto* Mine=Cast<AOperatorCharacter>(GetPawn());const auto* PS=GetPlayerState<AOperatorPlayer>();
     if(!PS||(Mine&&Mine->IsAlive())||!GetWorld()->GetGameState<AOperatorState>())return;
     TArray<AOperatorCharacter*> Mates;
-    for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->IsAlive()&&(It->Team==PS->Team||(PS->Team<0&&It->Team>=0)))Mates.Add(*It);
+    for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->IsAlive()&&PS->MayWatch(It->Team))Mates.Add(*It);
     if(Mates.IsEmpty())return;
     Mates.Sort([](const AOperatorCharacter& A,const AOperatorCharacter& B){return A.GetFName().LexicalLess(B.GetFName());});
     SetViewTarget(Mates[(Mates.Find(Cast<AOperatorCharacter>(GetViewTarget()))+1)%Mates.Num()]);

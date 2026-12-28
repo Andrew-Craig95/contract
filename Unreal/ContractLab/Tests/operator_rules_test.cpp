@@ -4,6 +4,20 @@
 
 int main(){
     using namespace OperatorRules;
+    for(int size=1;size<=5;size++){
+        int teams[2]={};
+        for(int seat=0;seat<2*size;seat++){
+            int side=AssignTeam(teams[0],teams[1],size);
+            assert(side==seat%2);
+            ++teams[side];assert(teams[side]<=size);
+        }
+        assert(AssignTeam(teams[0],teams[1],size)==-1);
+        assert(AssignTeam(size,size-1,size)==1);
+    }
+    assert(CanWatch(-1,-1,0)&&CanWatch(-1,-1,1));
+    assert(!CanWatch(-2,-1,0)&&!CanWatch(-2,-1,1));
+    assert(CanWatch(-2,1,1)&&!CanWatch(-2,1,0));
+    assert(CanWatch(0,-1,0)&&!CanWatch(0,-1,1));
     for(double duration : {5.,10.}){
         for(double shift : {0.001,0.05,0.1}){
             const double start = 100.-duration;

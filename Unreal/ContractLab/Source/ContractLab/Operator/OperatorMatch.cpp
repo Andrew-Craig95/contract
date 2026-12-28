@@ -30,6 +30,7 @@ namespace OC=OperatorContracts;
 // --- What everyone sees ---------------------------------------------------------------
 void AOperatorState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(AOperatorState,bLobby);DOREPLIFETIME(AOperatorState,SeatsPerTeam);
     DOREPLIFETIME(AOperatorState,Phase);DOREPLIFETIME(AOperatorState,bBriefing);DOREPLIFETIME(AOperatorState,EndsAt);DOREPLIFETIME(AOperatorState,Round);
     DOREPLIFETIME(AOperatorState,Blue);DOREPLIFETIME(AOperatorState,Orange);DOREPLIFETIME(AOperatorState,Attack);DOREPLIFETIME(AOperatorState,bLocked);
     DOREPLIFETIME(AOperatorState,bOvertime);DOREPLIFETIME(AOperatorState,bLastPush);DOREPLIFETIME(AOperatorState,SiteAt);DOREPLIFETIME(AOperatorState,Layout);
@@ -66,9 +67,12 @@ void AOperatorState::Sound(ESound What,const FVector& At) const{
     }
     UGameplayStatics::PlaySoundAtLocation(this,S,At,FRotator::ZeroRotator,Gain,1,0,Space.Get());
 }
+bool AOperatorPlayer::MayWatch(int32 SeenTeam) const{
+    return OperatorRules::CanWatch(Team,PendingTeam,SeenTeam);
+}
 void AOperatorPlayer::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-    DOREPLIFETIME(AOperatorPlayer,Team);DOREPLIFETIME(AOperatorPlayer,bReady);DOREPLIFETIME(AOperatorPlayer,Kills);DOREPLIFETIME(AOperatorPlayer,Deaths);DOREPLIFETIME(AOperatorPlayer,Assists);DOREPLIFETIME(AOperatorPlayer,HeadKills);DOREPLIFETIME(AOperatorPlayer,Damage);
+    DOREPLIFETIME(AOperatorPlayer,PendingTeam);DOREPLIFETIME(AOperatorPlayer,Team);DOREPLIFETIME(AOperatorPlayer,bReady);DOREPLIFETIME(AOperatorPlayer,Kills);DOREPLIFETIME(AOperatorPlayer,Deaths);DOREPLIFETIME(AOperatorPlayer,Assists);DOREPLIFETIME(AOperatorPlayer,HeadKills);DOREPLIFETIME(AOperatorPlayer,Damage);
     DOREPLIFETIME_CONDITION(AOperatorPlayer,Plan,COND_OwnerOnly);
 }
 void AOperatorPlayer::ClientDown_Implementation(const FString& By,int8 ByTeam,uint8 With,bool bHead,int32 Left,int32 Dealt,int32 Took){End={By,ByTeam,With,bHead,Left,Dealt,Took,GetWorld()->GetTimeSeconds()};}
@@ -88,6 +92,7 @@ void AOperatorMatch::Tell(int32 Team,const FString& Text) const{EachPlayer([&](A
 void AOperatorMatch::InitGame(const FString& Map,const FString& Options,FString& Error){
     Super::InitGame(Map,Options,Error);
     Size=FMath::Clamp(UGameplayStatics::GetIntOption(Options,TEXT("Size"),5),1,5);
+    bLobby=UGameplayStatics::GetIntOption(Options,TEXT("Lobby"),0)>0;
     RoundTime=FMath::Clamp(UGameplayStatics::GetIntOption(Options,TEXT("Time"),115),20,300);
     PlanTime=FMath::Clamp(UGameplayStatics::GetIntOption(Options,TEXT("Plan"),40),3,90);LockTime=PlanTime*.55f;
     // Time to read the rules, once, before the first vote. Everyone pressing on ends it early.
@@ -104,6 +109,8 @@ void AOperatorMatch::InitGame(const FString& Map,const FString& Options,FString&
 }
 void AOperatorMatch::StartPlay(){
     Super::StartPlay();
+    State()->SeatsPerTeam=Size;
+    State()->bLobby=bLobby&&!bWatch&&SimRounds==0;
     for(TActorIterator<AStaticMeshActor> It(GetWorld());It;++It)if(It->GetActorEnableCollision())Area+=It->GetComponentsBoundingBox(false);
     for(TActorIterator<APlayerStart> It(GetWorld());It;++It)
         for(int32 T=0;T<2;++T)if(It->PlayerStartTag==(T?TEXT("Defend"):TEXT("Attack")))Starts[T].Add(It->GetActorTransform());
@@ -204,11 +211,57 @@ int32 AOperatorMatch::Alarm(bool bAttack) const{
 void AOperatorMatch::HandleStartingNewPlayer_Implementation(APlayerController* PC){
     auto* PS=PC->GetPlayerState<AOperatorPlayer>();if(!PS)return;
     if(SimRounds>0||bWatch){PS->Team=-1;PC->ChangeState(NAME_Spectating);return;}
-    int32 Humans[2]={0,0};EachPlayer([&](AOperatorPlayer& O){if(&O!=PS)++Humans[O.Team];});
-    PS->Team=Humans[1]<Humans[0]?1:0;   // Joins the next round.
+    int32 Humans[2]={};
+    for(auto It=GetWorld()->GetPlayerControllerIterator();It;++It){
+        const auto* Other=It->Get()?It->Get()->GetPlayerState<AOperatorPlayer>():nullptr;
+        if(!Other||Other==PS)continue;
+        const int32 Reserved=Other->Team>=0?Other->Team:Other->PendingTeam;
+        if(Reserved>=0&&Reserved<2)++Humans[Reserved];
+    }
+    int32 Team=OperatorRules::AssignTeam(Humans[0],Humans[1],Size);
 #if !UE_BUILD_SHIPPING
-    if(FParse::Param(FCommandLine::Get(),TEXT("OperatorDefend")))PS->Team=1;
+    if(FParse::Param(FCommandLine::Get(),TEXT("OperatorDefend"))&&Humans[1]<Size)Team=1;
 #endif
+    const bool Immediate=Team>=0&&State()->Phase==EOperatorPhase::Waiting;
+    PS->Team=Immediate?int8(Team):int8(-2);
+    PS->PendingTeam=Immediate?int8(-1):int8(Team);
+    PS->ForceNetUpdate();
+}
+void AOperatorMatch::Logout(AController* Exiting){
+    Depart(Exiting);
+    Super::Logout(Exiting);
+}
+void AOperatorMatch::Depart(AController* Leaving){
+    if(!Leaving||!Leaving->IsPlayerController())return;
+    auto* PS=Leaving->GetPlayerState<AOperatorPlayer>();
+    auto* S=State();
+    if(!PS||!S)return;
+    const int32 Team=PS->Team;
+    PS->PendingTeam=-1;PS->Team=-2;
+    if(Team<0)return; // PawnLeavingGame can precede Logout.
+    if(Returning[Team].Get()==Leaving){
+        Returning[Team].Reset();
+        if(Orgs[Team].What==OC::Vanguard&&Orgs[Team].State==1){
+            Orgs[Team].State=2;ShowOrg(Team);
+        }
+    }
+    auto* C=Cast<AOperatorCharacter>(Leaving->GetPawn());
+    if(!C)return;
+    Hands.Remove(C);Hits.Remove(C);
+    for(auto& Item:Guns)if(Item&&Item->Keeper==C)Item->Keeper=nullptr;
+    if(!S->bLocked||(S->Phase!=EOperatorPhase::Live&&S->Phase!=EOperatorPhase::Ready))return;
+    for(auto* Item:{Bomb.Get(),Trophies[0].Get(),Trophies[1].Get()}){
+        if(!Item||Item->Carrier!=C)continue;
+        Item->At=Grid.Snap(Feet(C));Item->Carrier=nullptr;Item->PickAfter=0;Item->ForceNetUpdate();
+    }
+    if(Vip.Get()!=C)return;
+    AOperatorCharacter* Next=nullptr;
+    for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)
+        if(*It!=C&&It->Team==Team&&It->Controller&&It->IsAlive()&&(!Next||It->IsPlayerControlled()))Next=*It;
+    Vip=Next;bVipDown=!Next;
+    EachPlayer([&](AOperatorPlayer& P){
+        if(P.Team==Team){P.Plan.Vip=Next;P.ClientNote(!Next?TEXT("VIP left"):P.GetPawn()==Next?TEXT("You are the new VIP"):TEXT("VIP reassigned"));}
+    });
 }
 void AOperatorMatch::FillTeams(){
     static const TCHAR* Names[]={TEXT("Ash"),TEXT("Brook"),TEXT("Cole"),TEXT("Dane"),TEXT("Ellis"),TEXT("Finch"),TEXT("Gray"),TEXT("Hale"),TEXT("Ives"),TEXT("Jules"),TEXT("Kit"),TEXT("Lane")};
@@ -340,6 +393,12 @@ void AOperatorMatch::StartRound(){
     for(TActorIterator<AOperatorGrenade> It(GetWorld());It;++It)It->Destroy();
     for(auto& K:Kits)if(K)K->Destroy();
     Hits.Reset();Kits.Reset();Guns.Reset();Marked.Reset();bDoubled=false;MarkAt=0;bIntel=false;Hands.Reset();NoiseAt=-10;PushUntil=0;
+    // Admit reservations only at the boundary, before bot fill and wallet assignment.
+    for(auto It=GetWorld()->GetPlayerControllerIterator();It;++It){
+        auto* P=It->Get()?It->Get()->GetPlayerState<AOperatorPlayer>():nullptr;
+        if(P&&P->PendingTeam>=0){P->Team=P->PendingTeam;P->PendingTeam=-1;P->ForceNetUpdate();}
+    }
+    S->bLobby=false;
     FillTeams();FirstContact=-1;
     // Sometimes a rush. Otherwise they look around first, longer where there is more to look at.
     GoAt=FMath::FRand()<.2f?FMath::FRandRange(6.f,11.f):FarApart()?FMath::FRandRange(34.f,62.f):FMath::FRandRange(24.f,48.f);
@@ -790,7 +849,11 @@ void AOperatorMatch::Tick(float Dt){
     Super::Tick(Dt);
     auto* S=State();if(!bReady||!S)return;const float Now=GetWorld()->GetTimeSeconds();
     switch(S->Phase){
-    case EOperatorPhase::Waiting:if(Now>1&&(SimRounds>0||GetNumPlayers()>0))StartRound();break;
+    case EOperatorPhase::Waiting:{
+        int32 Seated=0;EachPlayer([&](AOperatorPlayer&){++Seated;});
+        const bool CanStart=!S->bLobby||(GetNetMode()==NM_DedicatedServer&&Seated==2*Size);
+        if(CanStart&&Now>1&&(SimRounds>0||GetNumPlayers()>0))StartRound();
+        break;}
     case EOperatorPhase::Ready:
         if(S->bBriefing){
             if(S->Left()<=0){S->bBriefing=false;EachPlayer([](AOperatorPlayer& P){P.bReady=false;});SetPhase(EOperatorPhase::Ready,PlanTime);}

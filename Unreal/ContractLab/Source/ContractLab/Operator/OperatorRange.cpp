@@ -115,9 +115,16 @@ void AOperatorController::UseReleased(){if(auto* C=Cast<AOperatorCharacter>(GetP
 void AOperatorController::ServerVote_Implementation(uint8 Broker){if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())M->Vote(GetPlayerState<AOperatorPlayer>(),Broker);}
 void AOperatorController::ServerBuy_Implementation(uint8 Service){if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())M->Buy(GetPlayerState<AOperatorPlayer>(),Service);}
 bool AOperatorController::IsPlanning() const{const auto* GS=GetWorld()->GetGameState<AOperatorState>();const auto* PS=GetPlayerState<AOperatorPlayer>();return GS&&PS&&PS->Team>=0&&GS->Phase==EOperatorPhase::Ready&&!GS->bLocked&&!GS->bBriefing&&!bSettingsOpen;}
+void AOperatorController::PawnLeavingGame(){
+    // Unreal may destroy the pawn before GameMode::Logout sees it.
+    if(auto* Match=GetWorld()->GetAuthGameMode<AOperatorMatch>())Match->Depart(this);
+    Super::PawnLeavingGame();
+}
 void AOperatorController::GoOn(){
     const auto* GS=GetWorld()->GetGameState<AOperatorState>();if(!GS||bSettingsOpen)return;
-    if(bGuide)bGuide=false;else if(GS->bBriefing||IsPlanning())ServerReady();
+    if(bGuide)bGuide=false;
+    else if(GS->bLobby||GS->bBriefing||IsPlanning())ServerReady();
+    else if(GS->Phase==EOperatorPhase::Ready&&GS->bLocked&&CanShop()){bShopOpen=false;ServerReady();}
 }
 void AOperatorController::PlanKey(int32 Z){
     if(Z<310)ServerVote(uint8(Z-300));else if(Z<320)ServerBuy(uint8(Z-310));else if(Z<323)ServerBook(OperatorContracts::Vanguard,uint8(Z-320));else if(Z<330)ServerBook(uint8(Z-322),0);else ServerClause(uint8(Z-330));

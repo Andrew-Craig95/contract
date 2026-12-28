@@ -27,6 +27,8 @@ public:
     enum ESound : uint8 {Ding,Flare,Beep,Blast,Money,Alert,Defused};
     UPROPERTY(Replicated) EOperatorPhase Phase=EOperatorPhase::Waiting;
     UPROPERTY(Replicated) float EndsAt=0;       // Server time.
+    UPROPERTY(Replicated) bool bLobby=false;
+    UPROPERTY(Replicated) int32 SeatsPerTeam=5;
     UPROPERTY(Replicated) int32 Round=0;
     UPROPERTY(Replicated) int32 Blue=0;
     UPROPERTY(Replicated) int32 Orange=0;
@@ -115,7 +117,10 @@ UCLASS()
 class CONTRACTLAB_API AOperatorPlayer : public APlayerState {
     GENERATED_BODY()
 public:
+    // -1 is a neutral Watch viewer, -2 is waiting, with no planning rights.
     UPROPERTY(Replicated) int8 Team=-1;
+    UPROPERTY(Replicated) int8 PendingTeam=-1;
+    bool MayWatch(int32 SeenTeam) const;
     UPROPERTY(Replicated) int32 Kills=0;
     UPROPERTY(Replicated) int32 Deaths=0;
     UPROPERTY(Replicated) int32 Assists=0;
@@ -171,6 +176,8 @@ public:
     void OnContact(){if(FirstContact<0)FirstContact=LiveFor();}
     void DropKey(AOperatorCharacter* Who);
     void UseChanged(AOperatorCharacter* Who);
+    void Depart(AController* Leaving);
+    virtual void Logout(AController* Exiting) override;
     bool PutInPool(AOperatorPlayer* Who);
     bool TakeFromPool(AOperatorPlayer* Who,AOperatorItem* Gun);
     void OnNoise(const AOperatorCharacter* Who,float Radius);
@@ -240,7 +247,7 @@ public:
     bool IsQuiet(int32 Site) const;
     static FVector Feet(const AOperatorCharacter* C);
 private:
-    bool bWatch=false;   // ?Watch=1: bots take every seat and people look on.
+    bool bWatch=false,bLobby=false;   // ?Watch=1: bots take every seat and people look on.
     int32 Size=5,Level=2,SimRounds=0,ForceJob=-1,ForceSetup=-1;
     float PlanTime=16,LockTime=4,BriefTime=0,RoundTime=115,OverTime=6;
     float LiveAt=0,GoAt=0,FirstContact=-1,NextTick=0;

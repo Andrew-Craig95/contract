@@ -14,6 +14,7 @@ UCLASS()
 class CONTRACTLAB_API AOperatorController : public AContractController {
     GENERATED_BODY()
 public:
+    virtual void PawnLeavingGame() override;
     virtual void PlayerTick(float Dt) override;
     virtual void SetupInputComponent() override;
     bool bHelp=true;

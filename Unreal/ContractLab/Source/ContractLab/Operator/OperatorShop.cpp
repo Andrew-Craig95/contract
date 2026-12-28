@@ -120,7 +120,13 @@ void AOperatorMatch::GiveMoney(AOperatorPlayer* Who,int32 Seat){
 }
 void AOperatorMatch::Ready(AOperatorPlayer* Who){
     // Three waits end early once everyone says so: the rules, the vote and the shop.
-    auto* S=State();if(!Who||S->Phase!=EOperatorPhase::Ready||(!S->bBriefing&&!S->bLocked&&Who->Plan.Mine>3))return;
+    auto* S=State();if(!Who||Who->Team<0)return;
+    if(S->Phase==EOperatorPhase::Waiting&&S->bLobby&&bReady){
+        const auto* PC=Cast<APlayerController>(Who->GetOwner());
+        if(PC&&PC->IsLocalController()&&GetNetMode()!=NM_DedicatedServer)StartRound();
+        return;
+    }
+    if(S->Phase!=EOperatorPhase::Ready||(!S->bBriefing&&!S->bLocked&&Who->Plan.Mine>3))return;
     Who->bReady=true;bool All=true;EachPlayer([&](AOperatorPlayer& P){All&=P.bReady;});if(!All)return;
     const float Rest=S->bBriefing?0:S->bLocked?2:LockTime;if(S->Left()>Rest){S->EndsAt=S->GetServerWorldTimeSeconds()+Rest;S->ForceNetUpdate();}
 }

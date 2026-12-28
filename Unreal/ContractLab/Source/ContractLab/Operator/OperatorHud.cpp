@@ -348,7 +348,14 @@ void AOperatorHUD::DrawMessages(const FPen& Pen,const AOperatorController* PC,co
     const float X=Pen.W/2;const auto* PS=PC->GetPlayerState<AOperatorPlayer>();const int32 Mine=PS?PS->Team:-1;
     FString Big,Small;FLinearColor Tint=FPen::Ink();
     switch(GS->Phase){
-    case EOperatorPhase::Waiting:Big=GS->Reason.IsEmpty()?TEXT("STARTING"):TEXT("LAYOUT ERROR");Small=GS->Reason;break;
+    case EOperatorPhase::Waiting:
+        if(GS->bLobby){
+            int32 Seated=0;
+            for(const APlayerState* P:GS->PlayerArray)if(const auto* O=Cast<AOperatorPlayer>(P);O&&O->Team>=0)++Seated;
+            Big=FString::Printf(TEXT("LOBBY    %d / %d"),Seated,GS->SeatsPerTeam*2);
+            Small=PC->HasAuthority()?TEXT("Space to start with this group. Bots fill spare seats."):TEXT("Waiting for the host or a full dedicated lobby");
+        }else{Big=GS->Reason.IsEmpty()?TEXT("STARTING"):TEXT("LAYOUT ERROR");Small=GS->Reason;}
+        break;
     case EOperatorPhase::Ready:
         if(Mine<0)break;
         Tint=FPen::Team(Mine);Big=Mine==GS->Attack?TEXT("ATTACK"):TEXT("DEFEND");
@@ -368,6 +375,10 @@ void AOperatorHUD::DrawMessages(const FPen& Pen,const AOperatorController* PC,co
         Tint=FPen::Team(GS->Winner);
         Big=GS->Winner<0?TEXT("DRAW"):Mine<0?(GS->Winner==0?TEXT("BLUE WIN"):TEXT("ORANGE WIN")):GS->Phase==EOperatorPhase::Finished?(GS->Winner==Mine?TEXT("VICTORY"):TEXT("DEFEAT")):GS->Winner==Mine?TEXT("ROUND WON"):TEXT("ROUND LOST");
         Small=GS->Reason;
+    }
+    if(PS&&PS->Team==-2){
+        Big=PS->PendingTeam>=0?TEXT("NEXT ROUND"):TEXT("TEAMS FULL");
+        Small=PS->PendingTeam>=0?TEXT("Your seat is reserved"):TEXT("Rejoin when a seat is free");
     }
     if(!Big.IsEmpty()||!Small.IsEmpty()){
         const float Wide=FMath::Max(Pen.Measure(Big,84),Pen.Measure(Small,30,false))+90,Y=218,High=(Big.IsEmpty()?0:80)+(Small.IsEmpty()?0:46)+14;
@@ -396,8 +407,8 @@ void AOperatorHUD::DrawMessages(const FPen& Pen,const AOperatorController* PC,co
     }
     if(Seen&&Seen!=Own)if(const auto* Who=Seen->GetPlayerState()){
         Pen.Text(TEXT("WATCHING"),X,Pen.H-100,18,FPen::Soft(),.5f);Pen.Text(Who->GetPlayerName(),X,Pen.H-86,42,FPen::Tone(Seen->Team),.5f);
-        int32 Mates=0;for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)Mates+=It->Team==Seen->Team&&It->IsAlive();
-        if(Mates>1)Pen.Text(PS&&PS->Team<0?TEXT("E  next player"):TEXT("E  next teammate"),X,Pen.H-40,20,FPen::Ink(),.5f,false);
+        int32 Mates=0;for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)Mates+=PS&&PS->MayWatch(It->Team)&&It->IsAlive();
+        if(Mates>1)Pen.Text(PS&&PS->Team==-1?TEXT("E  next player"):TEXT("E  next teammate"),X,Pen.H-40,20,FPen::Ink(),.5f,false);
     }
 }
 
