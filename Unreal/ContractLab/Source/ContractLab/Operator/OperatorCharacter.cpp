@@ -13,6 +13,7 @@
 #include "OperatorWeaponData.h"
 #include "ContractGame.h"
 #include "ContractMoveMath.h"
+#include "ContractFeedback.h"
 #include "Animation/AnimSequence.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -377,7 +378,8 @@ void AOperatorCharacter::Tick(float Dt){
     if(Move->IsFalling())FallSpeed=FMath::Max(FallSpeed,-float(GetVelocity().Z));
     {   // Stopping is not enough: the aim takes a moment to follow, longer with a heavy gun.
         const auto* W=Gun->Weapon();const float Run=W?W->RunSpeed:550.f,Now=float(GetVelocity().Size2D())/Run;
-        Shake=FMath::Max(Now,Shake-Dt*FMath::GetMappedRangeValueClamped(FVector2f(530,590),FVector2f(2.6f,4.6f),W&&W->Zoom>0?530.f:Run));
+        const float Rate=FMath::GetMappedRangeValueClamped(FVector2f(530,590),FVector2f(2.6f,4.6f),W&&W->Zoom>0?530.f:Run);
+        Shake=OperatorRules::RecoverAim(Shake,Now,Dt,Rate,Move->IsMovingOnGround(),ContractFeedback::SteadyFraction);
     }
     if(HasAuthority()&&bThrowQueued)ReleaseQueuedThrow();
     if(NadeAim>=0&&IsLocallyControlled()&&IsPlayerControlled()){

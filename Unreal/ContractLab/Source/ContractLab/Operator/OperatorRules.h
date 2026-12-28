@@ -39,6 +39,12 @@ constexpr Cloud SmokeAt(float Age,float Size,float Life) {
     const float Fade=(Life+1.5f-Age)/1.8f;
     return {Size*(Growth<.05f?.05f:Growth),20+75*Growth,Age<=0||Fade<0?0:Fade>1?1:Fade};
 }
+// Acceleration and the moving spread curve stay unchanged. The faster recovery
+// only applies while grounded and inside the motor's accurate speed window.
+constexpr float RecoverAim(float Shake,float Speed,float Dt,float Rate,bool Grounded,float Threshold) {
+    const float Remaining=Shake-Dt*(Grounded&&Speed<=Threshold?12.f:Rate);
+    return Remaining>Speed?Remaining:Speed;
+}
 constexpr bool BeforeFuse(double Finish,double Expiry) {
     return Expiry<=0 || Finish<Expiry; // The explosion wins an exact tie.
 }
