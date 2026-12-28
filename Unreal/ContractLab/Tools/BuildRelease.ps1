@@ -19,6 +19,8 @@ if (!(Test-Path (Join-Path $EngineRoot "Engine\Binaries\Win64\UnrealEditor.exe")
     if($Builds -and $Builds.'5.9'){$EngineRoot=$Builds.'5.9'}
 }
 & (Join-Path $Root "SetupLab.ps1") -EngineRoot $EngineRoot -NoLaunch
+# SetupLab has already compiled the native module. Prepare Operator too.
+& (Join-Path $PSScriptRoot "SetupOperator.ps1") -EngineRoot $EngineRoot -SkipBuild
 if(!$SkipChecks){& (Join-Path $PSScriptRoot "RunChecks.ps1") -EngineRoot $EngineRoot}
 if($Smoke){& (Join-Path $PSScriptRoot "SmokePrivate.ps1") -EngineRoot $EngineRoot}
 if(!$Package){

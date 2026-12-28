@@ -815,7 +815,9 @@ def customs():
 def cala_town():
     """Cala, from the cala-visual-overhaul branch. Its plan and architecture are used as they are; see cala_match.py."""
     import sys
-    if not open_map(BASE+"/Maps/Operator_Cala","cala"):return
+    # A committed .umap can be present before any generated scenery exists.
+    # Only the actor pass below is conditional on rebuilding the level.
+    place_actors=open_map(BASE+"/Maps/Operator_Cala","cala")
     sys.path.insert(0,str(ROOT/"Tools"));import cala,cala_art,cala_match as P
     from visual_kit import SURFACES
     kit={n:(src,cm,metal,tint) for n,src,cm,metal,tint in SURFACES};looks={}
@@ -836,11 +838,17 @@ def cala_town():
     finish("Pavers")
     for i,b in enumerate(P.blocks()):
         at,size=b["at"],b["size"];finish(b["material"]);name="M_Cala_"+b["material"]
+        if not place_actors:continue
         a=box(f"{b['name']} {i}",[p-q/2 for p,q in zip(at,size)],[p+q/2 for p,q in zip(at,size)],name,step(b["material"]))
         if at[2]+size[2]/2>60 and at[2]-size[2]/2<150:a.tags=[*a.tags,"Plan"]
     folder=ROOT/"Saved/Cala";folder.mkdir(parents=True,exist_ok=True);rebuilt="cala" in REBUILD
     for (group,solid),parts in P.architecture().items():
         name="SM_Cala_"+group.replace(" ","_");lines,n=["vt 0 0"],0;names=list(parts);lo,hi=[1e9]*3,[-1e9]*3
+        for mat in parts:finish(mat)
+        asset=f"{SCENE}/Cala/{name}"
+        if not rebuilt and lib.does_asset_exist(asset):
+            need(asset)
+            if not place_actors:continue
         for m,pts in parts.items():
             lines.append(f"usemtl {m}")
             for i in range(0,len(pts),3):
@@ -860,9 +868,11 @@ def cala_town():
         if max(abs(p-q) for p,q in zip(got,lo+hi))>5:raise RuntimeError(f"{name} came in turned: {got} not {lo+hi}")
         for i,x in enumerate(slots):mesh.set_material(i,finish(next(m for m in names if m==x or x.startswith(m))))
         mesh.get_editor_property("body_setup").set_editor_property("collision_trace_flag",u.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE);lib.save_loaded_asset(mesh)
+        if not place_actors:continue
         a=spawn(u.StaticMeshActor,(0,0,0));a.set_actor_label("Cala "+group);a.static_mesh_component.set_static_mesh(mesh);a.tags=["Step_stone"]
         if not solid:a.set_actor_enable_collision(False)
         if group in ("Harbour","Catenary"):a.static_mesh_component.set_editor_property("cast_shadow",False)   # Far off or thin as string: not worth the cost.
+    if not place_actors:return
     for i,(x,y,z) in enumerate(cala.cala()[5]):lamp((x,y,z),9.,850.,(255,222,176))
     for side,l in P.STARTS.items():
         for i,(x,y) in enumerate(l):s=spawn(u.PlayerStart,(x,y,95),(0,180 if side=="Defend" else 0,0));s.set_editor_property("player_start_tag",side);s.set_actor_label(f"Start_{side}_{i}")
@@ -872,4 +882,16 @@ def cala_town():
     air();close_map(u.OperatorMatch)
 
 sounds();materials();weapons();scenery();armoury();trophy();roster();range_map();arena();customs();cala_town()
+# Check generated scenery on disk too. An asset registry entry alone can
+# survive a partial import or a failed save. Map strings identify the packages
+# used by the actual checked-out levels, including locally edited variants.
+import re
+required=set()
+for level in ("Arena","Customs","Cala","Range"):
+    file=ROOT/"Content/Operator/Maps"/f"Operator_{level}.umap"
+    required.update(x.decode("ascii") for x in re.findall(rb"/Game/Operator/Scenery/[A-Za-z0-9_/]+",file.read_bytes()))
+for asset in sorted(required):
+    if not (ROOT/"Content"/(asset[len("/Game/"):]+".uasset")).is_file():
+        raise RuntimeError("Missing scenery package "+asset)
+    need(asset)
 u.log("OPERATOR content ready")
