@@ -1,4 +1,5 @@
 #include "OperatorGrenade.h"
+#include "OperatorRules.h"
 #include "OperatorArmory.h"
 #include "OperatorBot.h"
 #include "OperatorCharacter.h"
@@ -86,8 +87,9 @@ void AOperatorGrenade::Tick(float Dt){
     }
     if(GetNetMode()==NM_DedicatedServer)return;
     if(Kind==Smoke&&Look){
-        const float In=1-FMath::Square(1-FMath::Clamp(Age/.9f,0.f,1.f)),Out=FMath::Clamp((SmokeLife+1.5f-Age)/1.8f,0.f,1.f);
-        const FVector Mid=FVector(At)+FVector(0,0,FMath::Lerp(20.f,95.f,In));const float R=SmokeSize*FMath::Max(.05f,In);
+        const auto ShapeNow=OperatorRules::SmokeAt(Age,SmokeSize,SmokeLife);
+        const FVector Mid=FVector(At)+FVector(0,0,ShapeNow.Height);
+        const float R=ShapeNow.Radius,Out=ShapeNow.Density;
         Cloud->SetWorldLocation(Mid);Cloud->SetWorldScale3D(FVector(R*2.3f/100));
         Look->SetVectorParameterValue(TEXT("Middle"),FLinearColor(Mid));Look->SetScalarParameterValue(TEXT("Size"),R);Look->SetScalarParameterValue(TEXT("Thick"),Out);
     }
@@ -100,20 +102,39 @@ void AOperatorGrenade::Tick(float Dt){
         const float Up=FMath::Clamp(Age*4,0.f,1.f)*FMath::Clamp((FireLife+.4f-Age)*1.5f,0.f,1.f);const auto* PC=GetWorld()->GetFirstPlayerController();
         const FVector Eye=PC&&PC->PlayerCameraManager?PC->PlayerCameraManager->GetCameraLocation():FVector::ZeroVector;
         for(int32 I=0;I<Flames.Num();++I){
-            const float A=I*2.399f,R=FireSize*.92f*FMath::Sqrt((I+.5f)/Flames.Num());const float High=(95+FMath::Frac(I*.618f)*75)*Up;
-            const FVector P=FVector(At)+FVector(FMath::Cos(A)*R,FMath::Sin(A)*R,High*.5f-4);
+            const float High=(95+FMath::Frac(I*.618f)*75)*Up;
+            const FVector P=FlameBases[I]+FVector(0,0,High*.5f-4);
             Flames[I]->SetWorldLocationAndRotation(P,FRotationMatrix::MakeFromZY((Eye-P).GetSafeNormal2D(),-FVector::UpVector).Rotator());Flames[I]->SetWorldScale3D(FVector(.95f,FMath::Max(.01f,High/100),1));
         }
         Glow->SetIntensity(Up*FMath::FRandRange(26.f,34.f));
     }
     if(Kind==Flash||Kind==Frag)Glow->SetIntensity(FMath::Max(0.f,1-(GetWorld()->GetTimeSeconds()-ShownAt)/.16f)*(Kind==Flash?900:420));
 }
-bool AOperatorGrenade::IsBurning(const FVector& Feet) const{return Kind==Fire&&Gone>0&&Clock()-Gone<FireLife&&FVector::Dist2D(Feet,At)<FireSize&&FMath::Abs(Feet.Z-At.Z)<90;}
+// Sample the route on static ground. A step is fine, a wall or a missing floor stops the flame.
+bool AOperatorGrenade::FireFloor(const FVector& Point,FVector& Base) const{
+    const FVector Start=At,Up(0,0,40);
+    Base=Start;
+    const int32 Steps=FMath::Max(1,FMath::CeilToInt(float(FVector::Dist2D(Point,Start))/35.f));
+    for(int32 I=1;I<=Steps;++I){
+        FVector Next=FMath::Lerp(Start,Point,double(I)/Steps);Next.Z=Base.Z;
+        FHitResult Ground;
+        if(!GetWorld()->LineTraceSingleByObjectType(Ground,Next+Up,Next-Up,Solid)||
+           Ground.ImpactNormal.Z<.7||FMath::Abs(Ground.ImpactPoint.Z-Start.Z)>85||
+           GetWorld()->LineTraceTestByObjectType(Base+Up,Ground.ImpactPoint+Up,Solid))return false;
+        Base=Ground.ImpactPoint;
+    }
+    return true;
+}
+bool AOperatorGrenade::IsBurning(const FVector& Feet) const{
+    FVector Base;
+    return Kind==Fire&&Gone>0&&Clock()-Gone<FireLife&&FVector::Dist2D(Feet,At)<FireSize&&
+        FireFloor(Feet,Base)&&FMath::Abs(Feet.Z-Base.Z)<45;
+}
 bool AOperatorGrenade::Blocks(const UWorld* World,const FVector& A,const FVector& B){
     for(TActorIterator<AOperatorGrenade> It(World);It;++It)if(It->Kind==Smoke&&It->Gone>0){
-        const float Age=It->Clock()-It->Gone;if(Age<.45f||Age>SmokeLife)continue;
-        const FVector Mid=FVector(It->At)+FVector(0,0,95);
-        if(FMath::PointDistToSegmentSquared(Mid,A,B)<FMath::Square(SmokeSize*.82f))return true;
+        const auto ShapeNow=OperatorRules::SmokeAt(It->Clock()-It->Gone,SmokeSize,SmokeLife);
+        const FVector Mid=FVector(It->At)+FVector(0,0,ShapeNow.Height);
+        if(FMath::PointDistToSegmentSquared(Mid,A,B)<FMath::Square(ShapeNow.Core()))return true;
     }
     return false;
 }
@@ -162,7 +183,10 @@ void AOperatorGrenade::OnRep_Gone(){
     if(Kind==Fire)if(auto* M=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Operator/Materials/M_Fire.M_Fire")))for(int32 I=0;I<26;++I){
         auto* C=NewObject<UStaticMeshComponent>(this);C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane")));auto* L=UMaterialInstanceDynamic::Create(M,this);L->SetScalarParameterValue(TEXT("Seed"),I*1.37f);
         C->SetMaterial(0,L);C->SetCollisionEnabled(ECollisionEnabled::NoCollision);C->SetCastShadow(false);C->SetUsingAbsoluteLocation(true);C->SetUsingAbsoluteRotation(true);C->SetUsingAbsoluteScale(true);
-        C->SetupAttachment(RootComponent);C->RegisterComponent();Flames.Add(C);
+        const float A=I*2.399f,R=FireSize*.92f*FMath::Sqrt((I+.5f)/26.f);
+        FVector Base;
+        if(!FireFloor(FVector(At)+FVector(FMath::Cos(A)*R,FMath::Sin(A)*R,0),Base))continue;
+        C->SetupAttachment(RootComponent);C->RegisterComponent();Flames.Add(C);FlameBases.Add(Base);
     }
     Glow->SetLightColor(Kind==Fire?FLinearColor(1,.42f,.1f):Kind==Frag?FLinearColor(1,.7f,.4f):FLinearColor(1,1,1));Glow->SetAttenuationRadius(Kind==Fire?700:1400);Glow->SetRelativeLocation(FVector(0,0,60));
 }

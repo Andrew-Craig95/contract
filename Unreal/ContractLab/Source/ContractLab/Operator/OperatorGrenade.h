@@ -54,6 +54,8 @@ private:
     int32 Steps=-1;
     bool bGround=false,bDressed=false;
     float BurnAt=0,ShownAt=-10;
+    TArray<FVector> FlameBases;
+    bool FireFloor(const FVector& Point,FVector& Base) const;
     float Clock() const;
     void Dress();
     void Pop();

@@ -28,6 +28,17 @@ constexpr bool CanThrow(int Held,int Requested,bool AliveAndArmed,int Stock) {
 constexpr bool NextShotId(unsigned Last,unsigned Next) {
     return ((Last+1u)&65535u)==Next;
 }
+struct Cloud {
+    float Radius,Height,Density;
+    // Use the dense core of the noisy material, shrinking as its opacity fades.
+    constexpr float Core() const {return Radius*.82f*Density;}
+};
+constexpr Cloud SmokeAt(float Age,float Size,float Life) {
+    const float Rise=Age<0?0:Age>=.9f?1:Age/.9f;
+    const float Growth=Rise*(2-Rise);
+    const float Fade=(Life+1.5f-Age)/1.8f;
+    return {Size*(Growth<.05f?.05f:Growth),20+75*Growth,Age<=0||Fade<0?0:Fade>1?1:Fade};
+}
 constexpr bool BeforeFuse(double Finish,double Expiry) {
     return Expiry<=0 || Finish<Expiry; // The explosion wins an exact tie.
 }

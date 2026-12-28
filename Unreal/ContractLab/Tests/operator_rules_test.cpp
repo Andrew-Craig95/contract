@@ -35,6 +35,10 @@ int main(){
     assert(CanThrow(1,1,true,1)&&!CanThrow(-1,1,true,1)&&!CanThrow(1,0,true,1));
     assert(!CanThrow(4,4,true,1)&&!CanThrow(1,1,false,1)&&!CanThrow(1,1,true,0));
     assert(NextShotId(65535,0)&&NextShotId(0,1)&&!NextShotId(3,3)&&!NextShotId(3,5));
+    const auto full=SmokeAt(1,300,16),early=SmokeAt(.45f,300,16),late=SmokeAt(17,300,16);
+    assert(SmokeAt(0,300,16).Core()==0&&SmokeAt(17.5f,300,16).Core()==0);
+    assert(early.Radius==225&&early.Height<full.Height&&early.Core()<full.Core());
+    assert(full.Radius==300&&full.Height==95&&late.Core()>0&&late.Core()<full.Core());
     for(double duration : {5.,10.}){
         for(double shift : {0.001,0.05,0.1}){
             const double start = 100.-duration;
