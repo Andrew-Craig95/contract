@@ -329,6 +329,8 @@ void AOperatorController::RuleTour(){
     auto Thing=[&](uint8 Kind,int32 Site){AOperatorItem* K=nullptr;for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)if(It->Kind==Kind&&(Site<0||It->Site==Site)&&!It->IsActorBeingDestroyed())K=*It;return K;};
     auto Lying=[&](uint8 Item){int32 N=0;for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)N+=It->Kind==AOperatorItem::Gun&&It->Site==Item&&!It->IsActorBeingDestroyed();return N;};
     auto Again=[&]{Me->SetUsing(false);Me->SetUsing(true);};
+    // In the ring, wherever this round's setup leaves room. Tall stacks have a crate right beside the middle.
+    auto Stand=[&](int32 I){const FVector C=M->Site(I);for(int32 K=0;K<16;++K){const FVector P=C+FRotator(0,180+K*22.5f,0).RotateVector(FVector(140,0,0));if(M->Grid.Free(P))return M->Grid.Snap(P);}return C;};
     auto Work=[&](int32 I){return OC::GoalAt(0,PS->Plan.Job,I).Work;};
     const FVector Away(M->Grid.Snap(FVector(GS->SiteAt[0])*FVector(.2f,.2f,0)));const int32 CutSite=Work(1)==EOperatorWork::Cut?1:0;
     switch(Step){
@@ -339,8 +341,8 @@ void AOperatorController::RuleTour(){
         Me->SetCanBeDamaged(false);Foe->SetCanBeDamaged(false);   // Some setups bring a sentry gun or a trap.
         Check(TEXT("rifle in hand"),G->Held(0)==Ak);
         if(Work(0)==EOperatorWork::Carry){Put(Me,FVector(Thing(AOperatorItem::Trophy,0)->At)-FVector(80,0,0));Jump(40,.6f);break;}
-        if(Work(0)!=Work(1)){Put(Me,M->Site(1-CutSite)+FVector(-120,0,0));Jump(60,.6f);break;}
-        Put(Me,M->Site(0)+FVector(-150,0,0));Go(.6f);break;
+        if(Work(0)!=Work(1)){Put(Me,Stand(1-CutSite));Jump(60,.6f);break;}
+        Put(Me,Stand(0));Go(.6f);break;
     // Hands: each of these has to start the plant over.
     case 3:Me->SetUsing(true);Go(1.2f);break;
     case 4:{Check(FString::Printf(TEXT("planting, %d %%"),Me->PromptPart),Me->Prompt==EOperatorUse::PlantBomb&&Me->PromptPart>=20);FVector2D Kick;G->BotShoot(FVector(1,0,.2f).GetSafeNormal(),Kick);Go(.12f);break;}
@@ -366,7 +368,7 @@ void AOperatorController::RuleTour(){
     case 14:Check(TEXT("nothing to take through the wall"),Thing(AOperatorItem::Gun,M4)&&!M->GunFor(Me)&&Me->Prompt!=EOperatorUse::TakeGun);Put(Me,In+(In-Out));Go(.4f);break;
     case 15:Check(TEXT("the same gun, as far away, in the open"),M->GunFor(Me)&&M->GunFor(Me)->Site==M4&&Me->Prompt==EOperatorUse::TakeGun);Go(0);break;
     // The clock runs out in the middle of a plant.
-    case 16:Put(Me,M->Site(0)+FVector(-150,0,0));Go(.5f);break;
+    case 16:Put(Me,Stand(0));Go(.5f);break;
     case 17:Me->SetUsing(true);Go(1.2f);break;
     case 18:GS->EndsAt=float(GS->GetServerWorldTimeSeconds())+.2f;Go(1);break;
     case 19:Check(FString::Printf(TEXT("a plant under way outlives the clock, %d %%"),Me->PromptPart),GS->Phase==EOperatorPhase::Live&&GS->bLastPush);From=Now;Go(0);break;
