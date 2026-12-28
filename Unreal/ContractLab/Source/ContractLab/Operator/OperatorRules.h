@@ -51,6 +51,9 @@ constexpr bool BeforeFuse(double Finish,double Expiry) {
 constexpr bool InWindow(double Now,double Start,double End) {
     return Now>=Start && (End<=0 || Now<=End);
 }
+constexpr int RoundMark(int Winner,int Way,int Site) {
+    return Winner|(Way<<1)|((Site+1)<<4);
+}
 constexpr int PaidSite(bool AttackWon,int Completed,int Armed) {
     return AttackWon ? (Completed>=0 ? Completed : Armed) : -1;
 }

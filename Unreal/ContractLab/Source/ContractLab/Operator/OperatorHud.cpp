@@ -212,7 +212,7 @@ void AOperatorHUD::DrawScore(const FPen& Pen,const AOperatorController* PC,const
         if(P->Org==OperatorContracts::Vanguard&&P->OrgState==1)Status(TEXT("SIXTH MAN"),FString::Printf(TEXT("%.0f s"),FMath::CeilToFloat(FMath::Max(0.f,P->OrgAt-Time))),1-(P->OrgAt-Time)/6,FPen::Team(Mine));
     }
     if(GS->FuseSite>=0&&GS->FuseEnds>0){
-        const float Fuse=FMath::Max(0.f,GS->FuseEnds-float(GS->GetServerWorldTimeSeconds()));
+        const float Fuse=FMath::Max(0.f,float(GS->FuseEnds-GS->GetServerWorldTimeSeconds()));
         Status(FString::Printf(TEXT("BOMB AT %s  %s"),GS->FuseSite?TEXT("B"):TEXT("A"),Mate?TEXT("GUARD IT"):TEXT("DEFUSE IT")),FString::Printf(TEXT("%.0f s"),FMath::CeilToFloat(Fuse)),Fuse/OperatorContracts::Fuse,FPen::Warn());
     }else if(const auto* P=PlanOf(PC);GS->Loose>=0){
         const bool Near=P&&P->Job!=OperatorContracts::None&&Mate&&OperatorContracts::GoalAt(0,P->Job,GS->Loose).bNearExit;
@@ -449,7 +449,9 @@ void AOperatorHUD::DrawBoard(const FPen& Pen,const AOperatorController* PC,const
         const float TX=L+14+I*Step+(I>=ContractMatch::RoundsPerHalf?16:0),TW=Step-6;const bool Past=GS->History.IsValidIndex(I);const int32 T=Past?GS->History[I]&1:0;
         Pen.Box(TX,CY-1,TW,3,Past?FPen::Tone(T):FLinearColor(1,1,1,.2f));if(!Past)continue;
         const float PX=TX+TW/2,PY=CY+(T?18:-17);const FLinearColor Ink=FPen::Tone(T);Pen.Box(TX,T?CY+4:CY-31,TW,27,Fade(FPen::Team(T),.16f));
-        switch(GS->History[I]>>1){
+        const int32 SiteMark=GS->History[I]>>4;
+        if(SiteMark)Pen.Text(SiteMark==1?TEXT("A"):TEXT("B"),PX,CY+(T?-22:6),16,Ink,.5f);
+        switch((GS->History[I]>>1)&7){
         case AOperatorState::Wiped:Pen.Line({PX-7,PY-7},{PX+7,PY+7},Ink,3);Pen.Line({PX+7,PY-7},{PX-7,PY+7},Ink,3);break;
         case AOperatorState::Bombed:Pen.Box(PX-9,PY-4,18,12,Ink);Pen.Line({PX+3,PY-4},{PX+8,PY-11},Ink,2);break;
         case AOperatorState::Stolen:Pen.Triangle({PX-9,PY-10},{PX+9,PY-10},{PX,PY+4},Ink);Pen.Box(PX-1.5f,PY,3,7,Ink);Pen.Box(PX-6,PY+7,12,3,Ink);break;

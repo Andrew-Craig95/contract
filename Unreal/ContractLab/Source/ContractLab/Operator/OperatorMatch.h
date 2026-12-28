@@ -42,7 +42,7 @@ public:
     UPROPERTY(ReplicatedUsing=OnRep_Layout) uint8 Layout[2]={OperatorContracts::None,OperatorContracts::None};
     UPROPERTY(Replicated) uint8 Capture[2];     // Percent.
     UPROPERTY(Replicated) uint8 Taking[2];      // 0 idle, 1 filling, 2 contested, 3 draining.
-    UPROPERTY(Replicated) float FuseEnds=0;     // Server time the bomb goes off, 0 without one.
+    UPROPERTY(Replicated) double FuseEnds=0;     // Server time the bomb goes off, 0 without one.
     UPROPERTY(Replicated) int8 FuseSite=-1;
     UPROPERTY(Replicated) FVector_NetQuantize Exit;
     UPROPERTY(Replicated) int8 Loose=-1;        // Which trophy is off its plinth.
@@ -51,7 +51,7 @@ public:
     UPROPERTY(Replicated) FString Reason;
     /** How a round was won, for the scoreboard. */
     enum EWay : uint8 {Wiped,Bombed,Stolen,Held,Defused_,Clock};
-    UPROPERTY(Replicated) TArray<uint8> History;   // One a round: the winner in the lowest bit, then the way.
+    UPROPERTY(Replicated) TArray<uint8> History;   // Winner in bit 0, reason in 1-3, site plus one in 4-5.
     UPROPERTY(Replicated) uint8 LossRow[2]={0,0};  // Losses in a row, three at most.
     UPROPERTY(Replicated) float BlackAt=0;      // Server time the lights go out, 0 without a blackout.
     UPROPERTY(Replicated) int8 BlackBy=-1;
@@ -298,6 +298,8 @@ private:
     bool bTrap[2]={false,false};
     float SpotAt=0,CallAt[2]={0,0},SamePlace[2]={0,0},WarnAt[2]={0,0};
     FString LastPlace[2];
+    double HuntFinished=0;
+    int32 HuntSite=-1;
     static constexpr float OnSite=720;          // How far from the middle still counts as being on a site.
     bool bPatched[2]={false,false};             // A defender's kit has already spared the team one.
     float SeekAt=0,LostAt[2]={-99,-99};
@@ -369,7 +371,7 @@ private:
     /** Walking over a kit picks it up, whoever dropped it. */
     void TickKits();
     void TickSides();
-    void Use(AOperatorCharacter* C,EOperatorUse What,AOperatorItem* Target);
+    void Use(AOperatorCharacter* C,EOperatorUse What,AOperatorItem* TargetItem,double Finish);
     /** Puts a gun someone holds on the ground, with the rounds left in it. */
     AOperatorItem* Leave(AOperatorCharacter* Who,int32 Slot,const FVector& Where);
     bool Reachable(const AOperatorCharacter* C,const FVector& At) const;

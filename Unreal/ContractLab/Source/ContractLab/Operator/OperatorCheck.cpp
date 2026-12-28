@@ -168,9 +168,9 @@ void AOperatorController::RunCheck(float Dt){
         case 7:C->Gun->Release();Next(1);break;
         case 8:{const int32 Shown=C->Gun->ShotsFired()-int32(CheckMark),Spent=int32(CheckValue)-C->Gun->Loaded();
             Expect(Shown>=9&&Shown==Spent,FString::Printf(TEXT("full-auto burst: client showed %d, server spent %d"),Shown,Spent));Next(.1f);break;}
-        case 9:SetControlRotation(FRotator(5,0,0));Expect(C->Nades[AOperatorGrenade::Flash]>0,TEXT("client knows its grenades"));C->ReadyNade(AOperatorGrenade::Flash);C->ThrowNade();Next(.5f);break;
+        case 9:SetControlRotation(FRotator(5,0,0));Expect(C->Nades[AOperatorGrenade::Flash]>0,TEXT("client knows its grenades"));C->ReadyNade(AOperatorGrenade::Flash);C->ThrowNade();Next(1.f);break;
         case 10:{AOperatorGrenade* G=nullptr;for(TActorIterator<AOperatorGrenade> It(GetWorld());It;++It)G=*It;
-            Expect(G&&FVector::Dist(G->GetActorLocation(),G->From)>200,TEXT("client sees its throw fly"));Next(1.7f);break;}
+            Expect(G&&FVector::Dist(G->GetActorLocation(),G->From)>200,TEXT("client sees its throw fly"));Next(1.6f);break;}
         case 11:Expect(C->DazzleAt>0&&C->DazzlePower>.3f,FString::Printf(TEXT("server's flash reached the client, power %.2f"),C->DazzlePower));Next(.1f);break;
         case 12:{   // Shots at someone running sideways, aimed at exactly what this screen shows.
             static int32 Shots=0,Hits=0;static float Mark=-1;static double Began=Now;

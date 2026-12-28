@@ -49,6 +49,10 @@ int main(){
     }
     assert(!BeforeFuse(95.03+5.,100.));
     assert(BeforeFuse(110.,0.));
+    for(int team:{0,1})for(int way=0;way<=5;++way)for(int site:{-1,0,1}){
+        int mark=RoundMark(team,way,site);
+        assert((mark&1)==team&&((mark>>1)&7)==way&&(mark>>4)-1==site);
+    }
     for(int cut : {0,1}){
         assert(PaidSite(true,cut,1-cut)==cut);
         assert(PaidSite(true,-1,1-cut)==1-cut);
