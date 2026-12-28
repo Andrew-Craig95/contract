@@ -157,7 +157,7 @@ private:
     FVector2f PoseSpeed=FVector2f::ZeroVector;
     float EyeOffset=0,CrouchBlend=0,AirBlend=0,Gait=0,FlashLeft=0,FallSpeed=0,FeetZ=0,StepSmooth=0;
     float JumpUntil=-1,NextJump=0,Shake=0,NadeAt=-10;
-    bool bNadeGo=false;
+    bool bNadeGo=false,bBraked=false;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> InHand[2];   // A grenade, in place of the gun.
     UFUNCTION() void OnRep_Nade();
     uint64 FlashFrame=0;

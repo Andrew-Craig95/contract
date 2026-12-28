@@ -41,6 +41,10 @@ constexpr Smoke SmokeAt(float age,float life,float size){
 }
 /** How far from the middle it still hides somebody: the edge is thin. */
 constexpr float SmokeCore=.82f;
+/** TRIAL (OP-28). How fast aim comes back after moving, per second; run is the gun's run speed. Braking against the way you were going counts for
+    twice as much as letting go. Set CounterStrafe to 1 for how it was: then stopping on purpose gained heavy guns nothing. */
+constexpr float CounterStrafe=2;
+constexpr float SettleRate(float run,bool braked){return (2.6f+2.f*std::min(std::max((run-530)/60,0.f),1.f))*(braked?CounterStrafe:1);}
 /** Team bank purchases: one person decides alone, two or more need a second one. */
 enum class Consent{Go,Ask,Withdraw};
 constexpr Consent Agree(int people,bool sameThing,bool sameAsker){

@@ -354,7 +354,10 @@ void AOperatorCharacter::Tick(float Dt){
     if(Move->IsFalling())FallSpeed=FMath::Max(FallSpeed,-float(GetVelocity().Z));
     {   // Stopping is not enough: the aim takes a moment to follow, longer with a heavy gun.
         const auto* W=Gun->Weapon();const float Run=W?W->RunSpeed:550.f,Now=float(GetVelocity().Size2D())/Run;
-        Shake=FMath::Max(Now,Shake-Dt*FMath::GetMappedRangeValueClamped(FVector2f(530,590),FVector2f(2.6f,4.6f),W&&W->Zoom>0?530.f:Run));
+        // Braking against your own movement counts as stopping on purpose until you run again. The server sees the same input.
+        const FVector Push=Move->GetCurrentAcceleration().GetSafeNormal2D(),Going=GetVelocity().GetSafeNormal2D();
+        if(!Push.IsNearlyZero()&&!Going.IsNearlyZero())bBraked=FVector::DotProduct(Push,Going)<-.5;
+        Shake=FMath::Max(Now,Shake-Dt*ContractRound::SettleRate(W&&W->Zoom>0?530.f:Run,bBraked));
     }
     if(NadeAim>=0&&IsLocallyControlled()&&IsPlayerControlled()){
         if(!CanAct()||bUnarmed||!InputAllowed()){NadePin=0;bNadeGo=false;if(!CanAct()||bUnarmed)PutNadeAway();}
