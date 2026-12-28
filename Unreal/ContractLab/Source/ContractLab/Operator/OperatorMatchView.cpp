@@ -286,6 +286,18 @@ void AOperatorController::LootTour(){
 #endif
 }
 
+/** For Tools/CheckLobby.ps1: one of several people on a server. It gets ready, asks for something from the bank, and may walk out of the round. */
+void AOperatorController::GuestTour(){
+#if !UE_BUILD_SHIPPING
+    static FString Does;static const bool Wanted=FParse::Value(FCommandLine::Get(),TEXT("OperatorGuest="),Does);if(!Wanted)return;
+    static int32 Asked=0;static float LiveAt=-1;const float Now=GetWorld()->GetTimeSeconds();
+    auto* GS=GetWorld()->GetGameState<AOperatorState>();const auto* PS=GetPlayerState<AOperatorPlayer>();if(!GS||!PS)return;
+    if(GS->Phase==EOperatorPhase::Waiting&&GS->bLobby&&!PS->bReady&&Does.Contains(TEXT("ready"))){ServerReady();return;}
+    if(Does.Contains(TEXT("ask"))&&Asked!=GS->Round&&IsPlanning()&&GS->Left()<8){Asked=GS->Round;ServerBuy(OperatorContracts::Wiretap);}
+    if(GS->Phase!=EOperatorPhase::Live)LiveAt=-1;else if(LiveAt<0)LiveAt=Now;
+    if(Does.Contains(TEXT("leave"))&&GS->Phase==EOperatorPhase::Live&&Now-LiveAt>4)ConsoleCommand(TEXT("quit"));
+#endif
+}
 void AOperatorController::KitTour(){
 #if !UE_BUILD_SHIPPING
     // -OperatorKit=<folder> measures what a kit does. With -OperatorJob=8 on the bomb, with 24 on a hold.

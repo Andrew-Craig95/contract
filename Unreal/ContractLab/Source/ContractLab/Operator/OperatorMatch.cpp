@@ -269,6 +269,7 @@ bool AOperatorMatch::Agreed(AOperatorPlayer* Who,uint8 What,const FString& Name,
         A.What=What;A.By=Who;
         EachActive([&](AOperatorPlayer& P){if(P.Team==T)P.ClientNote(&P==Who?FString(TEXT("Asked. One of the others has to agree")):FString::Printf(TEXT("%s wants %s. %s"),*Who->GetPlayerName(),*Name,*Terms));});
     }
+    UE_LOG(LogTemp,Display,TEXT("OPERATOR_ASK round=%d team=%d what=%d answer=%s people=%d bank=%d"),State()->Round,T,What,Answer==ContractRound::Consent::Go?TEXT("go"):Answer==ContractRound::Consent::Ask?TEXT("ask"):TEXT("withdraw"),People(T),Bank[T]);
     ShowAsk(T);return Answer==ContractRound::Consent::Go;
 }
 void AOperatorMatch::Buy(AOperatorPlayer* Who,int32 I){
@@ -393,7 +394,11 @@ void AOperatorMatch::StartRound(){
             C->SetControlRotation(Face);if(auto* PC=Cast<APlayerController>(C))PC->ClientSetRotation(Face);
         }
     }
-    Asks[0]=Asks[1]=FAsk();Services_[0]=Services_[1]=SiteKnown=0;MakeOffers();S->bBriefing=BriefTime>0;SetPhase(EOperatorPhase::Ready,S->bBriefing?BriefTime:PlanTime);BriefTime=0;
+    Asks[0]=Asks[1]=FAsk();Services_[0]=Services_[1]=SiteKnown=0;
+    {int32 Seated[2]={0,0},Robots[2]={0,0},Looking=0;for(auto It=GetWorld()->GetPlayerControllerIterator();It;++It)if(const auto* P=It->Get()?It->Get()->GetPlayerState<AOperatorPlayer>():nullptr){if(P->Team<0)++Looking;else ++Seated[P->Team];}
+        for(const auto& B:Bots)if(B)++Robots[B->GetPlayerState<AOperatorPlayer>()->Team];
+        UE_LOG(LogTemp,Display,TEXT("OPERATOR_SEATS round=%d people=%d-%d bots=%d-%d looking on=%d"),S->Round,Seated[0],Seated[1],Robots[0],Robots[1],Looking);}
+    MakeOffers();S->bBriefing=BriefTime>0;SetPhase(EOperatorPhase::Ready,S->bBriefing?BriefTime:PlanTime);BriefTime=0;
 }
 void AOperatorMatch::GoLive(){
     for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)It->bFrozen=false;
@@ -457,8 +462,9 @@ void AOperatorMatch::Leaving(APlayerController* PC){
     if(Returning[T].Get()==PC&&Orgs[T].State==1){Returning[T]=nullptr;Orgs[T].State=0;Orgs[T].At=0;ShowOrg(T);}
     if(Asks[T].By.Get()==PS){Asks[T]=FAsk();ShowAsk(T);}
     if(S->Phase==EOperatorPhase::Ready&&!S->bLocked)CountVotes(T);
+    const bool Bearer=Bomb->Carrier==C||(S->Loose>=0&&Trophies[S->Loose]->Carrier==C),WasVip=Vip.Get()==C;
     if(Alive_)LetGo(C);
-    UE_LOG(LogTemp,Display,TEXT("OPERATOR_LEFT %s team=%d alive=%d phase=%d"),*Name,T,Alive_,int32(S->Phase));
+    UE_LOG(LogTemp,Display,TEXT("OPERATOR_LEFT %s team=%d alive=%d phase=%d carried=%d still=%d vip=%d next=%d"),*Name,T,Alive_,int32(S->Phase),Bearer,Bomb->Carrier==C||(S->Loose>=0&&Trophies[S->Loose]->Carrier==C),WasVip,Vip.IsValid()&&Vip.Get()!=C);
     Tell(T,Name+(Alive_&&S->Phase==EOperatorPhase::Live?TEXT(" left the match. What they carried is where they stood"):TEXT(" left the match. A bot takes over next round")));
 }
 void AOperatorMatch::LetGo(AOperatorCharacter* Who){

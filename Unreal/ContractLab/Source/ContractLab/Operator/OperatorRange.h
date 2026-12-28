@@ -70,6 +70,7 @@ private:
     void LootTour();
     void GiftTour();
     void KitTour();
+    void GuestTour();
     void MidTour();
     void ResetRange();
     void ToggleHelp(){bHelp=!bHelp;bGuide=!bGuide;}
