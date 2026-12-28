@@ -70,6 +70,7 @@ int32 UOperatorGun::Spare() const{return Ammo.IsValidIndex(Slot)?Ammo[Slot].Spar
 float UOperatorGun::ReloadAge() const{return bReloading?Now()-ReloadAt:-1;}
 float UOperatorGun::EquipAge() const{return Now()-SwapAt;}
 float UOperatorGun::ShotAge() const{return Now()-SeenShotAt;}
+float UOperatorGun::FiredAge() const{return Now()-FMath::Max(SeenShotAt,ServerLast);}
 float UOperatorGun::SpreadNow() const{
     const auto* W=Weapon();const auto* C=Me();if(!W||!C)return 0;
     return W->Spread(C->Unsteady(),C->GetCharacterMovement()->IsFalling(),C->bIsCrouched,W->Cool(Heat,Now()-LastShot))+(bScoped?0:W->SpreadHip);

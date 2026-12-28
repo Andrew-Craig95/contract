@@ -64,6 +64,8 @@ public:
     float ReloadAge() const;
     float EquipAge() const;
     float ShotAge() const;
+    /** Since the last shot, by the server's own record as well as by what was shown. */
+    float FiredAge() const;
     int32 ShotsFired() const{return Fired;}
     uint8 CarriedAt(int32 I) const{return Carried[I&1];}
 

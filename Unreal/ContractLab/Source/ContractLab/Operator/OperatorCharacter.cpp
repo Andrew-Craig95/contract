@@ -285,7 +285,7 @@ void AOperatorCharacter::Last(){if(NadeAim>=0){PutNadeAway();return;}if(InputAll
 void AOperatorCharacter::SetUsing(bool bOn){if(bUsing==bOn)return;bUsing=bOn;if(!HasAuthority())ServerUse(bOn);else if(bOn){++Presses;UsingSince=GetWorld()->GetTimeSeconds();}}
 void AOperatorCharacter::ServerDrop_Implementation(){if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())M->DropKey(this);}
 void AOperatorCharacter::ServerUse_Implementation(bool bOn){bUsing=bOn;if(bOn){++Presses;UsingSince=GetWorld()->GetTimeSeconds();}}
-bool AOperatorCharacter::HandsBusy() const{const auto* W=Gun->Weapon();return NadeAim>=0||Gun->IsReloading()||Gun->ShotAge()<.25f||(W&&Gun->EquipAge()<W->EquipTime);}
+bool AOperatorCharacter::HandsBusy() const{const auto* W=Gun->Weapon();return NadeAim>=0||Gun->IsReloading()||Gun->FiredAge()<.25f||(W&&Gun->EquipAge()<W->EquipTime);}
 
 // --- Movement events -------------------------------------------------------------------
 void AOperatorCharacter::OnStartCrouch(float H,float Scaled){

@@ -18,7 +18,7 @@ try{
     Start-Game 'host' @('/Game/Operator/Maps/Operator_Arena?Size=2?Bots=1?Time=20?Plan=16?Lobby=1','-server','-OperatorJob=8',"-port=$Port")
     [void](Wait-Host 'OPERATOR match size' 1 $End)
     Start-Game 'blue1' @("127.0.0.1:$Port",'-game','-OperatorGuest=ask-bearer');[void](Wait-Host 'Join succeeded' 1 $End)
-    Start-Game 'orange1' (@("127.0.0.1:$Port",'-game')+$(if($Photos){@('-OperatorGuest=look',"`"-OperatorShots=$Out`"",'-windowed','-ResX=1600','-ResY=900','-ForceRes')}else{@('-OperatorGuest=ask-bearer')}));Start-Game 'third' @("127.0.0.1:$Port",'-game','-OperatorGuest=ask-bearer')
+    Start-Game 'orange1' (@("127.0.0.1:$Port",'-game')+$(if($Photos){@('-OperatorGuest=look-bearer',"`"-OperatorShots=$Out`"",'-windowed','-ResX=1600','-ResY=900','-ForceRes')}else{@('-OperatorGuest=ask-bearer')}));Start-Game 'third' @("127.0.0.1:$Port",'-game','-OperatorGuest=ask-bearer')
     [void](Wait-Host 'Join succeeded' 3 $End);Start-Sleep $(if($Photos){8}else{3})
     Expect 'three are here and nobody is ready: still waiting' ((Read-Host_ 'OPERATOR_SEATS').Count -eq 0)
     Start-Game 'fourth' @("127.0.0.1:$Port",'-game','-OperatorGuest=ask-bearer')

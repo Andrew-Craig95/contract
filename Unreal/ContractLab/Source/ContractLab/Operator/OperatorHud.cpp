@@ -357,7 +357,7 @@ void AOperatorHUD::DrawLobby(const FPen& Pen,const AOperatorController* PC,const
     }
     const float BY=Y+400;Pen.Box(Pen.W/2-230,BY,460,68,Me&&Me->bReady?FLinearColor(.12f,.15f,.18f,1):FPen::Team(Me?FMath::Max(0,int32(Me->Team)):0));
     Pen.Text(Me&&Me->bReady?TEXT("WAITING FOR THE OTHERS"):Host?TEXT("START THE MATCH   Space"):TEXT("READY   Space"),Pen.W/2,BY+12,40,FPen::Ink(),.5f);
-    Pen.Text(Host?TEXT("Friends join with your address, from the main menu. Late ones come in at the next round."):TEXT("The host starts the match."),Pen.W/2,BY+80,24,FPen::Soft(),.5f,false);
+    Pen.Text(Host?TEXT("Friends join with your address, from the main menu. Late ones come in at the next round."):TEXT("Starts when the host says so, when everyone is ready, or when every place is taken."),Pen.W/2,BY+80,24,FPen::Soft(),.5f,false);
 }
 void AOperatorHUD::DrawMessages(const FPen& Pen,const AOperatorController* PC,const AOperatorState* GS){
     const float X=Pen.W/2;const auto* PS=PC->GetPlayerState<AOperatorPlayer>();const int32 Mine=PS?PS->Team:-1;

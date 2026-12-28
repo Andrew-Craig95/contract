@@ -71,6 +71,7 @@ private:
     void GiftTour();
     void KitTour();
     void GuestTour();
+    void RuleTour();
     void MidTour();
     void ResetRange();
     void ToggleHelp(){bHelp=!bHelp;bGuide=!bGuide;}
