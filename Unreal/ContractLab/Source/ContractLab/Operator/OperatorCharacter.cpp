@@ -515,7 +515,10 @@ float AOperatorCharacter::ZoneScale(FName Bone,const UOperatorWeaponData& W){
 }
 float AOperatorCharacter::TakeDamage(float Amount,const FDamageEvent& Event,AController* From,AActor* Causer){
     if(!HasAuthority()||!IsAlive()||Amount<=0||!CanBeDamaged())return 0;
-    if(const auto* Match=GetWorld()->GetAuthGameMode<AOperatorMatch>();Match&&!Match->IsLive())return 0;
+    if(auto* Match=GetWorld()->GetAuthGameMode<AOperatorMatch>()){
+        Match->SettleWork();   // What they had finished before this hit counts, and may have ended the round.
+        if(!Match->IsLive())return 0;
+    }
     auto* Shooter=Cast<AOperatorCharacter>(Causer);
     if(Shooter&&Shooter!=this&&IsFriend(Shooter))return 0;
     FVector Way=GetActorForwardVector()*-1;FName Bone=TEXT("spine_03");

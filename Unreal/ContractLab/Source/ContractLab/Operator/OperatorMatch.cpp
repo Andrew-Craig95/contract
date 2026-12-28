@@ -689,7 +689,33 @@ void AOperatorMatch::Use(AOperatorCharacter* C,EOperatorUse What,AOperatorItem* 
     default:break;
     }
 }
+void AOperatorMatch::SettleWork(){
+    if(bSettling||!IsLive()||Hands.IsEmpty())return;
+    TGuardValue<bool> Guard(bSettling,true);
+    const double Now=State()->GetServerWorldTimeSeconds();
+    struct FDone{double Finish;AOperatorCharacter* Player;FHands Work;};
+    TArray<FDone,TInlineAllocator<10>> Done;
+    for(const auto& H:Hands)if(H.Key.IsValid()&&Now>=H.Value.Since+H.Value.Duration)Done.Add(FDone{H.Value.Since+H.Value.Duration,H.Key.Get(),H.Value});
+    // Resolve by scheduled completion rather than actor iteration or arrival frame.
+    Done.Sort([](const FDone& A,const FDone& B){
+        if(A.Finish!=B.Finish)return A.Finish<B.Finish;
+        if(A.Work.What!=B.Work.What)return A.Work.What<B.Work.What;
+        return A.Player->GetUniqueID()<B.Player->GetUniqueID();
+    });
+    for(const auto& D:Done){
+        if(!IsLive()||!OperatorRules::BeforeFuse(D.Finish,State()->FuseEnds))break;
+        if(HuntSite>=0&&HuntFinished<D.Finish)break;
+        if(State()->bLastPush&&State()->FuseSite<0&&D.Finish>PushUntil)break;
+        AOperatorItem* Current=nullptr;auto* C=D.Player;
+        // IsUsing isn't asked: the key may be coming up in this very call. Having an entry in Hands means it was down until now.
+        if(!C->IsAlive()||!C->Controller||C->Team<0||C->GetVelocity().Size2D()>70||C->NadeAim>=0||C->Gun->IsReloading()||
+           !D.Work.Target.IsValid()||CanUse(C,&Current)!=D.Work.What||Current!=D.Work.Target.Get())continue;
+        Hands.Remove(C);C->SetPrompt(EOperatorUse::None,0);
+        Use(C,D.Work.What,Current,D.Finish);
+    }
+}
 void AOperatorMatch::UseChanged(AOperatorCharacter* C){
+    SettleWork();   // Letting go can't take back what was already finished.
     Hands.Remove(C);
     C->SetPrompt(EOperatorUse::None,0);
     if(!IsLive()||!C->IsUsing()||!C->CanAct()||C->NadeAim>=0||C->Gun->IsReloading()||
@@ -706,9 +732,8 @@ void AOperatorMatch::UseChanged(AOperatorCharacter* C){
     C->SetPrompt(What,0);
 }
 void AOperatorMatch::TickHands(){
+    // Prompts, progress and what interrupts work. SettleWork has already handed out what is done.
     const double Now=State()->GetServerWorldTimeSeconds();
-    struct FDone{double Finish;AOperatorCharacter* Player;FHands Work;};
-    TArray<FDone,TInlineAllocator<10>> Done;
     for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It){
         auto* C=*It;if(!C->Controller||C->Team<0)continue;
         AOperatorItem* Device=nullptr;
@@ -726,22 +751,6 @@ void AOperatorMatch::TickHands(){
             if(Line){CallAt[C->Team]=Now+3;Say(C->Team,C->GetPlayerState()->GetPlayerName(),Line);}
         }
         C->SetPrompt(What,uint8(FMath::Clamp((Now-H.Since)/H.Duration,0.,1.)*100));
-        if(Now>=H.Since+H.Duration)Done.Add(FDone{H.Since+H.Duration,C,H});
-    }
-    // Resolve by scheduled completion rather than actor iteration or arrival frame.
-    Done.Sort([](const FDone& A,const FDone& B){
-        if(A.Finish!=B.Finish)return A.Finish<B.Finish;
-        if(A.Work.What!=B.Work.What)return A.Work.What<B.Work.What;
-        return A.Player->GetUniqueID()<B.Player->GetUniqueID();
-    });
-    for(const auto& D:Done){
-        if(!IsLive()||!OperatorRules::BeforeFuse(D.Finish,State()->FuseEnds))break;
-        if(HuntSite>=0&&HuntFinished<D.Finish)break;
-        if(State()->bLastPush&&State()->FuseSite<0&&D.Finish>PushUntil)break;
-        AOperatorItem* Current=nullptr;
-        if(!D.Work.Target.IsValid()||CanUse(D.Player,&Current)!=D.Work.What||Current!=D.Work.Target.Get())continue;
-        Hands.Remove(D.Player);D.Player->SetPrompt(EOperatorUse::None,0);
-        Use(D.Player,D.Work.What,Current,D.Finish);
     }
 }
 void AOperatorMatch::TickKits(){
@@ -871,6 +880,7 @@ void AOperatorMatch::TickGoal(float Step){
 }
 void AOperatorMatch::EndRound(int32 Winner,const FString& Why,AOperatorState::EWay Way,int32 AtSite){
     auto* S=State();if(S->Phase!=EOperatorPhase::Live)return;
+    Hands.Reset();   // Everybody is about to let go. Nothing more gets finished in a round that is decided.
     EndBets(Winner);for(int32 T=0;T<2;++T)if(Orgs[T].What!=OC::None)OrgUse[Orgs[T].What][1]+=T==Winner;
     S->Winner=int8(Winner);S->Reason=Why;
     if(Winner==0)++S->Blue;else if(Winner==1)++S->Orange;
@@ -943,6 +953,8 @@ void AOperatorMatch::Tick(float Dt){
                 AOperatorCharacter* Foe=nullptr;for(TActorIterator<AOperatorCharacter> F(GetWorld());F;++F)if(F->IsAlive()&&!F->IsFriend(P)&&F->Health>50)Foe=*F;
                 if(Foe){Foe->TakeDamage(30,FDamageEvent(),P->GetController(),P);P->TakeDamage(500,FDamageEvent(),Foe->GetController(),Foe);}else P->TakeDamage(500,FDamageEvent(),nullptr,nullptr);}
 #endif
+        // Every frame, so that moving off right after finishing doesn't undo it either.
+        SettleWork();if(S->Phase!=EOperatorPhase::Live)break;
         if(Now<NextTick)break;
         const float Step=FMath::Clamp(Now-NextTick+.1f,.1f,.4f);NextTick=Now+.1f;
         TickSides();TickOrgs();TickBets();TickKits();TickHands();if(S->Phase!=EOperatorPhase::Live)break;

@@ -178,6 +178,8 @@ public:
     void OnContact(){if(FirstContact<0)FirstContact=LiveFor();}
     void DropKey(AOperatorCharacter* Who);
     void UseChanged(AOperatorCharacter* Who);
+    /** Hands out everything that is done by now, in the order it was finished. Call it before anything that would interrupt work. */
+    void SettleWork();
     void Respond(AOperatorPlayer* Who,int32 Id);
     void Depart(AController* Leaving);
     virtual void Logout(AController* Exiting) override;
@@ -349,6 +351,7 @@ private:
         float Duration=0;
     };
     TMap<TWeakObjectPtr<AOperatorCharacter>,FHands> Hands;
+    bool bSettling=false;
     TMap<TWeakObjectPtr<AOperatorCharacter>,TMap<TWeakObjectPtr<AController>,float>> Hits;   // Who hurt whom this round, for assists.
     // For the simulation report.
     int32 AttackWins=0,Takeovers=0,Opened=0,Denied=0,Picked=0;
