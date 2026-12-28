@@ -724,8 +724,8 @@ def customs():
     def place(name,at,*r,**k):prop(name,(at[0],P.Y(at[1]),at[2]),*r,**k)
     def say(word,at,*r):sign(word,(at[0],P.Y(at[1]),at[2]),*r)
     box("Floor",(X0,Y0,-40),(X1,Y1,0),"M_Asphalt","stone")
-    for n,r,m in (("Mid",(-3500,-550,1650,550),"M_Cobble"),("Conn_A",(-350,550,1270,2250),"M_Cobble"),("Conn_B",(350,-2210,1270,-550),"M_Cobble"),("Alley",(-1850,-2650,350,-550),"M_Cobble"),
-        ("A",(100,2250,2230,3620),"M_Slab"),("B",(590,-3620,2230,-2250),"M_Slab"),("Hall",(-2250,-3620,-150,-3150),"M_Slab"),("Court",(1650,-2210,2900,2210),"M_Slab"),("Yard",(-4740,-900,-4100,900),"M_Slab")):look("Ground_"+n,r[0],P.Y(r[1]),-1,r[2],P.Y(r[3]),1,m)
+    for n,r,m in (("Mid_West",(-3500,-700,-1700,700),"M_Cobble"),("Mid",(-1700,-950,650,950),"M_Cobble"),("Mid_East",(650,-950,1650,550),"M_Cobble"),("Conn_A",(-350,950,1450,2250),"M_Cobble"),("Conn_B",(200,-2210,1450,-950),"M_Cobble"),("Alley",(-1850,-2700,200,-950),"M_Cobble"),
+        ("A",(100,2250,2230,3620),"M_Slab"),("B",(590,-3620,2230,-2250),"M_Slab"),("Hall",(-2250,-3620,-150,-3000),"M_Slab"),("Court",(1650,-2210,2900,2210),"M_Slab"),("Yard",(-4740,-900,-4100,900),"M_Slab")):look("Ground_"+n,r[0],P.Y(r[1]),-1,r[2],P.Y(r[3]),1,m)
     for n,r in dict(West=(X0-40,Y0,X0,Y1),East=(X1,Y0,X1+40,Y1),South=(X0-40,Y0-40,X1+40,Y0),North=(X0-40,Y1,X1+40,Y1+40)).items():wall("Outer_"+n,*r,m="M_Concrete",h=520)
     def windows(n,x0,y0,x1,y1,h):
         """Shuttered windows and a ledge on the long faces, so a street has a front. Flat enough to run along."""
@@ -778,15 +778,15 @@ def customs():
         for k,v in enumerate((lo,hi)):look(f"Jamb_{n}_{k}",*((v-9,at-deep-7,0,v+9,at+deep+7,z) if along=="x" else (at-deep-7,v-9,0,at+deep+7,v+9,z)),"M_Trim")
         look("Head_"+n,*((lo-9,at-deep-7,z-7,hi+9,at+deep+7,z+7) if along=="x" else (at-deep-7,lo-9,z-7,at+deep+7,hi+9,z+7)),"M_Trim")
     gate("A_Mid","x",1010,1270,2230,265,H,"M_WallA");gate("A_Court","x",2330,2650,2230,265,H,"M_WallA");gate("B_Mid","x",1010,1270,-2230,265,HB,"M_WallB");gate("B_Court","x",2330,2650,-2230,265,HB,"M_WallB")
-    gate("Mid_1","y",150,450,-2320,275,H,"M_Concrete");gate("Mid_2","y",-500,-200,-2320,275,H,"M_Concrete");gate("Hall_In","x",-2250,-1850,-3130,265,H,"M_WallB");gate("Hall_Out","y",-3620,-3150,-170,280,H,"M_WallB");gate("Link","y",-2625,-2475,-1870,240,H,"M_WallB")
-    gate("Gallery_In","x",-1700,-1350,2670,270,HB,"M_WallA");gate("Conn_A","x",-350,-50,570,280,H,"M_Plaster");gate("Conn_B","x",350,700,-570,280,H,"M_Plaster");gate("Alley","x",-1700,-1350,-570,280,H,"M_Factory")
+    gate("Mid_1","y",150,650,-2320,275,H,"M_Concrete");gate("Mid_2","y",-650,-150,-2320,275,H,"M_Concrete");gate("Hall_In","x",-2250,-1850,-2980,265,H,"M_WallB");gate("Hall_Out","y",-3620,-3000,-170,280,H,"M_WallB");gate("Link","y",-2690,-2310,-1870,260,H,"M_WallB")
+    gate("Gallery_In","x",-1700,-1200,2670,270,HB,"M_WallA");gate("Conn_B","x",200,800,-970,280,H,"M_Plaster");gate("Alley","x",-1700,-1150,-970,280,H,"M_Factory")
     # Set dressing. Solid only against a wall, where someone could walk into it.
     for x,y,yaw in ((-4690,-250,90),(-4690,0,90),(-4690,250,90),(3740,300,90),(3740,-300,90),(-3560,850,0)):place("concrete_road_barrier",(x,y,0),yaw,solid=True,tag="stone")
-    for x,y in ((-3460,2990+100),(-1730,3590),(500,3580),(440,3585),(2190,3570),(2310,3575),(2960,2300),(-3540,-960),(-2200,-3585),(-170,-2620),(560,-3580),(2190,-3570),(2960,-2280),(-1660,-2215),(1700,1270),(1700,-1310),(-1660,-590),(1230,1350),(1000,-1700)):place("barrel_03",(x,y,0),x%90,solid=True)
-    place("portable_generator",(3740,560,0),90,solid=True);place("utility_box_02",(2870,1900,0),90,solid=True);place("utility_box_02",(-3470,-700,0),90,solid=True);place("propane_tank",(3740,-560,0),0,solid=True);place("propane_tank",(1690,-2150,0),0,solid=True);place("metal_trash_can",(-1310,-2300,7),0,solid=True);place("metal_trash_can",(-380,600,7),0,solid=True)
-    for x,y,yaw in ((-3000,558,0),(-2100,-558,180),(-1200,-542,0),(200,-542,0),(1300,-542,0),(400,542,180),(-2700,3042,180) ,(-900,3058,0),(1700,2258,0),(2100,2258,0),(-3000,-2458,180),(-600,-2258,180),(1700,-2200,0),(2200,2200,180),(-900,-3158,180)):place("industrial_wall_lamp",(x,y,215),yaw,1.2)
-    for x,y,yaw in ((-3200,536,180),(-1500,536,180),(-2600,-536,0),(-900,-536,0),(1200,-536,0),(-2500,3064,0),(-600,1636,180),(800,-1636,0)):place("exterior_aircon_unit",(x,y,305),yaw)
-    for x,y,yaw in ((2222,2760,90),(1290,-2262,0),(-2348,520,-90),(-2348,-160,-90)):place("security_camera_01",(x,y,330),yaw)
+    for x,y in ((-3460,2940),(-1730,3590),(500,3580),(440,3585),(2190,3570),(2310,3575),(2960,2300),(-3540,-960),(-2200,-3585),(-190,-2660),(560,-3580),(2190,-3570),(2960,-2280),(-1660,-2215),(1690,1165),(1690,-1165),(-1660,-740),(1410,1240),(940,-1700)):place("barrel_03",(x,y,0),x%90,solid=True)
+    place("portable_generator",(3740,560,0),90,solid=True);place("utility_box_02",(2870,1900,0),90,solid=True);place("utility_box_02",(-3470,-660,0),90,solid=True);place("propane_tank",(3740,-560,0),0,solid=True);place("propane_tank",(1890,-2150,0),0,solid=True);place("metal_trash_can",(-1100,-2290,7),0,solid=True);place("metal_trash_can",(-310,1000,7),0,solid=True)
+    for x,y,yaw in ((-3000,692,180),(-2100,-692,0),(-600,-942,0),(1300,-742,0),(400,1642,180),(-2700,2908,0),(-900,2958,0),(1700,2258,0),(2100,2258,0),(-3000,-2308,180),(-600,-2258,180),(2200,2200,180),(-900,-3008,180)):place("industrial_wall_lamp",(x,y,215),yaw,1.2)
+    for x,y,yaw in ((-3300,686,180),(0,1636,180),(-2600,-686,0),(-900,-936,0),(1200,-736,0),(-2500,2914,0),(500,-1636,0)):place("exterior_aircon_unit",(x,y,305),yaw)
+    for x,y,yaw in ((2222,2760,90),(1290,-2262,0),(-2348,670,-90),(-2348,-160,-90)):place("security_camera_01",(x,y,330),yaw)
     # The port outside: container stacks and cranes over the walls, water to the east, the city to the west.
     look("Ground_Far",-30000,-30000,-60,30000,30000,-45,"M_Asphalt")
     for i in range(34):
@@ -809,7 +809,7 @@ def customs():
     say("A",(2224,3240,250),180,190);say("B",(2224,-3240,240),180,170)
     for word,y in (("A  >",700),("<  B",-700)):say(word,(-3508,y,235),180,140)
     say("MID",(-2348,0,300),180,80);say("A",(1140,2202,320),-90,75);say("A",(2490,2202,320),-90,75);say("B",(1140,-2202,320),90,75);say("B",(2490,-2202,320),90,75)
-    say("A",(-200,542,330),-90,75);say("B",(525,-542,330),90,75);say("B",(-1525,-542,330),90,75);say("CUSTOMS",(642,180,290),180,60)
+    say("A  >",(250,1642,250),-90,130);say("B",(500,-942,330),90,75);say("B",(-1425,-942,330),90,75);say("CUSTOMS",(642,180,290),180,60)
     air();close_map(u.OperatorMatch)
 
 def cala_town():

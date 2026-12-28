@@ -42,6 +42,19 @@ for side,l,d,l2 in P.POSTS:
     for p in l2:
         if far["T"][cell(p)]>1e8:print("  !! unreachable post",side,l,d,p);bad+=1
 open_=~body&(far["T"]<1e8);print(f"open ground {open_.sum()*C*C/1e4:.0f} m2, unreachable points {bad}")
+# Tight ground: what no open circle of this width reaches. Baffles, narrow lanes and doors, but also every plain corner.
+wall_=grid(60)
+def disc(r):n=int(r/C);return [(i,j) for i in range(-n,n+1) for j in range(-n,n+1) if math.hypot(i,j)*C<=r]
+def near_(g,r):
+    p=np.pad(g,40,constant_values=False);o=p.copy()
+    for i,j in disc(r):o|=np.roll(np.roll(p,i,0),j,1)
+    return o[40:-40,40:-40]
+free=~wall_&near_(open_,30)
+edge=np.pad(wall_,1,constant_values=True)
+for wide in (300,400,500):
+    solid=np.pad(wall_,40,constant_values=True);o=solid.copy()
+    for i,j in disc(wide/2):o|=np.roll(np.roll(solid,i,0),j,1)
+    fits=near_(~o[40:-40,40:-40],wide/2);print(f"ground tighter than {wide/100:.0f} m: {(free&~fits).sum()/free.sum()*100:.0f}%")
 # Longest looks: rays from a sample of open cells.
 found=[];pts=np.argwhere(open_)[::37]
 for x,y in pts:

@@ -29,7 +29,7 @@ void AOperatorController::WatchNext(){
     const auto* Mine=Cast<AOperatorCharacter>(GetPawn());const auto* PS=GetPlayerState<AOperatorPlayer>();
     if(!PS||(Mine&&Mine->IsAlive())||!GetWorld()->GetGameState<AOperatorState>())return;
     TArray<AOperatorCharacter*> Mates;
-    for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->IsAlive()&&It->Team==PS->Team)Mates.Add(*It);
+    for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->IsAlive()&&(It->Team==PS->Team||(PS->Team<0&&It->Team>=0)))Mates.Add(*It);
     if(Mates.IsEmpty())return;
     Mates.Sort([](const AOperatorCharacter& A,const AOperatorCharacter& B){return A.GetFName().LexicalLess(B.GetFName());});
     SetViewTarget(Mates[(Mates.Find(Cast<AOperatorCharacter>(GetViewTarget()))+1)%Mates.Num()]);
@@ -349,7 +349,7 @@ void AOperatorController::MidTour(){
     static const FView Large[]={   // Customs, lane by lane, the way each side walks it.
         {TEXT("40-attack-start"),{-4500,0,164},{-3000,0,140}},{TEXT("41-street-to-a"),{-3800,700,164},{-3850,2400,130}},{TEXT("42-a-main"),{-3350,3250,164},{-1900,3300,140}},{TEXT("43-a-main-end"),{-1500,3350,164},{100,3250,140}},
         {TEXT("44-gallery-ramp"),{-1530,2750,164},{-1000,2430,200}},{TEXT("45-gallery"),{-880,2420,364},{300,2500,250}},{TEXT("46-gallery-over-a"),{40,2480,364},{1500,2950,60}},{TEXT("47-mid-gate"),{-2700,250,164},{-1000,100,130}},
-        {TEXT("48-mid"),{-1650,-100,164},{600,100,140}},{TEXT("49-mid-deck"),{-1050,360,304},{650,120,150}},{TEXT("50-window"),{780,190,164},{-900,100,130}},{TEXT("51-office"),{1200,480,164},{700,60,130}},{TEXT("52-pass"),{1580,-230,164},{300,-400,120}},
+        {TEXT("48-mid"),{-1650,-100,164},{600,100,140}},{TEXT("49-mid-deck"),{-1250,790,304},{650,120,150}},{TEXT("49b-mid-from-a"),{300,1400,164},{-600,-300,120}},{TEXT("49c-mid-above"),{-2100,-700,1500},{-100,150,0}},{TEXT("50-window"),{780,190,164},{-900,100,130}},{TEXT("51-office"),{1200,480,164},{700,60,130}},{TEXT("52-pass"),{1580,-230,164},{300,-400,120}},
         {TEXT("53-connector-a"),{-200,620,164},{-150,1600,140}},{TEXT("54-connector-a-door"),{1000,1470,164},{1150,2400,140}},{TEXT("55-connector-b"),{525,-650,164},{560,-1600,130}},{TEXT("56-alley"),{-1520,-650,164},{-1520,-2300,130}},{TEXT("57-alley-end"),{-1200,-2450,164},{400,-2450,130}},
         {TEXT("58-street-to-b"),{-3700,-900,164},{-3850,-2600,130}},{TEXT("59-b-lane"),{-3400,-2650,164},{-1900,-2650,130}},{TEXT("60-hall"),{-2000,-3300,164},{-300,-3400,130}},{TEXT("61-b-from-hall"),{100,-3350,164},{1500,-2900,130}},
         {TEXT("62-court"),{3100,0,164},{2300,300,140}},{TEXT("63-court-to-a"),{2300,800,164},{2500,2300,140}},{TEXT("64-court-to-b"),{2250,-800,164},{2500,-2300,140}},{TEXT("65-a-from-defenders"),{2700,2500,164},{1400,2700,120}},{TEXT("66-b-from-defenders"),{2700,-2500,164},{1400,-2700,120}},{TEXT("67-above"),{-5600,-600,5200},{-300,0,0}}};

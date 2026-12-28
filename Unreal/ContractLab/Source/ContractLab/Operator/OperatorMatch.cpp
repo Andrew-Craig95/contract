@@ -91,7 +91,7 @@ void AOperatorMatch::InitGame(const FString& Map,const FString& Options,FString&
     PlanTime=FMath::Clamp(UGameplayStatics::GetIntOption(Options,TEXT("Plan"),40),3,90);LockTime=PlanTime*.55f;
     // Time to read the rules, once, before the first vote. Everyone pressing on ends it early.
     BriefTime=FMath::Clamp(UGameplayStatics::GetIntOption(Options,TEXT("Brief"),UGameplayStatics::HasOption(Options,TEXT("Plan"))?0:45),0,120);
-    Level=FMath::Clamp(UGameplayStatics::GetIntOption(Options,TEXT("Bots"),2),1,3);
+    Level=FMath::Clamp(UGameplayStatics::GetIntOption(Options,TEXT("Bots"),2),1,3);bWatch=UGameplayStatics::GetIntOption(Options,TEXT("Watch"),0)>0;
 #if !UE_BUILD_SHIPPING
     // Bots only, as many rounds as asked, then a report. See Tools/SimulateMatch.ps1.
     if(FParse::Value(FCommandLine::Get(),TEXT("OperatorSim="),SimRounds)){
@@ -201,7 +201,7 @@ int32 AOperatorMatch::Alarm(bool bAttack) const{
 }
 void AOperatorMatch::HandleStartingNewPlayer_Implementation(APlayerController* PC){
     auto* PS=PC->GetPlayerState<AOperatorPlayer>();if(!PS)return;
-    if(SimRounds>0){PC->ChangeState(NAME_Spectating);return;}
+    if(SimRounds>0||bWatch){PS->Team=-1;PC->ChangeState(NAME_Spectating);return;}
     int32 Humans[2]={0,0};EachPlayer([&](AOperatorPlayer& O){if(&O!=PS)++Humans[O.Team];});
     PS->Team=Humans[1]<Humans[0]?1:0;   // Joins the next round.
 #if !UE_BUILD_SHIPPING

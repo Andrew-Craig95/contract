@@ -1,11 +1,15 @@
 # Where to pick up
 
-Last worked on: 27 December 2026, branch `maps`. Delete lines here as they get done.
+Last worked on: 28 December 2026, branch `maps`, merged into `main`. Delete lines here as they get done.
 
 ## State
 
 - The whole loop plays: menu, rules page, vote, buy, round, payout, side swap. Bots fill empty places.
-- Last checks, 27 December in the evening, on all three maps: match script 41 of 41, online client 33 of 33, every site layout reachable. Feature
+- Customs was opened up on 28 December: mid is one square of about 23 by 19 m joined to the court towards A, lanes and baffles leave more room, and the
+  office has wider doors. Ground tighter than 4 m went from 20 % to 8 %. Checked since: compile, all ten site layouts, photographs. **Not checked since:
+  bots, match script, online client, packaged build.** The packaged build below still has the old Customs.
+- `?Watch=1` on a map address fills every seat with bots and lets you look on, E for the next player. A first version, to be worked on later.
+- Last full checks, 27 December in the evening, before that, on all three maps: match script 41 of 41, online client 33 of 33, every site layout reachable. Feature
   scripts on Customs and Cala all passed, client with 100 ms lag 11 of 11, `VerifyLocal.ps1` passed.
 - Playable build on Andrew's PC with all three maps: `Saved\PackageCheck\Windows\ContractLab.exe`. To share it, send the whole `Windows` folder
   without `ContractLab\Saved`, which holds logs from this PC.
@@ -22,11 +26,11 @@ Last worked on: 27 December 2026, branch `maps`. Delete lines here as they get d
 - Pace, after comparing with a CS2 match: rounds run 1:55 at most. Bot attackers look around for 34 to 62 seconds on the large maps, close up
   outside a site, throw smokes, then go. One round in five is a rush. Bot rounds: median about 50 seconds on Customs and Cala (was 37), 34 % go past a
   minute (was 10 %). The Arena still plays fast, about 32 seconds.
-- Balance, bots only: attackers win 42 % on the Arena (48 rounds) and about 72 % on Customs (96) and Cala (48). One set of 48 rounds can be off by
+- Balance, bots only: attackers win 42 % on the Arena (48 rounds) and about 72 % on the old Customs (96) and Cala (48). One set of 48 rounds can be off by
   15 % either way, so play at least four sets before believing a change. Wait for games with people before tuning further.
 - Next from that comparison: smoke that fills the space it lands in and takes the light, then a visual pass on Customs (warm light inside, painted
   arrows, posters, a colour for each area).
-- Two larger maps, Customs and Cala (see `OPERATOR.md`), are committed on branch `maps` on Andrew's PC, not on GitHub.
+- Two larger maps, Customs and Cala (see `OPERATOR.md`), are on branches `maps` and `main` on Andrew's PC.
 - The menu's map button has not been clicked by hand yet.
 - Bots throw grenades without taking them out first, and don't use the team gun pool until the round starts.
 - The trigger finger is about 2 cm short on the FAL and M249. Refitting it closer pulls the palm off the grip. It needs a slimmer grip on the models.

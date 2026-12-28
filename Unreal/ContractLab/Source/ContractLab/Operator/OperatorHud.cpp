@@ -51,7 +51,7 @@ void AOperatorHUD::DrawHUD(){
     if(const float White=C?C->DazzleNow():0;White>0)Pen.Box(0,0,Pen.W,Pen.H,FLinearColor(.96f,.97f,1,White));
     const bool Reading=GS&&(GS->bBriefing||PC->bGuide)&&!PC->bScoreboard;
     if(Reading){DrawGuide(Pen,PC,GS);return;}
-    const bool Choosing=GS&&GS->Phase==EOperatorPhase::Ready&&!GS->bLocked&&!PC->bScoreboard;
+    const auto* Me=PC->GetPlayerState<AOperatorPlayer>();const bool Choosing=GS&&GS->Phase==EOperatorPhase::Ready&&!GS->bLocked&&!PC->bScoreboard&&Me&&Me->Team>=0;
     if(Choosing||Buying)Pen.Box(0,0,Pen.W,Pen.H,FLinearColor(.004f,.008f,.013f,.72f));   // The world steps back while there is something to read.
     if(GS){if(!Choosing){if(!Buying&&!PC->bScoreboard){DrawWorldMarks(Pen,PC,GS);DrawGoalMarks(Pen,PC,GS);}}PaintRings(PC,GS);}
     if(C){if(!Choosing&&!Buying)DrawAim(Pen,PC,C);if(!Choosing)DrawVitals(Pen,PC,C,!Buying);DrawPrompt(Pen,C);}
@@ -361,7 +361,7 @@ void AOperatorHUD::DrawMessages(const FPen& Pen,const AOperatorController* PC,co
         if(GS->Round==ContractMatch::RoundsPerHalf+1)Small=TEXT("Sides swapped.  ")+Small;else if(GS->bOvertime)Small=TEXT("Overtime.  ")+Small;
         break;
     case EOperatorPhase::Live:
-        if(!PC->GetPawn())Small=TEXT("You join next round");
+        if(!PC->GetPawn()){if(Mine>=0)Small=TEXT("You join next round");}
         else if(GS->bLastPush){Big=TEXT("LAST PUSH");Tint=FPen::Alert();Small=Mine==GS->Attack?TEXT("Finish the contract. No pauses"):TEXT("Stop what they are doing");}
         break;
     default:
@@ -397,7 +397,7 @@ void AOperatorHUD::DrawMessages(const FPen& Pen,const AOperatorController* PC,co
     if(Seen&&Seen!=Own)if(const auto* Who=Seen->GetPlayerState()){
         Pen.Text(TEXT("WATCHING"),X,Pen.H-100,18,FPen::Soft(),.5f);Pen.Text(Who->GetPlayerName(),X,Pen.H-86,42,FPen::Tone(Seen->Team),.5f);
         int32 Mates=0;for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)Mates+=It->Team==Seen->Team&&It->IsAlive();
-        if(Mates>1)Pen.Text(TEXT("E  next teammate"),X,Pen.H-40,20,FPen::Ink(),.5f,false);
+        if(Mates>1)Pen.Text(PS&&PS->Team<0?TEXT("E  next player"):TEXT("E  next teammate"),X,Pen.H-40,20,FPen::Ink(),.5f,false);
     }
 }
 

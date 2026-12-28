@@ -67,7 +67,8 @@ void AOperatorMatch::Say(int32 Team,const FString& Who,const FString& Text,bool 
 void AOperatorMatch::BossSays(int32 Team,const TCHAR* Text) const{const int32 Side=SideOf(Team);Say(Team,OC::Broker(Side,OC::Person(Job[Side])).Name,Text,true);}
 FString AOperatorMatch::PlaceName(const FVector& At) const{
     for(int32 I=0;I<2;++I)if(FVector::Dist2D(At,Sites[I])<950)return I?TEXT("B"):TEXT("A");
-    if(FVector::Dist2D(At,Exits[1])<900)return TEXT("mid");
+    // Mid is the ground from where goods are handed over there, most of the way to a point between the sites.
+    const FVector Far=FMath::Lerp(Exits[1],(Sites[0]+Sites[1])/2,.7f),Flat(At.X,At.Y,0);if(FMath::PointDistToSegment(Flat,Exits[1]*FVector(1,1,0),Far*FVector(1,1,0))<900)return TEXT("mid");
     const float Out=FVector::Dist2D(At,Starts[0][0].GetLocation()),In=FVector::Dist2D(At,Starts[1][0].GetLocation());
     if(FMath::Min(Out,In)<1100)return Out<In?TEXT("the attackers' start"):TEXT("the defenders' start");
     return FVector::Dist2D(At,Sites[0])<FVector::Dist2D(At,Sites[1])?TEXT("the way to A"):TEXT("the way to B");
