@@ -22,6 +22,14 @@
 #include "TimerManager.h"
 
 namespace {
+bool TraceShots(){
+    static const bool Enabled=FParse::Param(FCommandLine::Get(),TEXT("OperatorTraceShots"));
+    return Enabled;
+}
+void ShotLog(const TCHAR* Side,const AOperatorCharacter* Shooter,uint16 Id,const FHitResult& Hit,float Ago){
+    UE_LOG(LogTemp,Display,TEXT("OPERATOR_SHOT %s shooter=%s id=%d rewindMs=%.1f target=%s bone=%s point=%s"),
+        Side,*GetNameSafe(Shooter),int32(Id),Ago*1000,*GetNameSafe(Hit.GetActor()),*Hit.BoneName.ToString(),*Hit.ImpactPoint.ToString());
+}
 constexpr float Reach=20000.f;
 constexpr float MaxRewind=.2f;     // Slower connections than this have to aim ahead, so that nobody is shot long after reaching cover.
 constexpr float ArrivalSlack=.12f;  // Network jitter the server forgives, seconds.
@@ -141,6 +149,7 @@ void UOperatorGun::TryFire(){
     const uint16 Id=Predicted.Request();
     const FVector From=C->Eye(),Way=Aimed(Aim,Id,Heat,SettledScope());
     FHitResult Hit;const bool bHit=Trace(From,Way,Hit);
+    if(TraceShots())ShotLog(TEXT("predicted"),C,Id,Hit,0);
     ShowShot(bHit?Hit.ImpactPoint:From+Way*Reach,Hit.ImpactNormal,OperatorSurfaceOf(Hit),bHit,true);
     PendingKick+=W->Kick(FMath::FloorToInt(Heat));
     C->KickView(W->ViewKick);
@@ -205,8 +214,18 @@ bool UOperatorGun::TraceBack(const FVector& From,const FVector& Way,FHitResult& 
     bool bHit=GetWorld()->LineTraceSingleByChannel(Hit,From,To,ECC_Visibility,World);float Best=bHit?Hit.Distance:TNumericLimits<float>::Max();
     for(const auto* O:Others){
         const FTransform Then=O->BodyAt(When),Here=O->GetMesh()->GetComponentTransform();FHitResult Body;
-        if(O->GetMesh()->LineTraceComponent(Body,Here.TransformPosition(Then.InverseTransformPosition(From)),Here.TransformPosition(Then.InverseTransformPosition(To)),One)&&Body.Distance<Best){Best=Body.Distance;Hit=Body;bHit=true;}
+        if(O->GetMesh()->LineTraceComponent(Body,Here.TransformPosition(Then.InverseTransformPosition(From)),Here.TransformPosition(Then.InverseTransformPosition(To)),One)){
+            // The component trace returned coordinates in today's pose. Restore the original shot ray.
+            Body.ImpactPoint=Then.TransformPosition(Here.InverseTransformPosition(Body.ImpactPoint));
+            Body.Location=Body.ImpactPoint;
+            Body.Normal=Body.ImpactNormal=Then.TransformVectorNoScale(Here.InverseTransformVectorNoScale(Body.ImpactNormal));
+            Body.TraceStart=From;Body.TraceEnd=To;
+            Body.Distance=float(FVector::Dist(From,Body.ImpactPoint));
+            if(Body.Distance<Best){Best=Body.Distance;Hit=Body;bHit=true;}
+        }
     }
+    if(bHit&&TraceShots())if(const auto* Victim=Cast<AOperatorCharacter>(Hit.GetActor()))
+        Victim->LogPoseAt(When,Victim->BodyAt(When),Hit.BoneName,Hit.ImpactPoint);
     return bHit&&(!IsBlade()||Cast<AOperatorCharacter>(Hit.GetActor()))?true:IsBlade()?Trace(From,Way,Hit):bHit;
 }
 void UOperatorGun::ShowShot(const FVector& End,const FVector& Normal,EOperatorSurface Surface,bool bHit,bool bOwn){
@@ -264,6 +283,11 @@ void UOperatorGun::ServerFire_Implementation(FVector_NetQuantizeNormal Aim,uint1
     if(!IsBlade())--Ammo[Slot].Loaded;
     const FVector From=C->Eye(),Path=Aimed(Way,Id,ServerHeat,SettledScope()&&W->Zoom>0);ServerHeat+=1;
     FHitResult Hit;const bool bHit=TraceBack(From,Path,Hit);
+    if(TraceShots()){
+        ShotLog(TEXT("server"),C,Id,Hit,Rewind());
+        FHitResult Current;Trace(From,Path,Current);
+        ShotLog(TEXT("present"),C,Id,Current,0);
+    }
     FOperatorShot Shot;Shot.End=bHit?Hit.ImpactPoint:From+Path*Reach;Shot.Normal=Hit.ImpactNormal;
     Shot.Surface=uint8(OperatorSurfaceOf(Hit));Shot.bHit=bHit;
     MulticastShot(Shot);

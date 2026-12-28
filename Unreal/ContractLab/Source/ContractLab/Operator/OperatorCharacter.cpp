@@ -348,13 +348,25 @@ FTransform AOperatorCharacter::BodyAt(float When) const{
     }
     return Past.Num()?Past[0].Body:GetMesh()->GetComponentTransform();
 }
+void AOperatorCharacter::LogPoseAt(float When,const FTransform& Then,FName Bone,const FVector& Impact) const{
+    if(Past.IsEmpty())return;
+    int32 I=Past.Num()-1;
+    while(I>0&&Past[I].At>When)--I;
+    const auto& A=Past[I];const auto& B=Past[FMath::Min(I+1,Past.Num()-1)];
+    const float Alpha=FMath::Clamp((When-A.At)/FMath::Max(.0001f,B.At-A.At),0.f,1.f);
+    const FVector HeadThen=FMath::Lerp(A.Head,B.Head,Alpha);
+    const FTransform Here=GetMesh()->GetComponentTransform();
+    const FVector Proxy=Then.TransformPosition(Here.InverseTransformPosition(GetMesh()->GetBoneLocation(TEXT("head"))));
+    UE_LOG(LogTemp,Display,TEXT("OPERATOR_POSE target=%s bone=%s impact=%s crouch=%d/%d headErrorCm=%.2f"),
+        *GetName(),*Bone.ToString(),*Impact.ToString(),int32(A.Crouched),int32(bIsCrouched),FVector::Dist(Proxy,HeadThen));
+}
 void AOperatorCharacter::Tick(float Dt){
     Super::Tick(Dt);
     if(HasAuthority()&&GetNetMode()!=NM_Standalone){
         const FTransform Body=GetMesh()->GetComponentTransform();const float T=GetWorld()->GetTimeSeconds();
         if(!IsAlive()||(Past.Num()&&FVector::Dist(Past.Last().Body.GetLocation(),Body.GetLocation())>250))Past.Reset();   // Moved by the game, not on foot.
         while(Past.Num()&&Past[0].At<T-.35f)Past.RemoveAt(0,1,EAllowShrinking::No);
-        if(IsAlive())Past.Add({T,Body});
+        if(IsAlive())Past.Add({T,Body,GetMesh()->GetBoneLocation(TEXT("head")),bool(bIsCrouched)});
     }
     FlashLeft-=Dt;
     if(FlashLeft<=0&&GFrameCounter>FlashFrame+1&&FlashLight->Intensity>0){FlashLight->SetIntensity(0);for(auto& C:FlashCards)C->SetVisibility(false);}
