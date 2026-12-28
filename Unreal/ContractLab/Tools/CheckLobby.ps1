@@ -29,18 +29,18 @@ try{
 }finally{foreach($P in $Running){if(!$P.HasExited){Stop-Process -Id $P.Id -Force}}}   # Only what this script started.
 $Teams=if($Photos){@()}else{0,1}   # The one with the window agrees to nothing.
 foreach($T in $Teams){
-    $A=Read-Host_ "OPERATOR_SPEND round=1 team=$T .*"
+    $A=@(Read-Host_ "OPERATOR_SPEND round=1 team=$T .*")
     Expect "team $T`: paid once, 4000 becomes 1000" ($A.Count -eq 1 -and $A[0] -match 'price=3000 bank=4000-1000')
-    $W=Read-Host_ "OPERATOR_WALLETS round=1 team=$T .*"
+    $W=@(Read-Host_ "OPERATOR_WALLETS round=1 team=$T .*")
     Expect "team $T`: the wallets hold what is left, evenly" ($W.Count -eq 1 -and $W[0] -match 'bank=1000 each= 500 500')
 }
 $Left=@(Read-Host_ 'OPERATOR_LEFT .*');$Left | ForEach-Object {Write-Host "  $_"}
 if($Vip){
     Expect 'the VIP left once, while alive' ($Left.Count -eq 1 -and $Left[0] -match 'alive=1 .*vip=1')
-    Expect 'nobody took their place' ([bool]($Left -match 'down=1 next=0'))
+    Expect 'nobody took their place' ($Left.Count -ge 1 -and $Left[0] -match 'down=1 next=0')
 }else{
     Expect 'the bomb carrier left once' ($Left.Count -eq 1 -and $Left[0] -match 'carried=1')
-    Expect 'the bomb is on the ground' ([bool]($Left -match 'still=0'))
+    Expect 'the bomb is on the ground' ($Left.Count -ge 1 -and $Left[0] -match 'still=0')
 }
 Expect 'nobody extra is seated' (@(Read-Host_ 'OPERATOR_SEATS.*' | Where-Object {$_ -match 'people=(\d)-(\d)' -and ([int]$Matches[1] -gt 2 -or [int]$Matches[2] -gt 2)}).Count -eq 0)
 if((Read-Host_ 'OPERATOR_SEATS round=2.*') -match 'waiting=1'){Write-Host '  KNOWN GAP the fifth person is not given the free seat (spectator queue, not started)'}
