@@ -182,6 +182,8 @@ public:
     void SettleWork();
     void Respond(AOperatorPlayer* Who,int32 Id);
     void Depart(AController* Leaving);
+    /** Puts down everything they carry, and settles who the VIP is if it was them. For whoever falls or leaves. */
+    void LetGo(AOperatorCharacter* Who);
     virtual void Logout(AController* Exiting) override;
     bool PutInPool(AOperatorPlayer* Who);
     bool TakeFromPool(AOperatorPlayer* Who,AOperatorItem* Gun);

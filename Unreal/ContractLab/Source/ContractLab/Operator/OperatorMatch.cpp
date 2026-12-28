@@ -249,11 +249,13 @@ void AOperatorMatch::Depart(AController* Leaving){
     auto* PS=Leaving->GetPlayerState<AOperatorPlayer>();
     auto* S=State();
     if(!PS||!S)return;
+    SettleWork();   // Leaving can't undo what they had finished either.
     const int32 Team=PS->Team;
     PS->PendingTeam=-1;PS->Team=-2;
     if(Team<0)return; // PawnLeavingGame can precede Logout.
     ClearRequest(Team);
-    if(Returning[Team].Get()==Leaving){
+    const bool Waited=Returning[Team].Get()==Leaving;
+    if(Waited){
         Returning[Team].Reset();
         if(Orgs[Team].What==OC::Vanguard&&Orgs[Team].State==1){
             Orgs[Team].State=2;ShowOrg(Team);
@@ -264,21 +266,14 @@ void AOperatorMatch::Depart(AController* Leaving){
     auto Has=[&]{return Bomb->Carrier==C||(S->Loose>=0&&Trophies[S->Loose]->Carrier==C);};
     const bool Carried=Has(),WasVip=Vip.Get()==C,Alive_=C->IsAlive();
     ON_SCOPE_EXIT{UE_LOG(LogTemp,Display,TEXT("OPERATOR_LEFT team=%d alive=%d phase=%d carried=%d still=%d vip=%d down=%d next=%d"),Team,Alive_,int32(S->Phase),Carried,Has(),WasVip,bVipDown,Vip.IsValid()&&Vip.Get()!=C);};
-    Hands.Remove(C);Hits.Remove(C);
-    for(auto& Item:Guns)if(Item&&Item->Keeper==C)Item->Keeper=nullptr;
-    if(!S->bLocked||(S->Phase!=EOperatorPhase::Live&&S->Phase!=EOperatorPhase::Ready))return;
-    for(auto* Item:{Bomb.Get(),Trophies[0].Get(),Trophies[1].Get()}){
-        if(!Item||Item->Carrier!=C)continue;
-        Item->At=Grid.Snap(Feet(C));Item->Carrier=nullptr;Item->PickAfter=0;Item->ForceNetUpdate();
+    // The same as falling: what they carried stays, and only Body Double finds another VIP. Whoever fell earlier has been through this.
+    // The body goes when the connection does, so nothing here may depend on it afterwards.
+    if(Alive_)LetGo(C);
+    else if(WasVip&&bVipDown&&Waited){   // Their team was counting on them coming back.
+        if(NeedsVip(Target)&&!NeedsVip(1-Target))Target=1-Target;
+        Tell(Team,TEXT("The VIP won't be back"));
     }
-    if(Vip.Get()!=C)return;
-    AOperatorCharacter* Next=nullptr;
-    for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)
-        if(*It!=C&&It->Team==Team&&It->Controller&&It->IsAlive()&&(!Next||It->IsPlayerControlled()))Next=*It;
-    Vip=Next;bVipDown=!Next;
-    EachPlayer([&](AOperatorPlayer& P){
-        if(P.Team==Team){P.Plan.Vip=Next;P.ClientNote(!Next?TEXT("VIP left"):P.GetPawn()==Next?TEXT("You are the new VIP"):TEXT("VIP reassigned"));}
-    });
+    Hands.Remove(C);Hits.Remove(C);
 }
 void AOperatorMatch::FillTeams(){
     static const TCHAR* Names[]={TEXT("Ash"),TEXT("Brook"),TEXT("Cole"),TEXT("Dane"),TEXT("Ellis"),TEXT("Finch"),TEXT("Gray"),TEXT("Hale"),TEXT("Ives"),TEXT("Jules"),TEXT("Kit"),TEXT("Lane")};
@@ -516,6 +511,10 @@ void AOperatorMatch::OnDown(AOperatorCharacter* Who,AController* By,bool bHead){
     if(const auto* B=By&&S->Phase==EOperatorPhase::Live?Cast<AOperatorBot>(By):nullptr;B&&Won_&&Won_!=Lost&&GetWorld()->GetTimeSeconds()>CallAt[Won_->Team]&&FMath::FRand()<.5f){
         CallAt[Won_->Team]=GetWorld()->GetTimeSeconds()+3;Say(Won_->Team,Won_->GetPlayerName(),FString::Printf(TEXT("%s, %s"),FMath::RandBool()?TEXT("Got one"):TEXT("One down"),*PlaceName(Who->GetActorLocation())));}
     if(Who->Team>=0){BetOnKill(Won_&&Won_!=Lost?Won_->Team:-1,Who->Team,bHead);if(S->Phase==EOperatorPhase::Live)Fallen(Who);}
+    LetGo(Who);
+}
+void AOperatorMatch::LetGo(AOperatorCharacter* Who){
+    auto* S=State();
     // Whatever they carried stays where they fell.
     for(AOperatorItem* I:{Trophies[0].Get(),Trophies[1].Get(),Bomb.Get()})if(I&&I->Carrier==Who){const FVector At=Grid.Snap(I->Where());I->Carrier=nullptr;I->At=At;I->ForceNetUpdate();}
     if(const int32 Slot=Who->Gun->HasMain()?0:1;S->Phase==EOperatorPhase::Live&&!Who->bUnarmed&&(!Slot||Who->Gun->Held(1)!=OperatorArmory::Free(!SideOf(Who->Team))))Leave(Who,Slot,Feet(Who)+Who->GetActorRightVector()*85);
@@ -525,9 +524,10 @@ void AOperatorMatch::OnDown(AOperatorCharacter* Who,AController* By,bool bHead){
         if(S->Phase==EOperatorPhase::Live){auto* K=GetWorld()->SpawnActor<AOperatorItem>();K->PickAfter=GetWorld()->GetTimeSeconds()+.6f;K->Place(AOperatorItem::Kit,0,Grid.Snap(Feet(Who)-Who->GetActorRightVector()*60));Kits.Add(K);}
     }
     Who->bHauling=false;
-    if(Vip.Get()==Who&&S->Phase==EOperatorPhase::Live){
-        AOperatorCharacter* Next=nullptr;if(!bDoubled&&HasPerk(0,OC::BodyDouble))for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(*It!=Who&&It->Team==Who->Team&&It->IsAlive()&&It->Controller&&(!Next||It->IsPlayerControlled()))Next=*It;
-        if(Next){bDoubled=true;Vip=Next;EachPlayer([&](AOperatorPlayer& P){if(P.Team==S->Attack){P.Plan.Vip=Next;P.ClientNote(P.GetPawn()==Next?FString(TEXT("You are the VIP now")):TEXT("The VIP is now ")+Next->GetPlayerState()->GetPlayerName());}});}
+    const bool Early=S->Phase==EOperatorPhase::Ready&&S->bLocked;   // Gone before it began: somebody else does it, and it costs nothing.
+    if(Vip.Get()==Who&&(Early||S->Phase==EOperatorPhase::Live)){
+        AOperatorCharacter* Next=nullptr;if(Early||(!bDoubled&&HasPerk(0,OC::BodyDouble)))for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(*It!=Who&&It->Team==Who->Team&&It->IsAlive()&&It->Controller&&(!Next||It->IsPlayerControlled()))Next=*It;
+        if(Next){bDoubled|=!Early;Vip=Next;EachPlayer([&](AOperatorPlayer& P){if(P.Team==S->Attack){P.Plan.Vip=Next;P.ClientNote(P.GetPawn()==Next?FString(TEXT("You are the VIP now")):TEXT("The VIP is now ")+Next->GetPlayerState()->GetPlayerName());}});}
         else{
             bVipDown=true;const bool Back=Orgs[S->Attack].State==1&&Returning[S->Attack].Get()==Who->Controller,Other=!NeedsVip(0)||!NeedsVip(1);
             if(Other&&!Back&&NeedsVip(Target))Target=1-Target;   // Bots turn to the goal that's left.
