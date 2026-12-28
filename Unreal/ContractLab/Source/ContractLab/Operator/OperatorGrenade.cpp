@@ -114,9 +114,9 @@ void AOperatorGrenade::Tick(float Dt){
 bool AOperatorGrenade::FireFloor(const FVector& Point,FVector& Base) const{
     const FVector Start=At,Up(0,0,40);
     Base=Start;
-    const int32 Steps=FMath::Max(1,FMath::CeilToInt(float(FVector::Dist2D(Point,Start))/35.f));
-    for(int32 I=1;I<=Steps;++I){
-        FVector Next=FMath::Lerp(Start,Point,double(I)/Steps);Next.Z=Base.Z;
+    const int32 Pieces=FMath::Max(1,FMath::CeilToInt(float(FVector::Dist2D(Point,Start))/35.f));
+    for(int32 I=1;I<=Pieces;++I){
+        FVector Next=FMath::Lerp(Start,Point,double(I)/Pieces);Next.Z=Base.Z;
         FHitResult Ground;
         if(!GetWorld()->LineTraceSingleByObjectType(Ground,Next+Up,Next-Up,Solid)||
            Ground.ImpactNormal.Z<.7||FMath::Abs(Ground.ImpactPoint.Z-Start.Z)>85||
