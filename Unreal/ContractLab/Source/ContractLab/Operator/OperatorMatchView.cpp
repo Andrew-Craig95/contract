@@ -292,10 +292,17 @@ void AOperatorController::GuestTour(){
     static FString Does;static const bool Wanted=FParse::Value(FCommandLine::Get(),TEXT("OperatorGuest="),Does);if(!Wanted)return;
     static int32 Asked=0;static float LiveAt=-1;const float Now=GetWorld()->GetTimeSeconds();
     auto* GS=GetWorld()->GetGameState<AOperatorState>();const auto* PS=GetPlayerState<AOperatorPlayer>();if(!GS||!PS)return;
+    // With -OperatorShots=<folder> this one has a window, and photographs what only happens in company.
+    static const bool Looks=FParse::Value(FCommandLine::Get(),TEXT("OperatorShots="),CheckFolder);static int32 Seen=0;static float Since=-1;
+    if(Looks){
+        const int32 Here=GS->Phase==EOperatorPhase::Waiting&&GS->PlayerArray.Num()>2?1:IsPlanning()&&PS->Plan.Asked<AOperatorMatch::NoAsk?2:GS->bLocked&&bShopOpen?4:0;
+        if(!Here||(Seen&Here))Since=-1;else if(Since<0)Since=Now;else if(Now-Since>1){Seen|=Here;Shoot(Here==1?TEXT("lobby"):Here==2?TEXT("asked"):TEXT("shop"));}
+    }
     if(GS->Phase==EOperatorPhase::Waiting&&GS->bLobby&&!PS->bReady&&Does.Contains(TEXT("ready"))){ServerReady();return;}
-    if(Does.Contains(TEXT("ask"))&&Asked!=GS->Round&&IsPlanning()&&GS->Left()<8){Asked=GS->Round;ServerBuy(OperatorContracts::Wiretap);}
+    if(Does.Contains(TEXT("ask"))&&Asked!=GS->Round&&IsPlanning()&&GS->Left()<13){Asked=GS->Round;ServerBuy(OperatorContracts::Wiretap);}
     if(GS->Phase!=EOperatorPhase::Live)LiveAt=-1;else if(LiveAt<0)LiveAt=Now;
-    if(Does.Contains(TEXT("leave"))&&GS->Phase==EOperatorPhase::Live&&Now-LiveAt>4)ConsoleCommand(TEXT("quit"));
+    if(Does.Contains(TEXT("bearer"))&&GS->Phase==EOperatorPhase::Live&&Now-LiveAt>4)   // Only whoever carries the bomb walks out.
+        for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)if(It->Kind==AOperatorItem::Bomb&&It->Carrier&&It->Carrier==GetPawn())ConsoleCommand(TEXT("quit"));
 #endif
 }
 void AOperatorController::KitTour(){
