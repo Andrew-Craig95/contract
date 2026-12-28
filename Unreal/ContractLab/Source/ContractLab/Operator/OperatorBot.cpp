@@ -186,7 +186,7 @@ void AOperatorBot::ThinkThrow(){
     if(Kind<0)return;
     ThrowAt=Now+.6f;FVector Aim;if(!Lob(To,Aim))return;
     if(Kind==G::Frag||Kind==G::Fire)for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->IsAlive()&&C->IsFriend(*It)&&FVector::Dist(It->GetActorLocation(),To)<380)return;
-    ThrowAt=Now+FMath::FRandRange(2.5f,5.f);C->ServerThrow(uint8(Kind),Aim);if(Match())++Match()->Thrown[Kind];
+    ThrowAt=Now+FMath::FRandRange(2.5f,5.f);C->ReadyNade(Kind);if(C->NadeAim==Kind)C->ServerThrow(uint8(Kind),Aim);
 }
 
 // --- Acting ----------------------------------------------------------------------------

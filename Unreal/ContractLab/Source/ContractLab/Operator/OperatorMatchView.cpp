@@ -129,9 +129,15 @@ void AOperatorController::Tour(){
     case 24:if(auto* Mine=Cast<AOperatorCharacter>(GetPawn())){Mine->SetCanBeDamaged(true);
         for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->IsAlive()&&!It->IsFriend(Mine)){Mine->TakeDamage(25,FDamageEvent(),It->GetController(),*It);break;}
         Mine->SetCanBeDamaged(false);Mine->Gun->Press();}Go(.12f);break;
-    case 25:Snap(TEXT("13-hurt-and-firing"),.3f);break;
+    case 25:
+        Snap(TEXT("13-hurt-and-firing"),.6f);
+        if(auto* Mine=Cast<AOperatorCharacter>(GetPawn());Mine&&HasAuthority()){
+            Mine->Gun->Release();Mine->Nades[1]=1;Mine->ReadyNade(1);
+            SetControlRotation(FRotator(35,180,0));
+        }
+        break;
     case 26:if(auto* Mine=Cast<AOperatorCharacter>(GetPawn());Mine&&HasAuthority()&&!Mine->bUnarmed){
-        Mine->Gun->Release();Mine->Nades[1]=1;Mine->ServerThrow(1,FRotator(35,180,0).Vector(),false);
+        Mine->ServerThrow(1,GetControlRotation().Vector(),false);
         {const auto* PS=GetPlayerState<AOperatorPlayer>();const FString Line=PS&&PS->Radio.Num()?PS->Radio.Last().Text:FString();Check(*FString::Printf(TEXT("team told of the grenade: %s"),*Line),Line.StartsWith(TEXT("Smoke ")));}
         Mine->ServerDrop();Check(TEXT("full speed without the gun"),Mine->bUnarmed&&Mine->GetCharacterMovement()->GetMaxSpeed()>500);TourAt=Now+.5f;break;}
         Shoot(TEXT("13b-gun-dropped"));Go(.3f);break;

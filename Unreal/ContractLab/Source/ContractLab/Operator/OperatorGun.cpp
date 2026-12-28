@@ -1,4 +1,5 @@
 #include "OperatorGun.h"
+#include "OperatorRules.h"
 #include "OperatorSentry.h"
 #include "OperatorArmory.h"
 #include "OperatorAudio.h"
@@ -49,7 +50,18 @@ void UOperatorGun::Give(uint8 First,uint8 Second){
     const uint8 Was=Slot;const bool Same=Carried[0]==First&&Carried[1]==Second;Carried[0]=First;Carried[1]=Second;Unpack();
     Slot=HasMain()?0:1;ShownSlot=Slot;LastSlot=1-Slot;Refill();if(!Same||Slot!=Was)BeginSwap();
 }
-void UOperatorGun::Scope(bool bOn){const auto* W=Weapon();bScoped=bOn&&W&&W->Zoom>0&&!bReloading&&Me()->CanAct()&&!Me()->bUnarmed&&EquipAge()>=W->EquipTime*.5f;}
+void UOperatorGun::Scope(bool bOn){
+    auto* C=Me();const auto* W=Weapon();
+    const bool Allowed=bOn&&C&&W&&W->Zoom>0&&!bReloading&&C->CanAct()&&!C->bUnarmed&&C->NadeAim<0&&EquipAge()>=W->EquipTime*.5f;
+    if(Allowed&&!bScoped)ScopeAt=Now();
+    bScoped=Allowed;
+    if(!GetOwner()->HasAuthority())ServerScope(Allowed,Slot);
+}
+void UOperatorGun::ServerScope_Implementation(bool bOn,uint8 FromSlot){
+    if(FromSlot==Slot)Scope(bOn);
+}
+// The camera zooms at nine units per second. Accuracy follows the transition.
+bool UOperatorGun::SettledScope() const{return bScoped&&Now()-ScopeAt>=1.f/9.f;}
 void UOperatorGun::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(UOperatorGun,Carried);DOREPLIFETIME(UOperatorGun,Slot);DOREPLIFETIME(UOperatorGun,bReloading);
@@ -71,7 +83,7 @@ float UOperatorGun::EquipAge() const{return Now()-SwapAt;}
 float UOperatorGun::ShotAge() const{return Now()-SeenShotAt;}
 float UOperatorGun::SpreadNow() const{
     const auto* W=Weapon();const auto* C=Me();if(!W||!C)return 0;
-    return W->Spread(C->Unsteady(),C->GetCharacterMovement()->IsFalling(),C->bIsCrouched,W->Cool(Heat,Now()-LastShot))+(bScoped?0:W->SpreadHip);
+    return W->Spread(C->Unsteady(),C->GetCharacterMovement()->IsFalling(),C->bIsCrouched,W->Cool(Heat,Now()-LastShot))+(SettledScope()?0:W->SpreadHip);
 }
 void UOperatorGun::Refill(){
     GetWorld()->GetTimerManager().ClearTimer(Loading);bReloading=false;
@@ -127,13 +139,13 @@ void UOperatorGun::TryFire(){
     LastShot=T;QueuedUntil=-1;
     const FVector Aim=C->GetControlRotation().Vector();
     const uint16 Id=Predicted.Request();
-    const FVector From=C->Eye(),Way=Aimed(Aim,Id,Heat,bScoped);
+    const FVector From=C->Eye(),Way=Aimed(Aim,Id,Heat,SettledScope());
     FHitResult Hit;const bool bHit=Trace(From,Way,Hit);
     ShowShot(bHit?Hit.ImpactPoint:From+Way*Reach,Hit.ImpactNormal,OperatorSurfaceOf(Hit),bHit,true);
     PendingKick+=W->Kick(FMath::FloorToInt(Heat));
     C->KickView(W->ViewKick);
     Heat+=1;
-    ServerFire(FVector_NetQuantizeNormal(Aim),Id,Slot,bScoped);
+    ServerFire(FVector_NetQuantizeNormal(Aim),Id,Slot);
 }
 void UOperatorGun::ApplyRecoil(float Dt){
     auto* C=Me();const auto* W=Weapon();
@@ -155,7 +167,7 @@ void UOperatorGun::Reload(){
     bTrigger=bScoped=false;ServerReload();
 }
 void UOperatorGun::Swap(int32 To){
-    if(!Weapons.IsValidIndex(To)||!Weapons[To]||To==Slot||!Me()->CanAct()||Me()->bUnarmed)return;
+    if(!Weapons.IsValidIndex(To)||!Weapons[To]||To==Slot||!Me()->CanAct()||Me()->bUnarmed||Me()->NadeAim>=0)return;
     bTrigger=false;QueuedUntil=-1;ServerSwap(To);
 }
 void UOperatorGun::BeginSwap(){
@@ -228,25 +240,29 @@ void UOperatorGun::ShowShot(const FVector& End,const FVector& Normal,EOperatorSu
 }
 
 // --- Server ----------------------------------------------------------------------------
-void UOperatorGun::ServerFire_Implementation(FVector_NetQuantizeNormal Aim,uint16 Id,uint8 FromSlot,bool bAimed){
+void UOperatorGun::ServerFire_Implementation(FVector_NetQuantizeNormal Aim,uint16 Id,uint8 FromSlot){
+    auto Reject=[&](const TCHAR* Why){UE_LOG(LogTemp,Verbose,TEXT("OPERATOR_FIRE rejected id=%d reason=%s"),int32(Id),Why);};
+    if(!OperatorRules::NextShotId(Acknowledged,Id)){Reject(TEXT("sequence"));return;}
     Acknowledged=Id;   // Refused requests are acknowledged too, so the ammo display recovers.
     auto* C=Me();const auto* W=Weapon();
-    if(!C||!W||FromSlot!=Slot||!C->CanAct()||C->bUnarmed||bReloading||(!IsBlade()&&(!Ammo.IsValidIndex(Slot)||Ammo[Slot].Loaded<=0)))return;
+    if(!C||!W||FromSlot!=Slot||!C->CanAct()||C->bUnarmed||C->NadeAim>=0||bReloading||(!IsBlade()&&(!Ammo.IsValidIndex(Slot)||Ammo[Slot].Loaded<=0))){Reject(TEXT("state or ammo"));return;}
     const float T=Now();
-    if(T-SwapAt<W->EquipTime-.1f)return;
+    if(T-SwapAt<W->EquipTime){Reject(TEXT("drawing"));return;}
     // Shots leave the client evenly but arrive unevenly. Time is saved up to a small limit and each
     // shot spends one interval, so the average rate holds while a late packet doesn't cost a round.
     ServerCredit=FMath::Min(ServerCredit+T-ServerCreditAt,W->Interval()+ArrivalSlack);ServerCreditAt=T;
-    if(ServerCredit<W->Interval()-.004f)return;
+    if(ServerCredit<W->Interval()-.004f){Reject(TEXT("cadence"));return;}
     const FVector Way=FVector(Aim).GetSafeNormal();
-    // The aim is not compared with the server's copy of the view. That copy is older during a fast
-    // flick, and the comparison would silently drop the shot.
-    if(!C->Controller||!Way.IsNormalized())return;
+    // Networked view updates can trail a flick. Reject invalid and backwards requests.
+    if(!C->Controller||Way.ContainsNaN()||!Way.IsNormalized()||
+        (C->IsPlayerControlled()&&FVector::DotProduct(C->GetControlRotation().Vector(),Way)<0)){
+        Reject(TEXT("direction"));return;
+    }
     C->SetUsing(false);
     ServerCredit-=W->Interval();
     ServerHeat=W->Cool(ServerHeat,T-ServerLast);ServerLast=T;
     if(!IsBlade())--Ammo[Slot].Loaded;
-    const FVector From=C->Eye(),Path=Aimed(Way,Id,ServerHeat,bAimed&&W->Zoom>0);ServerHeat+=1;
+    const FVector From=C->Eye(),Path=Aimed(Way,Id,ServerHeat,SettledScope()&&W->Zoom>0);ServerHeat+=1;
     FHitResult Hit;const bool bHit=TraceBack(From,Path,Hit);
     FOperatorShot Shot;Shot.End=bHit?Hit.ImpactPoint:From+Path*Reach;Shot.Normal=Hit.ImpactNormal;
     Shot.Surface=uint8(OperatorSurfaceOf(Hit));Shot.bHit=bHit;
@@ -263,7 +279,8 @@ void UOperatorGun::ServerFire_Implementation(FVector_NetQuantizeNormal Aim,uint1
 bool UOperatorGun::BotShoot(const FVector& Aim,FVector2D& Kick){
     const auto* W=Weapon();if(!W||!GetOwner()->HasAuthority())return false;
     const int32 Before=Fired;const float Was=W->Cool(ServerHeat,Now()-ServerLast);
-    ServerFire_Implementation(FVector_NetQuantizeNormal(Aim),uint16(Acknowledged+1),Slot,true);
+    if(W->Zoom>0&&!bScoped)Scope(true);
+    ServerFire_Implementation(FVector_NetQuantizeNormal(Aim),uint16(Acknowledged+1),Slot);
     Kick=W->Kick(FMath::FloorToInt(Was));
     return Fired!=Before;
 }
@@ -286,8 +303,8 @@ void UOperatorGun::MulticastShot_Implementation(const FOperatorShot& S){
 void UOperatorGun::ClientConfirm_Implementation(bool bHead,bool bKill){if(auto* C=Me();C&&IsOwn())C->OnHitConfirmed(bHead,bKill);}
 void UOperatorGun::ServerReload_Implementation(){
     const auto* W=Weapon();
-    if(!W||!Me()->CanAct()||Me()->bUnarmed||bReloading||!Ammo.IsValidIndex(Slot)||Ammo[Slot].Loaded>=W->Magazine||Ammo[Slot].Spare<=0)return;
-    Me()->SetUsing(false);bReloading=true;OnRep_Reloading();
+    if(!W||!Me()->CanAct()||Me()->bUnarmed||Me()->NadeAim>=0||EquipAge()<W->EquipTime*.6f||bReloading||!Ammo.IsValidIndex(Slot)||Ammo[Slot].Loaded>=W->Magazine||Ammo[Slot].Spare<=0)return;
+    bScoped=false;Me()->SetUsing(false);bReloading=true;OnRep_Reloading();
     GetWorld()->GetTimerManager().SetTimer(Loading,this,&UOperatorGun::CommitReload,W->ReloadTime*W->ReloadCommit,false);
 }
 void UOperatorGun::CommitReload(){
@@ -296,7 +313,7 @@ void UOperatorGun::CommitReload(){
     GetWorld()->GetTimerManager().SetTimer(Loading,FTimerDelegate::CreateWeakLambda(this,[this]{bReloading=false;OnRep_Reloading();}),W->ReloadTime*(1-W->ReloadCommit),false);
 }
 void UOperatorGun::ServerSwap_Implementation(uint8 To){
-    if(!Weapons.IsValidIndex(To)||!Weapons[To]||To==Slot||!Me()->CanAct()||Me()->bUnarmed)return;
+    if(!Weapons.IsValidIndex(To)||!Weapons[To]||To==Slot||!Me()->CanAct()||Me()->bUnarmed||Me()->NadeAim>=0)return;
     GetWorld()->GetTimerManager().ClearTimer(Loading);bReloading=false;NextCue=3;
     Me()->SetUsing(false);Slot=To;OnRep_Slot();
 }

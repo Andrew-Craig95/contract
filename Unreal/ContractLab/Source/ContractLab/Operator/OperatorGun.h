@@ -91,6 +91,9 @@ private:
     UPROPERTY() TArray<TObjectPtr<UOperatorWeaponData>> Weapons;
     UPROPERTY(ReplicatedUsing=OnRep_Carried) uint8 Carried[2]={200,201};   // The range's own pair.
     bool bScoped=false;
+    float ScopeAt=-10;
+    bool SettledScope() const;
+    UFUNCTION(Server,Reliable) void ServerScope(bool bOn,uint8 FromSlot);
     UPROPERTY(ReplicatedUsing=OnRep_Slot) uint8 Slot=0;
     UPROPERTY(Replicated) TArray<FOperatorAmmo> Ammo;
     UPROPERTY(ReplicatedUsing=OnRep_Reloading) bool bReloading=false;
@@ -124,7 +127,7 @@ private:
     UFUNCTION() void OnRep_Carried();
     UFUNCTION() void OnRep_Slot();
     UFUNCTION() void OnRep_Reloading();
-    UFUNCTION(Server,Reliable) void ServerFire(FVector_NetQuantizeNormal Aim,uint16 Id,uint8 FromSlot,bool bAimed);
+    UFUNCTION(Server,Reliable) void ServerFire(FVector_NetQuantizeNormal Aim,uint16 Id,uint8 FromSlot);
     UFUNCTION(Server,Reliable) void ServerReload();
     UFUNCTION(Server,Reliable) void ServerSwap(uint8 To);
     UFUNCTION(NetMulticast,Unreliable) void MulticastShot(const FOperatorShot& Shot);

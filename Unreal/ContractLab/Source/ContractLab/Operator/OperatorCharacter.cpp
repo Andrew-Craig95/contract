@@ -1,4 +1,5 @@
 #include "OperatorCharacter.h"
+#include "OperatorRules.h"
 #include "OperatorArmory.h"
 #include "OperatorGrenade.h"
 #include "OperatorAnim.h"
@@ -192,7 +193,7 @@ void AOperatorCharacter::OnWeaponChanged(){
 }
 
 // --- Grenades --------------------------------------------------------------------------
-void AOperatorCharacter::OnRep_Nade(){NadeAt=GetWorld()->GetTimeSeconds();OnWeaponChanged();if(NadeAim<0)Gun->Stow();}
+void AOperatorCharacter::OnRep_Nade(){bThrowQueued=false;NadeAt=GetWorld()->GetTimeSeconds();OnWeaponChanged();if(NadeAim<0)Gun->Stow();}
 void AOperatorCharacter::ReadyNade(int32 Kind){
     Kind&=3;if(NadeAim==Kind){PutNadeAway();return;}
     if(!CanAct()||!InputAllowed()||bUnarmed||!Nades[Kind])return;
@@ -201,21 +202,42 @@ void AOperatorCharacter::ReadyNade(int32 Kind){
 void AOperatorCharacter::NextNade(){for(int32 I=1;I<=4;++I){const int32 K=(FMath::Max<int32>(NadeAim,-1)+I)%4;if(Nades[K]&&K!=NadeAim){ReadyNade(K);return;}}}
 void AOperatorCharacter::PutNadeAway(){if(NadeAim<0)return;NadeAim=-1;NadePin=0;bNadeGo=false;OnRep_Nade();if(!HasAuthority())ServerReady(-1);}
 void AOperatorCharacter::ServerReady_Implementation(int8 Kind){
-    if(Kind>=4||(Kind>=0&&(!CanAct()||bUnarmed||!Nades[Kind])))return;
+    if(Kind< -1||Kind>=4||(Kind>=0&&(!CanAct()||bUnarmed||!Nades[Kind]))){
+        PutNadeAway();ClientUtilityReset();return;
+    }
     SetUsing(false);NadeAim=Kind<0?int8(-1):Kind;Gun->Stow();OnRep_Nade();
 }
 void AOperatorCharacter::PullPin(bool bShort){if(NadeAim>=0&&!NadePin&&CanAct()&&InputAllowed())NadePin=bShort?2:1;}
 void AOperatorCharacter::LetGo(bool bShort){if(NadeAim>=0&&NadePin==(bShort?2:1))bNadeGo=true;}   // Thrown from Tick, once it is all the way out.
 void AOperatorCharacter::ThrowNade(){
     const int32 Kind=NadeAim;const bool Short=NadePin==2;if(Kind<0)return;
-    NadeAim=-1;NadePin=0;bNadeGo=false;OnRep_Nade();
-    if(!CanAct()||!InputAllowed()||!Nades[Kind]){if(!HasAuthority())ServerReady(-1);return;}
+    if(!CanAct()||!InputAllowed()||!Nades[Kind]){PutNadeAway();return;}
+    NadePin=0;bNadeGo=false;
+    if(!HasAuthority()){NadeAim=-1;OnRep_Nade();}
     KickView(FVector(-1.6f,.6f,-1.2f));ServerThrow(uint8(Kind),GetControlRotation().Vector(),Short);
 }
+void AOperatorCharacter::ClientUtilityReset_Implementation(){
+    NadeAim=-1;NadePin=0;bNadeGo=false;OnRep_Nade();
+}
 void AOperatorCharacter::ServerThrow_Implementation(uint8 Kind,FVector_NetQuantizeNormal Aim,bool bShort){
-    if(NadeAim>=0){NadeAim=-1;OnRep_Nade();}
-    if(Kind>=4||!CanAct()||!Nades[Kind])return;
-    auto* Match=GetWorld()->GetAuthGameMode<AOperatorMatch>();if(Match&&!Match->IsLive())return;
+    if(bThrowQueued)return;
+    if(!OperatorRules::CanThrow(NadeAim,Kind,CanAct()&&!bUnarmed,Kind<4?Nades[Kind]:0)||
+        Aim.ContainsNaN()||!Aim.IsNormalized()||
+        (IsPlayerControlled()&&FVector::DotProduct(GetControlRotation().Vector(),Aim)<0)){
+        UE_LOG(LogTemp,Verbose,TEXT("OPERATOR_THROW rejected held=%d kind=%d"),int32(NadeAim),int32(Kind));
+        PutNadeAway();if(IsPlayerControlled())ClientUtilityReset();return;
+    }
+    // Reliable draw and release can arrive in the same packet. Wait out the draw on the server.
+    QueuedAim=Aim;bQueuedShort=bShort;bThrowQueued=true;ReleaseQueuedThrow();
+}
+void AOperatorCharacter::ReleaseQueuedThrow(){
+    if(!bThrowQueued||GetWorld()->GetTimeSeconds()-NadeAt<NadeDraw)return;
+    bThrowQueued=false;
+    const uint8 Kind=uint8(NadeAim);const FVector Aim=QueuedAim;const bool bShort=bQueuedShort;
+    auto* Match=GetWorld()->GetAuthGameMode<AOperatorMatch>();
+    PutNadeAway();
+    if(Kind>=4||!CanAct()||bUnarmed||!Nades[Kind]||(Match&&!Match->IsLive()))return;
+    if(Match&&!IsPlayerControlled())++Match->Thrown[Kind];
     SetUsing(false);if(Match)Match->Warn(this,Kind,Aim,bShort);
     if(Match){--Nades[Kind];if(auto* PS=GetPlayerState<AOperatorPlayer>())PS->Nade[Kind]=Nades[Kind];}   // The range never runs out.
     Gun->Stow();AOperatorGrenade::Throw(this,Kind,Aim,bShort);
@@ -345,6 +367,7 @@ void AOperatorCharacter::Tick(float Dt){
         const auto* W=Gun->Weapon();const float Run=W?W->RunSpeed:550.f,Now=float(GetVelocity().Size2D())/Run;
         Shake=FMath::Max(Now,Shake-Dt*FMath::GetMappedRangeValueClamped(FVector2f(530,590),FVector2f(2.6f,4.6f),W&&W->Zoom>0?530.f:Run));
     }
+    if(HasAuthority()&&bThrowQueued)ReleaseQueuedThrow();
     if(NadeAim>=0&&IsLocallyControlled()&&IsPlayerControlled()){
         if(!CanAct()||bUnarmed||!InputAllowed()){NadePin=0;bNadeGo=false;if(!CanAct()||bUnarmed)PutNadeAway();}
         else if(bNadeGo&&GetWorld()->GetTimeSeconds()-NadeAt>=NadeDraw)ThrowNade();
@@ -541,5 +564,5 @@ void AOperatorCharacter::Revive(const FTransform& At){
     if(HasAuthority()){SetActorTransform(At,false,nullptr,ETeleportType::ResetPhysics);Health=100;bHauling=bUnarmed=bLight=bQuick=false;Gun->Refill();ForceNetUpdate();}
     GetCharacterMovement()->SetMovementMode(MOVE_Walking);
     Arms->SetVisibility(true,true);OnWeaponChanged();for(auto& C:FlashCards)C->SetVisibility(false);
-    bFell=bFeetKnown=false;FallSpeed=LandPenalty=StepSmooth=0;HurtAt=-10;DazzlePower=0;NadeAim=-1;NadePin=0;bNadeGo=false;Shake=0;
+    bFell=bFeetKnown=false;FallSpeed=LandPenalty=StepSmooth=0;HurtAt=-10;DazzlePower=0;NadeAim=-1;NadePin=0;bNadeGo=bThrowQueued=false;Past.Reset();Shake=0;
 }

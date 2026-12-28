@@ -22,6 +22,12 @@ constexpr bool LastRoundOnLoss(int Round,int Us,int Them,int Regulation,int ToWi
     return Round<=Regulation ? Them+1>=ToWin :
         (Round-Regulation)%2==0 && (Us!=Them+1 || Round-Regulation>=6);
 }
+constexpr bool CanThrow(int Held,int Requested,bool AliveAndArmed,int Stock) {
+    return Requested>=0 && Requested<4 && Held==Requested && AliveAndArmed && Stock>0;
+}
+constexpr bool NextShotId(unsigned Last,unsigned Next) {
+    return ((Last+1u)&65535u)==Next;
+}
 constexpr bool BeforeFuse(double Finish,double Expiry) {
     return Expiry<=0 || Finish<Expiry; // The explosion wins an exact tie.
 }
