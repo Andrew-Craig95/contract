@@ -196,13 +196,13 @@ void AOperatorCharacter::OnRep_Nade(){NadeAt=GetWorld()->GetTimeSeconds();OnWeap
 void AOperatorCharacter::ReadyNade(int32 Kind){
     Kind&=3;if(NadeAim==Kind){PutNadeAway();return;}
     if(!CanAct()||!InputAllowed()||bUnarmed||!Nades[Kind])return;
-    NadeAim=int8(Kind);NadePin=0;bNadeGo=false;Gun->Stow();OnRep_Nade();if(!HasAuthority())ServerReady(NadeAim);
+    SetUsing(false);NadeAim=int8(Kind);NadePin=0;bNadeGo=false;Gun->Stow();OnRep_Nade();if(!HasAuthority())ServerReady(NadeAim);
 }
 void AOperatorCharacter::NextNade(){for(int32 I=1;I<=4;++I){const int32 K=(FMath::Max<int32>(NadeAim,-1)+I)%4;if(Nades[K]&&K!=NadeAim){ReadyNade(K);return;}}}
 void AOperatorCharacter::PutNadeAway(){if(NadeAim<0)return;NadeAim=-1;NadePin=0;bNadeGo=false;OnRep_Nade();if(!HasAuthority())ServerReady(-1);}
 void AOperatorCharacter::ServerReady_Implementation(int8 Kind){
     if(Kind>=4||(Kind>=0&&(!CanAct()||bUnarmed||!Nades[Kind])))return;
-    NadeAim=Kind<0?int8(-1):Kind;Gun->Stow();OnRep_Nade();
+    SetUsing(false);NadeAim=Kind<0?int8(-1):Kind;Gun->Stow();OnRep_Nade();
 }
 void AOperatorCharacter::PullPin(bool bShort){if(NadeAim>=0&&!NadePin&&CanAct()&&InputAllowed())NadePin=bShort?2:1;}
 void AOperatorCharacter::LetGo(bool bShort){if(NadeAim>=0&&NadePin==(bShort?2:1))bNadeGo=true;}   // Thrown from Tick, once it is all the way out.
@@ -216,7 +216,7 @@ void AOperatorCharacter::ServerThrow_Implementation(uint8 Kind,FVector_NetQuanti
     if(NadeAim>=0){NadeAim=-1;OnRep_Nade();}
     if(Kind>=4||!CanAct()||!Nades[Kind])return;
     auto* Match=GetWorld()->GetAuthGameMode<AOperatorMatch>();if(Match&&!Match->IsLive())return;
-    if(Match)Match->Warn(this,Kind,Aim,bShort);
+    SetUsing(false);if(Match)Match->Warn(this,Kind,Aim,bShort);
     if(Match){--Nades[Kind];if(auto* PS=GetPlayerState<AOperatorPlayer>())PS->Nade[Kind]=Nades[Kind];}   // The range never runs out.
     Gun->Stow();AOperatorGrenade::Throw(this,Kind,Aim,bShort);
 }
@@ -279,9 +279,12 @@ void AOperatorCharacter::Primary(){PutNadeAway();if(InputAllowed()&&!bFrozen)Gun
 void AOperatorCharacter::Sidearm(){PutNadeAway();if(InputAllowed()&&!bFrozen)Gun->Swap(1);}
 void AOperatorCharacter::Last(){if(NadeAim>=0){PutNadeAway();return;}if(InputAllowed())Gun->SwapLast();}
 
-void AOperatorCharacter::SetUsing(bool bOn){if(bUsing==bOn)return;bUsing=bOn;if(!HasAuthority())ServerUse(bOn);}
+void AOperatorCharacter::SetUsing(bool bOn){if(bUsing==bOn)return;bUsing=bOn;
+    if(!HasAuthority())ServerUse(bOn);
+    else if(auto* Match=GetWorld()->GetAuthGameMode<AOperatorMatch>())Match->UseChanged(this);
+}
 void AOperatorCharacter::ServerDrop_Implementation(){if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())M->DropKey(this);}
-void AOperatorCharacter::ServerUse_Implementation(bool bOn){bUsing=bOn;}
+void AOperatorCharacter::ServerUse_Implementation(bool bOn){SetUsing(bOn);}
 
 // --- Movement events -------------------------------------------------------------------
 void AOperatorCharacter::OnStartCrouch(float H,float Scaled){
@@ -475,6 +478,7 @@ float AOperatorCharacter::ZoneScale(FName Bone,const UOperatorWeaponData& W){
 }
 float AOperatorCharacter::TakeDamage(float Amount,const FDamageEvent& Event,AController* From,AActor* Causer){
     if(!HasAuthority()||!IsAlive()||Amount<=0||!CanBeDamaged())return 0;
+    if(const auto* Match=GetWorld()->GetAuthGameMode<AOperatorMatch>();Match&&!Match->IsLive())return 0;
     auto* Shooter=Cast<AOperatorCharacter>(Causer);
     if(Shooter&&Shooter!=this&&IsFriend(Shooter))return 0;
     FVector Way=GetActorForwardVector()*-1;FName Bone=TEXT("spine_03");

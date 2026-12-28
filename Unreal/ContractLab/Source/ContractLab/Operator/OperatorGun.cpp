@@ -242,6 +242,7 @@ void UOperatorGun::ServerFire_Implementation(FVector_NetQuantizeNormal Aim,uint1
     // The aim is not compared with the server's copy of the view. That copy is older during a fast
     // flick, and the comparison would silently drop the shot.
     if(!C->Controller||!Way.IsNormalized())return;
+    C->SetUsing(false);
     ServerCredit-=W->Interval();
     ServerHeat=W->Cool(ServerHeat,T-ServerLast);ServerLast=T;
     if(!IsBlade())--Ammo[Slot].Loaded;
@@ -286,7 +287,7 @@ void UOperatorGun::ClientConfirm_Implementation(bool bHead,bool bKill){if(auto* 
 void UOperatorGun::ServerReload_Implementation(){
     const auto* W=Weapon();
     if(!W||!Me()->CanAct()||Me()->bUnarmed||bReloading||!Ammo.IsValidIndex(Slot)||Ammo[Slot].Loaded>=W->Magazine||Ammo[Slot].Spare<=0)return;
-    bReloading=true;OnRep_Reloading();
+    Me()->SetUsing(false);bReloading=true;OnRep_Reloading();
     GetWorld()->GetTimerManager().SetTimer(Loading,this,&UOperatorGun::CommitReload,W->ReloadTime*W->ReloadCommit,false);
 }
 void UOperatorGun::CommitReload(){
@@ -297,5 +298,5 @@ void UOperatorGun::CommitReload(){
 void UOperatorGun::ServerSwap_Implementation(uint8 To){
     if(!Weapons.IsValidIndex(To)||!Weapons[To]||To==Slot||!Me()->CanAct()||Me()->bUnarmed)return;
     GetWorld()->GetTimerManager().ClearTimer(Loading);bReloading=false;NextCue=3;
-    Slot=To;OnRep_Slot();
+    Me()->SetUsing(false);Slot=To;OnRep_Slot();
 }

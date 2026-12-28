@@ -170,6 +170,7 @@ public:
     void OnHurt(AOperatorCharacter* Who,AController* By,float Amount);
     void OnContact(){if(FirstContact<0)FirstContact=LiveFor();}
     void DropKey(AOperatorCharacter* Who);
+    void UseChanged(AOperatorCharacter* Who);
     bool PutInPool(AOperatorPlayer* Who);
     bool TakeFromPool(AOperatorPlayer* Who,AOperatorItem* Gun);
     void OnNoise(const AOperatorCharacter* Who,float Radius);
@@ -280,7 +281,7 @@ private:
     float SeekAt=0,LostAt[2]={-99,-99};
     TMap<TWeakObjectPtr<AOperatorCharacter>,TPair<int32,float>> Sighted;
     int32 Fell[2]={0,0},SentryKills=0;          // Defenders down on each site, for a hit list.
-    void PlaceBoxes();
+    bool PlaceBoxes();
     int32 CutAt(int32 Site) const;
     FString PlaceName(const FVector& At) const;
     void Say(int32 Team,const FString& Who,const FString& Text,bool bBoss=false) const;
@@ -315,7 +316,12 @@ private:
     float Capture[2]={0,0},NoiseAt=-10,PingAt=0,BlastAt=0,DropAt=0,PushUntil=0,LoudUntil[2]={0,0};
     bool bVipDown=false,bIntel=false,bRacket[2]={false,false};
     TWeakObjectPtr<AOperatorCharacter> Vip;
-    struct FHands{EOperatorUse What=EOperatorUse::None;float Since=0;};
+    struct FHands {
+        EOperatorUse What=EOperatorUse::None;
+        TWeakObjectPtr<AOperatorItem> Target;
+        double Since=0;
+        float Duration=0;
+    };
     TMap<TWeakObjectPtr<AOperatorCharacter>,FHands> Hands;
     TMap<TWeakObjectPtr<AOperatorCharacter>,TMap<TWeakObjectPtr<AController>,float>> Hits;   // Who hurt whom this round, for assists.
     // For the simulation report.
@@ -334,17 +340,18 @@ private:
     void MakeOffers();
     void Lock();
     void GoLive();
-    void EndRound(int32 Winner,const FString& Why,int32 AtSite=-1);
+    void EndRound(int32 Winner,const FString& Why,AOperatorState::EWay Way,int32 AtSite=-1);
     void Alive(int32 (&Count)[2]) const;
     void TickGoal(float Step);
-    void TickHands(float Step);
+    void TickHands();
     /** Walking over a kit picks it up, whoever dropped it. */
     void TickKits();
     void TickSides();
-    void Use(AOperatorCharacter* C,EOperatorUse What);
+    void Use(AOperatorCharacter* C,EOperatorUse What,AOperatorItem* Target);
     /** Puts a gun someone holds on the ground, with the rounds left in it. */
     AOperatorItem* Leave(AOperatorCharacter* Who,int32 Slot,const FVector& Where);
-    EOperatorUse CanUse(const AOperatorCharacter* C) const;
+    bool Reachable(const AOperatorCharacter* C,const FVector& At) const;
+    EOperatorUse CanUse(const AOperatorCharacter* C,AOperatorItem** OutItem=nullptr) const;
     float UseTime(EOperatorUse What,int32 Near,bool bKit) const;
     int32 SideOf(int32 Team) const;
     /** Attackers may change their minds. Bots do it on what their team has learned. */

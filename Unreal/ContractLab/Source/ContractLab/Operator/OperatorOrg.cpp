@@ -4,6 +4,7 @@
 #include "OperatorCharacter.h"
 #include "OperatorGun.h"
 #include "OperatorMatch.h"
+#include "OperatorRules.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Engine/DirectionalLight.h"
@@ -87,6 +88,10 @@ void AOperatorMatch::Deploy(int32 T){
     using namespace OperatorArmory;const int32 Kit=Orgs[T].Kit;
     PS->Own[0]=Kit==2?uint8(Side?M4:Ak):Kit==1?uint8(Ump):None;PS->Own[1]=Kit?Free(!Side):uint8(P250);for(uint8& N:PS->Nade)N=0;
     C->Armor=Kit?100:0;C->bHelmet=Kit==2;
+    // Life-specific assists and both directions of the death recap restart together.
+    Hits.Remove(C);
+    for(auto& Pair:Hits)Pair.Value.Remove(By);
+    Hands.Remove(C);
     C->Revive(*At);C->bQuick=!Side&&HasGift(0,OC::QuickFeet);Equip(PS,C);C->bFrozen=false;C->SetUsing(false);
     const FRotator Face(0,At->Rotator().Yaw,0);By->SetControlRotation(Face);if(auto* PC=Cast<APlayerController>(By))PC->ClientSetRotation(Face);
     if(auto* B=Cast<AOperatorBot>(By))B->NewRound(!Side,Target,Side?(Target?2:0):Target?2:0,1,Level);
@@ -139,14 +144,17 @@ void AOperatorMatch::SettleBet(int32 T,bool bWon){
 void AOperatorMatch::Feat(int32 T,EOperatorFeat What){
     if(T<0||State()->Phase!=EOperatorPhase::Live)return;
     auto& B=Bets[T];const auto& C=Clause(T);if(B.State!=1||C.What!=What)return;
+    if(!OperatorRules::InWindow(State()->GetServerWorldTimeSeconds(),B.From,B.To))return;
     if(++B.Have>=C.Need)SettleBet(T,true);else ShowBet(T);
 }
 void AOperatorMatch::BetOnKill(int32 By,int32 Down,bool bHead){
     if(State()->Phase!=EOperatorPhase::Live)return;
     const float Now=State()->GetServerWorldTimeSeconds();
-    if(Down>=0&&Clause(Down).What==EOperatorFeat::Intact)SettleBet(Down,false);
-    for(int32 T=0;T<2;++T)if(Clause(T).What==EOperatorFeat::FirstKill)SettleBet(T,By==T&&Down!=T);   // Whoever gets it, it's gone.
-    if(By<0||By==Down)return;
+    if(Down>=0&&Clause(Down).What==EOperatorFeat::Intact)
+        SettleBet(Down,Now>Bets[Down].To);
+    if(!OperatorRules::OpposingKill(By,Down))return;
+    for(int32 T=0;T<2;++T)if(Clause(T).What==EOperatorFeat::FirstKill)
+        SettleBet(T,By==T&&OperatorRules::InWindow(Now,Bets[T].From,Bets[T].To));
     if(bHead)Feat(By,EOperatorFeat::Heads);
     auto& B=Bets[By];const auto& C=Clause(By);if(B.State!=1||C.What!=EOperatorFeat::Streak)return;
     B.Kills.Add(Now);B.Kills.RemoveAll([&](float K){return Now-K>C.Span;});B.Have=uint8(B.Kills.Num());B.To=B.Kills[0]+C.Span;
@@ -157,20 +165,23 @@ void AOperatorMatch::TickBets(){
     for(int32 T=0;T<2;++T){
         auto& B=Bets[T];if(B.State!=1)continue;const auto& C=Clause(T);using enum EOperatorFeat;
         if(C.What==Streak){if(B.Have&&Now>B.To){B.Have=0;B.To=0;B.Kills.Reset();ShowBet(T);}continue;}
+        // Expire before processing an arrival observed after the deadline.
+        if(B.To>0&&Now>B.To){SettleBet(T,C.What==Intact||C.What==Shut);continue;}
         if(C.What==Arrive||C.What==Shut){
             int32 On[2]={0,0};for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->IsAlive()&&It->Controller&&It->Team==State()->Attack)for(int32 I=0;I<2;++I)On[I]+=FVector::Dist2D(It->GetActorLocation(),Sites[I])<720;
             const int32 Most=FMath::Max(On[0],On[1]);
             if(C.What==Shut&&Most){SettleBet(T,false);continue;}
             if(C.What==Arrive&&Now>=B.From){if(Most>=C.Need){SettleBet(T,true);continue;}if(B.Have!=Most){B.Have=uint8(Most);ShowBet(T);}}
         }
-        if(B.To>0&&Now>=B.To)SettleBet(T,C.What==Intact||C.What==Shut);
     }
 }
 void AOperatorMatch::EndBets(int32 Winner){
     const float Now=State()->GetServerWorldTimeSeconds();
     for(int32 T=0;T<2;++T){const auto& C=Clause(T);
         // Winning early settles anything that only had to last.
-        SettleBet(T,Winner==T&&((C.What==EOperatorFeat::Win&&Now<=Bets[T].To)||C.What==EOperatorFeat::Intact||C.What==EOperatorFeat::Shut));}
+        const bool Lasted=C.What==EOperatorFeat::Intact||C.What==EOperatorFeat::Shut;
+        SettleBet(T,(Lasted&&(Winner==T||Now>=Bets[T].To))||
+                    (Winner==T&&C.What==EOperatorFeat::Win&&Now<=Bets[T].To));}
 }
 
 // --- Offers and bots, once a round -----------------------------------------------------

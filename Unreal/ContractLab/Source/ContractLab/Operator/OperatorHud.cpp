@@ -348,7 +348,7 @@ void AOperatorHUD::DrawMessages(const FPen& Pen,const AOperatorController* PC,co
     const float X=Pen.W/2;const auto* PS=PC->GetPlayerState<AOperatorPlayer>();const int32 Mine=PS?PS->Team:-1;
     FString Big,Small;FLinearColor Tint=FPen::Ink();
     switch(GS->Phase){
-    case EOperatorPhase::Waiting:Big=TEXT("STARTING");break;
+    case EOperatorPhase::Waiting:Big=GS->Reason.IsEmpty()?TEXT("STARTING"):TEXT("LAYOUT ERROR");Small=GS->Reason;break;
     case EOperatorPhase::Ready:
         if(Mine<0)break;
         Tint=FPen::Team(Mine);Big=Mine==GS->Attack?TEXT("ATTACK"):TEXT("DEFEND");

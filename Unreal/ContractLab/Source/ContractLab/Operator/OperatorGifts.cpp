@@ -41,7 +41,7 @@ void AOperatorMatch::OnSentryDown(const AOperatorCharacter* By){
 }
 
 // --- Fuse boxes ------------------------------------------------------------------------
-void AOperatorMatch::PlaceBoxes(){
+bool AOperatorMatch::PlaceBoxes(){
     for(int32 I=0;I<2;++I){
         Fell[I]=0;bPatched[I]=false;SeekAt=0;Sighted.Reset();LostAt[I]=-99;const float First=FMath::FRandRange(0.f,360.f);TArray<FVector> Used;
         for(int32 N=0;N<OC::Boxes;++N){
@@ -53,9 +53,18 @@ void AOperatorMatch::PlaceBoxes(){
                 if(!Grid.Free(P)||Used.ContainsByPredicate([&](const FVector& U){return FVector::Dist2D(U,P)<260;}))continue;
                 At=Grid.Snap(P);Found=true;
             }
+            // The random sector may be enclosed. Sample the entire site instead
+            // of stacking devices at an unchecked centre point.
+            for(int32 Ring=6;Ring>=2&&!Found;--Ring)for(int32 K=0;K<36&&!Found;++K){
+                const FVector P=Sites[I]+FRotator(0,10*K,0).Vector()*(Ring*100);
+                if(!Grid.Free(P)||Used.ContainsByPredicate([&](const FVector& U){return FVector::Dist2D(U,P)<260;}))continue;
+                At=Grid.Snap(P);Found=true;
+            }
+            if(!Found||!B)return false;
             Used.Add(At);B->bOpen=true;B->Facing=FMath::RadiansToDegrees(FMath::Atan2(Sites[I].Y-At.Y,Sites[I].X-At.X));B->Place(AOperatorItem::FuseBox,uint8(I),At);B->ForceNetUpdate();
         }
     }
+    return true;
 }
 int32 AOperatorMatch::CutAt(int32 I) const{int32 N=0;for(int32 K=0;K<OC::Boxes;++K)N+=Boxes[I*OC::Boxes+K]&&!Boxes[I*OC::Boxes+K]->bOpen;return N;}
 
