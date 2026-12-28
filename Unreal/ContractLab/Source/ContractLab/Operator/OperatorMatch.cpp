@@ -101,6 +101,9 @@ void AOperatorMatch::InitGame(const FString& Map,const FString& Options,FString&
 #if !UE_BUILD_SHIPPING
     // Bots only, as many rounds as asked, then a report. See Tools/SimulateMatch.ps1.
     if(FParse::Value(FCommandLine::Get(),TEXT("OperatorSim="),SimRounds)){
+        if(SimRounds<1||SimRounds>ContractMatch::MaxRounds){
+            Error=TEXT("Use Tools/SimulateMatch.ps1 for independent games of up to 12 rounds.");return;
+        }
         PlanTime=.6f;LockTime=.3f;BriefTime=0;OverTime=.4f;int32 Seed=1;FParse::Value(FCommandLine::Get(),TEXT("OperatorSeed="),Seed);
         FMath::RandInit(Seed);FMath::SRandInit(Seed);
     }
@@ -192,7 +195,12 @@ bool AOperatorMatch::Post(bool bAttack,int32 Lane,int32 Depth,FTransform& Out) c
     Out=From[FMath::RandRange(0,From.Num()-1)];Out.SetLocation(Grid.Snap(Out.GetLocation()));return true;
 }
 FVector AOperatorMatch::HuntSpot() const{
-    const int32 S=FMath::RandRange(0,1);const auto& All=Layout(S).Posts;const auto& P=All[FMath::RandRange(0,All.Num()-1)];
+    return AttackUtility(FMath::RandRange(0,1));
+}
+FVector AOperatorMatch::AttackUtility(int32 S) const{
+    const int32 Told=ReportedSite[S];
+    if(Told<0)return Sites[S];
+    const auto& All=Layout(Told).Posts;const auto& P=All[FMath::RandRange(0,All.Num()-1)];
     return Grid.Snap(OC::Place(S,Sites[S],P.X,P.Y,P.Z));
 }
 FVector AOperatorMatch::RingSpot(int32 I) const{
@@ -281,6 +289,7 @@ void AOperatorMatch::SetPhase(EOperatorPhase To,float For){auto* S=State();S->Ph
 
 // --- Planning -------------------------------------------------------------------------
 void AOperatorMatch::MakeOffers(){
+    for(int32 I=0;I<2;++I){ServicesBought[I]=0;Revealed[I]=false;ReportedSite[I]=-1;}
     ClearRequest(0);ClearRequest(1);
     const int32 Round=State()->Round;
     {using namespace OperatorArmory;static const uint8 Wanted[]={Ak,Ak,M4,M4,G36c,Fal,Ump,Mp5,Mac10,P90,Scout,M249};
@@ -316,9 +325,9 @@ void AOperatorMatch::Vote(AOperatorPlayer* Who,int32 B){
 }
 void AOperatorMatch::Buy(AOperatorPlayer* Who,int32 I){
     auto* S=State();if(!Who||S->Phase!=EOperatorPhase::Ready||S->bBriefing||S->bLocked||I<0||I>=OC::Services||Who->Team<0)return;
-    const int32 T=Who->Team,Price=OC::Service(I).Price;if(Who->Plan.Bought&(1<<I)||Bank[T]<Price)return;
+    const int32 T=Who->Team,Price=OC::Service(I).Price;if(ServicesBought[T]&(1<<I)||Bank[T]<Price)return;
     if(!Authorize(Who,I,OC::Service(I).Name,Price))return;
-    Bank[T]-=Price;
+    Bank[T]-=Price;ServicesBought[T]|=1<<I;
     EachPlayer([&](AOperatorPlayer& P){if(P.Team==T){P.Plan.Bank=Bank[T];P.Plan.Bought|=1<<I;}});
     EachPlayer([&](AOperatorPlayer& P){if(P.Team==T&&&P!=Who)P.ClientNote(FString::Printf(TEXT("%s bought %s"),*Who->GetPlayerName(),OC::Service(I).Name));});
 }
@@ -337,8 +346,8 @@ void AOperatorMatch::Lock(){
         Rested[Side][Best]=S->Round+1;
         // A team of bots spends spare money now and then.
         bool Human=false;EachPlayer([&](AOperatorPlayer& P){Human|=P.Team==Team;});
-        uint8 Bought=0;EachPlayer([&](AOperatorPlayer& P){if(P.Team==Team)Bought|=P.Plan.Bought;});
-        if(!Human&&Bank[Team]>18000&&FMath::FRand()<.4f){const int32 I=FMath::RandRange(0,OC::Services-1);Bank[Team]-=OC::Service(I).Price;Bought=1<<I;}
+        uint8& Bought=ServicesBought[Team];
+        if(!Human&&!Bought&&Bank[Team]>18000&&FMath::FRand()<.4f){const int32 I=FMath::RandRange(0,OC::Services-1);Bank[Team]-=OC::Service(I).Price;Bought=1<<I;}
         LockOrgs(Team,Human);
         if(Bought&(1<<OC::Embargo)){Banned[1-Team]=BanOffer[Team];EachPlayer([&](AOperatorPlayer& P){if(P.Team!=Team)P.Plan.Banned=BanOffer[Team];});}
         bRacket[1-Side]=(Bought&(1<<OC::Racket))!=0;
@@ -448,9 +457,13 @@ void AOperatorMatch::Alive(int32 (&Count)[2]) const{
 }
 bool AOperatorMatch::MayGo(const AOperatorCharacter* C) const{return LiveFor()>=GoAt+(Vip.Get()==C?6:0);}   // The VIP comes in behind the others.
 bool AOperatorMatch::IsQuiet(int32 I) const{return Goal(I).Work==EOperatorWork::Hold&&Goal(I).Flags&OperatorHold::Quiet;}
-void AOperatorMatch::Rethink(){
+bool AOperatorMatch::HasRadar(int32 Team) const{
+    const auto* S=State();
+    return !(ServicesBought[1-Team]&(1<<OC::Jammer))&&!(S->BlackBy==1-Team&&S->Dark()>0);
+}
+void AOperatorMatch::Rethink(int32 Weak){
     // Only before they set off. The weak site gets likelier once somebody has seen it.
-    if(!Going()&&!Gathering()&&FMath::FRand()<.7f)Target=OC::GoalIndex(Job[1],1);
+    if(!Going()&&!Gathering()&&FMath::FRand()<.7f)Target=Weak;
 }
 bool AOperatorMatch::IsLoud(const FVector& At) const{
     for(int32 I=0;I<2;++I)if(GetWorld()->GetTimeSeconds()<LoudUntil[I]&&FVector::Dist2D(At,Sites[I])<1500)return true;
@@ -549,6 +562,12 @@ void AOperatorMatch::DropKey(AOperatorCharacter* Who){
     I->At=Grid.Snap(Feet(Who)+Who->GetActorRightVector()*85);I->Carrier=nullptr;I->PickAfter=GetWorld()->GetTimeSeconds()+1.5f;I->ForceNetUpdate();Who->bHauling=false;
 }
 void AOperatorMatch::Reveal(int32 ToSide){
+    if(Revealed[ToSide])return;
+    Revealed[ToSide]=true;
+    if(!ToSide){
+        ReportedSite[0]=0;ReportedSite[1]=1;
+        Rethink(OC::GoalIndex(Job[1],1));
+    }
     const int32 Team=ToSide?1-State()->Attack:State()->Attack;
     EachPlayer([&](AOperatorPlayer& P){
         if(P.Team!=Team||P.Plan.Seen!=OC::None)return;
@@ -609,20 +628,27 @@ void AOperatorMatch::Use(AOperatorCharacter* C,EOperatorUse What,AOperatorItem* 
         const int32 It=TargetItem->Site;
         Feat(C->Team,EOperatorFeat::Intel);++Opened;
         Caches[It]->bOpen=false;S->MulticastSound(AOperatorState::Money,Me);
-        const int32 About=Caches[It]->Site;const bool Lie=HasPerk(1,OC::TallTales);const int32 Told=Lie?1-About:About;
+        const int32 About=Caches[It]->Site;const bool Lie=ReportedSite[About]!=About&&HasPerk(1,OC::TallTales);const int32 Told=Lie?1-About:About;
         EachPlayer([&](AOperatorPlayer& P){if(P.Team==C->Team){if(!(P.Plan.SeenSites&(1<<About))&&Lie)P.Plan.Fooled|=1<<About;P.Plan.SeenSites|=1<<About;P.ClientNote(FString::Printf(TEXT("Intel: site %s is %s, their %s site"),About?TEXT("B"):TEXT("A"),*FString(Layout(Told).Name).ToLower(),OC::GoalIndex(Job[1],Told)?TEXT("weak"):TEXT("strong")));}});
-        Rethink();if(Lie&&!Going()&&Target==OC::GoalIndex(Job[1],1)&&FMath::FRand()<.7f)Target=1-Target;break;}
+        ReportedSite[About]=Told;
+        Rethink(OC::GoalIndex(Job[1],Told)?About:1-About);break;}
     case EOperatorUse::OpenDrop:{
         ++Opened;Caches[2]->bOpen=false;S->MulticastSound(AOperatorState::Money,Me);
+        if(!HasRadar(C->Team)){Tell(C->Team,TEXT("Drop taken. Radar unavailable"));break;}
         TArray<FVector_NetQuantize> Seen;for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->IsAlive()&&It->Controller&&It->Team==1-C->Team)Seen.Add(It->GetActorLocation());
+        for(const auto& B:Bots)if(B&&B->GetPawn()&&!Seen.IsEmpty()){
+            const auto* PS=B->GetPlayerState<AOperatorPlayer>();
+            if(PS&&PS->Team==C->Team)B->Hear(Seen[FMath::RandRange(0,Seen.Num()-1)],200);
+        }
         EachPlayer([&](AOperatorPlayer& P){if(P.Team==C->Team){P.Plan.Spotted=Seen;P.Plan.SpottedAt=S->GetServerWorldTimeSeconds();P.ClientNote(TEXT("Intel: every defender marked on your radar"));}});break;}
     case EOperatorUse::Deny:
         Feat(C->Team,EOperatorFeat::Intel);
         for(int32 I=0;I<3;++I)if(Caches[I]==TargetItem){
             // Worth going forward for: the first terminal gives away their contract, anything after that shows where they are.
             ++Denied;Caches[I]->bOpen=false;S->MulticastSound(AOperatorState::Money,Me);
-            bool Known=false;EachPlayer([&](AOperatorPlayer& P){Known|=P.Team==C->Team&&P.Plan.Seen!=OC::None;});
+            const bool Known=Revealed[1];
             if(I<2&&!Known){Reveal(1);Tell(C->Team,TEXT("Terminal taken. You know their contract"));}
+            else if(!HasRadar(C->Team)){Tell(C->Team,TEXT("Taken. Radar unavailable"));Tell(1-C->Team,TEXT("They took the intel"));break;}
             else{for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->IsAlive()&&It->Controller&&It->Team==S->Attack)Marked.Add(*It,GetWorld()->GetTimeSeconds()+4);Tell(C->Team,I<2?TEXT("Terminal taken. Attackers on your radar"):TEXT("Drop taken. Attackers on your radar"));}
             Tell(1-C->Team,I<2?TEXT("They took one of your terminals"):TEXT("They took the drop and can see you"));break;}
         break;
@@ -713,7 +739,10 @@ void AOperatorMatch::TickSides(){
     auto* S=State();const float Now=GetWorld()->GetTimeSeconds();
     // Attackers know a site once one of them has been near it.
     for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->Team==S->Attack&&It->IsAlive())for(int32 I=0;I<2;++I)
-        if(FVector::Dist2D(It->GetActorLocation(),Sites[I])<850)EachPlayer([&](AOperatorPlayer& P){if(P.Team!=S->Attack)return;P.Plan.SeenSites|=1<<I;if(P.Plan.Fooled&(1<<I)){P.Plan.Fooled&=~(1<<I);P.ClientNote(FString::Printf(TEXT("The terminal lied about site %s"),I?TEXT("B"):TEXT("A")));}});
+        if(FVector::Dist2D(It->GetActorLocation(),Sites[I])<850&&ReportedSite[I]!=I){
+            ReportedSite[I]=I;
+            EachPlayer([&](AOperatorPlayer& P){if(P.Team!=S->Attack)return;P.Plan.SeenSites|=1<<I;if(P.Plan.Fooled&(1<<I)){P.Plan.Fooled&=~(1<<I);P.ClientNote(FString::Printf(TEXT("The terminal lied about site %s"),I?TEXT("B"):TEXT("A")));}});
+        }
     for(int32 I=0;I<2;++I)if(bTrap[I])for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->Team==S->Attack&&It->IsAlive()&&FVector::Dist2D(It->GetActorLocation(),Sites[I])<Radius(I)+90){
         bTrap[I]=false;AOperatorGrenade::Trap(GetWorld(),Site(I)+FVector(0,0,30));Marked.Add(*It,Now+2);
         Tell(1-S->Attack,FString::Printf(TEXT("The smoke trap went off at %s. They're inside"),I?TEXT("B"):TEXT("A")));Tell(S->Attack,TEXT("You walked into a smoke trap"));break;}
@@ -723,7 +752,7 @@ void AOperatorMatch::TickSides(){
         Seen.ValueSort([](int32 A,int32 B){return A>B;});FString Line;int32 N=0;for(const auto& P:Seen)if(N++<2)Line+=FString::Printf(TEXT("%s%d at %s"),N>1?TEXT(", "):TEXT(""),P.Value,*P.Key);
         if(!Line.IsEmpty())BossSays(1-S->Attack,*Line);
     }
-    if(Now>=SeekAt){   // A kit on a hit list: whoever carries it sees the defenders on that site.
+    if(Now>=SeekAt&&HasRadar(S->Attack)){   // A kit on a hit list: whoever carries it sees the defenders on that site.
         SeekAt=Now+1;
         for(int32 I=0;I<2;++I)if(Goal(I).Work==EOperatorWork::Hunt){
             TArray<FVector_NetQuantize> There;for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->IsAlive()&&It->Controller&&It->Team==1-S->Attack&&FVector::Dist2D(It->GetActorLocation(),Sites[I])<OnSite)There.Add(It->GetActorLocation());
@@ -739,14 +768,17 @@ void AOperatorMatch::TickSides(){
         if(HasPerk(1,OC::FloorPlates))for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->Team==S->Attack&&It->IsAlive()&&It->Controller)
             for(int32 I=0;I<2;++I)if(FVector::Dist2D(It->GetActorLocation(),Sites[I])<720)Marked.Add(*It,Now+1);
         TArray<FVector_NetQuantize> Seen;for(auto It=Marked.CreateIterator();It;++It)if(!It->Key.IsValid()||!It->Key->IsAlive()||It->Value<Now)It.RemoveCurrent();else Seen.Add(It->Key->GetActorLocation());
-        if(!Seen.IsEmpty()){
+        if(!Seen.IsEmpty()&&HasRadar(1-S->Attack)){
             EachPlayer([&](AOperatorPlayer& P){if(P.Team!=S->Attack){P.Plan.Spotted=Seen;P.Plan.SpottedAt=S->GetServerWorldTimeSeconds();}});
             for(auto& B:Bots)if(B)if(const auto* PS=B->GetPlayerState<AOperatorPlayer>();PS&&PS->Team!=S->Attack){const FVector* Near=nullptr;const FVector Me=B->GetPawn()?B->GetPawn()->GetActorLocation():FVector::ZeroVector;for(const auto& V:Seen)if(FVector::Dist2D(V,Me)<1800&&(!Near||FVector::Dist2D(V,Me)<FVector::Dist2D(*Near,Me)))Near=&V;if(Near)B->Hear(*Near,120);}
         }
     }
     if(!bIntel&&LiveFor()>=10){
         bIntel=true;for(int32 I=0;I<2;++I)Caches[I]->bOpen=true;
-        for(int32 Side=0;Side<2;++Side){bool Tap=false;const int32 Team=Side?1-S->Attack:S->Attack;EachPlayer([&](AOperatorPlayer& P){Tap|=P.Team==Team&&P.Plan.Bought&(1<<OC::Wiretap);});if(Tap)Reveal(Side);}
+        for(int32 Side=0;Side<2;++Side){
+            const int32 Team=Side?1-S->Attack:S->Attack;
+            if(ServicesBought[Team]&(1<<OC::Wiretap))Reveal(Side);
+        }
     }
     if(DropAt>0&&Now>=DropAt){DropAt=0;Caches[2]->bOpen=true;S->MulticastSound(AOperatorState::Alert,Caches[2]->At);}
     if((bRacket[0]||bRacket[1])&&Now>=BlastAt){
@@ -840,7 +872,7 @@ void AOperatorMatch::EndRound(int32 Winner,const FString& Why,AOperatorState::EW
             *Lost[]={TEXT("That was not the plan."),TEXT("Disappointing. Get yourselves together."),TEXT("I've seen worse. Not often.")},*Kept[]={TEXT("Nobody got past you. Paid in full."),TEXT("Site's still ours. Good."),TEXT("Exactly as agreed.")};
         BossSays(T,T!=Winner?Lost[FMath::RandRange(0,2)]:T!=S->Attack?Kept[FMath::RandRange(0,2)]:bGoal?Done[FMath::RandRange(0,2)]:Plain[FMath::RandRange(0,1)]);
     }
-    Lengths.Add(LiveFor());Contacts.Add(FirstContact);
+    Lengths.Add(LiveFor());if(FirstContact>=0)Contacts.Add(FirstContact);
     UE_LOG(LogTemp,Display,TEXT("OPERATOR_ROUND %d winner=%d length=%.1f contact=%.1f alive=%d-%d attack=%d goal=%d job=%s setup=%s why=%s"),S->Round,Winner,LiveFor(),FirstContact,Count[0],Count[1],S->Attack,bGoal?1+OC::GoalIndex(Job[0],AtSite):0,OC::Job(0,Job[0]).Name,OC::Job(1,Job[1]).Name,*Why);
     // Level after twelve: play pairs, one attack each, until someone leads. Six extra at most.
     const int32 Extra=S->Round-ContractMatch::MaxRounds;
@@ -957,7 +989,7 @@ bool AOperatorMatch::Errand(const AOperatorBot* Bot,FVector& Where,bool& bUse) c
     return false;
 }
 void AOperatorMatch::Report(){
-    auto Middle=[](TArray<float> V){V.Sort();return V.IsEmpty()?0.f:V[V.Num()/2];};
+    auto Middle=[](TArray<float> V){V.Sort();return V.IsEmpty()?-1.f:(V[V.Num()/2]+V[(V.Num()-1)/2])*.5f;};
     float Stuck=0;int32 Kills=0;
     for(auto& B:Bots)if(B){Stuck+=B->StuckSeconds;Kills+=B->GetPlayerState<AOperatorPlayer>()->Kills;}
     for(uint8 I=0;I<OperatorArmory::Items;++I)UE_LOG(LogTemp,Display,TEXT("OPERATOR_GUN %s|%d|%d"),*OperatorArmory::NameOf(I),Sold[I],GunKills[I]);
@@ -967,5 +999,6 @@ void AOperatorMatch::Report(){
     for(int32 A=0;A<2;++A)for(int32 I=0;I<OC::Clauses(A).Num();++I)UE_LOG(LogTemp,Display,TEXT("OPERATOR_CLAUSE %s %s|%d|%d"),A?TEXT("D"):TEXT("A"),OC::Clauses(A)[I].Name,BetUse[A][I][0],BetUse[A][I][1]);
     UE_LOG(LogTemp,Display,TEXT("OPERATOR_SIM rounds=%d blue=%d orange=%d attack=%d median=%.1f contact=%.1f kills=%d opened=%d denied=%d picked=%d stuck=%.1f bank=%d/%d sentry=%d"),
         State()->Round,State()->Blue,State()->Orange,AttackWins,Middle(Lengths),Middle(Contacts),Kills,Opened,Denied,Picked,Stuck,Bank[0],Bank[1],SentryKills);
+    UE_LOG(LogTemp,Display,TEXT("OPERATOR_NO_CONTACT %d"),Lengths.Num()-Contacts.Num());
     bReady=false;FPlatformMisc::RequestExit(false);
 }

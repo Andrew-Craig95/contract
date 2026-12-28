@@ -177,8 +177,7 @@ void AOperatorBot::ThinkThrow(){
     else if(bThreat&&ThreatAge<4&&FVector::Dist2D(Here,Threat)>600&&FVector::Dist2D(Here,Threat)<2100&&FMath::FRand()<.35f){To=Threat-FVector(0,0,85);Kind=First({G::Frag,G::Flash,G::Fire});}
     else if(const FVector Mid=Match()->Site(Site);bAttack&&(bHome||(bGathered&&Match()->UntilGo()<4))&&FVector::Dist2D(Here,Mid)>800&&FVector::Dist2D(Here,Mid)<2700&&FMath::FRand()<.4f){
         // Cover the way in: smoke between the ring and where defenders like to stand, each in a place of its own.
-        const auto& All=Match()->Layout(Site).Posts;const auto& P=All[FMath::RandRange(0,All.Num()-1)];
-        To=Match()->Grid.Snap(FMath::Lerp(Mid,OperatorContracts::Place(Site,Mid,P.X,P.Y,P.Z),.6f));Kind=First({G::Smoke,G::Flash});
+        To=Match()->Grid.Snap(FMath::Lerp(Mid,Match()->AttackUtility(Site),.6f));Kind=First({G::Smoke,G::Flash});
         if(Kind==G::Smoke)for(TActorIterator<AOperatorGrenade> It(GetWorld());It;++It)if(It->Kind==G::Smoke&&FVector::Dist2D(It->GetActorLocation(),To)<380)return;
     }else if(!bAttack&&Match()->Pressed(Site)&&FVector::Dist2D(Here,Mid)<1500&&FMath::FRand()<.25f){
         // Two or more at the door: close it for a while.

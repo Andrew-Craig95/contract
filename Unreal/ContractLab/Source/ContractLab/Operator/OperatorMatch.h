@@ -232,6 +232,7 @@ public:
     bool IsVipDown() const{return bVipDown;}
     AOperatorCharacter* TheVip() const{return Vip.Get();}
     FVector HuntSpot() const;
+    FVector AttackUtility(int32 SiteIndex) const;
     int32 GoalSite() const{return Target;}
     /** Attackers take ground first, then move onto the site together. */
     bool Going() const{return LiveFor()>=GoAt;}
@@ -376,7 +377,11 @@ private:
     float UseTime(EOperatorUse What,int32 Near,bool bKit) const;
     int32 SideOf(int32 Team) const;
     /** Attackers may change their minds. Bots do it on what their team has learned. */
-    void Rethink();
+    uint8 ServicesBought[2]={};
+    bool Revealed[2]={};
+    int32 ReportedSite[2]={-1,-1};
+    bool HasRadar(int32 Team) const;
+    void Rethink(int32 Weak);
     void Reveal(int32 ToSide);
     /** Every person in a team. Bots aren't included. */
     template<class T> void EachPlayer(T&& Do) const{
