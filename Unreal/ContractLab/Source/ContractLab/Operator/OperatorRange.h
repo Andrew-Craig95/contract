@@ -54,6 +54,10 @@ private:
     void DropPressed();
     void UseReleased();
     void ToggleShooter();
+    public:
+    /** Whether this player may look through those eyes: a living teammate, or anyone for somebody without a team. */
+    static bool MayWatch(const class AOperatorPlayer* Who,const class AOperatorCharacter* Whom);
+    private:
     /** After death, watch through a living teammate's eyes. */
     void Watch();
     void WatchNext();
@@ -116,6 +120,7 @@ public:
     virtual void Tick(float Dt) override;
     bool bShooterActive=false;
     void ResetAll();
+    void Duck(int32 I,bool bDown){if(Dummies.IsValidIndex(I))Dummies[I].bCrouch=bDown;}
     AOperatorCharacter* Dummy(int32 I) const{return Dummies.IsValidIndex(I)?Dummies[I].Body.Get():nullptr;}
 private:
     struct FDummy{TWeakObjectPtr<AOperatorCharacter> Body;FTransform Home;float Strafe=0,DownAt=-1,NextShot=0;bool bCrouch=false,bShooter=false;int32 Burst=0;};

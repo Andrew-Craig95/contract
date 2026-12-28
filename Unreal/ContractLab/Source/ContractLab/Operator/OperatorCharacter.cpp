@@ -208,13 +208,16 @@ void AOperatorCharacter::PullPin(bool bShort){if(NadeAim>=0&&!NadePin&&CanAct()&
 void AOperatorCharacter::LetGo(bool bShort){if(NadeAim>=0&&NadePin==(bShort?2:1))bNadeGo=true;}   // Thrown from Tick, once it is all the way out.
 void AOperatorCharacter::ThrowNade(){
     const int32 Kind=NadeAim;const bool Short=NadePin==2;if(Kind<0)return;
-    NadeAim=-1;NadePin=0;bNadeGo=false;OnRep_Nade();
-    if(!CanAct()||!InputAllowed()||!Nades[Kind]){if(!HasAuthority())ServerReady(-1);return;}
+    if(!CanAct()||!InputAllowed()||!Nades[Kind]){PutNadeAway();return;}
+    NadePin=0;bNadeGo=false;if(!HasAuthority()){NadeAim=-1;OnRep_Nade();}   // On the server the throw itself puts it out of hand, after checking it was there.
     KickView(FVector(-1.6f,.6f,-1.2f));ServerThrow(uint8(Kind),GetControlRotation().Vector(),Short);
 }
 void AOperatorCharacter::ServerThrow_Implementation(uint8 Kind,FVector_NetQuantizeNormal Aim,bool bShort){
+    // People have to have it in hand, all the way out. A little less than all, for what the network does to the timing. Bots throw in one motion.
+    const float Held=GetWorld()->GetTimeSeconds()-NadeAt;const bool Out=!IsPlayerControlled()||(NadeAim==Kind&&Held>=NadeDraw-.12f);
+    if(!Out)UE_LOG(LogTemp,Verbose,TEXT("OPERATOR throw refused: kind=%d in hand=%d for %.2f s"),Kind,NadeAim,Held);
     if(NadeAim>=0){NadeAim=-1;OnRep_Nade();}
-    if(Kind>=4||!CanAct()||!Nades[Kind])return;
+    if(!Out||Kind>=4||!CanAct()||!Nades[Kind])return;
     auto* Match=GetWorld()->GetAuthGameMode<AOperatorMatch>();if(Match&&!Match->IsLive())return;
     if(Match)Match->Warn(this,Kind,Aim,bShort);
     if(Match){--Nades[Kind];if(auto* PS=GetPlayerState<AOperatorPlayer>())PS->Nade[Kind]=Nades[Kind];}   // The range never runs out.
@@ -324,13 +327,23 @@ FTransform AOperatorCharacter::BodyAt(float When) const{
     }
     return Past.Num()?Past[0].Body:GetMesh()->GetComponentTransform();
 }
+bool AOperatorCharacter::BoneAt(float When,int32 Body,FTransform& Out) const{
+    int32 I=Past.Num()-1;while(I>0&&Past[I].At>When)--I;
+    if(I<0||!Past[I].Bones.IsValidIndex(Body))return false;
+    Out=Past[I].Bones[Body];
+    if(Past.IsValidIndex(I+1)&&Past[I+1].Bones.IsValidIndex(Body))Out.Blend(Past[I].Bones[Body],Past[I+1].Bones[Body],FMath::Clamp((When-Past[I].At)/FMath::Max(Past[I+1].At-Past[I].At,.0001f),0.f,1.f));
+    Out*=BodyAt(When);return true;
+}
 void AOperatorCharacter::Tick(float Dt){
     Super::Tick(Dt);
-    if(HasAuthority()&&GetNetMode()!=NM_Standalone){
+    if(HasAuthority()&&(bRemember||GetNetMode()!=NM_Standalone)){
         const FTransform Body=GetMesh()->GetComponentTransform();const float T=GetWorld()->GetTimeSeconds();
         if(!IsAlive()||(Past.Num()&&FVector::Dist(Past.Last().Body.GetLocation(),Body.GetLocation())>250))Past.Reset();   // Moved by the game, not on foot.
         while(Past.Num()&&Past[0].At<T-.35f)Past.RemoveAt(0,1,EAllowShrinking::No);
-        if(IsAlive())Past.Add({T,Body});
+        if(IsAlive()){
+            auto& One=Past.AddDefaulted_GetRef();One.At=T;One.Body=Body;const auto& Pose_=GetMesh()->GetComponentSpaceTransforms();
+            for(const FBodyInstance* X:GetMesh()->Bodies)One.Bones.Add(X&&Pose_.IsValidIndex(X->InstanceBoneIndex)?Pose_[X->InstanceBoneIndex]:FTransform::Identity);
+        }
     }
     FlashLeft-=Dt;
     if(FlashLeft<=0&&GFrameCounter>FlashFrame+1&&FlashLight->Intensity>0){FlashLight->SetIntensity(0);for(auto& C:FlashCards)C->SetVisibility(false);}

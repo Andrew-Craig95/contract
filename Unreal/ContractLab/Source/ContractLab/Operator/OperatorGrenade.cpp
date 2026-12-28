@@ -86,8 +86,8 @@ void AOperatorGrenade::Tick(float Dt){
     }
     if(GetNetMode()==NM_DedicatedServer)return;
     if(Kind==Smoke&&Look){
-        const float In=1-FMath::Square(1-FMath::Clamp(Age/.9f,0.f,1.f)),Out=FMath::Clamp((SmokeLife+1.5f-Age)/1.8f,0.f,1.f);
-        const FVector Mid=FVector(At)+FVector(0,0,FMath::Lerp(20.f,95.f,In));const float R=SmokeSize*FMath::Max(.05f,In);
+        const auto Puff=ContractRound::SmokeAt(Age,SmokeLife,SmokeSize);
+        const FVector Mid=FVector(At)+FVector(0,0,Puff.Height);const float R=Puff.Radius,Out=Puff.Thick;
         Cloud->SetWorldLocation(Mid);Cloud->SetWorldScale3D(FVector(R*2.3f/100));
         Look->SetVectorParameterValue(TEXT("Middle"),FLinearColor(Mid));Look->SetScalarParameterValue(TEXT("Size"),R);Look->SetScalarParameterValue(TEXT("Thick"),Out);
     }
@@ -100,20 +100,23 @@ void AOperatorGrenade::Tick(float Dt){
         const float Up=FMath::Clamp(Age*4,0.f,1.f)*FMath::Clamp((FireLife+.4f-Age)*1.5f,0.f,1.f);const auto* PC=GetWorld()->GetFirstPlayerController();
         const FVector Eye=PC&&PC->PlayerCameraManager?PC->PlayerCameraManager->GetCameraLocation():FVector::ZeroVector;
         for(int32 I=0;I<Flames.Num();++I){
-            const float A=I*2.399f,R=FireSize*.92f*FMath::Sqrt((I+.5f)/Flames.Num());const float High=(95+FMath::Frac(I*.618f)*75)*Up;
-            const FVector P=FVector(At)+FVector(FMath::Cos(A)*R,FMath::Sin(A)*R,High*.5f-4);
+            const float High=(95+FMath::Frac(I*.618f)*75)*Up;const FVector P=Roots[I]+FVector(0,0,High*.5f-4);
             Flames[I]->SetWorldLocationAndRotation(P,FRotationMatrix::MakeFromZY((Eye-P).GetSafeNormal2D(),-FVector::UpVector).Rotator());Flames[I]->SetWorldScale3D(FVector(.95f,FMath::Max(.01f,High/100),1));
         }
         Glow->SetIntensity(Up*FMath::FRandRange(26.f,34.f));
     }
     if(Kind==Flash||Kind==Frag)Glow->SetIntensity(FMath::Max(0.f,1-(GetWorld()->GetTimeSeconds()-ShownAt)/.16f)*(Kind==Flash?900:420));
 }
-bool AOperatorGrenade::IsBurning(const FVector& Feet) const{return Kind==Fire&&Gone>0&&Clock()-Gone<FireLife&&FVector::Dist2D(Feet,At)<FireSize&&FMath::Abs(Feet.Z-At.Z)<90;}
+bool AOperatorGrenade::IsBurning(const FVector& Feet) const{return Kind==Fire&&Gone>0&&Clock()-Gone<FireLife&&FVector::Dist2D(Feet,At)<FireSize&&FMath::Abs(Feet.Z-At.Z)<90&&Spreads(Feet);}
+bool AOperatorGrenade::Spreads(const FVector& To) const{
+    // Knee high, then over a low step. What stops both stops the fire.
+    for(const float Z:{35.f,85.f})if(!GetWorld()->LineTraceTestByObjectType(FVector(At)+FVector(0,0,Z),To+FVector(0,0,Z),Solid))return true;
+    return false;
+}
 bool AOperatorGrenade::Blocks(const UWorld* World,const FVector& A,const FVector& B){
     for(TActorIterator<AOperatorGrenade> It(World);It;++It)if(It->Kind==Smoke&&It->Gone>0){
-        const float Age=It->Clock()-It->Gone;if(Age<.45f||Age>SmokeLife)continue;
-        const FVector Mid=FVector(It->At)+FVector(0,0,95);
-        if(FMath::PointDistToSegmentSquared(Mid,A,B)<FMath::Square(SmokeSize*.82f))return true;
+        const auto Puff=ContractRound::SmokeAt(It->Clock()-It->Gone,SmokeLife,SmokeSize);if(!Puff.Blocks)continue;   // The same cloud that is drawn.
+        if(FMath::PointDistToSegmentSquared(FVector(It->At)+FVector(0,0,Puff.Height),A,B)<FMath::Square(Puff.Radius*ContractRound::SmokeCore))return true;
     }
     return false;
 }
@@ -163,6 +166,10 @@ void AOperatorGrenade::OnRep_Gone(){
         auto* C=NewObject<UStaticMeshComponent>(this);C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane")));auto* L=UMaterialInstanceDynamic::Create(M,this);L->SetScalarParameterValue(TEXT("Seed"),I*1.37f);
         C->SetMaterial(0,L);C->SetCollisionEnabled(ECollisionEnabled::NoCollision);C->SetCastShadow(false);C->SetUsingAbsoluteLocation(true);C->SetUsingAbsoluteRotation(true);C->SetUsingAbsoluteScale(true);
         C->SetupAttachment(RootComponent);C->RegisterComponent();Flames.Add(C);
+        // Flames stand where the fire hurts: on the ground next to it, not behind a wall or in the air.
+        const float A=I*2.399f,R=FireSize*.92f*FMath::Sqrt((I+.5f)/26);FVector Root=FVector(At)+FVector(FMath::Cos(A)*R,FMath::Sin(A)*R,0);FHitResult Floor;
+        const bool Ground=GetWorld()->LineTraceSingleByObjectType(Floor,Root+FVector(0,0,85),Root-FVector(0,0,90),Solid)&&!Floor.bStartPenetrating;if(Ground)Root.Z=Floor.ImpactPoint.Z;
+        Roots.Add(Root);C->SetVisibility(Ground&&Spreads(Root));
     }
     Glow->SetLightColor(Kind==Fire?FLinearColor(1,.42f,.1f):Kind==Frag?FLinearColor(1,.7f,.4f):FLinearColor(1,1,1));Glow->SetAttenuationRadius(Kind==Fire?700:1400);Glow->SetRelativeLocation(FVector(0,0,60));
 }

@@ -89,6 +89,9 @@ public:
 
     /** Where the body was at a moment up to a third of a second ago. Server only, for shots that took time to arrive. */
     FTransform BodyAt(float When) const;
+    /** Where one of the mesh's physics bodies was, pose and all. False if nobody remembers. */
+    bool BoneAt(float When,int32 Body,FTransform& Out) const;
+    static inline bool bRemember=false;   // Also without a network, for the check script.
 
     bool IsAlive() const{return Health>0;}
     /** -1 outside a match. Teammates can't hurt each other. */
@@ -162,7 +165,7 @@ private:
     float FellAt=-10;
     UFUNCTION(Server,Reliable) void ServerUse(bool bOn);
     UFUNCTION(Client,Reliable) void ClientDazzle(float Power);
-    struct FPast{float At;FTransform Body;};TArray<FPast> Past;
+    struct FPast{float At;FTransform Body;TArray<FTransform,TInlineAllocator<24>> Bones;};TArray<FPast> Past;   // Bones: one for each of the mesh's physics bodies, in its own space.
     FTransform MeshRest,GripRest;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Models[2];   // The gun in your own hands, and on the body.
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Mags[2];

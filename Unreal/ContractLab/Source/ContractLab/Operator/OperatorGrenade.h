@@ -31,6 +31,8 @@ public:
     /** Is there smoke between these two points? */
     static bool Blocks(const UWorld* World,const FVector& A,const FVector& B);
     bool IsBurning(const FVector& Feet) const;
+    /** Fire spreads along the ground, not through walls. */
+    bool Spreads(const FVector& To) const;
 
     static constexpr float StepTime=1/60.f;
     static constexpr float SmokeSize=300;
@@ -47,6 +49,7 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Cloud;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Flames;
+    TArray<FVector> Roots;   // The ground under each flame.
     UPROPERTY() TObjectPtr<UPointLightComponent> Glow;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Look;
     TWeakObjectPtr<AOperatorCharacter> Thrower;

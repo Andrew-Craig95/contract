@@ -70,7 +70,10 @@ public:
     /** Fires toward a point without needing a player. Used by range dummies. Server only. */
     void FireAt(const FVector& Target,bool bHarmless);
     /** One round for a computer player, through the same server rules as a person's. */
-    bool BotShoot(const FVector& Aim,FVector2D& Kick);
+    /** bAimed: through the scope, where there is one. */
+    bool BotShoot(const FVector& Aim,FVector2D& Kick,bool bAimed=false);
+    /** A shot at everyone as they stood this long ago, pose included. */
+    bool TraceBack(const FVector& From,const FVector& Way,FHitResult& Hit,float Ago) const;
     /** Back to the main weapon with full ammunition. Server only. */
     void Rearm();
     /** Items from OperatorArmory, None for an empty first slot. Server only. */
@@ -114,7 +117,8 @@ private:
     FVector Aimed(const FVector& Aim,uint16 Id,float ShotHeat,bool bAimed) const;
     bool Trace(const FVector& From,const FVector& Way,FHitResult& Hit) const;
     /** The same trace, against everyone as this player saw them when they fired. Server only. */
-    bool TraceBack(const FVector& From,const FVector& Way,FHitResult& Hit) const;
+    bool ServerScoped=false;   // What the player last said about the scope.
+    UFUNCTION(Server,Reliable) void ServerScope(bool bOn);
     /** How long ago a player's screen is, seconds. */
     float Rewind() const;
     void ShowShot(const FVector& End,const FVector& Normal,EOperatorSurface Surface,bool bHit,bool bOwn);

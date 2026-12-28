@@ -32,6 +32,15 @@ constexpr bool Finished(int blue,int orange,int round){
 }
 /** Which team a new person joins, the one with fewer people, or -1 when both are full. */
 constexpr int Seat(int blue,int orange,int size){return blue>=size&&orange>=size?-1:orange<blue?1:0;}
+/** A smoke cloud at this age: what is drawn and what blocks sight are the same cloud. */
+struct Smoke{float Radius,Height,Thick;bool Blocks;};
+constexpr Smoke SmokeAt(float age,float life,float size){
+    const float in=std::min(std::max(age/.9f,0.f),1.f),grown=1-(1-in)*(1-in);
+    const float thick=std::min(std::max((life+1.5f-age)/1.8f,0.f),1.f),radius=size*std::max(.05f,grown);
+    return {radius,20+75*grown,thick,age>=0&&grown>=.5f&&thick>=.5f};
+}
+/** How far from the middle it still hides somebody: the edge is thin. */
+constexpr float SmokeCore=.82f;
 /** Team bank purchases: one person decides alone, two or more need a second one. */
 enum class Consent{Go,Ask,Withdraw};
 constexpr Consent Agree(int people,bool sameThing,bool sameAsker){

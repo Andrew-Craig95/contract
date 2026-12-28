@@ -49,7 +49,8 @@ void UOperatorGun::Give(uint8 First,uint8 Second){
     const uint8 Was=Slot;const bool Same=Carried[0]==First&&Carried[1]==Second;Carried[0]=First;Carried[1]=Second;Unpack();
     Slot=HasMain()?0:1;ShownSlot=Slot;LastSlot=1-Slot;Refill();if(!Same||Slot!=Was)BeginSwap();
 }
-void UOperatorGun::Scope(bool bOn){const auto* W=Weapon();bScoped=bOn&&W&&W->Zoom>0&&!bReloading&&Me()->CanAct()&&!Me()->bUnarmed&&EquipAge()>=W->EquipTime*.5f;}
+void UOperatorGun::ServerScope_Implementation(bool bOn){ServerScoped=bOn;}
+void UOperatorGun::Scope(bool bOn){const bool Was=bScoped;const auto* W=Weapon();bScoped=bOn&&W&&W->Zoom>0&&!bReloading&&Me()->CanAct()&&!Me()->bUnarmed&&EquipAge()>=W->EquipTime*.5f;if(bScoped!=Was&&IsOwn())ServerScope(bScoped);}
 void UOperatorGun::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(UOperatorGun,Carried);DOREPLIFETIME(UOperatorGun,Slot);DOREPLIFETIME(UOperatorGun,bReloading);
@@ -159,7 +160,7 @@ void UOperatorGun::Swap(int32 To){
     bTrigger=false;QueuedUntil=-1;ServerSwap(To);
 }
 void UOperatorGun::BeginSwap(){
-    bScoped=false;SwapAt=Now();SeenShotAt=-10;Heat=ServerHeat=0;NextCue=3;Predicted.Equip();PendingKick=FVector2D::ZeroVector;
+    bScoped=ServerScoped=false;SwapAt=Now();SeenShotAt=-10;Heat=ServerHeat=0;NextCue=3;Predicted.Equip();PendingKick=FVector2D::ZeroVector;
     if(auto* C=Me())C->OnWeaponChanged();
 }
 void UOperatorGun::OnRep_Slot(){if(ShownSlot!=Slot){LastSlot=ShownSlot;ShownSlot=Slot;}BeginSwap();if(auto* C=Me();C&&C->HasActorBegunPlay())C->Audio->Swap(IsOwn());}
@@ -183,17 +184,23 @@ float UOperatorGun::Rewind() const{
     static const bool Off=FParse::Param(FCommandLine::Get(),TEXT("OperatorNoRewind"));
     return Net&&!Off?FMath::Clamp(float(Net->AvgLag),0.f,MaxRewind):0;
 }
-bool UOperatorGun::TraceBack(const FVector& From,const FVector& Way,FHitResult& Hit) const{
-    const float Ago=Rewind();if(Ago<.008f)return Trace(From,Way,Hit);
+bool UOperatorGun::TraceBack(const FVector& From,const FVector& Way,FHitResult& Hit,float Ago) const{
+    if(Ago<.008f)return Trace(From,Way,Hit);
     // Nobody is moved. The bullet is carried over into each body's own frame instead: where it passed the body then, it passes now.
-    FCollisionQueryParams World(SCENE_QUERY_STAT(OperatorShot),true,GetOwner());const FCollisionQueryParams One(SCENE_QUERY_STAT(OperatorShot),true);
+    FCollisionQueryParams World(SCENE_QUERY_STAT(OperatorShot),true,GetOwner());
     const FVector To=From+Way*(IsBlade()?Weapon()->Melee:Reach);const float When=Now()-Ago;
     TArray<const AOperatorCharacter*,TInlineAllocator<12>> Others;
     for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(*It!=Me()&&It->IsAlive()){Others.Add(*It);World.AddIgnoredActor(*It);}
     bool bHit=GetWorld()->LineTraceSingleByChannel(Hit,From,To,ECC_Visibility,World);float Best=bHit?Hit.Distance:TNumericLimits<float>::Max();
     for(const auto* O:Others){
-        const FTransform Then=O->BodyAt(When),Here=O->GetMesh()->GetComponentTransform();FHitResult Body;
-        if(O->GetMesh()->LineTraceComponent(Body,Here.TransformPosition(Then.InverseTransformPosition(From)),Here.TransformPosition(Then.InverseTransformPosition(To)),One)&&Body.Distance<Best){Best=Body.Distance;Hit=Body;bHit=true;}
+        // One part at a time, so that a head that has ducked since is still where it was.
+        const auto& Parts=O->GetMesh()->Bodies;
+        for(int32 I=0;I<Parts.Num();++I)if(const auto* Part=Parts[I]){
+            FTransform Then;if(!O->BoneAt(When,I,Then))continue;
+            const FTransform Here=Part->GetUnrealWorldTransform();FHitResult Body;Then.RemoveScaling();
+            const FVector A=Here.TransformPositionNoScale(Then.InverseTransformPositionNoScale(From)),B=Here.TransformPositionNoScale(Then.InverseTransformPositionNoScale(To));
+            if(Part->LineTrace(Body,A,B,false,false)&&Body.Distance<Best){Best=Body.Distance;Hit=Body;Hit.ImpactPoint=Hit.Location=From+Way*Body.Distance;bHit=true;}
+        }
     }
     return bHit&&(!IsBlade()||Cast<AOperatorCharacter>(Hit.GetActor()))?true:IsBlade()?Trace(From,Way,Hit):bHit;
 }
@@ -234,6 +241,8 @@ void UOperatorGun::ServerFire_Implementation(FVector_NetQuantizeNormal Aim,uint1
     if(!C||!W||FromSlot!=Slot||!C->CanAct()||C->bUnarmed||bReloading||(!IsBlade()&&(!Ammo.IsValidIndex(Slot)||Ammo[Slot].Loaded<=0)))return;
     const float T=Now();
     if(T-SwapAt<W->EquipTime-.1f)return;
+    if(C->IsPlayerControlled()&&C->NadeAim>=0){UE_LOG(LogTemp,Verbose,TEXT("OPERATOR shot refused: a grenade is in hand"));return;}
+    if(bAimed&&C->IsPlayerControlled()&&!C->IsLocallyControlled())bAimed=ServerScoped;
     // Shots leave the client evenly but arrive unevenly. Time is saved up to a small limit and each
     // shot spends one interval, so the average rate holds while a late packet doesn't cost a round.
     ServerCredit=FMath::Min(ServerCredit+T-ServerCreditAt,W->Interval()+ArrivalSlack);ServerCreditAt=T;
@@ -246,7 +255,7 @@ void UOperatorGun::ServerFire_Implementation(FVector_NetQuantizeNormal Aim,uint1
     ServerHeat=W->Cool(ServerHeat,T-ServerLast);ServerLast=T;
     if(!IsBlade())--Ammo[Slot].Loaded;
     const FVector From=C->Eye(),Path=Aimed(Way,Id,ServerHeat,bAimed&&W->Zoom>0);ServerHeat+=1;
-    FHitResult Hit;const bool bHit=TraceBack(From,Path,Hit);
+    FHitResult Hit;const bool bHit=TraceBack(From,Path,Hit,Rewind());
     FOperatorShot Shot;Shot.End=bHit?Hit.ImpactPoint:From+Path*Reach;Shot.Normal=Hit.ImpactNormal;
     Shot.Surface=uint8(OperatorSurfaceOf(Hit));Shot.bHit=bHit;
     MulticastShot(Shot);
@@ -259,10 +268,10 @@ void UOperatorGun::ServerFire_Implementation(FVector_NetQuantizeNormal Aim,uint1
         if(Victim->TakeDamage(Amount,Event,C->Controller,C)>0)ClientConfirm(Zone>1.f,!Victim->IsAlive());
     }else if(auto* Post=bHit?Cast<AOperatorSentry>(Hit.GetActor()):nullptr)if(Post->TakeDamage(W->DamageAt(Hit.Distance,1),FDamageEvent(),C->Controller,C)>0)ClientConfirm(false,!Post->Works());
 }
-bool UOperatorGun::BotShoot(const FVector& Aim,FVector2D& Kick){
+bool UOperatorGun::BotShoot(const FVector& Aim,FVector2D& Kick,bool bAimed){
     const auto* W=Weapon();if(!W||!GetOwner()->HasAuthority())return false;
     const int32 Before=Fired;const float Was=W->Cool(ServerHeat,Now()-ServerLast);
-    ServerFire_Implementation(FVector_NetQuantizeNormal(Aim),uint16(Acknowledged+1),Slot,true);
+    ServerFire_Implementation(FVector_NetQuantizeNormal(Aim),uint16(Acknowledged+1),Slot,bAimed);
     Kick=W->Kick(FMath::FloorToInt(Was));
     return Fired!=Before;
 }

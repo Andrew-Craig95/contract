@@ -31,5 +31,8 @@ int main(){
     // OP-07: never more than a team holds.
     assert(Seat(0,0,5)==0&&Seat(1,0,5)==1&&Seat(5,4,5)==1&&Seat(5,5,5)==-1&&Seat(1,1,1)==-1);
     int team[2]={0,0};for(int i=0;i<10;++i)++team[Seat(team[0],team[1],5)];assert(team[0]==5&&team[1]==5&&Seat(team[0],team[1],5)==-1);
+    // OP-20: nothing blocks sight before it can be seen or after it has gone, and the blocking part is never larger than the drawn one.
+    assert(!SmokeAt(0,16,300).Blocks&&SmokeAt(.9f,16,300).Blocks&&SmokeAt(10,16,300).Radius==300&&SmokeAt(10,16,300).Height==95);
+    int changes=0;bool was=false;for(float age=0;age<20;age+=.01f){const auto s=SmokeAt(age,16,300);assert(!s.Blocks||(s.Thick>=.5f&&s.Radius>=150));changes+=s.Blocks!=was;was=s.Blocks;}assert(changes==2&&!was);
     std::cout<<"Round rules passed.\n";
 }
