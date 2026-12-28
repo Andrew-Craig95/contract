@@ -881,16 +881,17 @@ sounds();materials();weapons();scenery();armoury();trophy();roster();range_map()
 
 def unresolved():
     """Everything the maps lead to must exist, or the game opens with holes in it."""
-    reg=u.AssetRegistryHelpers.get_asset_registry();reg.scan_paths_synchronous(["/Game"],True)
+    reg=u.AssetRegistryHelpers.get_asset_registry();reg.search_all_assets(True);reg.wait_for_completion();reg.scan_paths_synchronous(["/Game"],True)
     options=u.AssetRegistryDependencyOptions(include_soft_package_references=True,include_hard_package_references=True,include_searchable_names=False,include_soft_management_references=False,include_hard_management_references=False)
     todo=[f"{BASE}/Maps/Operator_{n}" for n in ("Range","Arena","Customs","Cala")];seen=set(todo);missing=[]
     while todo:
         path=todo.pop()
         if not lib.does_asset_exist(path):missing.append(path);continue
-        for d in reg.get_dependencies(path,options) or []:
-            d=str(d)
+        found=[str(d) for d in reg.get_dependencies(path,options) or []]
+        if "/Maps/" in path and len(found)<8:u.log_error(f"OPERATOR unresolved {path}: only {len(found)} dependencies read, so the check can't be trusted");missing.append(path)
+        for d in found:
             if d.startswith("/Game/") and d not in seen:
-                seen.add(d);todo.append(d);
+                seen.add(d);todo.append(d)
                 if not lib.does_asset_exist(d):u.log_error(f"OPERATOR unresolved {d}, needed by {path}")
     u.log(f"OPERATOR dependencies checked={len(seen)} missing={len(missing)}");return missing
 if unresolved():raise RuntimeError("Some content the maps need is missing")
