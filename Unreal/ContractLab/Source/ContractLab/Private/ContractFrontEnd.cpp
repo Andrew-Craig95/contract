@@ -112,7 +112,7 @@ void AContractController::ShowFrontEnd(){
     auto Turn=[Weak](int32 To){return [Weak,To](){if(auto* C=Weak.Get())C->MenuPage=C->MenuPage==To?0:To;return FReply::Handled();};};
     auto Level=[Weak](){const int32 L=Weak.IsValid()?Weak->BotLevel:2;return FText::FromString(L==1?TEXT("Easy bots"):L==3?TEXT("Hard bots"):TEXT("Normal bots"));};
     auto Harder=[Weak](){if(auto* C=Weak.Get())C->BotLevel=C->BotLevel%3+1;return FReply::Handled();};
-    auto Arena=[Weak](bool bHost){return [Weak,bHost](){if(auto* C=Weak.Get())UGameplayStatics::OpenLevel(C,FName(C->MapPick==1?TEXT("/Game/Operator/Maps/Operator_Cala"):C->MapPick==2?TEXT("/Game/Operator/Maps/Operator_Arena"):TEXT("/Game/Operator/Maps/Operator_Customs")),true,FString::Printf(TEXT("%sBots=%d"),bHost?TEXT("listen?"):TEXT(""),C->BotLevel));return FReply::Handled();};};
+    auto Arena=[Weak](bool bHost){return [Weak,bHost](){if(auto* C=Weak.Get())UGameplayStatics::OpenLevel(C,FName(C->MapPick==1?TEXT("/Game/Operator/Maps/Operator_Cala"):C->MapPick==2?TEXT("/Game/Operator/Maps/Operator_Arena"):TEXT("/Game/Operator/Maps/Operator_Customs")),true,FString::Printf(TEXT("%sBots=%d"),bHost?TEXT("listen?Lobby=1?"):TEXT(""),C->BotLevel));return FReply::Handled();};};
     auto Join=[Weak](){
         auto* C=Weak.Get();if(!C||!C->JoinAddress.IsValid())return FReply::Handled();
         const FString Address=C->JoinAddress->GetText().ToString().TrimStartAndEnd();bool Valid=!Address.IsEmpty()&&Address.Len()<=128;

@@ -31,6 +31,7 @@ public:
     UFUNCTION(Server,Reliable) void ServerFireOrg();
     /** Voting is open. The whole screen can be clicked, or used with keys. */
     bool IsPlanning() const;
+    virtual void PawnLeavingGame() override;
     void PlanKey(int32 Zone);
     // The buy screen. Zones are what can be clicked, in pixels; the HUD fills them as it draws.
     bool bShopOpen=false;
@@ -90,6 +91,7 @@ private:
     void DrawRadar(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
     void DrawFeed(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
     void DrawRadio(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
+    void DrawLobby(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
     void DrawMessages(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
     void DrawBoard(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
     void DrawPlanning(const FOperatorPen& Pen,AOperatorController* PC,const AOperatorState* GS);

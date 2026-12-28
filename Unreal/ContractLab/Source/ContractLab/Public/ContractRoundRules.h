@@ -24,6 +24,14 @@ constexpr int Share(int bank,int players){return std::max(0,bank)/std::max(1,pla
 constexpr int ShareAfterLoss(int round,int bank,int lossesBefore,int owed,int players){
     return Share(OpeningBank(round+1,AfterRound(bank,LossPay(lossesBefore+1),owed)),players);
 }
+/** Level after twelve, the match goes on in pairs of rounds, one attack each, until someone leads. Six extra at most. */
+constexpr bool Finished(int blue,int orange,int round){
+    const int extra=round-ContractMatch::MaxRounds;
+    if(extra<0||(extra==0&&blue!=orange))return ContractMatch::MatchOver(blue,orange,round);
+    return extra>0&&extra%2==0&&(blue!=orange||extra>=6);
+}
+/** Which team a new person joins, the one with fewer people, or -1 when both are full. */
+constexpr int Seat(int blue,int orange,int size){return blue>=size&&orange>=size?-1:orange<blue?1:0;}
 /** Team bank purchases: one person decides alone, two or more need a second one. */
 enum class Consent{Go,Ask,Withdraw};
 constexpr Consent Agree(int people,bool sameThing,bool sameAsker){

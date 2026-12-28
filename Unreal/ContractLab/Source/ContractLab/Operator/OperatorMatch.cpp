@@ -29,7 +29,7 @@ namespace OC=OperatorContracts;
 // --- What everyone sees ---------------------------------------------------------------
 void AOperatorState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-    DOREPLIFETIME(AOperatorState,Phase);DOREPLIFETIME(AOperatorState,bBriefing);DOREPLIFETIME(AOperatorState,EndsAt);DOREPLIFETIME(AOperatorState,Round);
+    DOREPLIFETIME(AOperatorState,Phase);DOREPLIFETIME(AOperatorState,bBriefing);DOREPLIFETIME(AOperatorState,Size);DOREPLIFETIME(AOperatorState,bLobby);DOREPLIFETIME(AOperatorState,EndsAt);DOREPLIFETIME(AOperatorState,Round);
     DOREPLIFETIME(AOperatorState,Blue);DOREPLIFETIME(AOperatorState,Orange);DOREPLIFETIME(AOperatorState,Attack);DOREPLIFETIME(AOperatorState,bLocked);
     DOREPLIFETIME(AOperatorState,bOvertime);DOREPLIFETIME(AOperatorState,bLastPush);DOREPLIFETIME(AOperatorState,SiteAt);DOREPLIFETIME(AOperatorState,Layout);
     DOREPLIFETIME(AOperatorState,Capture);DOREPLIFETIME(AOperatorState,Taking);DOREPLIFETIME(AOperatorState,FuseEnds);DOREPLIFETIME(AOperatorState,FuseSite);
@@ -91,7 +91,7 @@ void AOperatorMatch::InitGame(const FString& Map,const FString& Options,FString&
     PlanTime=FMath::Clamp(UGameplayStatics::GetIntOption(Options,TEXT("Plan"),40),3,90);LockTime=PlanTime*.55f;
     // Time to read the rules, once, before the first vote. Everyone pressing on ends it early.
     BriefTime=FMath::Clamp(UGameplayStatics::GetIntOption(Options,TEXT("Brief"),UGameplayStatics::HasOption(Options,TEXT("Plan"))?0:45),0,120);
-    Level=FMath::Clamp(UGameplayStatics::GetIntOption(Options,TEXT("Bots"),2),1,3);bWatch=UGameplayStatics::GetIntOption(Options,TEXT("Watch"),0)>0;
+    Level=FMath::Clamp(UGameplayStatics::GetIntOption(Options,TEXT("Bots"),2),1,3);bWatch=UGameplayStatics::GetIntOption(Options,TEXT("Watch"),0)>0;bLobby=UGameplayStatics::GetIntOption(Options,TEXT("Lobby"),0)>0;
 #if !UE_BUILD_SHIPPING
     // Bots only, as many rounds as asked, then a report. See Tools/SimulateMatch.ps1.
     if(FParse::Value(FCommandLine::Get(),TEXT("OperatorSim="),SimRounds)){
@@ -102,7 +102,7 @@ void AOperatorMatch::InitGame(const FString& Map,const FString& Options,FString&
 #endif
 }
 void AOperatorMatch::StartPlay(){
-    Super::StartPlay();
+    Super::StartPlay();State()->Size=uint8(Size);State()->bLobby=bLobby;
     for(TActorIterator<AStaticMeshActor> It(GetWorld());It;++It)if(It->GetActorEnableCollision())Area+=It->GetComponentsBoundingBox(false);
     for(TActorIterator<APlayerStart> It(GetWorld());It;++It)
         for(int32 T=0;T<2;++T)if(It->PlayerStartTag==(T?TEXT("Defend"):TEXT("Attack")))Starts[T].Add(It->GetActorTransform());
@@ -203,7 +203,8 @@ void AOperatorMatch::HandleStartingNewPlayer_Implementation(APlayerController* P
     auto* PS=PC->GetPlayerState<AOperatorPlayer>();if(!PS)return;
     if(SimRounds>0||bWatch){PS->Team=-1;PC->ChangeState(NAME_Spectating);return;}
     int32 Humans[2]={0,0};EachPlayer([&](AOperatorPlayer& O){if(&O!=PS)++Humans[O.Team];});
-    PS->Team=Humans[1]<Humans[0]?1:0;   // Joins the next round.
+    PS->Team=int8(ContractRound::Seat(Humans[0],Humans[1],Size));   // Joins the next round.
+    if(PS->Team<0){PC->ChangeState(NAME_Spectating);PC->ClientGotoState(NAME_Spectating);PS->ClientNote(TEXT("Both teams are full. You play as soon as somebody leaves"));}
 #if !UE_BUILD_SHIPPING
     if(FParse::Param(FCommandLine::Get(),TEXT("OperatorDefend")))PS->Team=1;
 #endif
@@ -253,22 +254,43 @@ void AOperatorMatch::MakeOffers(){
 }
 void AOperatorMatch::Vote(AOperatorPlayer* Who,int32 B){
     auto* S=State();if(!Who||S->Phase!=EOperatorPhase::Ready||S->bLocked||B<0||B>3||Who->Team<0||Offer[SideOf(Who->Team)][B]==OC::None)return;
-    Who->Plan.Mine=uint8(B);uint8 Count[4]={};
-    EachPlayer([&](AOperatorPlayer& P){if(P.Team==Who->Team&&P.Plan.Mine<4)++Count[P.Plan.Mine];});
-    EachPlayer([&](AOperatorPlayer& P){if(P.Team==Who->Team)for(int32 I=0;I<4;++I)P.Plan.Votes[I]=Count[I];});
+    if(!Who->GetPawn())return;
+    Who->Plan.Mine=uint8(B);CountVotes(Who->Team);
+}
+void AOperatorMatch::CountVotes(int32 T){
+    uint8 Count[4]={};EachActive([&](AOperatorPlayer& P){if(P.Team==T&&P.Plan.Mine<4)++Count[P.Plan.Mine];});
+    EachPlayer([&](AOperatorPlayer& P){if(P.Team==T)for(int32 I=0;I<4;++I)P.Plan.Votes[I]=Count[I];});
+}
+void AOperatorMatch::ShowAsk(int32 T){EachPlayer([&](AOperatorPlayer& P){if(P.Team!=T)return;P.Plan.Asked=Asks[T].What;P.Plan.AskedBy=Asks[T].By.IsValid()?Asks[T].By->GetPlayerName():FString();});}
+bool AOperatorMatch::Agreed(AOperatorPlayer* Who,uint8 What,const FString& Name,const FString& Terms){
+    const int32 T=Who->Team;auto& A=Asks[T];const auto* Asker=A.By.Get();const bool Same=Asker&&Asker->Team==T&&Asker->GetPawn()&&A.What==What;
+    const auto Answer=ContractRound::Agree(People(T),Same,Asker==Who);A=FAsk();
+    if(Answer==ContractRound::Consent::Ask){
+        A.What=What;A.By=Who;
+        EachActive([&](AOperatorPlayer& P){if(P.Team==T)P.ClientNote(&P==Who?FString(TEXT("Asked. One of the others has to agree")):FString::Printf(TEXT("%s wants %s. %s"),*Who->GetPlayerName(),*Name,*Terms));});
+    }
+    ShowAsk(T);return Answer==ContractRound::Consent::Go;
 }
 void AOperatorMatch::Buy(AOperatorPlayer* Who,int32 I){
     auto* S=State();if(!Who||S->Phase!=EOperatorPhase::Ready||S->bLocked||I<0||I>=OC::Services||Who->Team<0)return;
-    const int32 T=Who->Team,Price=OC::Service(I).Price;if(Who->Plan.Bought&(1<<I)||Bank[T]<Price)return;
+    const int32 T=Who->Team,Price=OC::Service(I).Price;if(Who->Plan.Bought&(1<<I)||Bank[T]<Price||!Who->GetPawn())return;
+    if(!Agreed(Who,uint8(AskService+I),OC::Service(I).Name,FString::Printf(TEXT("It leaves $%d each"),ContractRound::Share(Bank[T]-Price,Size))))return;
     Bank[T]-=Price;
     EachPlayer([&](AOperatorPlayer& P){if(P.Team==T){P.Plan.Bank=Bank[T];P.Plan.Bought|=1<<I;}});
     EachPlayer([&](AOperatorPlayer& P){if(P.Team==T&&&P!=Who)P.ClientNote(FString::Printf(TEXT("%s bought %s"),*Who->GetPlayerName(),OC::Service(I).Name));});
 }
+bool AOperatorMatch::BuildSites(){
+    auto* S=State();S->SetLayout(OC::GoalAt(1,Job[1],0).Layout,OC::GoalAt(1,Job[1],1).Layout);
+    const double From=FPlatformTime::Seconds();const FVector Out=Starts[0][0].GetLocation()*FVector(1,1,0);bool Ok=Grid.Build(GetWorld(),Area,Out);
+    for(int32 I=0;I<2&&Ok;++I){TArray<FVector> Way;Ok=Grid.Route(Out,Grid.Snap(Site(I)+FVector(-90,0,0)),1,Way);}
+    const float Took=float(FPlatformTime::Seconds()-From);S->EndsAt+=Took;S->ForceNetUpdate();   // The time to shop is theirs, however slow this computer is.
+    UE_LOG(LogTemp,Display,TEXT("OPERATOR_BUILD round=%d layouts=%d/%d ok=%d in %.0f ms"),S->Round,S->Layout[0],S->Layout[1],Ok,Took*1000);return Ok;
+}
 void AOperatorMatch::Lock(){
-    auto* S=State();S->bLocked=true;EachPlayer([](AOperatorPlayer& P){P.bReady=false;});
+    auto* S=State();S->bLocked=true;EachPlayer([](AOperatorPlayer& P){P.bReady=false;});for(int32 T=0;T<2;++T){Asks[T]=FAsk();ShowAsk(T);}
     for(int32 Side=0;Side<2;++Side){
         const int32 Team=Side?1-S->Attack:S->Attack;int32 Count[4]={},Best=-1;
-        EachPlayer([&](AOperatorPlayer& P){if(P.Team==Team&&P.Plan.Mine<4)++Count[P.Plan.Mine];});
+        EachActive([&](AOperatorPlayer& P){if(P.Team==Team&&P.Plan.Mine<4)++Count[P.Plan.Mine];});
         TArray<int32> Order={0,1,2,3};for(int32 I=3;I>0;--I)Order.Swap(I,FMath::RandRange(0,I));   // Ties and silence are settled at random.
         for(const int32 B:Order)if(Offer[Side][B]!=OC::None&&(Best<0||Count[B]>Count[Best]))Best=B;
         Job[Side]=Offer[Side][Best];
@@ -277,7 +299,7 @@ void AOperatorMatch::Lock(){
 #endif
         Rested[Side][Best]=S->Round+1;
         // A team of bots spends spare money now and then.
-        bool Human=false;EachPlayer([&](AOperatorPlayer& P){Human|=P.Team==Team;});
+        const bool Human=People(Team)>0;
         uint8 Bought=0;EachPlayer([&](AOperatorPlayer& P){if(P.Team==Team)Bought|=P.Plan.Bought;});
         if(!Human&&Bank[Team]>18000&&FMath::FRand()<.4f){const int32 I=FMath::RandRange(0,OC::Services-1);Bank[Team]-=OC::Service(I).Price;Bought=1<<I;}
         LockOrgs(Team,Human);
@@ -287,8 +309,13 @@ void AOperatorMatch::Lock(){
     }
     // Bots go for the easy goal a little more often than the hard one.
     Target=OC::GoalIndex(Job[0],0)^(FMath::FRand()<.6f?0:1);
-    S->SetLayout(OC::GoalAt(1,Job[1],0).Layout,OC::GoalAt(1,Job[1],1).Layout);
-    Grid.Build(GetWorld(),Area,Starts[0][0].GetLocation()*FVector(1,1,0));
+    if(!BuildSites()){   // Never seen, but nobody should sit through a round without a floor. Take another of the four.
+        const uint8 Chosen=Job[1];bool Ok=false;
+        for(int32 B=0;B<4&&!Ok;++B)if(Offer[1][B]!=OC::None&&Offer[1][B]!=Chosen){Job[1]=Offer[1][B];Ok=BuildSites();}
+        if(!Ok){Job[1]=Chosen;BuildSites();}
+        UE_LOG(LogTemp,Error,TEXT("OPERATOR the ground under %s could not be measured. Using %s"),OC::Job(1,Chosen).Name,OC::Job(1,Job[1]).Name);
+        EachPlayer([&](AOperatorPlayer& P){if(P.Team!=S->Attack)P.Plan.Job=Job[1];});
+    }
     S->Exit=Exits[0];
     for(int32 I=0;I<2;++I){Trophies[I]->Carrier=nullptr;Trophies[I]->bHome=true;Trophies[I]->Place(AOperatorItem::Trophy,I,Site(I));}
     Bomb->Carrier=nullptr;Bomb->bPlanted=false;Bomb->Place(AOperatorItem::Bomb,0,FVector(0,0,-2000));
@@ -321,7 +348,8 @@ void AOperatorMatch::Lock(){
 void AOperatorMatch::StartRound(){
     auto* S=State();++S->Round;S->Reason.Reset();S->Winner=-1;S->bLastPush=S->bLocked=false;S->FuseEnds=0;S->FuseSite=S->Loose=-1;
     // Halves of six, then overtime with the sides alternating every round.
-    const int32 Past=S->Round-1;S->bOvertime=SimRounds==0&&Past>=ContractMatch::MaxRounds;
+    // A simulation has no overtime: it plays one match of twelve after another.
+    const int32 Past=SimRounds>0?(S->Round-1)%ContractMatch::MaxRounds:S->Round-1;S->bOvertime=SimRounds==0&&Past>=ContractMatch::MaxRounds;
     S->Attack=int8(S->bOvertime?Past%2:ContractMatch::Attacker(Past));
     for(int32 I=0;I<2;++I){Capture[I]=0;S->Capture[I]=S->Taking[I]=0;LoudUntil[I]=0;}
     if(Turret)Turret->Destroy();Turret=nullptr;bTrap[0]=bTrap[1]=false;
@@ -329,6 +357,11 @@ void AOperatorMatch::StartRound(){
     for(TActorIterator<AOperatorGrenade> It(GetWorld());It;++It)It->Destroy();
     for(auto& K:Kits)if(K)K->Destroy();
     Hits.Reset();Kits.Reset();Guns.Reset();Marked.Reset();bDoubled=false;MarkAt=0;bIntel=false;Hands.Reset();NoiseAt=-10;PushUntil=0;
+    // Places that have come free go to whoever is waiting for one.
+    if(SimRounds<=0&&!bWatch)for(auto It=GetWorld()->GetPlayerControllerIterator();It;++It)if(auto* PC=It->Get())if(auto* PS=PC->GetPlayerState<AOperatorPlayer>();PS&&PS->Team<0&&!PS->IsOnlyASpectator()){
+        int32 Humans[2]={0,0};EachPlayer([&](AOperatorPlayer& O){++Humans[O.Team];});
+        if(const int32 T=ContractRound::Seat(Humans[0],Humans[1],Size);T>=0){PS->Team=int8(T);PC->ChangeState(NAME_Playing);PC->ClientGotoState(NAME_Playing);}
+    }
     FillTeams();FirstContact=-1;
     // Sometimes a rush. Otherwise they look around first, longer where there is more to look at.
     GoAt=FMath::FRand()<.2f?FMath::FRandRange(6.f,11.f):FarApart()?FMath::FRandRange(34.f,62.f):FMath::FRandRange(24.f,48.f);
@@ -336,9 +369,9 @@ void AOperatorMatch::StartRound(){
     for(FConstControllerIterator It=GetWorld()->GetControllerIterator();It;++It)
         if(auto* C=It->Get())if(const auto* PS=C->GetPlayerState<AOperatorPlayer>();PS&&PS->Team>=0)Teams[PS->Team].Add(C);
     // A new half starts even, as does the whole match. Overtime guarantees a full buy.
-    const bool Fresh=S->Round==1||S->Round==ContractMatch::MaxRounds/2+1;
-    if(Fresh)for(int32 T=0;T<2;++T){Bank[T]=4000;Losses[T]=0;S->LossRow[T]=0;}
-    if(S->bOvertime)for(int32& B:Bank)B=FMath::Max(B,20000);
+    const bool Fresh=ContractRound::FreshStart(Past+1);
+    if(Fresh)for(int32 T=0;T<2;++T){Losses[T]=0;S->LossRow[T]=0;}
+    for(int32& B:Bank)B=ContractRound::OpeningBank(Past+1,B);
     for(int32 T=0;T<2;++T){
         TArray<FTransform> Places=Starts[T==S->Attack?0:1];for(int32 I=Places.Num()-1;I>0;--I)Places.Swap(I,FMath::RandRange(0,I));
         for(int32 I=0;I<Teams[T].Num();++I){
@@ -357,7 +390,7 @@ void AOperatorMatch::StartRound(){
             C->SetControlRotation(Face);if(auto* PC=Cast<APlayerController>(C))PC->ClientSetRotation(Face);
         }
     }
-    MakeOffers();S->bBriefing=BriefTime>0;SetPhase(EOperatorPhase::Ready,S->bBriefing?BriefTime:PlanTime);BriefTime=0;
+    Asks[0]=Asks[1]=FAsk();MakeOffers();S->bBriefing=BriefTime>0;SetPhase(EOperatorPhase::Ready,S->bBriefing?BriefTime:PlanTime);BriefTime=0;
 }
 void AOperatorMatch::GoLive(){
     for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)It->bFrozen=false;
@@ -412,6 +445,21 @@ void AOperatorMatch::OnDown(AOperatorCharacter* Who,AController* By,bool bHead){
     if(const auto* B=By&&S->Phase==EOperatorPhase::Live?Cast<AOperatorBot>(By):nullptr;B&&Won_&&Won_!=Lost&&GetWorld()->GetTimeSeconds()>CallAt[Won_->Team]&&FMath::FRand()<.5f){
         CallAt[Won_->Team]=GetWorld()->GetTimeSeconds()+3;Say(Won_->Team,Won_->GetPlayerName(),FString::Printf(TEXT("%s, %s"),FMath::RandBool()?TEXT("Got one"):TEXT("One down"),*PlaceName(Who->GetActorLocation())));}
     if(Who->Team>=0){BetOnKill(Won_&&Won_!=Lost?Won_->Team:-1,Who->Team,bHead);if(S->Phase==EOperatorPhase::Live)Fallen(Who);}
+    LetGo(Who);
+}
+void AOperatorMatch::Leaving(APlayerController* PC){
+    auto* C=Cast<AOperatorCharacter>(PC->GetPawn());auto* PS=PC->GetPlayerState<AOperatorPlayer>();auto* S=State();if(!C||!PS||!S||PS->Team<0)return;
+    const int32 T=PS->Team;const bool Alive_=C->IsAlive();const FString Name=PS->GetPlayerName();PS->Team=-1;   // No longer counted, from here on.
+    // A Sixth Man who never came back is still there for the next one to fall.
+    if(Returning[T].Get()==PC&&Orgs[T].State==1){Returning[T]=nullptr;Orgs[T].State=0;Orgs[T].At=0;ShowOrg(T);}
+    if(Asks[T].By.Get()==PS){Asks[T]=FAsk();ShowAsk(T);}
+    if(S->Phase==EOperatorPhase::Ready&&!S->bLocked)CountVotes(T);
+    if(Alive_)LetGo(C);
+    UE_LOG(LogTemp,Display,TEXT("OPERATOR_LEFT %s team=%d alive=%d phase=%d"),*Name,T,Alive_,int32(S->Phase));
+    Tell(T,Name+(Alive_&&S->Phase==EOperatorPhase::Live?TEXT(" left the match. What they carried is where they stood"):TEXT(" left the match. A bot takes over next round")));
+}
+void AOperatorMatch::LetGo(AOperatorCharacter* Who){
+    auto* S=State();
     // Whatever they carried stays where they fell.
     for(AOperatorItem* I:{Trophies[0].Get(),Trophies[1].Get(),Bomb.Get()})if(I&&I->Carrier==Who){const FVector At=Grid.Snap(I->Where());I->Carrier=nullptr;I->At=At;I->ForceNetUpdate();}
     if(const int32 Slot=Who->Gun->HasMain()?0:1;S->Phase==EOperatorPhase::Live&&!Who->bUnarmed&&(!Slot||Who->Gun->Held(1)!=OperatorArmory::Free(!SideOf(Who->Team))))Leave(Who,Slot,Feet(Who)+Who->GetActorRightVector()*85);
@@ -421,9 +469,10 @@ void AOperatorMatch::OnDown(AOperatorCharacter* Who,AController* By,bool bHead){
         if(S->Phase==EOperatorPhase::Live){auto* K=GetWorld()->SpawnActor<AOperatorItem>();K->PickAfter=GetWorld()->GetTimeSeconds()+.6f;K->Place(AOperatorItem::Kit,0,Grid.Snap(Feet(Who)-Who->GetActorRightVector()*60));Kits.Add(K);}
     }
     Who->bHauling=false;
-    if(Vip.Get()==Who&&S->Phase==EOperatorPhase::Live){
-        AOperatorCharacter* Next=nullptr;if(!bDoubled&&HasPerk(0,OC::BodyDouble))for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(*It!=Who&&It->Team==Who->Team&&It->IsAlive()&&It->Controller&&(!Next||It->IsPlayerControlled()))Next=*It;
-        if(Next){bDoubled=true;Vip=Next;EachPlayer([&](AOperatorPlayer& P){if(P.Team==S->Attack){P.Plan.Vip=Next;P.ClientNote(P.GetPawn()==Next?FString(TEXT("You are the VIP now")):TEXT("The VIP is now ")+Next->GetPlayerState()->GetPlayerName());}});}
+    if(Vip.Get()==Who&&(S->Phase==EOperatorPhase::Live||(S->Phase==EOperatorPhase::Ready&&S->bLocked))){
+        const bool Early=S->Phase!=EOperatorPhase::Live;   // Gone before it began: somebody else does it, and it costs nothing.
+        AOperatorCharacter* Next=nullptr;if(Early||(!bDoubled&&HasPerk(0,OC::BodyDouble)))for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(*It!=Who&&It->Team==Who->Team&&It->IsAlive()&&It->Controller&&(!Next||It->IsPlayerControlled()))Next=*It;
+        if(Next){bDoubled|=!Early;Vip=Next;EachPlayer([&](AOperatorPlayer& P){if(P.Team==S->Attack){P.Plan.Vip=Next;P.ClientNote(P.GetPawn()==Next?FString(TEXT("You are the VIP now")):TEXT("The VIP is now ")+Next->GetPlayerState()->GetPlayerName());}});}
         else{
             bVipDown=true;const bool Back=Orgs[S->Attack].State==1&&Returning[S->Attack].Get()==Who->Controller,Other=!NeedsVip(0)||!NeedsVip(1);
             if(Other&&!Back&&NeedsVip(Target))Target=1-Target;   // Bots turn to the goal that's left.
@@ -697,9 +746,9 @@ void AOperatorMatch::EndRound(int32 Winner,AOperatorState::EWay Way,const FStrin
     for(int32 T=0;T<2;++T){
         // Any win pays more than any loss. Finishing the contract pays more again.
         int32 Pay;if(T==Winner){Losses[T]=0;Pay=T==S->Attack?(bGoal?Goal(AtSite).Pay:OC::PlainWin):OC::GoalAt(1,Job[1],0).Pay;}
-        else Pay=7000+2000*FMath::Min(++Losses[T],OC::LossSteps);
+        else Pay=ContractRound::LossPay(++Losses[T]);
         const auto& Man=OC::Broker(SideOf(T),OC::Person(Job[SideOf(T)]));const int32 Owed=Deal[T]!=2?0:T==Winner?Man.Perk.IfWon():Man.Perk.IfLost();
-        Bank[T]=FMath::Min(40000,Bank[T]+Pay)-Owed;   // Below zero is a debt, and the next pay goes towards it.
+        Bank[T]=ContractRound::AfterRound(Bank[T],Pay,Owed);   // Below zero is a debt, and the next pay goes towards it.
         if(Deal[T]){auto& Use=PerkUse[SideOf(T)*4+OC::Person(Job[SideOf(T)])];Use[1]+=T==Winner;Use[3]+=T==Winner&&Deal[T]==2;}
         EachPlayer([&](AOperatorPlayer& P){if(P.Team==T)P.Plan.Collected=Owed;});
         EachPlayer([&](AOperatorPlayer& P){if(P.Team==T){P.Plan.Bank=Bank[T];P.Plan.Seen=Job[1-SideOf(T)];}});
@@ -716,9 +765,7 @@ void AOperatorMatch::EndRound(int32 Winner,AOperatorState::EWay Way,const FStrin
     Lengths.Add(LiveFor());Contacts.Add(FirstContact);
     UE_LOG(LogTemp,Display,TEXT("OPERATOR_ROUND %d winner=%d length=%.1f contact=%.1f alive=%d-%d attack=%d goal=%d job=%s setup=%s why=%s"),S->Round,Winner,LiveFor(),FirstContact,Count[0],Count[1],S->Attack,bGoal?1+OC::GoalIndex(Job[0],AtSite):0,OC::Job(0,Job[0]).Name,OC::Job(1,Job[1]).Name,*Why);
     // Level after twelve: play pairs, one attack each, until someone leads. Six extra at most.
-    const int32 Extra=S->Round-ContractMatch::MaxRounds;
-    const bool Over=SimRounds>0?S->Round>=SimRounds:Extra<0||(Extra==0&&S->Blue!=S->Orange)?ContractMatch::MatchOver(S->Blue,S->Orange,S->Round):
-        Extra>0&&Extra%2==0&&(S->Blue!=S->Orange||Extra>=6);
+    const bool Over=SimRounds>0?S->Round>=SimRounds:ContractRound::Finished(S->Blue,S->Orange,S->Round);
     if(Over&&SimRounds>0){S->Phase=EOperatorPhase::Over;Report();return;}
     if(Over)S->Winner=int8(ContractMatch::MatchWinner(S->Blue,S->Orange));
     SetPhase(Over?EOperatorPhase::Finished:EOperatorPhase::Over,Over?12:OverTime);
@@ -727,14 +774,22 @@ void AOperatorMatch::Tick(float Dt){
     Super::Tick(Dt);
     auto* S=State();if(!bReady||!S)return;const float Now=GetWorld()->GetTimeSeconds();
     switch(S->Phase){
-    case EOperatorPhase::Waiting:if(Now>1&&(SimRounds>0||GetNumPlayers()>0))StartRound();break;
+    case EOperatorPhase::Waiting:{
+        if(Now<=1||(SimRounds<=0&&GetNumPlayers()<=0))break;
+        if(bLobby&&SimRounds<=0){   // The host starts it. Without one, everyone together. A full house needs no asking.
+            bool Host=false,All=true;int32 Here=0;
+            for(auto It=GetWorld()->GetPlayerControllerIterator();It;++It)if(auto* PC=It->Get())if(const auto* PS=PC->GetPlayerState<AOperatorPlayer>()){++Here;All&=PS->bReady;Host|=PS->bReady&&PC->IsLocalController();}
+            if(!Host&&!All&&Here<Size*2)break;
+        }
+        StartRound();break;}
     case EOperatorPhase::Ready:
+        CheckReady();
         if(S->bBriefing){
             if(S->Left()<=0){S->bBriefing=false;EachPlayer([](AOperatorPlayer& P){P.bReady=false;});SetPhase(EOperatorPhase::Ready,PlanTime);}
         }else if(!S->bLocked){
             // No need to wait once every person has voted.
-            int32 People=0,Voted=0;EachPlayer([&](AOperatorPlayer& P){++People;Voted+=P.Plan.Mine<4;});
-            if(People>1&&Voted==People&&S->Left()>LockTime+3)S->EndsAt=S->GetServerWorldTimeSeconds()+LockTime+3;
+            int32 All=0,Voted=0;EachActive([&](AOperatorPlayer& P){++All;Voted+=P.Plan.Mine<4;});
+            if(All>1&&Voted==All&&S->Left()>LockTime+3)S->EndsAt=S->GetServerWorldTimeSeconds()+LockTime+3;
             if(S->Left()<=LockTime)Lock();
         }else{
             for(int32 T=0;T<2;++T)if(bBotsShop[T]&&(Now>=BotsShopAt||S->Left()<=.5f))SendBotsShopping(T);

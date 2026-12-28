@@ -51,7 +51,8 @@ bool AOperatorMatch::TakeOrg(AOperatorPlayer* Who,int32 What,int32 Kit){
     auto* S=State();if(!Who||S->Phase!=EOperatorPhase::Ready||S->bLocked||Who->Team<0||What<0||What>=OC::Orgs||Kit<0||Kit>2||(What&&Kit))return false;
     const int32 T=Who->Team;auto& O=Orgs[T];
     const int32 Back=O.What==OC::None?0:OC::Org(O.What).Price[O.Kit],Price=OC::Org(What).Price[Kit];const bool Off=O.What==What&&O.Kit==Kit;
-    if(!Off&&Bank[T]+Back<Price)return false;
+    if((!Off&&Bank[T]+Back<Price)||!Who->GetPawn())return false;
+    if(!Agreed(Who,uint8(AskOrg+What*3+Kit),(Off?TEXT("to cancel "):TEXT(""))+FString(OC::Org(What).Name)+(What||Off?FString():FString::Printf(TEXT(", %s kit"),*FString(OC::KitName(Kit)).ToLower())),FString::Printf(TEXT("It leaves $%d each"),ContractRound::Share(Bank[T]+Back-(Off?0:Price),Size))))return false;
     Bank[T]+=Back-(Off?0:Price);O.What=Off?OC::None:uint8(What);O.Kit=Off?0:uint8(Kit);
     EachPlayer([&](AOperatorPlayer& P){if(P.Team!=T)return;P.Plan.Bank=Bank[T];P.Plan.Org=O.What;P.Plan.Kit=O.Kit;
         if(&P!=Who)P.ClientNote(Off?FString::Printf(TEXT("%s cancelled %s"),*Who->GetPlayerName(),OC::Org(What).Name):FString::Printf(TEXT("%s booked %s"),*Who->GetPlayerName(),OC::Org(What).Name));});
@@ -100,7 +101,7 @@ void AOperatorMatch::TickOrgs(){
     for(int32 T=0;T<2;++T){
         auto& O=Orgs[T];
         if(!O.State&&O.What!=OC::None&&O.What!=OC::Vanguard){   // Bots pick their moment when there is no person to do it.
-            bool Human=false;EachPlayer([&](AOperatorPlayer& P){Human|=P.Team==T;});
+            const bool Human=People(T)>0;
             if(!Human&&(SideOf(T)?Alarm(false)>=0:LiveFor()>GoAt-(O.What==OC::Spectre?5:1)))FireOrg(T);
         }
         if(O.State!=1||Now<O.At)continue;
@@ -117,7 +118,7 @@ void AOperatorMatch::TickOrgs(){
 
 // --- Timed Clauses ---------------------------------------------------------------------
 void AOperatorMatch::PickClause(AOperatorPlayer* Who,int32 I){
-    auto* S=State();if(!Who||S->Phase!=EOperatorPhase::Ready||S->bLocked||Who->Team<0||I<0||I>1)return;
+    auto* S=State();if(!Who||S->Phase!=EOperatorPhase::Ready||S->bLocked||Who->Team<0||!Who->GetPawn()||I<0||I>1)return;
     Bets[Who->Team].Pick=uint8(I);ShowBet(Who->Team);
 }
 const FOperatorClause& AOperatorMatch::Clause(int32 T) const{return OC::Clauses(SideOf(T))[Bets[T].Offer[Bets[T].Pick&1]];}

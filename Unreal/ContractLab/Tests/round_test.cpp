@@ -26,5 +26,10 @@ int main(){
     // OP-16: alone you decide. In company somebody else has to agree, and asking twice takes it back.
     assert(Agree(1,false,false)==Consent::Go&&Agree(1,true,true)==Consent::Go);
     assert(Agree(2,false,false)==Consent::Ask&&Agree(3,true,false)==Consent::Go&&Agree(2,true,true)==Consent::Withdraw);
+    // OP-17: what the HUD says about the next round depends on there being one.
+    assert(Finished(7,2,9)&&!Finished(6,5,11)&&!Finished(6,6,12)&&Finished(7,5,12)&&!Finished(7,6,13)&&Finished(8,6,14)&&!Finished(7,7,14)&&Finished(9,9,18));
+    // OP-07: never more than a team holds.
+    assert(Seat(0,0,5)==0&&Seat(1,0,5)==1&&Seat(5,4,5)==1&&Seat(5,5,5)==-1&&Seat(1,1,1)==-1);
+    int team[2]={0,0};for(int i=0;i<10;++i)++team[Seat(team[0],team[1],5)];assert(team[0]==5&&team[1]==5&&Seat(team[0],team[1],5)==-1);
     std::cout<<"Round rules passed.\n";
 }

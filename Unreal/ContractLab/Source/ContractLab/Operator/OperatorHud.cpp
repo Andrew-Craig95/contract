@@ -51,7 +51,7 @@ void AOperatorHUD::DrawHUD(){
     if(const float White=C?C->DazzleNow():0;White>0)Pen.Box(0,0,Pen.W,Pen.H,FLinearColor(.96f,.97f,1,White));
     const bool Reading=GS&&(GS->bBriefing||PC->bGuide)&&!PC->bScoreboard;
     if(Reading){DrawGuide(Pen,PC,GS);return;}
-    const auto* Me=PC->GetPlayerState<AOperatorPlayer>();const bool Choosing=GS&&GS->Phase==EOperatorPhase::Ready&&!GS->bLocked&&!PC->bScoreboard&&Me&&Me->Team>=0;
+    const auto* Me=PC->GetPlayerState<AOperatorPlayer>();const bool Choosing=GS&&GS->Phase==EOperatorPhase::Ready&&!GS->bLocked&&!PC->bScoreboard&&Me&&Me->Team>=0&&PC->GetPawn();
     if(Choosing||Buying)Pen.Box(0,0,Pen.W,Pen.H,FLinearColor(.004f,.008f,.013f,.72f));   // The world steps back while there is something to read.
     if(GS){if(!Choosing){if(!Buying&&!PC->bScoreboard){DrawWorldMarks(Pen,PC,GS);DrawGoalMarks(Pen,PC,GS);}}PaintRings(PC,GS);}
     if(C){if(!Choosing&&!Buying)DrawAim(Pen,PC,C);if(!Choosing)DrawVitals(Pen,PC,C,!Buying);DrawPrompt(Pen,C);}
@@ -344,13 +344,31 @@ void AOperatorHUD::DrawRadio(const FPen& Pen,const AOperatorController* PC,const
     }
 }
 
+/** Before a match hosted for friends: who is here, and who starts it. */
+void AOperatorHUD::DrawLobby(const FPen& Pen,const AOperatorController* PC,const AOperatorState* GS){
+    const bool Host=PC->HasAuthority();const auto* Me=PC->GetPlayerState<AOperatorPlayer>();const float Wide=900,X=Pen.W/2-Wide/2,Y=190;
+    Pen.Box(0,0,Pen.W,Pen.H,FLinearColor(.006f,.010f,.016f,1));
+    Pen.Text(TEXT("WAITING FOR PLAYERS"),Pen.W/2,Y-90,64,FPen::Ink(),.5f);Pen.Text(FString::Printf(TEXT("%d against %d. Bots take the empty places."),GS->Size,GS->Size),Pen.W/2,Y-18,28,FPen::Soft(),.5f,false);
+    for(int32 T=0;T<2;++T){
+        const float CX=X+T*(Wide/2+10),CW=Wide/2-10;Pen.Box(CX,Y+40,CW,4,FPen::Team(T));Pen.Text(T?TEXT("ORANGE"):TEXT("BLUE"),CX+16,Y+50,34,FPen::Tone(T));int32 N=0;
+        for(const APlayerState* P:GS->PlayerArray)if(const auto* O=Cast<AOperatorPlayer>(P);O&&O->Team==T&&N<GS->Size){
+            Pen.Box(CX,Y+100+N*52,CW,46,O==Me?Fade(FPen::Team(T),.32f):FLinearColor(1,1,1,.07f));Pen.Text(O->GetPlayerName(),CX+16,Y+104+N*52,30,FPen::Ink());if(O->bReady)Pen.Text(TEXT("READY"),CX+CW-16,Y+106+N*52,26,FLinearColor(.42f,.92f,.52f),1);++N;}
+        for(;N<GS->Size;++N){Pen.Box(CX,Y+100+N*52,CW,46,FLinearColor(1,1,1,.025f));Pen.Text(TEXT("Bot"),CX+16,Y+106+N*52,26,Fade(FPen::Soft(),.6f),0,false);}
+    }
+    const float BY=Y+400;Pen.Box(Pen.W/2-230,BY,460,68,Me&&Me->bReady?FLinearColor(.12f,.15f,.18f,1):FPen::Team(Me?FMath::Max(0,int32(Me->Team)):0));
+    Pen.Text(Me&&Me->bReady?TEXT("WAITING FOR THE OTHERS"):Host?TEXT("START THE MATCH   Space"):TEXT("READY   Space"),Pen.W/2,BY+12,40,FPen::Ink(),.5f);
+    Pen.Text(Host?TEXT("Friends join with your address, from the main menu. Late ones come in at the next round."):TEXT("The host starts the match."),Pen.W/2,BY+80,24,FPen::Soft(),.5f,false);
+}
 void AOperatorHUD::DrawMessages(const FPen& Pen,const AOperatorController* PC,const AOperatorState* GS){
     const float X=Pen.W/2;const auto* PS=PC->GetPlayerState<AOperatorPlayer>();const int32 Mine=PS?PS->Team:-1;
     FString Big,Small;FLinearColor Tint=FPen::Ink();
     switch(GS->Phase){
-    case EOperatorPhase::Waiting:Big=TEXT("STARTING");break;
+    case EOperatorPhase::Waiting:
+        if(GS->bLobby){DrawLobby(Pen,PC,GS);return;}
+        Big=TEXT("STARTING");break;
     case EOperatorPhase::Ready:
         if(Mine<0)break;
+        if(!PC->GetPawn()){Small=TEXT("You join next round");break;}
         Tint=FPen::Team(Mine);Big=Mine==GS->Attack?TEXT("ATTACK"):TEXT("DEFEND");
         if(const auto* P=PlanOf(PC);P&&P->Job!=OperatorContracts::None){
             const auto& J=OperatorContracts::Job(Mine==GS->Attack?0:1,P->Job);Big=FString(J.Name).ToUpper();

@@ -33,6 +33,8 @@ public:
     UPROPERTY(Replicated) int32 Orange=0;
     UPROPERTY(Replicated) int8 Attack=0;        // Team on the attack.
     UPROPERTY(Replicated) bool bLocked=false;   // Votes are in.
+    UPROPERTY(Replicated) uint8 Size=5;         // Players a side.
+    UPROPERTY(Replicated) bool bLobby=false;    // Hosted for friends: nothing starts until the host says so.
     UPROPERTY(Replicated) bool bBriefing=false; // The rules are up, before the first vote.
     UPROPERTY(Replicated) bool bOvertime=false; // The match is past twelve rounds.
     UPROPERTY(Replicated) bool bLastPush=false; // Time is out but the goal is still in progress.
@@ -90,6 +92,8 @@ struct FOperatorPlan {
     UPROPERTY() uint8 Fooled=0;                     // Bit per site: a terminal lied, and described the other one.
     UPROPERTY() uint8 Deal=0;                       // The perk: 0 not taken, 1 paid, 2 on credit.
     UPROPERTY() bool bCredit=false;                 // Credit is on offer this round.
+    UPROPERTY() uint8 Asked=255;                    // Something from the team bank that one person wants. See AOperatorMatch::EAsk.
+    UPROPERTY() FString AskedBy;
     UPROPERTY() int32 Collected=0;                  // What the credit cost, once the round is over.
     UPROPERTY() int32 Bank=0;                       // Below zero when the team owes.
     UPROPERTY() int32 Wallet=0;                     // This player's share, while buying.
@@ -164,6 +168,10 @@ public:
     virtual void ChangeName(AController* Who,const FString& To,bool bLater) override;
     virtual void Tick(float Dt) override;
     virtual void HandleStartingNewPlayer_Implementation(APlayerController* PC) override;
+    /** Someone disconnects. Called while they still have their body. */
+    void Leaving(APlayerController* PC);
+    /** What can be asked of the team bank: a service, an Org Contract with its kit, or the perk. */
+    enum EAsk : uint8 {AskService=0,AskOrg=10,AskPerk=30,NoAsk=255};
 
     FOperatorGrid Grid;
     void OnDown(AOperatorCharacter* Who,AController* By,bool bHead);
@@ -240,6 +248,7 @@ public:
     bool IsQuiet(int32 Site) const;
     static FVector Feet(const AOperatorCharacter* C);
 private:
+    bool bLobby=false;
     bool bWatch=false;   // ?Watch=1: bots take every seat and people look on.
     int32 Size=5,Level=2,SimRounds=0,ForceJob=-1,ForceSetup=-1;
     float PlanTime=16,LockTime=4,BriefTime=0,RoundTime=115,OverTime=6;
@@ -361,6 +370,21 @@ private:
     template<class T> void EachPlayer(T&& Do) const{
         for(auto It=GetWorld()->GetPlayerControllerIterator();It;++It)if(auto* PS=It->Get()?It->Get()->template GetPlayerState<AOperatorPlayer>():nullptr;PS&&PS->Team>=0)Do(*PS);
     }
+    /** Those of them who are in this round. Whoever joined after it began waits for the next, and doesn't decide anything yet. */
+    template<class T> void EachActive(T&& Do) const{EachPlayer([&](AOperatorPlayer& P){if(P.GetPawn())Do(P);});}
+    int32 People(int32 Team) const{int32 N=0;EachActive([&](AOperatorPlayer& P){N+=P.Team==Team;});return N;}
+    /** Whether this may be paid for now. With two people or more on a team, one asks and another agrees. */
+    bool Agreed(AOperatorPlayer* Who,uint8 What,const FString& Name,const FString& Terms);
+    void ShowAsk(int32 Team);
+    struct FAsk{uint8 What=NoAsk;TWeakObjectPtr<AOperatorPlayer> By;};
+    FAsk Asks[2];
+    void CountVotes(int32 Team);
+    /** Three waits end early once everyone says so: the rules, the vote and the shop. */
+    void CheckReady();
+    /** Puts down everything they carry, and finds another VIP if they were it. */
+    void LetGo(AOperatorCharacter* Who);
+    /** Builds what the defenders chose and measures the ground. False if nobody could play on it. */
+    bool BuildSites();
     void Tell(int32 Team,const FString& Text) const;
     void Blast(const FVector& At,float Loud);
     void Report();
