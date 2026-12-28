@@ -21,6 +21,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "Misc/ScopeExit.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
@@ -260,6 +261,9 @@ void AOperatorMatch::Depart(AController* Leaving){
     }
     auto* C=Cast<AOperatorCharacter>(Leaving->GetPawn());
     if(!C)return;
+    auto Has=[&]{return Bomb->Carrier==C||(S->Loose>=0&&Trophies[S->Loose]->Carrier==C);};
+    const bool Carried=Has(),WasVip=Vip.Get()==C,Alive_=C->IsAlive();
+    ON_SCOPE_EXIT{UE_LOG(LogTemp,Display,TEXT("OPERATOR_LEFT team=%d alive=%d phase=%d carried=%d still=%d vip=%d down=%d next=%d"),Team,Alive_,int32(S->Phase),Carried,Has(),WasVip,bVipDown,Vip.IsValid()&&Vip.Get()!=C);};
     Hands.Remove(C);Hits.Remove(C);
     for(auto& Item:Guns)if(Item&&Item->Keeper==C)Item->Keeper=nullptr;
     if(!S->bLocked||(S->Phase!=EOperatorPhase::Live&&S->Phase!=EOperatorPhase::Ready))return;
@@ -331,7 +335,8 @@ void AOperatorMatch::Buy(AOperatorPlayer* Who,int32 I){
     auto* S=State();if(!Who||S->Phase!=EOperatorPhase::Ready||S->bBriefing||S->bLocked||I<0||I>=OC::Services||Who->Team<0)return;
     const int32 T=Who->Team,Price=OC::Service(I).Price;if(ServicesBought[T]&(1<<I)||Bank[T]<Price)return;
     if(!Authorize(Who,I,OC::Service(I).Name,Price))return;
-    Bank[T]-=Price;ServicesBought[T]|=1<<I;
+    const int32 Was=Bank[T];Bank[T]-=Price;ServicesBought[T]|=1<<I;
+    UE_LOG(LogTemp,Display,TEXT("OPERATOR_SPEND round=%d team=%d what=%d price=%d bank=%d-%d"),S->Round,T,I,Price,Was,Bank[T]);
     EachPlayer([&](AOperatorPlayer& P){if(P.Team==T){P.Plan.Bank=Bank[T];P.Plan.Bought|=1<<I;}});
     EachPlayer([&](AOperatorPlayer& P){if(P.Team==T&&&P!=Who)P.ClientNote(FString::Printf(TEXT("%s bought %s"),*Who->GetPlayerName(),OC::Service(I).Name));});
 }
@@ -416,7 +421,10 @@ void AOperatorMatch::StartRound(){
         if(P&&P->PendingTeam>=0){P->Team=P->PendingTeam;P->PendingTeam=-1;P->ForceNetUpdate();}
     }
     S->bLobby=false;
-    FillTeams();FirstContact=-1;HuntSite=-1;HuntFinished=0;
+    FillTeams();
+    {int32 People[2]={},Waiting=0;for(auto It=GetWorld()->GetPlayerControllerIterator();It;++It)if(const auto* P=It->Get()?It->Get()->GetPlayerState<AOperatorPlayer>():nullptr){if(P->Team>=0)++People[P->Team];else ++Waiting;}
+    UE_LOG(LogTemp,Display,TEXT("OPERATOR_SEATS round=%d people=%d-%d waiting=%d"),S->Round,People[0],People[1],Waiting);}
+    FirstContact=-1;HuntSite=-1;HuntFinished=0;
     // Sometimes a rush. Otherwise they look around first, longer where there is more to look at.
     GoAt=FMath::FRand()<.2f?FMath::FRandRange(6.f,11.f):FarApart()?FMath::FRandRange(34.f,62.f):FMath::FRandRange(24.f,48.f);
     TArray<AController*> Teams[2];

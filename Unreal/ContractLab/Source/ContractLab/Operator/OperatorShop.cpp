@@ -63,6 +63,7 @@ void AOperatorMatch::OpenShop(){
     // The bank is split evenly. What a team can't cover, it owes, and nobody has anything to spend.
     for(int32 T=0;T<2;++T)for(int32& P:Purse[T])P=FMath::Max(0,Bank[T])/Size;
     for(APlayerState* P:State()->PlayerArray)if(auto* O=Cast<AOperatorPlayer>(P)){for(int32 I=0;I<2;++I)O->Paid[I]=0;for(uint8& N:O->NadeNew)N=0;O->bKitNew=false;}
+    for(int32 T=0;T<2;++T){FString Each;for(int32 I=0;I<Size;++I)Each+=FString::Printf(TEXT(" %d"),Purse[T][I]);UE_LOG(LogTemp,Display,TEXT("OPERATOR_WALLETS round=%d team=%d bank=%d each=%s"),State()->Round,T,Bank[T],*Each);}
     // Bots wait a moment when there are people on their team, so the perk can come out of the bank first.
     for(int32 T=0;T<2;++T){
         Deal[T]=0;bBotsShop[T]=true;bool Human=false;EachPlayer([&](AOperatorPlayer& P){if(P.Team==T){Human=true;P.Plan.Deal=0;P.Plan.Collected=0;P.Plan.bCredit=HasCredit(T);}});

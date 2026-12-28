@@ -290,6 +290,30 @@ void AOperatorController::LootTour(){
 #endif
 }
 
+/** For Tools/CheckLobby.ps1: one of several people on a server. It gets ready, asks for something from the bank, and may walk out of the round. */
+void AOperatorController::GuestTour(){
+#if !UE_BUILD_SHIPPING
+    static FString Does;static const bool Wanted=FParse::Value(FCommandLine::Get(),TEXT("OperatorGuest="),Does);if(!Wanted)return;
+    static int32 Asked=0,Answered=0;static float LiveAt=-1;const float Now=GetWorld()->GetTimeSeconds();
+    auto* GS=GetWorld()->GetGameState<AOperatorState>();const auto* PS=GetPlayerState<AOperatorPlayer>();if(!GS||!PS)return;
+    // With -OperatorShots=<folder> this one has a window, and photographs what only happens in company.
+    static const bool Looks=FParse::Value(FCommandLine::Get(),TEXT("OperatorShots="),CheckFolder);static int32 Seen=0;static float Since=-1;
+    if(Looks){
+        const int32 Here=GS->Phase==EOperatorPhase::Waiting&&GS->PlayerArray.Num()>2?1:IsPlanning()&&PS->Plan.RequestId>0?2:GS->bLocked&&bShopOpen?4:0;
+        if(!Here||(Seen&Here))Since=-1;else if(Since<0)Since=Now;else if(Now-Since>1){Seen|=Here;Shoot(Here==1?TEXT("lobby"):Here==2?TEXT("asked"):TEXT("shop"));}
+    }
+    if(GS->Phase==EOperatorPhase::Waiting&&GS->bLobby&&!PS->bReady&&Does.Contains(TEXT("ready"))){ServerReady();return;}
+    if(Does.Contains(TEXT("ask"))&&IsPlanning()&&GS->Left()<13&&!(PS->Plan.Bought&(1<<OperatorContracts::Wiretap))){
+        // Whoever asks first owns the request. The other one answers it, once.
+        if(!PS->Plan.RequestId){if(Asked!=GS->Round){Asked=GS->Round;ServerBuy(OperatorContracts::Wiretap);}}
+        else if(PS->Plan.RequestId!=Answered&&PS->Plan.RequestText.Contains(TEXT("Approve"))){Answered=PS->Plan.RequestId;ServerRespond(Answered);}
+    }
+    if(GS->Phase!=EOperatorPhase::Live)LiveAt=-1;else if(LiveAt<0)LiveAt=Now;
+    if(Does.Contains(TEXT("bearer"))&&GS->Phase==EOperatorPhase::Live&&Now-LiveAt>4)   // Only whoever carries the bomb walks out.
+        for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)if(It->Kind==AOperatorItem::Bomb&&It->Carrier&&It->Carrier==GetPawn())ConsoleCommand(TEXT("quit"));
+    if(Does.Contains(TEXT("vip"))&&GS->Phase==EOperatorPhase::Live&&GS->Round==1&&Now-LiveAt>4&&GetPawn()&&PS->Plan.Vip==GetPawn())ConsoleCommand(TEXT("quit"));   // Or the VIP.
+#endif
+}
 void AOperatorController::RuleTour(){
 #if !UE_BUILD_SHIPPING
     // -OperatorRules=<folder> tries the rules people argue about. -OperatorJob=8: hands, walls, the clock, the fuse and late damage on a bomb.
