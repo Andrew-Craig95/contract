@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "ContractStartTrial.h"
 #include "ContractMovement.generated.h"
 
 UCLASS(ClassGroup=(Movement),meta=(BlueprintSpawnableComponent))
@@ -17,6 +18,10 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Contract|Movement") float HopLimit=1.14f;
     bool bWalkRequested=false;
     float LandingWindow=0.f;
+#if !UE_BUILD_SHIPPING
+    bool bTrialFastStart=false;
+    ContractStartTrial::Launch TrialLaunch;
+#endif
     // Run speed for the held weapon. Overridden by characters other than AContractCharacter.
     virtual float LoadoutSpeed() const;
     virtual float GetMaxSpeed() const override;
