@@ -20,3 +20,18 @@ Recorded with `b125317` (its documentation was still being written; the code is 
 | `5-aimsync-pose16-240fps` | 240 FPS | `-OperatorAimSync -OperatorPose16` |
 
 In `hits.csv`, `saw` is what the client met and `used` is what the server decided. Folders 1 and 2 were recorded before the `stepUs` and `poseUs` timings were added.
+
+## aim-window
+
+Recorded with `fdda9ae` on `claude/combat-lab`, which is Codex's `e4e66f9` cherry-picked onto `10159f6`. Same 172 shots at each delay.
+
+| Folder | Client | Switches on the host |
+|---|---|---|
+| `1-aimsync-pose16-60fps-loss` | 60 FPS, 3 % loss, 10 ms jitter, stamps start over every 20 s | `-OperatorAimSync -OperatorPose16` |
+| `2-pose16-only-60fps-loss` | the same | `-OperatorPose16` |
+| `3-aimsync-clean` | 128 FPS | `-OperatorAimSync` |
+| `4-aimsync-pose16-60fps-harsh` | 60 FPS, 15 % loss, 40 ms jitter, stamps start over every 20 s | `-OperatorAimSync -OperatorPose16` |
+
+`OPERATOR_STAMP` rows and the last age columns in `hits.csv` are new here. `waitMs` is now `lateMs`, and `sync=refused` is now `sync=limited`.
+
+Folder 4 does not pass the strict count in `CompareHits.ps1`: shot 87 at 60 ms has no decision. Shots 85, 86 and 87 arrived in one server frame and the fire rate guard refused the last (`event=rejected`, `reason=cadence`).

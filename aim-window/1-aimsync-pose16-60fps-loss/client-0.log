@@ -1,0 +1,347 @@
+OPERATOR_SHOT v=2 event=predicted player=256 id=1 time=4.0912 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=6 point=-24.0,-451.6,164.7 bone=head
+OPERATOR_AIM v=1 player=256 shot=0 time=4.0912 kind=still aim=0 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=2 time=4.3841 weapon=M4 speed=0.0 spread=0.1420 recoil=0.65 target=7 point=-24.5,-53.4,155.1 bone=head
+OPERATOR_AIM v=1 player=256 shot=1 time=4.3841 kind=strafe aim=0 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=3 time=4.6641 weapon=M4 speed=0.0 spread=0.1655 recoil=1.01 target=8 point=-22.4,436.2,122.2 bone=head
+OPERATOR_AIM v=1 player=256 shot=2 time=4.6641 kind=crouch aim=0 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=4 time=4.9416 weapon=M4 speed=0.0 spread=0.1896 recoil=1.38 target=9 point=-16.8,-1189.2,155.0 bone=head
+OPERATOR_AIM v=1 player=256 shot=3 time=4.9416 kind=cover aim=0 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=5 time=5.2206 weapon=M4 speed=0.0 spread=0.1950 recoil=1.46 target=6 point=-27.0,-452.8,164.4 bone=head
+OPERATOR_AIM v=1 player=256 shot=4 time=5.2206 kind=still aim=1 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=6 time=5.4976 weapon=M4 speed=0.0 spread=0.2100 recoil=1.69 target=7 point=-29.6,-34.6,165.5 bone=head
+OPERATOR_AIM v=1 player=256 shot=5 time=5.4976 kind=strafe aim=1 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=7 time=5.7774 weapon=M4 speed=0.0 spread=0.2072 recoil=1.65 target=8 point=-26.1,434.1,152.0 bone=head
+OPERATOR_AIM v=1 player=256 shot=6 time=5.7774 kind=crouch aim=1 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=8 time=6.0557 weapon=M4 speed=0.0 spread=0.2178 recoil=1.81 target=9 point=-21.5,-618.2,166.1 bone=head
+OPERATOR_AIM v=1 player=256 shot=7 time=6.0557 kind=cover aim=1 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=9 time=6.3343 weapon=M4 speed=0.0 spread=0.2126 recoil=1.73 target=6 point=-16.0,-445.2,115.7 bone=spine_03
+OPERATOR_AIM v=1 player=256 shot=8 time=6.3343 kind=still aim=2 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=10 time=6.6142 weapon=M4 speed=0.0 spread=0.2148 recoil=1.77 target=7 point=-9.9,82.0,107.9 bone=spine_03
+OPERATOR_AIM v=1 player=256 shot=9 time=6.6142 kind=strafe aim=2 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=11 time=6.9056 weapon=M4 speed=0.0 spread=0.2164 recoil=1.79 target=8 point=-16.1,444.6,118.0 bone=spine_03
+OPERATOR_AIM v=1 player=256 shot=10 time=6.9056 kind=crouch aim=2 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=12 time=7.1858 weapon=M4 speed=0.0 spread=0.2114 recoil=1.71 target=9 point=-5.7,-1124.6,106.1 bone=spine_03
+OPERATOR_AIM v=1 player=256 shot=11 time=7.1858 kind=cover aim=2 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=13 time=7.4793 weapon=M4 speed=0.0 spread=0.2137 recoil=1.75 target=6 point=-22.3,-438.6,54.7 bone=thigh_l
+OPERATOR_AIM v=1 player=256 shot=12 time=7.4793 kind=still aim=3 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=14 time=7.7589 weapon=M4 speed=0.0 spread=0.2157 recoil=1.78 target=7 point=-21.7,-135.2,51.0 bone=thigh_l
+OPERATOR_AIM v=1 player=256 shot=13 time=7.7589 kind=strafe aim=3 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=15 time=8.0393 weapon=M4 speed=0.0 spread=0.2103 recoil=1.70 target=8 point=-41.9,468.0,45.9 bone=thigh_l
+OPERATOR_AIM v=1 player=256 shot=14 time=8.0393 kind=crouch aim=3 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=16 time=8.3313 weapon=M4 speed=0.0 spread=0.2136 recoil=1.75 target=9 point=-19.5,-711.2,51.6 bone=thigh_l
+OPERATOR_AIM v=1 player=256 shot=15 time=8.3313 kind=cover aim=3 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=17 time=8.6097 weapon=M4 speed=0.0 spread=0.2101 recoil=1.69 target=-1 point=3300.0,-1390.1,173.0
+OPERATOR_AIM v=1 player=256 shot=16 time=8.6097 kind=still aim=4 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=18 time=8.8883 weapon=M4 speed=0.0 spread=0.2137 recoil=1.75 target=-1 point=3300.0,694.8,135.8
+OPERATOR_AIM v=1 player=256 shot=17 time=8.8883 kind=strafe aim=4 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=19 time=9.1793 weapon=M4 speed=0.0 spread=0.2163 recoil=1.79 target=-1 point=3300.0,1482.9,26.9
+OPERATOR_AIM v=1 player=256 shot=18 time=9.1793 kind=crouch aim=4 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=20 time=9.4581 weapon=M4 speed=0.0 spread=0.2181 recoil=1.82 target=-1 point=768.4,-1500.0,149.8
+OPERATOR_AIM v=1 player=256 shot=19 time=9.4581 kind=cover aim=4 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=21 time=9.7394 weapon=M4 speed=0.0 spread=0.2111 recoil=1.71 target=6 point=-32.5,-460.6,163.2 bone=head
+OPERATOR_AIM v=1 player=256 shot=20 time=9.7394 kind=still aim=5 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=22 time=10.0160 weapon=M4 speed=0.0 spread=0.2212 recoil=1.86 target=7 point=-30.6,-284.1,156.1 bone=head
+OPERATOR_AIM v=1 player=256 shot=21 time=10.0160 kind=strafe aim=5 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=23 time=10.2962 weapon=M4 speed=0.0 spread=0.2139 recoil=1.75 target=-1 point=3300.0,1373.4,112.0
+OPERATOR_AIM v=1 player=256 shot=22 time=10.2962 kind=crouch aim=5 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=24 time=10.5747 weapon=M4 speed=0.0 spread=0.2163 recoil=1.79 target=-1 point=-160.0,-796.6,159.3
+OPERATOR_AIM v=1 player=256 shot=23 time=10.5747 kind=cover aim=5 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=25 time=10.8691 weapon=M4 speed=0.0 spread=0.2165 recoil=1.79 target=-1 point=3300.0,-1466.3,224.8
+OPERATOR_AIM v=1 player=256 shot=24 time=10.8691 kind=still aim=6 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=26 time=11.1637 weapon=M4 speed=0.0 spread=0.2097 recoil=1.69 target=-1 point=3300.0,978.4,171.3
+OPERATOR_AIM v=1 player=256 shot=25 time=11.1637 kind=strafe aim=6 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=27 time=11.4582 weapon=M4 speed=0.0 spread=0.2062 recoil=1.63 target=-1 point=3300.0,1427.6,224.8
+OPERATOR_AIM v=1 player=256 shot=26 time=11.4582 kind=crouch aim=6 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=28 time=11.7516 weapon=M4 speed=0.0 spread=0.2050 recoil=1.62 target=-1 point=-160.0,-810.9,173.9
+OPERATOR_AIM v=1 player=256 shot=27 time=11.7516 kind=cover aim=6 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=29 time=12.0307 weapon=M4 speed=0.0 spread=0.2044 recoil=1.61 target=6 point=-26.0,-452.7,163.7 bone=head
+OPERATOR_AIM v=1 player=256 shot=28 time=12.0307 kind=still aim=0 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=30 time=12.3096 weapon=M4 speed=0.0 spread=0.2099 recoil=1.69 target=7 point=-21.6,-304.4,158.3 bone=head
+OPERATOR_AIM v=1 player=256 shot=29 time=12.3096 kind=strafe aim=0 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=31 time=12.5890 weapon=M4 speed=0.0 spread=0.2133 recoil=1.74 target=8 point=-30.7,436.8,160.3 bone=head
+OPERATOR_AIM v=1 player=256 shot=30 time=12.5890 kind=crouch aim=0 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=32 time=12.8656 weapon=M4 speed=0.0 spread=0.2224 recoil=1.88 target=9 point=-16.9,-976.6,166.5 bone=head
+OPERATOR_AIM v=1 player=256 shot=31 time=12.8656 kind=cover aim=0 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=33 time=13.1447 weapon=M4 speed=0.0 spread=0.2155 recoil=1.78 target=6 point=-25.3,-452.1,166.1 bone=head
+OPERATOR_AIM v=1 player=256 shot=32 time=13.1447 kind=still aim=1 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=34 time=13.4230 weapon=M4 speed=0.0 spread=0.2174 recoil=1.81 target=7 point=-27.2,229.9,166.9 bone=head
+OPERATOR_AIM v=1 player=256 shot=33 time=13.4230 kind=strafe aim=1 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=35 time=13.7003 weapon=M4 speed=0.0 spread=0.2191 recoil=1.83 target=8 point=-21.2,437.6,124.0 bone=head
+OPERATOR_AIM v=1 player=256 shot=34 time=13.7003 kind=crouch aim=1 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=36 time=13.9784 weapon=M4 speed=0.0 spread=0.2256 recoil=1.93 target=9 point=-16.2,-755.7,162.0 bone=head
+OPERATOR_AIM v=1 player=256 shot=35 time=13.9784 kind=cover aim=1 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=37 time=14.2719 weapon=M4 speed=0.0 spread=0.2168 recoil=1.80 target=6 point=-15.7,-443.7,115.7 bone=spine_03
+OPERATOR_AIM v=1 player=256 shot=36 time=14.2719 kind=still aim=2 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=38 time=14.5529 weapon=M4 speed=0.0 spread=0.2109 recoil=1.71 target=7 point=-11.4,-178.6,109.3 bone=spine_03
+OPERATOR_AIM v=1 player=256 shot=37 time=14.5529 kind=strafe aim=2 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=39 time=14.8320 weapon=M4 speed=0.0 spread=0.2140 recoil=1.75 target=8 point=-10.3,446.7,86.6 bone=spine_03
+OPERATOR_AIM v=1 player=256 shot=38 time=14.8320 kind=crouch aim=2 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=40 time=15.1084 weapon=M4 speed=0.0 spread=0.2232 recoil=1.90 target=9 point=-10.7,-1084.7,112.7 bone=spine_03
+OPERATOR_AIM v=1 player=256 shot=39 time=15.1084 kind=cover aim=2 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=41 time=15.4026 weapon=M4 speed=0.0 spread=0.2147 recoil=1.77 target=6 point=-21.5,-437.0,54.0 bone=thigh_l
+OPERATOR_AIM v=1 player=256 shot=40 time=15.4026 kind=still aim=3 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=42 time=15.6832 weapon=M4 speed=0.0 spread=0.2097 recoil=1.69 target=7 point=-14.1,108.8,56.9 bone=thigh_l
+OPERATOR_AIM v=1 player=256 shot=41 time=15.6832 kind=strafe aim=3 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=43 time=15.9776 weapon=M4 speed=0.0 spread=0.2123 recoil=1.73 target=8 point=-23.5,458.7,52.3 bone=thigh_l
+OPERATOR_AIM v=1 player=256 shot=42 time=15.9776 kind=crouch aim=3 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=44 time=16.2571 weapon=M4 speed=0.0 spread=0.2148 recoil=1.77 target=9 point=-15.8,-646.6,49.9 bone=thigh_l
+OPERATOR_AIM v=1 player=256 shot=43 time=16.2571 kind=cover aim=3 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=45 time=16.5360 weapon=M4 speed=0.0 spread=0.2160 recoil=1.78 target=-1 point=3300.0,-1391.5,164.1
+OPERATOR_AIM v=1 player=256 shot=44 time=16.5360 kind=still aim=4 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=46 time=16.8286 weapon=M4 speed=0.0 spread=0.2114 recoil=1.71 target=-1 point=2700.0,-81.6,147.1
+OPERATOR_AIM v=1 player=256 shot=45 time=16.8286 kind=strafe aim=4 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=47 time=17.1099 weapon=M4 speed=0.0 spread=0.2074 recoil=1.65 target=-1 point=3300.0,1498.8,157.7
+OPERATOR_AIM v=1 player=256 shot=46 time=17.1099 kind=crouch aim=4 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=48 time=17.3890 weapon=M4 speed=0.0 spread=0.2174 recoil=1.81 target=-1 point=419.3,-1500.0,154.7
+OPERATOR_AIM v=1 player=256 shot=47 time=17.3890 kind=cover aim=4 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=49 time=17.6682 weapon=M4 speed=0.0 spread=0.2122 recoil=1.73 target=6 point=-31.6,-465.3,165.1 bone=head
+OPERATOR_AIM v=1 player=256 shot=48 time=17.6682 kind=still aim=5 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=50 time=17.9470 weapon=M4 speed=0.0 spread=0.2150 recoil=1.77 target=7 point=-20.7,-33.0,161.6 bone=head
+OPERATOR_AIM v=1 player=256 shot=49 time=17.9470 kind=strafe aim=5 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=51 time=18.2264 weapon=M4 speed=0.0 spread=0.2166 recoil=1.79 target=8 point=17.1,431.9,116.3 bone=upperarm_r
+OPERATOR_AIM v=1 player=256 shot=50 time=18.2264 kind=crouch aim=5 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=52 time=18.5181 weapon=M4 speed=0.0 spread=0.2178 recoil=1.81 target=9 point=-28.2,-623.1,163.0 bone=head
+OPERATOR_AIM v=1 player=256 shot=51 time=18.5181 kind=cover aim=5 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=53 time=18.7966 weapon=M4 speed=0.0 spread=0.2187 recoil=1.83 target=-1 point=3300.0,-1467.8,225.5
+OPERATOR_AIM v=1 player=256 shot=52 time=18.7966 kind=still aim=6 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=54 time=19.0768 weapon=M4 speed=0.0 spread=0.2125 recoil=1.73 target=-1 point=2700.0,190.1,185.2
+OPERATOR_AIM v=1 player=256 shot=53 time=19.0768 kind=strafe aim=6 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=55 time=19.3542 weapon=M4 speed=0.0 spread=0.2220 recoil=1.88 target=-1 point=3300.0,1413.3,103.4
+OPERATOR_AIM v=1 player=256 shot=54 time=19.3542 kind=crouch aim=6 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=56 time=19.6484 weapon=M4 speed=0.0 spread=0.2134 recoil=1.74 target=-1 point=470.6,-1500.0,178.1
+OPERATOR_AIM v=1 player=256 shot=55 time=19.6484 kind=cover aim=6 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=57 time=19.9281 weapon=M4 speed=0.0 spread=0.2096 recoil=1.69 target=6 point=-24.4,-451.9,165.3 bone=head
+OPERATOR_AIM v=1 player=256 shot=56 time=19.9281 kind=still aim=0 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=58 time=20.2079 weapon=M4 speed=0.0 spread=0.2129 recoil=1.74 target=7 point=-29.2,-161.7,167.0 bone=head
+OPERATOR_AIM v=1 player=256 shot=57 time=20.2079 kind=strafe aim=0 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=59 time=20.4844 weapon=M4 speed=0.0 spread=0.2225 recoil=1.88 target=8 point=-31.0,433.9,166.5 bone=head
+OPERATOR_AIM v=1 player=256 shot=58 time=20.4844 kind=crouch aim=0 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=60 time=20.7794 weapon=M4 speed=0.0 spread=0.2138 recoil=1.75 target=9 point=-18.1,-741.7,166.0 bone=head
+OPERATOR_AIM v=1 player=256 shot=59 time=20.7794 kind=cover aim=0 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=61 time=21.0592 weapon=M4 speed=0.0 spread=0.2156 recoil=1.78 target=6 point=-24.1,-451.4,166.8 bone=head
+OPERATOR_AIM v=1 player=256 shot=60 time=21.0592 kind=still aim=1 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=62 time=21.3391 weapon=M4 speed=0.0 spread=0.2106 recoil=1.70 target=7 point=-25.3,217.2,158.8 bone=head
+OPERATOR_AIM v=1 player=256 shot=61 time=21.3391 kind=strafe aim=1 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=63 time=21.6175 weapon=M4 speed=0.0 spread=0.2141 recoil=1.76 target=8 point=-30.4,437.4,168.5 bone=head
+OPERATOR_AIM v=1 player=256 shot=62 time=21.6175 kind=crouch aim=1 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=64 time=21.8964 weapon=M4 speed=0.0 spread=0.2163 recoil=1.79 target=9 point=-9.1,-996.7,159.4 bone=head
+OPERATOR_AIM v=1 player=256 shot=63 time=21.8964 kind=cover aim=1 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=65 time=22.1749 weapon=M4 speed=0.0 spread=0.2178 recoil=1.81 target=6 point=-15.5,-443.0,114.3 bone=spine_03
+OPERATOR_AIM v=1 player=256 shot=64 time=22.1749 kind=still aim=2 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=66 time=22.4676 weapon=M4 speed=0.0 spread=0.2182 recoil=1.82 target=7 point=-15.6,-278.6,116.9 bone=spine_03
+OPERATOR_AIM v=1 player=256 shot=65 time=22.4676 kind=strafe aim=2 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=67 time=22.7485 weapon=M4 speed=0.0 spread=0.2117 recoil=1.72 target=8 point=-8.3,448.3,74.2 bone=spine_03
+OPERATOR_AIM v=1 player=256 shot=66 time=22.7485 kind=crouch aim=2 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=68 time=23.0268 weapon=M4 speed=0.0 spread=0.2149 recoil=1.77 target=-1 point=-160.0,-778.6,121.6
+OPERATOR_AIM v=1 player=256 shot=67 time=23.0268 kind=cover aim=2 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=69 time=23.3067 weapon=M4 speed=0.0 spread=0.2163 recoil=1.79 target=6 point=-20.4,-435.6,52.7 bone=thigh_l
+OPERATOR_AIM v=1 player=256 shot=68 time=23.3067 kind=still aim=3 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=70 time=23.5852 weapon=M4 speed=0.0 spread=0.2178 recoil=1.81 target=7 point=-22.0,315.5,51.0 bone=thigh_l
+OPERATOR_AIM v=1 player=256 shot=69 time=23.5852 kind=strafe aim=3 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=71 time=23.8660 weapon=M4 speed=0.0 spread=0.2177 recoil=1.81 target=8 point=-40.2,470.4,40.5 bone=thigh_l
+OPERATOR_AIM v=1 player=256 shot=70 time=23.8660 kind=crouch aim=3 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=72 time=24.1590 weapon=M4 speed=0.0 spread=0.2181 recoil=1.82 target=9 point=-12.4,-818.4,42.3 bone=calf_l
+OPERATOR_AIM v=1 player=256 shot=71 time=24.1590 kind=cover aim=3 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=73 time=24.4388 weapon=M4 speed=0.0 spread=0.2183 recoil=1.82 target=-1 point=3300.0,-1398.2,159.6
+OPERATOR_AIM v=1 player=256 shot=72 time=24.4388 kind=still aim=4 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=74 time=24.7188 weapon=M4 speed=0.0 spread=0.2179 recoil=1.81 target=-1 point=3300.0,-779.0,134.7
+OPERATOR_AIM v=1 player=256 shot=73 time=24.7188 kind=strafe aim=4 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=75 time=25.0001 weapon=M4 speed=0.0 spread=0.2117 recoil=1.72 target=-1 point=3300.0,1494.9,151.1
+OPERATOR_AIM v=1 player=256 shot=74 time=25.0001 kind=crouch aim=4 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=76 time=25.2800 weapon=M4 speed=0.0 spread=0.2142 recoil=1.76 target=-1 point=752.2,-1500.0,160.5
+OPERATOR_AIM v=1 player=256 shot=75 time=25.2800 kind=cover aim=4 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=77 time=25.5583 weapon=M4 speed=0.0 spread=0.2223 recoil=1.88 target=6 point=-31.7,-465.4,162.5 bone=head
+OPERATOR_AIM v=1 player=256 shot=76 time=25.5583 kind=still aim=5 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=78 time=25.8405 weapon=M4 speed=0.0 spread=0.2139 recoil=1.75 target=-1 point=2700.0,495.7,152.8
+OPERATOR_AIM v=1 player=256 shot=77 time=25.8405 kind=strafe aim=5 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=79 time=26.1193 weapon=M4 speed=0.0 spread=0.2161 recoil=1.79 target=-1 point=3300.0,1370.0,142.0
+OPERATOR_AIM v=1 player=256 shot=78 time=26.1193 kind=crouch aim=5 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=80 time=26.3982 weapon=M4 speed=0.0 spread=0.2233 recoil=1.90 target=9 point=-25.2,-722.3,155.2 bone=head
+OPERATOR_AIM v=1 player=256 shot=79 time=26.3982 kind=cover aim=5 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=81 time=26.6785 weapon=M4 speed=0.0 spread=0.2214 recoil=1.87 target=-1 point=3300.0,-1474.4,222.4
+OPERATOR_AIM v=1 player=256 shot=80 time=26.6785 kind=still aim=6 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=82 time=26.9745 weapon=M4 speed=0.0 spread=0.2128 recoil=1.74 target=-1 point=2700.0,-387.7,195.2
+OPERATOR_AIM v=1 player=256 shot=81 time=26.9745 kind=strafe aim=6 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=83 time=27.2699 weapon=M4 speed=0.0 spread=0.2074 recoil=1.65 target=-1 point=3300.0,1410.3,88.7
+OPERATOR_AIM v=1 player=256 shot=82 time=27.2699 kind=crouch aim=6 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=84 time=27.5654 weapon=M4 speed=0.0 spread=0.2049 recoil=1.61 target=-1 point=500.6,-1500.0,177.8
+OPERATOR_AIM v=1 player=256 shot=83 time=27.5654 kind=cover aim=6 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=85 time=27.8476 weapon=M4 speed=0.0 spread=0.2028 recoil=1.58 target=6 point=-28.3,-454.3,166.8 bone=head
+OPERATOR_AIM v=1 player=256 shot=84 time=27.8476 kind=still aim=0 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=86 time=28.1270 weapon=M4 speed=0.0 spread=0.2086 recoil=1.67 target=7 point=-26.7,80.0,166.7 bone=head
+OPERATOR_AIM v=1 player=256 shot=85 time=28.1270 kind=strafe aim=0 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=87 time=28.4059 weapon=M4 speed=0.0 spread=0.2127 recoil=1.73 target=8 point=-21.9,435.5,125.0 bone=head
+OPERATOR_AIM v=1 player=256 shot=86 time=28.4059 kind=crouch aim=0 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=88 time=28.6863 weapon=M4 speed=0.0 spread=0.2146 recoil=1.76 target=9 point=-23.2,-622.1,168.7 bone=head
+OPERATOR_AIM v=1 player=256 shot=87 time=28.6863 kind=cover aim=0 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=89 time=28.9653 weapon=M4 speed=0.0 spread=0.2165 recoil=1.79 target=6 point=-23.6,-451.8,170.6 bone=head
+OPERATOR_AIM v=1 player=256 shot=88 time=28.9653 kind=still aim=1 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=90 time=29.2416 weapon=M4 speed=0.0 spread=0.2251 recoil=1.92 target=7 point=-21.8,-12.8,157.2 bone=head
+OPERATOR_AIM v=1 player=256 shot=89 time=29.2416 kind=strafe aim=1 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=91 time=29.5366 weapon=M4 speed=0.0 spread=0.2150 recoil=1.77 target=8 point=-29.1,439.9,170.7 bone=head
+OPERATOR_AIM v=1 player=256 shot=90 time=29.5366 kind=crouch aim=1 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=92 time=29.8326 weapon=M4 speed=0.0 spread=0.2088 recoil=1.67 target=-1 point=384.1,-1500.0,164.3
+OPERATOR_AIM v=1 player=256 shot=91 time=29.8326 kind=cover aim=1 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=93 time=30.1132 weapon=M4 speed=0.0 spread=0.2063 recoil=1.63 target=6 point=-14.8,-440.9,116.5 bone=spine_03
+OPERATOR_AIM v=1 player=256 shot=92 time=30.1132 kind=still aim=2 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=94 time=30.4057 weapon=M4 speed=0.0 spread=0.2109 recoil=1.71 target=7 point=-15.0,-27.2,116.4 bone=spine_03
+OPERATOR_AIM v=1 player=256 shot=93 time=30.4057 kind=strafe aim=2 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=95 time=30.6998 weapon=M4 speed=0.0 spread=0.2072 recoil=1.65 target=8 point=-17.1,450.4,115.4 bone=spine_03
+OPERATOR_AIM v=1 player=256 shot=94 time=30.6998 kind=crouch aim=2 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=96 time=30.9792 weapon=M4 speed=0.0 spread=0.2115 recoil=1.72 target=9 point=-11.4,-603.1,115.4 bone=spine_03
+OPERATOR_AIM v=1 player=256 shot=95 time=30.9792 kind=cover aim=2 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=97 time=31.2622 weapon=M4 speed=0.0 spread=0.2064 recoil=1.64 target=6 point=-19.9,-434.8,50.6 bone=thigh_l
+OPERATOR_AIM v=1 player=256 shot=96 time=31.2622 kind=still aim=3 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=98 time=31.5387 weapon=M4 speed=0.0 spread=0.2181 recoil=1.82 target=7 point=-18.3,67.6,61.2 bone=thigh_l
+OPERATOR_AIM v=1 player=256 shot=97 time=31.5387 kind=strafe aim=3 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=99 time=31.8187 weapon=M4 speed=0.0 spread=0.2121 recoil=1.72 target=8 point=-39.9,469.7,38.7 bone=thigh_l
+OPERATOR_AIM v=1 player=256 shot=98 time=31.8187 kind=crouch aim=3 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=100 time=32.1115 weapon=M4 speed=0.0 spread=0.2142 recoil=1.76 target=9 point=-11.4,-1139.9,54.2 bone=thigh_l
+OPERATOR_AIM v=1 player=256 shot=99 time=32.1115 kind=cover aim=3 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=101 time=32.4070 weapon=M4 speed=0.0 spread=0.2083 recoil=1.67 target=-1 point=3300.0,-1399.0,151.3
+OPERATOR_AIM v=1 player=256 shot=100 time=32.4070 kind=still aim=4 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=102 time=32.7041 weapon=M4 speed=0.0 spread=0.2048 recoil=1.61 target=-1 point=2700.0,-381.4,168.0
+OPERATOR_AIM v=1 player=256 shot=101 time=32.7041 kind=strafe aim=4 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=103 time=32.9849 weapon=M4 speed=0.0 spread=0.2033 recoil=1.59 target=-1 point=3300.0,1477.3,9.8
+OPERATOR_AIM v=1 player=256 shot=102 time=32.9849 kind=crouch aim=4 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=104 time=33.2652 weapon=M4 speed=0.0 spread=0.2147 recoil=1.76 target=-1 point=1577.7,-1500.0,159.4
+OPERATOR_AIM v=1 player=256 shot=103 time=33.2652 kind=cover aim=4 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=105 time=33.5602 weapon=M4 speed=0.0 spread=0.2081 recoil=1.66 target=6 point=-30.6,-466.8,163.8 bone=head
+OPERATOR_AIM v=1 player=256 shot=104 time=33.5602 kind=still aim=5 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=106 time=33.8401 weapon=M4 speed=0.0 spread=0.2124 recoil=1.73 target=-1 point=3300.0,659.2,130.3
+OPERATOR_AIM v=1 player=256 shot=105 time=33.8401 kind=strafe aim=5 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=107 time=34.1202 weapon=M4 speed=0.0 spread=0.2141 recoil=1.76 target=-1 point=3300.0,1368.1,160.2
+OPERATOR_AIM v=1 player=256 shot=106 time=34.1202 kind=crouch aim=5 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=108 time=34.4011 weapon=M4 speed=0.0 spread=0.2095 recoil=1.68 target=9 point=-27.7,-1010.8,156.2 bone=head
+OPERATOR_AIM v=1 player=256 shot=107 time=34.4011 kind=cover aim=5 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=109 time=34.6801 weapon=M4 speed=0.0 spread=0.2186 recoil=1.83 target=-1 point=3300.0,-1480.7,226.5
+OPERATOR_AIM v=1 player=256 shot=108 time=34.6801 kind=still aim=6 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=110 time=34.9600 weapon=M4 speed=0.0 spread=0.2186 recoil=1.82 target=-1 point=3300.0,-863.1,215.2
+OPERATOR_AIM v=1 player=256 shot=109 time=34.9600 kind=strafe aim=6 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=111 time=35.2417 weapon=M4 speed=0.0 spread=0.2121 recoil=1.73 target=-1 point=3300.0,1426.4,229.0
+OPERATOR_AIM v=1 player=256 shot=110 time=35.2417 kind=crouch aim=6 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=112 time=35.5203 weapon=M4 speed=0.0 spread=0.2206 recoil=1.86 target=-1 point=-160.0,-790.4,186.9
+OPERATOR_AIM v=1 player=256 shot=111 time=35.5203 kind=cover aim=6 after=0.0000
+OPERATOR_SHOT v=2 event=predicted player=256 id=113 time=36.9361 weapon=M4 speed=550.0 spread=3.0000 recoil=0.00 target=-1 point=2418.3,-1500.0,225.7
+OPERATOR_AIM v=1 player=256 shot=112 time=36.9361 kind=brake aim=0 after=0.0093
+OPERATOR_SHOT v=2 event=predicted player=256 id=114 time=37.6462 weapon=M4 speed=550.0 spread=3.0000 recoil=0.00 target=6 point=-23.5,-451.1,169.4 bone=head
+OPERATOR_AIM v=1 player=256 shot=113 time=37.6462 kind=brake aim=0 after=0.0207
+OPERATOR_SHOT v=2 event=predicted player=256 id=115 time=38.3765 weapon=M4 speed=288.6 spread=2.6732 recoil=0.00 target=-1 point=2411.5,-1500.0,307.1
+OPERATOR_AIM v=1 player=256 shot=114 time=38.3765 kind=brake aim=0 after=0.0410
+OPERATOR_SHOT v=2 event=predicted player=256 id=116 time=39.0867 weapon=M4 speed=379.5 spread=2.8039 recoil=0.00 target=-1 point=3300.0,-1475.1,339.1
+OPERATOR_AIM v=1 player=256 shot=115 time=39.0867 kind=brake aim=0 after=0.0379
+OPERATOR_SHOT v=2 event=predicted player=256 id=117 time=39.7985 weapon=M4 speed=286.3 spread=2.6696 recoil=0.00 target=-1 point=2628.4,-1500.0,310.9
+OPERATOR_AIM v=1 player=256 shot=116 time=39.7985 kind=brake aim=0 after=0.0519
+OPERATOR_SHOT v=2 event=predicted player=256 id=118 time=40.5541 weapon=M4 speed=204.1 spread=2.5304 recoil=0.00 target=-1 point=3300.0,-1436.5,221.6
+OPERATOR_AIM v=1 player=256 shot=117 time=40.5541 kind=brake aim=0 after=0.0815
+OPERATOR_SHOT v=2 event=predicted player=256 id=119 time=41.2823 weapon=M4 speed=129.4 spread=2.3872 recoil=0.00 target=6 point=-15.5,-449.1,168.3 bone=head
+OPERATOR_AIM v=1 player=256 shot=118 time=41.2823 kind=brake aim=0 after=0.0850
+OPERATOR_SHOT v=2 event=predicted player=256 id=120 time=41.9980 weapon=M4 speed=1.5 spread=1.6416 recoil=0.00 target=6 point=-17.1,-448.8,168.0 bone=head
+OPERATOR_AIM v=1 player=256 shot=119 time=41.9980 kind=brake aim=0 after=0.1025
+OPERATOR_SHOT v=2 event=predicted player=256 id=121 time=42.7233 weapon=M4 speed=68.7 spread=2.2652 recoil=0.00 target=-1 point=2636.3,-1500.0,192.7
+OPERATOR_AIM v=1 player=256 shot=120 time=42.7233 kind=brake aim=0 after=0.1160
+OPERATOR_SHOT v=2 event=predicted player=256 id=122 time=43.4210 weapon=M4 speed=1.5 spread=1.4904 recoil=0.00 target=-1 point=3300.0,-1382.1,173.6
+OPERATOR_AIM v=1 player=256 shot=121 time=43.4210 kind=brake aim=0 after=0.1157
+OPERATOR_SHOT v=2 event=predicted player=256 id=123 time=44.1622 weapon=M4 speed=44.0 spread=0.9168 recoil=0.00 target=6 point=-19.3,-449.5,165.2 bone=head
+OPERATOR_AIM v=1 player=256 shot=122 time=44.1622 kind=brake aim=0 after=0.1311
+OPERATOR_SHOT v=2 event=predicted player=256 id=124 time=44.8732 weapon=M4 speed=0.0 spread=1.1061 recoil=0.00 target=6 point=-15.0,-447.5,163.3 bone=head
+OPERATOR_AIM v=1 player=256 shot=123 time=44.8732 kind=brake aim=0 after=0.1445
+OPERATOR_SHOT v=2 event=predicted player=256 id=125 time=45.6022 weapon=M4 speed=31.4 spread=0.1000 recoil=0.00 target=6 point=-17.7,-447.6,164.0 bone=head
+OPERATOR_AIM v=1 player=256 shot=124 time=45.6022 kind=brake aim=0 after=0.1615
+OPERATOR_SHOT v=2 event=predicted player=256 id=126 time=46.3128 weapon=M4 speed=0.0 spread=0.9365 recoil=0.00 target=6 point=-15.4,-442.4,155.5 bone=spine_05
+OPERATOR_AIM v=1 player=256 shot=125 time=46.3128 kind=brake aim=0 after=0.1750
+OPERATOR_SHOT v=2 event=predicted player=256 id=127 time=47.0263 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=6 point=-20.1,-448.5,165.6 bone=head
+OPERATOR_AIM v=1 player=256 shot=126 time=47.0263 kind=brake aim=0 after=0.1791
+OPERATOR_SHOT v=2 event=predicted player=256 id=128 time=47.7669 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=6 point=-21.9,-450.1,165.6 bone=head
+OPERATOR_AIM v=1 player=256 shot=127 time=47.7669 kind=brake aim=0 after=0.2076
+OPERATOR_SHOT v=2 event=predicted player=256 id=129 time=48.4931 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=6 point=-20.9,-449.3,163.9 bone=head
+OPERATOR_AIM v=1 player=256 shot=128 time=48.4931 kind=brake aim=0 after=0.2214
+OPERATOR_SHOT v=2 event=predicted player=256 id=130 time=49.2031 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=6 point=-22.0,-450.5,165.5 bone=head
+OPERATOR_AIM v=1 player=256 shot=129 time=49.2031 kind=brake aim=0 after=0.2204
+OPERATOR_SHOT v=2 event=predicted player=256 id=131 time=49.9435 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=6 point=-23.1,-449.8,164.4 bone=head
+OPERATOR_AIM v=1 player=256 shot=130 time=49.9435 kind=brake aim=0 after=0.2367
+OPERATOR_SHOT v=2 event=predicted player=256 id=132 time=50.6710 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=6 point=-25.3,-451.5,164.4 bone=head
+OPERATOR_AIM v=1 player=256 shot=131 time=50.6710 kind=brake aim=0 after=0.2377
+OPERATOR_SHOT v=2 event=predicted player=256 id=133 time=51.1660 weapon=M4 speed=550.0 spread=3.0050 recoil=0.08 target=6 point=-30.6,-459.1,158.2 bone=head
+OPERATOR_AIM v=1 player=256 shot=132 time=51.1660 kind=brake aim=0 after=0.0203
+OPERATOR_SHOT v=2 event=predicted player=256 id=134 time=51.8937 weapon=M4 speed=378.4 spread=2.8025 recoil=0.00 target=6 point=-29.8,-468.4,159.4 bone=head
+OPERATOR_AIM v=1 player=256 shot=133 time=51.8937 kind=brake aim=0 after=0.0226
+OPERATOR_SHOT v=2 event=predicted player=256 id=135 time=52.6201 weapon=M4 speed=447.0 spread=2.8879 recoil=0.00 target=-1 point=2207.2,-1500.0,156.1
+OPERATOR_AIM v=1 player=256 shot=134 time=52.6201 kind=brake aim=0 after=0.0367
+OPERATOR_SHOT v=2 event=predicted player=256 id=136 time=53.3300 weapon=M4 speed=201.0 spread=2.6626 recoil=0.00 target=-1 point=2743.2,-1500.0,188.2
+OPERATOR_AIM v=1 player=256 shot=135 time=53.3300 kind=brake aim=0 after=0.0498
+OPERATOR_SHOT v=2 event=predicted player=256 id=137 time=54.0412 weapon=M4 speed=284.9 spread=2.6675 recoil=0.00 target=-1 point=2243.0,-1500.0,194.1
+OPERATOR_AIM v=1 player=256 shot=136 time=54.0412 kind=brake aim=0 after=0.0525
+OPERATOR_SHOT v=2 event=predicted player=256 id=138 time=54.7708 weapon=M4 speed=208.0 spread=2.5375 recoil=0.00 target=6 point=-26.4,-452.7,169.5 bone=head
+OPERATOR_AIM v=1 player=256 shot=137 time=54.7708 kind=brake aim=0 after=0.0694
+OPERATOR_SHOT v=2 event=predicted player=256 id=139 time=55.5138 weapon=M4 speed=132.2 spread=2.3927 recoil=0.00 target=6 point=-21.5,-449.9,167.4 bone=head
+OPERATOR_AIM v=1 player=256 shot=138 time=55.5138 kind=brake aim=0 after=0.0866
+OPERATOR_SHOT v=2 event=predicted player=256 id=140 time=56.2391 weapon=M4 speed=73.9 spread=2.2758 recoil=0.00 target=6 point=-24.4,-452.4,172.0 bone=head
+OPERATOR_AIM v=1 player=256 shot=139 time=56.2391 kind=brake aim=0 after=0.0998
+OPERATOR_SHOT v=2 event=predicted player=256 id=141 time=56.9813 weapon=M4 speed=5.0 spread=1.6329 recoil=0.00 target=-1 point=2298.7,-1500.0,271.7
+OPERATOR_AIM v=1 player=256 shot=140 time=56.9813 kind=brake aim=0 after=0.1291
+OPERATOR_SHOT v=2 event=predicted player=256 id=142 time=57.6933 weapon=M4 speed=48.9 spread=0.9002 recoil=0.00 target=6 point=-17.3,-451.8,172.7 bone=head
+OPERATOR_AIM v=1 player=256 shot=141 time=57.6933 kind=brake aim=0 after=0.1311
+OPERATOR_SHOT v=2 event=predicted player=256 id=143 time=58.4051 weapon=M4 speed=22.7 spread=0.2182 recoil=0.00 target=6 point=-19.5,-449.8,168.8 bone=head
+OPERATOR_AIM v=1 player=256 shot=142 time=58.4051 kind=brake aim=0 after=0.1429
+OPERATOR_SHOT v=2 event=predicted player=256 id=144 time=59.1481 weapon=M4 speed=28.8 spread=0.1000 recoil=0.00 target=6 point=-23.6,-451.0,165.5 bone=head
+OPERATOR_AIM v=1 player=256 shot=143 time=59.1481 kind=brake aim=0 after=0.1613
+OPERATOR_SHOT v=2 event=predicted player=256 id=145 time=59.8752 weapon=M4 speed=7.1 spread=0.1000 recoil=0.00 target=6 point=-20.5,-450.0,166.1 bone=head
+OPERATOR_AIM v=1 player=256 shot=144 time=59.8752 kind=brake aim=0 after=0.1627
+OPERATOR_SHOT v=2 event=predicted player=256 id=146 time=60.5769 weapon=M4 speed=0.0 spread=0.5492 recoil=0.00 target=-1 point=3288.8,-1500.0,177.5
+OPERATOR_AIM v=1 player=256 shot=145 time=60.5769 kind=brake aim=0 after=0.1645
+OPERATOR_SHOT v=2 event=predicted player=256 id=147 time=61.2931 weapon=M4 speed=0.0 spread=0.3789 recoil=0.00 target=6 point=-14.1,-447.9,166.6 bone=head
+OPERATOR_AIM v=1 player=256 shot=146 time=61.2931 kind=brake aim=0 after=0.1820
+OPERATOR_SHOT v=2 event=predicted player=256 id=148 time=62.0225 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=6 point=-19.1,-448.1,165.7 bone=head
+OPERATOR_AIM v=1 player=256 shot=147 time=62.0225 kind=brake aim=0 after=0.2106
+OPERATOR_SHOT v=2 event=predicted player=256 id=149 time=62.7537 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=6 point=-17.4,-447.4,165.3 bone=head
+OPERATOR_AIM v=1 player=256 shot=148 time=62.7537 kind=brake aim=0 after=0.2261
+OPERATOR_SHOT v=2 event=predicted player=256 id=150 time=63.4716 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=6 point=-20.5,-448.9,165.0 bone=head
+OPERATOR_AIM v=1 player=256 shot=149 time=63.4716 kind=brake aim=0 after=0.2280
+OPERATOR_SHOT v=2 event=predicted player=256 id=151 time=64.2003 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=6 point=-18.3,-448.3,164.3 bone=head
+OPERATOR_AIM v=1 player=256 shot=150 time=64.2003 kind=brake aim=0 after=0.2411
+OPERATOR_SHOT v=2 event=predicted player=256 id=152 time=64.8998 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=6 point=-20.2,-449.2,163.8 bone=head
+OPERATOR_AIM v=1 player=256 shot=151 time=64.8998 kind=brake aim=0 after=0.2407
+OPERATOR_SHOT v=2 event=predicted player=256 id=153 time=65.3796 weapon=M4 speed=550.0 spread=3.0078 recoil=0.12 target=6 point=-10.3,-432.9,120.7 bone=spine_03
+OPERATOR_AIM v=1 player=256 shot=152 time=65.3796 kind=brake aim=0 after=0.0076
+OPERATOR_SHOT v=2 event=predicted player=256 id=154 time=66.1065 weapon=M4 speed=550.0 spread=3.0000 recoil=0.00 target=6 point=-43.2,-439.2,140.1 bone=lowerarm_l
+OPERATOR_AIM v=1 player=256 shot=153 time=66.1065 kind=brake aim=0 after=0.0232
+OPERATOR_SHOT v=2 event=predicted player=256 id=155 time=66.8198 weapon=M4 speed=372.7 spread=2.7950 recoil=0.00 target=6 point=-22.7,-450.3,156.9 bone=head
+OPERATOR_AIM v=1 player=256 shot=154 time=66.8198 kind=brake aim=0 after=0.0381
+OPERATOR_SHOT v=2 event=predicted player=256 id=156 time=67.5339 weapon=M4 speed=288.3 spread=2.6728 recoil=0.00 target=6 point=-11.5,-466.7,131.9 bone=spine_04
+OPERATOR_AIM v=1 player=256 shot=155 time=67.5339 kind=brake aim=0 after=0.0408
+OPERATOR_SHOT v=2 event=predicted player=256 id=157 time=68.2595 weapon=M4 speed=202.2 spread=2.5270 recoil=0.00 target=6 point=-25.5,-455.4,155.2 bone=head
+OPERATOR_AIM v=1 player=256 shot=156 time=68.2595 kind=brake aim=0 after=0.0679
+OPERATOR_SHOT v=2 event=predicted player=256 id=158 time=68.9734 weapon=M4 speed=202.8 spread=2.5282 recoil=0.00 target=6 point=-27.1,-459.9,155.4 bone=head
+OPERATOR_AIM v=1 player=256 shot=157 time=68.9734 kind=brake aim=0 after=0.0695
+OPERATOR_SHOT v=2 event=predicted player=256 id=159 time=69.7018 weapon=M4 speed=133.0 spread=2.3943 recoil=0.00 target=-1 point=1507.1,-1160.0,143.3
+OPERATOR_AIM v=1 player=256 shot=158 time=69.7018 kind=brake aim=0 after=0.0872
+OPERATOR_SHOT v=2 event=predicted player=256 id=160 time=70.4146 weapon=M4 speed=1.2 spread=1.6483 recoil=0.00 target=-1 point=2827.4,-1500.0,129.6
+OPERATOR_AIM v=1 player=256 shot=159 time=70.4146 kind=brake aim=0 after=0.1006
+OPERATOR_SHOT v=2 event=predicted player=256 id=161 time=71.1273 weapon=M4 speed=2.7 spread=1.5489 recoil=0.00 target=6 point=-31.0,-457.6,165.3 bone=head
+OPERATOR_AIM v=1 player=256 shot=160 time=71.1273 kind=brake aim=0 after=0.1155
+OPERATOR_SHOT v=2 event=predicted player=256 id=162 time=71.8520 weapon=M4 speed=4.6 spread=1.6349 recoil=0.00 target=-1 point=2861.2,-1500.0,188.1
+OPERATOR_AIM v=1 player=256 shot=161 time=71.8520 kind=brake aim=0 after=0.1273
+OPERATOR_SHOT v=2 event=predicted player=256 id=163 time=72.5839 weapon=M4 speed=50.6 spread=0.8703 recoil=0.00 target=6 point=-28.4,-459.0,171.7 bone=head
+OPERATOR_AIM v=1 player=256 shot=162 time=72.5839 kind=brake aim=0 after=0.1352
+OPERATOR_SHOT v=2 event=predicted player=256 id=164 time=73.3104 weapon=M4 speed=24.6 spread=0.1910 recoil=0.00 target=6 point=-23.6,-451.5,167.1 bone=head
+OPERATOR_AIM v=1 player=256 shot=163 time=73.3104 kind=brake aim=0 after=0.1464
+OPERATOR_SHOT v=2 event=predicted player=256 id=165 time=74.0414 weapon=M4 speed=0.7 spread=0.1000 recoil=0.00 target=6 point=-22.9,-449.7,166.2 bone=head
+OPERATOR_AIM v=1 player=256 shot=164 time=74.0414 kind=brake aim=0 after=0.1644
+OPERATOR_SHOT v=2 event=predicted player=256 id=166 time=74.7662 weapon=M4 speed=11.8 spread=0.1000 recoil=0.00 target=6 point=-24.0,-451.2,166.8 bone=head
+OPERATOR_AIM v=1 player=256 shot=165 time=74.7662 kind=brake aim=0 after=0.1750
+OPERATOR_SHOT v=2 event=predicted player=256 id=167 time=75.4942 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=6 point=-21.6,-450.4,167.5 bone=head
+OPERATOR_AIM v=1 player=256 shot=166 time=75.4942 kind=brake aim=0 after=0.1773
+OPERATOR_SHOT v=2 event=predicted player=256 id=168 time=76.2215 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=6 point=-22.3,-451.0,168.0 bone=head
+OPERATOR_AIM v=1 player=256 shot=167 time=76.2215 kind=brake aim=0 after=0.1929
+OPERATOR_SHOT v=2 event=predicted player=256 id=169 time=76.9309 weapon=M4 speed=0.0 spread=0.1311 recoil=0.00 target=6 point=-17.3,-449.6,168.9 bone=head
+OPERATOR_AIM v=1 player=256 shot=168 time=76.9309 kind=brake aim=0 after=0.2050
+OPERATOR_SHOT v=2 event=predicted player=256 id=170 time=77.6583 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=6 point=-21.2,-449.4,166.3 bone=head
+OPERATOR_AIM v=1 player=256 shot=169 time=77.6583 kind=brake aim=0 after=0.2230
+OPERATOR_SHOT v=2 event=predicted player=256 id=171 time=78.3721 weapon=M4 speed=0.5 spread=0.1000 recoil=0.00 target=6 point=-17.2,-447.8,166.8 bone=head
+OPERATOR_AIM v=1 player=256 shot=170 time=78.3721 kind=brake aim=0 after=0.2252
+OPERATOR_SHOT v=2 event=predicted player=256 id=172 time=79.0976 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=6 point=-18.1,-448.3,166.9 bone=head
+OPERATOR_AIM v=1 player=256 shot=171 time=79.0976 kind=brake aim=0 after=0.2380
+OPERATOR_COST v=1 shots=172 heldMovesSent=0
+OPERATOR_NOTES v=1 judged=171 agreed=160
+OPERATOR_CHECK done pass=172 fail=0
