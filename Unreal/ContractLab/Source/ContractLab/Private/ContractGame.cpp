@@ -240,6 +240,8 @@ void AContractController::ApplyRenderProfile(){
     if(GetWorld()->GetMapName().Contains(TEXT("Operator_"))){
         if(!bFastRender){
             if(auto* AA=Manager.FindConsoleVariable(TEXT("r.AntiAliasingMethod")))AA->Set(4,ECVF_SetByCode);
+            // The highest preset keeps its history at twice the screen size each way. At the screen's own size it costs half as much.
+            if(auto* History=Manager.FindConsoleVariable(TEXT("r.TSR.History.ScreenPercentage")))History->Set(100.f,ECVF_SetByCode);
         }
         if(auto* Sharp=Manager.FindConsoleVariable(TEXT("r.Tonemapper.Sharpen")))Sharp->Set(.4f,ECVF_SetByCode);
     }
