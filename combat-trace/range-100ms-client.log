@@ -1,0 +1,49 @@
+OPERATOR_SHOT v=2 event=predicted player=257 id=1 time=5.0522 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=11 point=-1013.5,-368.0,114.4 bone=spine_03
+OPERATOR_SHOT v=2 event=confirmed player=257 id=1 time=5.1646 kill=0
+OPERATOR_SHOT v=2 event=predicted player=257 id=2 time=10.2529 weapon=Glock speed=0.0 spread=0.2800 recoil=0.00 target=11 point=-1019.4,-377.3,160.4 bone=head
+OPERATOR_SHOT v=2 event=confirmed player=257 id=2 time=10.3699 kill=1
+OPERATOR_SHOT v=2 event=predicted player=257 id=3 time=12.1544 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=-1
+OPERATOR_SHOT v=2 event=predicted player=257 id=4 time=12.2454 weapon=M4 speed=0.0 spread=0.1650 recoil=1.00 target=-1
+OPERATOR_SHOT v=2 event=predicted player=257 id=5 time=12.3364 weapon=M4 speed=0.0 spread=0.2300 recoil=2.00 target=-1
+OPERATOR_SHOT v=2 event=predicted player=257 id=6 time=12.4284 weapon=M4 speed=0.0 spread=0.2950 recoil=3.00 target=-1
+OPERATOR_SHOT v=2 event=predicted player=257 id=7 time=12.5190 weapon=M4 speed=0.0 spread=0.3600 recoil=4.00 target=-1
+OPERATOR_SHOT v=2 event=predicted player=257 id=8 time=12.6097 weapon=M4 speed=0.0 spread=0.4250 recoil=5.00 target=-1
+OPERATOR_SHOT v=2 event=predicted player=257 id=9 time=12.7005 weapon=M4 speed=0.0 spread=0.4900 recoil=6.00 target=-1
+OPERATOR_SHOT v=2 event=predicted player=257 id=10 time=12.7920 weapon=M4 speed=0.0 spread=0.5550 recoil=7.00 target=-1
+OPERATOR_SHOT v=2 event=predicted player=257 id=11 time=12.8834 weapon=M4 speed=0.0 spread=0.6200 recoil=8.00 target=-1
+OPERATOR_SHOT v=2 event=predicted player=257 id=12 time=12.9737 weapon=M4 speed=0.0 spread=0.6850 recoil=9.00 target=-1
+OPERATOR_SHOT v=2 event=predicted player=257 id=13 time=13.0636 weapon=M4 speed=0.0 spread=0.7500 recoil=10.00 target=-1
+OPERATOR_SHOT v=2 event=predicted player=257 id=14 time=13.1555 weapon=M4 speed=0.0 spread=0.8150 recoil=11.00 target=-1
+OPERATOR_SHOT v=2 event=predicted player=257 id=15 time=13.2459 weapon=M4 speed=0.0 spread=0.8800 recoil=12.00 target=-1
+OPERATOR_SHOT v=2 event=predicted player=257 id=16 time=13.3366 weapon=M4 speed=0.0 spread=0.8800 recoil=13.00 target=-1
+OPERATOR_SHOT v=2 event=predicted player=257 id=17 time=17.1587 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=7 point=789.4,162.8,111.4 bone=spine_03
+OPERATOR_SHOT v=2 event=confirmed player=257 id=17 time=17.2590 kill=0
+OPERATOR_SHOT v=2 event=predicted player=257 id=18 time=17.7091 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=7 point=792.0,103.7,103.0 bone=spine_03
+OPERATOR_SHOT v=2 event=confirmed player=257 id=18 time=17.8188 kill=0
+OPERATOR_SHOT v=2 event=predicted player=257 id=19 time=18.2605 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=7 point=792.2,-200.8,101.5 bone=spine_03
+OPERATOR_SHOT v=2 event=confirmed player=257 id=19 time=18.3791 kill=0
+OPERATOR_SHOT v=2 event=predicted player=257 id=20 time=18.8114 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=7 point=787.5,-270.2,102.9 bone=spine_03
+OPERATOR_SHOT v=2 event=confirmed player=257 id=20 time=18.9208 kill=1
+OPERATOR_SHOT v=2 event=predicted player=257 id=21 time=19.3630 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=10 point=1486.1,404.8,115.2 bone=spine_03
+OPERATOR_SHOT v=2 event=confirmed player=257 id=21 time=19.4875 kill=0
+OPERATOR_SHOT v=2 event=predicted player=257 id=22 time=19.9147 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=10 point=1483.4,609.1,108.4 bone=spine_03
+OPERATOR_SHOT v=2 event=confirmed player=257 id=22 time=20.0171 kill=0
+OPERATOR_SHOT v=2 event=predicted player=257 id=23 time=20.4649 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=10 point=1489.4,336.4,102.5 bone=spine_03
+OPERATOR_SHOT v=2 event=confirmed player=257 id=23 time=20.5789 kill=0
+OPERATOR_SHOT v=2 event=predicted player=257 id=24 time=21.1424 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=10 point=1485.1,48.6,108.2 bone=spine_03
+OPERATOR_SHOT v=2 event=confirmed player=257 id=24 time=21.2494 kill=1
+OPERATOR_SHOT v=2 event=predicted player=257 id=25 time=22.0049 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=7 point=785.1,-106.3,100.0 bone=spine_03
+OPERATOR_SHOT v=2 event=predicted player=257 id=26 time=22.5575 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=7 point=783.7,220.3,107.2 bone=spine_02
+OPERATOR_SHOT v=2 event=confirmed player=257 id=26 time=22.6766 kill=0
+OPERATOR_SHOT v=2 event=predicted player=257 id=27 time=23.1088 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=7 point=791.6,40.0,100.4 bone=spine_03
+OPERATOR_SHOT v=2 event=confirmed player=257 id=27 time=23.2195 kill=0
+OPERATOR_SHOT v=2 event=predicted player=257 id=28 time=23.6613 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=7 point=792.0,-263.5,97.2 bone=spine_03
+OPERATOR_SHOT v=2 event=confirmed player=257 id=28 time=23.7831 kill=0
+OPERATOR_SHOT v=2 event=predicted player=257 id=29 time=24.2136 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=7 point=790.5,-227.1,109.2 bone=spine_03
+OPERATOR_SHOT v=2 event=confirmed player=257 id=29 time=24.3324 kill=1
+OPERATOR_SHOT v=2 event=predicted player=257 id=30 time=27.7649 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=7 point=784.6,106.2,113.1 bone=spine_03
+OPERATOR_SHOT v=2 event=confirmed player=257 id=30 time=27.8720 kill=0
+OPERATOR_SHOT v=2 event=predicted player=257 id=31 time=28.3161 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=7 point=789.2,149.5,102.1 bone=spine_03
+OPERATOR_SHOT v=2 event=confirmed player=257 id=31 time=28.4348 kill=0
+OPERATOR_SHOT v=2 event=predicted player=257 id=32 time=28.8664 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=7 point=792.1,-153.6,104.8 bone=spine_03
+OPERATOR_SHOT v=2 event=confirmed player=257 id=32 time=28.9782 kill=0

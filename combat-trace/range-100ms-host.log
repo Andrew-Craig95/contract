@@ -1,0 +1,64 @@
+OPERATOR_SHOT v=2 event=present player=257 id=1 time=14.6155 target=11 point=-1013.5,-368.1,114.3 bone=spine_03
+OPERATOR_SHOT v=2 event=server player=257 id=1 time=14.6155 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=11 point=-1013.5,-368.1,114.3 bone=spine_03 rewindMs=110.5 damage=33.0 kill=0
+OPERATOR_SHOT v=2 event=present player=257 id=2 time=19.8200 target=11 point=-1018.7,-377.8,160.4 bone=head
+OPERATOR_SHOT v=2 event=server player=257 id=2 time=19.8200 weapon=Glock speed=0.0 spread=0.2800 recoil=0.00 target=11 point=-1018.7,-377.8,160.4 bone=head rewindMs=109.8 damage=67.0 kill=1
+OPERATOR_SHOT v=2 event=present player=257 id=3 time=21.7033 target=-1
+OPERATOR_SHOT v=2 event=server player=257 id=3 time=21.7033 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=-1 rewindMs=108.0 damage=0.0 kill=0
+OPERATOR_SHOT v=2 event=present player=257 id=4 time=21.8024 target=-1
+OPERATOR_SHOT v=2 event=server player=257 id=4 time=21.8024 weapon=M4 speed=0.0 spread=0.1650 recoil=1.00 target=-1 rewindMs=108.0 damage=0.0 kill=0
+OPERATOR_SHOT v=2 event=present player=257 id=5 time=21.9057 target=-1
+OPERATOR_SHOT v=2 event=server player=257 id=5 time=21.9057 weapon=M4 speed=0.0 spread=0.2300 recoil=2.00 target=-1 rewindMs=109.1 damage=0.0 kill=0
+OPERATOR_SHOT v=2 event=present player=257 id=6 time=21.9719 target=-1
+OPERATOR_SHOT v=2 event=server player=257 id=6 time=21.9719 weapon=M4 speed=0.0 spread=0.2950 recoil=3.00 target=-1 rewindMs=109.1 damage=0.0 kill=0
+OPERATOR_SHOT v=2 event=present player=257 id=7 time=22.0864 target=-1
+OPERATOR_SHOT v=2 event=server player=257 id=7 time=22.0864 weapon=M4 speed=0.0 spread=0.3600 recoil=4.00 target=-1 rewindMs=109.1 damage=0.0 kill=0
+OPERATOR_SHOT v=2 event=present player=257 id=8 time=22.1675 target=-1
+OPERATOR_SHOT v=2 event=server player=257 id=8 time=22.1675 weapon=M4 speed=0.0 spread=0.4250 recoil=5.00 target=-1 rewindMs=109.1 damage=0.0 kill=0
+OPERATOR_SHOT v=2 event=present player=257 id=9 time=22.2668 target=-1
+OPERATOR_SHOT v=2 event=server player=257 id=9 time=22.2668 weapon=M4 speed=0.0 spread=0.4900 recoil=6.00 target=-1 rewindMs=109.1 damage=0.0 kill=0
+OPERATOR_SHOT v=2 event=present player=257 id=10 time=22.3522 target=-1
+OPERATOR_SHOT v=2 event=server player=257 id=10 time=22.3522 weapon=M4 speed=0.0 spread=0.5550 recoil=7.00 target=-1 rewindMs=109.1 damage=0.0 kill=0
+OPERATOR_SHOT v=2 event=present player=257 id=11 time=22.4418 target=-1
+OPERATOR_SHOT v=2 event=server player=257 id=11 time=22.4418 weapon=M4 speed=0.0 spread=0.6200 recoil=8.00 target=-1 rewindMs=109.1 damage=0.0 kill=0
+OPERATOR_SHOT v=2 event=present player=257 id=12 time=22.5318 target=-1
+OPERATOR_SHOT v=2 event=server player=257 id=12 time=22.5318 weapon=M4 speed=0.0 spread=0.6850 recoil=9.00 target=-1 rewindMs=109.1 damage=0.0 kill=0
+OPERATOR_SHOT v=2 event=present player=257 id=13 time=22.6271 target=-1
+OPERATOR_SHOT v=2 event=server player=257 id=13 time=22.6271 weapon=M4 speed=0.0 spread=0.7500 recoil=10.00 target=-1 rewindMs=109.1 damage=0.0 kill=0
+OPERATOR_SHOT v=2 event=present player=257 id=14 time=22.7102 target=-1
+OPERATOR_SHOT v=2 event=server player=257 id=14 time=22.7102 weapon=M4 speed=0.0 spread=0.8150 recoil=11.00 target=-1 rewindMs=109.1 damage=0.0 kill=0
+OPERATOR_SHOT v=2 event=present player=257 id=15 time=22.8122 target=-1
+OPERATOR_SHOT v=2 event=server player=257 id=15 time=22.8122 weapon=M4 speed=0.0 spread=0.8800 recoil=12.00 target=-1 rewindMs=109.1 damage=0.0 kill=0
+OPERATOR_SHOT v=2 event=present player=257 id=16 time=22.9040 target=-1
+OPERATOR_SHOT v=2 event=server player=257 id=16 time=22.9040 weapon=M4 speed=0.0 spread=0.8800 recoil=13.00 target=-1 rewindMs=107.8 damage=0.0 kill=0
+OPERATOR_SHOT v=2 event=present player=257 id=17 time=26.7094 target=-1 point=2700.0,298.6,65.5
+OPERATOR_SHOT v=2 event=server player=257 id=17 time=26.7094 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=7 point=784.0,162.4,111.4 bone=spine_03 rewindMs=107.1 damage=32.7 kill=0
+OPERATOR_SHOT v=2 event=present player=257 id=18 time=27.2623 target=-1 point=2700.0,190.2,50.3
+OPERATOR_SHOT v=2 event=server player=257 id=18 time=27.2623 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=7 point=789.7,103.7,103.0 bone=spine_03 rewindMs=109.5 damage=32.7 kill=0
+OPERATOR_SHOT v=2 event=present player=257 id=19 time=27.8305 target=-1 point=2700.0,-367.9,47.6
+OPERATOR_SHOT v=2 event=server player=257 id=19 time=27.8305 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=7 point=792.0,-200.7,101.4 bone=spine_03 rewindMs=109.5 damage=32.7 kill=0
+OPERATOR_SHOT v=2 event=present player=257 id=20 time=28.3701 target=-1 point=2700.0,-496.1,49.8
+OPERATOR_SHOT v=2 event=server player=257 id=20 time=28.3701 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=7 point=796.4,-271.2,102.5 bone=pelvis rewindMs=107.8 damage=2.0 kill=1
+OPERATOR_SHOT v=2 event=present player=257 id=21 time=28.9358 target=-1 point=3300.0,650.6,84.2
+OPERATOR_SHOT v=2 event=server player=257 id=21 time=28.9358 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=10 point=1490.3,405.3,115.1 bone=spine_03 rewindMs=107.8 damage=31.9 kill=0
+OPERATOR_SHOT v=2 event=present player=257 id=22 time=29.4676 target=-1 point=3300.0,980.1,73.2
+OPERATOR_SHOT v=2 event=server player=257 id=22 time=29.4676 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=10 point=1488.6,610.3,108.3 bone=spine_03 rewindMs=107.8 damage=31.8 kill=0
+OPERATOR_SHOT v=2 event=present player=257 id=23 time=30.0233 target=-1 point=2700.0,472.6,76.6
+OPERATOR_SHOT v=2 event=server player=257 id=23 time=30.0233 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=10 point=1492.3,336.7,102.4 bone=spine_03 rewindMs=107.5 damage=31.9 kill=0
+OPERATOR_SHOT v=2 event=present player=257 id=24 time=30.6945 target=-1 point=2700.0,68.4,84.6
+OPERATOR_SHOT v=2 event=server player=257 id=24 time=30.6945 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=10 point=1501.5,48.9,107.9 bone=spine_03 rewindMs=107.5 damage=4.4 kill=1
+OPERATOR_SHOT v=2 event=present player=257 id=25 time=31.5655 target=-1 point=2700.0,-195.4,44.4
+OPERATOR_SHOT v=2 event=server player=257 id=25 time=31.5655 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=-1 point=2700.0,-195.4,44.4 rewindMs=109.9 damage=0.0 kill=0
+OPERATOR_SHOT v=2 event=present player=257 id=26 time=32.1221 target=-1 point=2700.0,405.1,57.6
+OPERATOR_SHOT v=2 event=server player=257 id=26 time=32.1221 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=7 point=797.0,221.6,106.8 bone=spine_03 rewindMs=108.5 damage=32.7 kill=0
+OPERATOR_SHOT v=2 event=present player=257 id=27 time=32.6684 target=-1 point=2700.0,73.3,45.5
+OPERATOR_SHOT v=2 event=server player=257 id=27 time=32.6684 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=7 point=793.0,40.0,100.3 bone=spine_03 rewindMs=108.5 damage=32.7 kill=0
+OPERATOR_SHOT v=2 event=present player=257 id=28 time=33.2297 target=-1 point=2700.0,-483.0,39.7
+OPERATOR_SHOT v=2 event=server player=257 id=28 time=33.2297 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=7 point=792.9,-263.7,97.1 bone=pelvis rewindMs=110.2 damage=32.7 kill=0
+OPERATOR_SHOT v=2 event=present player=257 id=29 time=33.7821 target=-1 point=2700.0,-416.4,61.6
+OPERATOR_SHOT v=2 event=server player=257 id=29 time=33.7821 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=7 point=788.9,-226.9,109.2 bone=spine_02 rewindMs=110.2 damage=2.0 kill=1
+OPERATOR_SHOT v=2 event=present player=257 id=30 time=37.3214 target=-1 point=2700.0,195.2,68.7
+OPERATOR_SHOT v=2 event=server player=257 id=30 time=37.3214 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=7 point=787.4,106.3,113.1 bone=spine_02 rewindMs=111.5 damage=32.7 kill=0
+OPERATOR_SHOT v=2 event=present player=257 id=31 time=37.8789 target=-1 point=2700.0,274.3,48.5
+OPERATOR_SHOT v=2 event=server player=257 id=31 time=37.8789 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=7 point=789.6,149.5,102.0 bone=spine_03 rewindMs=111.5 damage=32.7 kill=0
+OPERATOR_SHOT v=2 event=present player=257 id=32 time=38.4238 target=-1 point=2700.0,-281.5,53.6
+OPERATOR_SHOT v=2 event=server player=257 id=32 time=38.4238 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=7 point=788.6,-153.4,104.8 bone=spine_03 rewindMs=107.6 damage=32.7 kill=0

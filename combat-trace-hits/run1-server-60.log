@@ -1,0 +1,717 @@
+OPERATOR_POSE target=OperatorCharacter_0 bone=head impact=X=-27.510 Y=-452.776 Z=164.719 crouch=0/0 headErrorCm=0.14
+OPERATOR_COMPARE v=1 player=256 id=1 time=14.9604 rewindMs=100.4 used=body spread=0.1000 byMoves=0.1000 body=6/head pose=6/head pose-32=6/head pose-16=6/head pose+16=6/head pose+32=6/head
+OPERATOR_SHOT v=2 event=present player=256 id=1 time=14.9604 target=6 point=-27.5,-452.8,164.7 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=1 time=14.9604 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=6 point=-27.5,-452.8,164.7 bone=head rewindMs=100.4 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=2 time=15.2402 rewindMs=98.7 used=body spread=0.1420 byMoves=0.1420 body=-1/- pose=-1/- pose-32=7/head pose-16=7/head pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=2 time=15.2402 target=-1 point=2700.0,202.5,136.6
+OPERATOR_SHOT v=2 event=server player=256 id=2 time=15.2402 weapon=M4 speed=0.0 spread=0.1420 recoil=0.65 target=-1 point=2700.0,202.5,136.6 rewindMs=98.7 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_2 bone=head impact=X=-20.052 Y=432.994 Z=121.252 crouch=1/1 headErrorCm=0.11
+OPERATOR_COMPARE v=1 player=256 id=3 time=15.5186 rewindMs=98.7 used=body spread=0.1696 byMoves=0.1696 body=8/head pose=8/head pose-32=8/head pose-16=8/head pose+16=8/head pose+32=8/head
+OPERATOR_SHOT v=2 event=present player=256 id=3 time=15.5186 target=8 point=-20.1,433.0,121.3 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=3 time=15.5186 weapon=M4 speed=0.0 spread=0.1696 recoil=1.07 target=8 point=-20.1,433.0,121.3 bone=head rewindMs=98.7 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_3 bone=head impact=X=-28.417 Y=-1173.049 Z=155.865 crouch=0/0 headErrorCm=14.79
+OPERATOR_COMPARE v=1 player=256 id=4 time=15.8124 rewindMs=98.7 used=body spread=0.1820 byMoves=0.1820 body=9/head pose=9/head pose-32=9/head pose-16=9/head pose+16=9/head pose+32=9/head
+OPERATOR_SHOT v=2 event=present player=256 id=4 time=15.8124 target=-1 point=466.0,-1500.0,152.4
+OPERATOR_SHOT v=2 event=server player=256 id=4 time=15.8124 weapon=M4 speed=0.0 spread=0.1820 recoil=1.26 target=9 point=-28.4,-1173.0,155.9 bone=head rewindMs=98.7 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_0 bone=head impact=X=-25.468 Y=-452.355 Z=165.271 crouch=0/0 headErrorCm=0.08
+OPERATOR_COMPARE v=1 player=256 id=5 time=16.0915 rewindMs=96.9 used=body spread=0.1953 byMoves=0.1953 body=6/head pose=6/head pose-32=6/head pose-16=6/head pose+16=6/head pose+32=6/head
+OPERATOR_SHOT v=2 event=present player=256 id=5 time=16.0915 target=6 point=-25.5,-452.4,165.3 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=5 time=16.0915 weapon=M4 speed=0.0 spread=0.1953 recoil=1.47 target=6 point=-25.5,-452.4,165.3 bone=head rewindMs=96.9 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_1 bone=head impact=X=-21.274 Y=-15.884 Z=165.308 crouch=0/0 headErrorCm=4.00
+OPERATOR_COMPARE v=1 player=256 id=6 time=16.3715 rewindMs=96.9 used=body spread=0.2036 byMoves=0.2036 body=7/head pose=7/head pose-32=7/head pose-16=7/head pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=6 time=16.3715 target=-1 point=2700.0,322.9,163.8
+OPERATOR_SHOT v=2 event=server player=256 id=6 time=16.3715 weapon=M4 speed=0.0 spread=0.2036 recoil=1.59 target=7 point=-21.3,-15.9,165.3 bone=head rewindMs=96.9 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=7 time=16.6355 rewindMs=96.9 used=body spread=0.2160 byMoves=0.2160 body=-1/- pose=8/head pose-32=8/head pose-16=8/head pose+16=8/head pose+32=8/head
+OPERATOR_SHOT v=2 event=present player=256 id=7 time=16.6355 target=-1 point=3300.0,1859.7,166.3
+OPERATOR_SHOT v=2 event=server player=256 id=7 time=16.6355 weapon=M4 speed=0.0 spread=0.2160 recoil=1.78 target=-1 point=3300.0,1859.7,166.3 rewindMs=96.9 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_3 bone=head impact=X=-18.215 Y=-612.009 Z=164.125 crouch=0/0 headErrorCm=13.27
+OPERATOR_COMPARE v=1 player=256 id=8 time=16.9170 rewindMs=96.9 used=body spread=0.2162 byMoves=0.2162 body=9/head pose=-1/- pose-32=9/head pose-16=9/head pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=8 time=16.9170 target=9 point=-20.8,-611.3,164.1 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=8 time=16.9170 weapon=M4 speed=0.0 spread=0.2162 recoil=1.79 target=9 point=-18.2,-612.0,164.1 bone=head rewindMs=96.9 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_0 bone=spine_03 impact=X=-16.610 Y=-446.150 Z=114.714 crouch=0/0 headErrorCm=0.09
+OPERATOR_COMPARE v=1 player=256 id=9 time=17.1970 rewindMs=96.5 used=body spread=0.2170 byMoves=0.2170 body=6/spine_03 pose=6/spine_03 pose-32=6/spine_03 pose-16=6/spine_03 pose+16=6/spine_03 pose+32=6/spine_03
+OPERATOR_SHOT v=2 event=present player=256 id=9 time=17.1970 target=6 point=-16.6,-446.1,114.7 bone=spine_03
+OPERATOR_SHOT v=2 event=server player=256 id=9 time=17.1970 weapon=M4 speed=0.0 spread=0.2170 recoil=1.80 target=6 point=-16.6,-446.1,114.7 bone=spine_03 rewindMs=96.5 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_1 bone=spine_03 impact=X=-4.950 Y=72.814 Z=107.004 crouch=0/0 headErrorCm=3.72
+OPERATOR_COMPARE v=1 player=256 id=10 time=17.4767 rewindMs=96.5 used=body spread=0.2177 byMoves=0.2177 body=7/spine_03 pose=7/spine_03 pose-32=7/spine_03 pose-16=7/spine_03 pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=10 time=17.4767 target=-1 point=2699.8,566.4,0.0
+OPERATOR_SHOT v=2 event=server player=256 id=10 time=17.4767 weapon=M4 speed=0.0 spread=0.2177 recoil=1.81 target=7 point=-5.0,72.8,107.0 bone=spine_03 rewindMs=96.5 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_2 bone=spine_03 impact=X=-16.137 Y=441.994 Z=117.918 crouch=0/0 headErrorCm=0.26
+OPERATOR_COMPARE v=1 player=256 id=11 time=17.7558 rewindMs=96.5 used=body spread=0.2185 byMoves=0.2185 body=8/spine_03 pose=8/spine_03 pose-32=8/spine_03 pose-16=8/spine_03 pose+16=8/spine_03 pose+32=8/spine_03
+OPERATOR_SHOT v=2 event=present player=256 id=11 time=17.7558 target=8 point=-16.1,442.0,117.9 bone=spine_03
+OPERATOR_SHOT v=2 event=server player=256 id=11 time=17.7558 weapon=M4 speed=0.0 spread=0.2185 recoil=1.82 target=8 point=-16.1,442.0,117.9 bone=spine_03 rewindMs=96.5 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_3 bone=spine_03 impact=X=-12.673 Y=-1108.503 Z=108.418 crouch=0/0 headErrorCm=4.46
+OPERATOR_COMPARE v=1 player=256 id=12 time=18.0185 rewindMs=96.5 used=body spread=0.2268 byMoves=0.2268 body=9/spine_03 pose=9/spine_03 pose-32=9/spine_03 pose-16=9/spine_03 pose+16=9/spine_03 pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=12 time=18.0185 target=-1 point=628.3,-1500.0,83.5
+OPERATOR_SHOT v=2 event=server player=256 id=12 time=18.0185 weapon=M4 speed=0.0 spread=0.2268 recoil=1.95 target=9 point=-12.7,-1108.5,108.4 bone=spine_03 rewindMs=96.5 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_0 bone=thigh_l impact=X=-22.952 Y=-439.319 Z=55.880 crouch=0/0 headErrorCm=0.07
+OPERATOR_COMPARE v=1 player=256 id=13 time=18.2828 rewindMs=99.0 used=body spread=0.2319 byMoves=0.2319 body=6/thigh_l pose=6/thigh_l pose-32=6/thigh_l pose-16=6/thigh_l pose+16=6/thigh_l pose+32=6/thigh_l
+OPERATOR_SHOT v=2 event=present player=256 id=13 time=18.2828 target=6 point=-23.0,-439.3,55.9 bone=thigh_l
+OPERATOR_SHOT v=2 event=server player=256 id=13 time=18.2828 weapon=M4 speed=0.0 spread=0.2319 recoil=2.03 target=6 point=-23.0,-439.3,55.9 bone=thigh_l rewindMs=99.0 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_1 bone=calf_r impact=X=7.293 Y=-150.493 Z=53.952 crouch=0/0 headErrorCm=4.64
+OPERATOR_COMPARE v=1 player=256 id=14 time=18.5775 rewindMs=99.0 used=body spread=0.2196 byMoves=0.2196 body=7/calf_r pose=-1/- pose-32=7/thigh_l pose-16=7/calf_r pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=14 time=18.5775 target=-1 point=732.1,-126.7,0.0
+OPERATOR_SHOT v=2 event=server player=256 id=14 time=18.5775 weapon=M4 speed=0.0 spread=0.2196 recoil=1.84 target=7 point=7.3,-150.5,54.0 bone=calf_r rewindMs=99.0 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_2 bone=thigh_l impact=X=-37.438 Y=469.035 Z=42.911 crouch=1/0 headErrorCm=20.87
+OPERATOR_COMPARE v=1 player=256 id=15 time=18.8569 rewindMs=99.0 used=body spread=0.2195 byMoves=0.2195 body=8/thigh_l pose=8/thigh_l pose-32=8/thigh_l pose-16=8/thigh_l pose+16=8/thigh_l pose+32=8/thigh_l
+OPERATOR_SHOT v=2 event=present player=256 id=15 time=18.8569 target=8 point=-37.4,469.0,42.9 bone=thigh_l
+OPERATOR_SHOT v=2 event=server player=256 id=15 time=18.8569 weapon=M4 speed=0.0 spread=0.2195 recoil=1.84 target=8 point=-37.4,469.0,42.9 bone=thigh_l rewindMs=99.0 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_3 bone=thigh_r impact=X=4.148 Y=-751.275 Z=53.793 crouch=0/0 headErrorCm=5.39
+OPERATOR_COMPARE v=1 player=256 id=16 time=19.1361 rewindMs=97.5 used=body spread=0.2195 byMoves=0.2195 body=9/thigh_r pose=9/thigh_l pose-32=9/thigh_l pose-16=9/thigh_l pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=16 time=19.1361 target=-1 point=724.3,-1015.2,0.0
+OPERATOR_SHOT v=2 event=server player=256 id=16 time=19.1361 weapon=M4 speed=0.0 spread=0.2195 recoil=1.84 target=9 point=4.1,-751.3,53.8 bone=thigh_r rewindMs=97.5 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=17 time=19.4004 rewindMs=97.5 used=body spread=0.2268 byMoves=0.2268 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=17 time=19.4004 target=-1 point=3300.0,-954.6,170.0
+OPERATOR_SHOT v=2 event=server player=256 id=17 time=19.4004 weapon=M4 speed=0.0 spread=0.2268 recoil=1.95 target=-1 point=3300.0,-954.6,170.0 rewindMs=97.5 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=18 time=19.6791 rewindMs=97.5 used=body spread=0.2246 byMoves=0.2246 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=7/head
+OPERATOR_SHOT v=2 event=present player=256 id=18 time=19.6791 target=-1 point=3300.0,1274.9,134.4
+OPERATOR_SHOT v=2 event=server player=256 id=18 time=19.6791 weapon=M4 speed=0.0 spread=0.2246 recoil=1.92 target=-1 point=3300.0,1274.9,134.4 rewindMs=97.5 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=19 time=19.9425 rewindMs=97.5 used=body spread=0.2307 byMoves=0.2307 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=19 time=19.9425 target=-1 point=3300.0,1922.5,26.5
+OPERATOR_SHOT v=2 event=server player=256 id=19 time=19.9425 weapon=M4 speed=0.0 spread=0.2307 recoil=2.01 target=-1 point=3300.0,1922.5,26.5 rewindMs=97.5 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=20 time=20.2385 rewindMs=98.1 used=body spread=0.2182 byMoves=0.2182 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=9/head pose+32=9/head
+OPERATOR_SHOT v=2 event=present player=256 id=20 time=20.2385 target=-1 point=1072.9,-1500.0,145.0
+OPERATOR_SHOT v=2 event=server player=256 id=20 time=20.2385 weapon=M4 speed=0.0 spread=0.2182 recoil=1.82 target=-1 point=1072.9,-1500.0,145.0 rewindMs=98.1 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_0 bone=head impact=X=-32.129 Y=-463.347 Z=162.987 crouch=0/0 headErrorCm=0.11
+OPERATOR_COMPARE v=1 player=256 id=21 time=20.5182 rewindMs=98.1 used=body spread=0.2185 byMoves=0.2185 body=6/head pose=6/head pose-32=6/head pose-16=6/head pose+16=6/head pose+32=6/head
+OPERATOR_SHOT v=2 event=present player=256 id=21 time=20.5182 target=6 point=-32.1,-463.3,163.0 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=21 time=20.5182 weapon=M4 speed=0.0 spread=0.2185 recoil=1.82 target=6 point=-32.1,-463.3,163.0 bone=head rewindMs=98.1 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=22 time=20.7977 rewindMs=98.1 used=body spread=0.2187 byMoves=0.2187 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=7/head pose+32=7/head
+OPERATOR_SHOT v=2 event=present player=256 id=22 time=20.7977 target=-1 point=2700.0,-483.1,157.7
+OPERATOR_SHOT v=2 event=server player=256 id=22 time=20.7977 weapon=M4 speed=0.0 spread=0.2187 recoil=1.83 target=-1 point=2700.0,-483.1,157.7 rewindMs=98.1 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=23 time=21.0772 rewindMs=98.1 used=body spread=0.2189 byMoves=0.2189 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=23 time=21.0772 target=-1 point=3300.0,1815.8,161.6
+OPERATOR_SHOT v=2 event=server player=256 id=23 time=21.0772 weapon=M4 speed=0.0 spread=0.2189 recoil=1.83 target=-1 point=3300.0,1815.8,161.6 rewindMs=98.1 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=24 time=21.3563 rewindMs=96.9 used=body spread=0.2193 byMoves=0.2193 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=24 time=21.3563 target=-1 point=-160.0,-832.9,164.0
+OPERATOR_SHOT v=2 event=server player=256 id=24 time=21.3563 weapon=M4 speed=0.0 spread=0.2193 recoil=1.83 target=-1 point=-160.0,-832.9,164.0 rewindMs=96.9 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=25 time=21.6352 rewindMs=96.9 used=body spread=0.2195 byMoves=0.2195 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=25 time=21.6352 target=-1 point=3300.0,-1021.4,213.5
+OPERATOR_SHOT v=2 event=server player=256 id=25 time=21.6352 weapon=M4 speed=0.0 spread=0.2195 recoil=1.84 target=-1 point=3300.0,-1021.4,213.5 rewindMs=96.9 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=26 time=21.9158 rewindMs=96.9 used=body spread=0.2189 byMoves=0.2189 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=26 time=21.9158 target=-1 point=3300.0,1414.7,204.4
+OPERATOR_SHOT v=2 event=server player=256 id=26 time=21.9158 weapon=M4 speed=0.0 spread=0.2189 recoil=1.83 target=-1 point=3300.0,1414.7,204.4 rewindMs=96.9 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=27 time=22.1940 rewindMs=99.2 used=body spread=0.1000 byMoves=0.1000 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=27 time=22.1940 target=-1 point=3300.0,1872.3,227.9
+OPERATOR_SHOT v=2 event=server player=256 id=27 time=22.1940 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=-1 point=3300.0,1872.3,227.9 rewindMs=99.2 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=28 time=22.4744 rewindMs=99.2 used=body spread=0.1419 byMoves=0.1419 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=28 time=22.4744 target=-1 point=-160.0,-790.4,172.4
+OPERATOR_SHOT v=2 event=server player=256 id=28 time=22.4744 weapon=M4 speed=0.0 spread=0.1419 recoil=0.65 target=-1 point=-160.0,-790.4,172.4 rewindMs=99.2 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_0 bone=head impact=X=-28.683 Y=-453.716 Z=164.380 crouch=0/0 headErrorCm=0.11
+OPERATOR_COMPARE v=1 player=256 id=29 time=22.7704 rewindMs=99.2 used=body spread=0.1646 byMoves=0.1646 body=6/head pose=6/head pose-32=6/head pose-16=6/head pose+16=6/head pose+32=6/head
+OPERATOR_SHOT v=2 event=present player=256 id=29 time=22.7704 target=6 point=-28.7,-453.7,164.4 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=29 time=22.7704 weapon=M4 speed=0.0 spread=0.1646 recoil=0.99 target=6 point=-28.7,-453.7,164.4 bone=head rewindMs=99.2 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_1 bone=head impact=X=-20.432 Y=-268.998 Z=152.912 crouch=0/0 headErrorCm=5.06
+OPERATOR_COMPARE v=1 player=256 id=30 time=23.0340 rewindMs=99.2 used=body spread=0.1893 byMoves=0.1893 body=7/head pose=7/head pose-32=7/head pose-16=7/head pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=30 time=23.0340 target=-1 point=2700.0,-395.9,128.6
+OPERATOR_SHOT v=2 event=server player=256 id=30 time=23.0340 weapon=M4 speed=0.0 spread=0.1893 recoil=1.37 target=7 point=-20.4,-269.0,152.9 bone=head rewindMs=99.2 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_2 bone=head impact=X=-15.420 Y=433.393 Z=122.110 crouch=1/0 headErrorCm=9.04
+OPERATOR_COMPARE v=1 player=256 id=31 time=23.3134 rewindMs=95.1 used=body spread=0.1999 byMoves=0.1999 body=8/head pose=8/head pose-32=8/head pose-16=8/head pose+16=8/head pose+32=8/head
+OPERATOR_SHOT v=2 event=present player=256 id=31 time=23.3134 target=8 point=-15.4,433.4,122.1 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=31 time=23.3134 weapon=M4 speed=0.0 spread=0.1999 recoil=1.54 target=8 point=-15.4,433.4,122.1 bone=head rewindMs=95.1 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=32 time=23.5936 rewindMs=95.1 used=body spread=0.2064 byMoves=0.2064 body=-1/- pose=9/head pose-32=9/head pose-16=9/head pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=32 time=23.5936 target=-1 point=904.5,-1500.0,164.2
+OPERATOR_SHOT v=2 event=server player=256 id=32 time=23.5936 weapon=M4 speed=0.0 spread=0.2064 recoil=1.64 target=-1 point=904.5,-1500.0,164.2 rewindMs=95.1 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_0 bone=head impact=X=-26.147 Y=-452.701 Z=165.645 crouch=0/0 headErrorCm=0.06
+OPERATOR_COMPARE v=1 player=256 id=33 time=23.8895 rewindMs=95.1 used=body spread=0.2035 byMoves=0.2035 body=6/head pose=6/head pose-32=6/head pose-16=6/head pose+16=6/head pose+32=6/head
+OPERATOR_SHOT v=2 event=present player=256 id=33 time=23.8895 target=6 point=-26.1,-452.7,165.6 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=33 time=23.8895 weapon=M4 speed=0.0 spread=0.2035 recoil=1.59 target=6 point=-26.1,-452.7,165.6 bone=head rewindMs=95.1 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_1 bone=head impact=X=-26.533 Y=195.874 Z=166.085 crouch=0/0 headErrorCm=3.79
+OPERATOR_COMPARE v=1 player=256 id=34 time=24.1528 rewindMs=95.1 used=body spread=0.2163 byMoves=0.2163 body=7/head pose=7/head pose-32=7/head pose-16=7/head pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=34 time=24.1528 target=-1 point=3300.0,1089.6,165.9
+OPERATOR_SHOT v=2 event=server player=256 id=34 time=24.1528 weapon=M4 speed=0.0 spread=0.2163 recoil=1.79 target=7 point=-26.5,195.9,166.1 bone=head rewindMs=95.1 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_2 bone=head impact=X=-18.480 Y=432.275 Z=126.628 crouch=1/1 headErrorCm=0.02
+OPERATOR_COMPARE v=1 player=256 id=35 time=24.4332 rewindMs=101.7 used=body spread=0.2169 byMoves=0.2169 body=8/head pose=8/head pose-32=8/head pose-16=8/head pose+16=8/head pose+32=8/head
+OPERATOR_SHOT v=2 event=present player=256 id=35 time=24.4332 target=8 point=-18.5,432.3,126.6 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=35 time=24.4332 weapon=M4 speed=0.0 spread=0.2169 recoil=1.80 target=8 point=-18.5,432.3,126.6 bone=head rewindMs=101.7 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_3 bone=head impact=X=-21.381 Y=-738.752 Z=162.334 crouch=0/0 headErrorCm=2.93
+OPERATOR_COMPARE v=1 player=256 id=36 time=24.7139 rewindMs=101.7 used=body spread=0.2172 byMoves=0.2172 body=9/head pose=9/head pose-32=9/head pose-16=9/head pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=36 time=24.7139 target=-1 point=2067.9,-1500.0,156.9
+OPERATOR_SHOT v=2 event=server player=256 id=36 time=24.7139 weapon=M4 speed=0.0 spread=0.2172 recoil=1.80 target=9 point=-21.4,-738.8,162.3 bone=head rewindMs=101.7 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_0 bone=spine_03 impact=X=-16.344 Y=-445.265 Z=114.131 crouch=0/0 headErrorCm=0.09
+OPERATOR_COMPARE v=1 player=256 id=37 time=24.9932 rewindMs=101.7 used=body spread=0.2180 byMoves=0.2180 body=6/spine_03 pose=6/spine_03 pose-32=6/spine_03 pose-16=6/spine_03 pose+16=6/spine_03 pose+32=6/spine_03
+OPERATOR_SHOT v=2 event=present player=256 id=37 time=24.9932 target=6 point=-16.3,-445.3,114.1 bone=spine_03
+OPERATOR_SHOT v=2 event=server player=256 id=37 time=24.9932 weapon=M4 speed=0.0 spread=0.2180 recoil=1.82 target=6 point=-16.3,-445.3,114.1 bone=spine_03 rewindMs=101.7 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_1 bone=spine_03 impact=X=-3.729 Y=-147.889 Z=108.105 crouch=0/0 headErrorCm=2.58
+OPERATOR_COMPARE v=1 player=256 id=38 time=25.2732 rewindMs=96.9 used=body spread=0.2182 byMoves=0.2182 body=7/spine_03 pose=7/spine_03 pose-32=7/spine_03 pose-16=7/spine_03 pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=38 time=25.2732 target=-1 point=2700.0,-53.7,3.2
+OPERATOR_SHOT v=2 event=server player=256 id=38 time=25.2732 weapon=M4 speed=0.0 spread=0.2182 recoil=1.82 target=7 point=-3.7,-147.9,108.1 bone=spine_03 rewindMs=96.9 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_2 bone=spine_04 impact=X=-17.095 Y=444.439 Z=119.328 crouch=0/1 headErrorCm=4.20
+OPERATOR_COMPARE v=1 player=256 id=39 time=25.5529 rewindMs=96.9 used=body spread=0.2185 byMoves=0.2185 body=8/spine_04 pose=8/spine_03 pose-32=8/spine_03 pose-16=8/spine_03 pose+16=8/spine_03 pose+32=8/spine_03
+OPERATOR_SHOT v=2 event=present player=256 id=39 time=25.5529 target=8 point=-17.1,444.4,119.3 bone=spine_04
+OPERATOR_SHOT v=2 event=server player=256 id=39 time=25.5529 weapon=M4 speed=0.0 spread=0.2185 recoil=1.82 target=8 point=-17.1,444.4,119.3 bone=spine_04 rewindMs=96.9 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_3 bone=spine_02 impact=X=0.507 Y=-1102.106 Z=107.805 crouch=0/0 headErrorCm=15.44
+OPERATOR_COMPARE v=1 player=256 id=40 time=25.8325 rewindMs=96.9 used=body spread=0.2187 byMoves=0.2187 body=9/spine_02 pose=9/spine_03 pose-32=9/spine_03 pose-16=9/spine_03 pose+16=9/spine_03 pose+32=9/spine_03
+OPERATOR_SHOT v=2 event=present player=256 id=40 time=25.8325 target=-1 point=662.3,-1500.0,82.1
+OPERATOR_SHOT v=2 event=server player=256 id=40 time=25.8325 weapon=M4 speed=0.0 spread=0.2187 recoil=1.83 target=9 point=0.5,-1102.1,107.8 bone=spine_02 rewindMs=96.9 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_0 bone=thigh_l impact=X=-22.879 Y=-439.201 Z=51.882 crouch=0/0 headErrorCm=0.12
+OPERATOR_COMPARE v=1 player=256 id=41 time=26.1136 rewindMs=96.9 used=body spread=0.2182 byMoves=0.2182 body=6/thigh_l pose=6/thigh_l pose-32=6/thigh_l pose-16=6/thigh_l pose+16=6/thigh_l pose+32=6/thigh_l
+OPERATOR_SHOT v=2 event=present player=256 id=41 time=26.1136 target=6 point=-22.9,-439.2,51.9 bone=thigh_l
+OPERATOR_SHOT v=2 event=server player=256 id=41 time=26.1136 weapon=M4 speed=0.0 spread=0.2182 recoil=1.82 target=6 point=-22.9,-439.2,51.9 bone=thigh_l rewindMs=96.9 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=42 time=26.3940 rewindMs=94.4 used=body spread=0.2181 byMoves=0.2181 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=42 time=26.3940 target=-1 point=726.3,251.7,0.0
+OPERATOR_SHOT v=2 event=server player=256 id=42 time=26.3940 weapon=M4 speed=0.0 spread=0.2181 recoil=1.82 target=-1 point=726.3,251.7,0.0 rewindMs=94.4 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_2 bone=thigh_l impact=X=-23.953 Y=458.588 Z=52.737 crouch=0/0 headErrorCm=0.01
+OPERATOR_COMPARE v=1 player=256 id=43 time=26.6730 rewindMs=94.4 used=body spread=0.2188 byMoves=0.2188 body=8/thigh_l pose=8/thigh_l pose-32=8/thigh_l pose-16=8/thigh_l pose+16=8/thigh_l pose+32=8/thigh_l
+OPERATOR_SHOT v=2 event=present player=256 id=43 time=26.6730 target=8 point=-24.0,458.6,52.7 bone=thigh_l
+OPERATOR_SHOT v=2 event=server player=256 id=43 time=26.6730 weapon=M4 speed=0.0 spread=0.2188 recoil=1.83 target=8 point=-24.0,458.6,52.7 bone=thigh_l rewindMs=94.4 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=44 time=26.9521 rewindMs=94.4 used=body spread=0.2191 byMoves=0.2191 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=9/thigh_r pose+32=9/thigh_r
+OPERATOR_SHOT v=2 event=present player=256 id=44 time=26.9521 target=-1 point=636.8,-776.1,0.0
+OPERATOR_SHOT v=2 event=server player=256 id=44 time=26.9521 weapon=M4 speed=0.0 spread=0.2191 recoil=1.83 target=-1 point=636.8,-776.1,0.0 rewindMs=94.4 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=45 time=27.2470 rewindMs=98.3 used=body spread=0.2117 byMoves=0.2117 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=45 time=27.2470 target=-1 point=3300.0,-949.9,164.0
+OPERATOR_SHOT v=2 event=server player=256 id=45 time=27.2470 weapon=M4 speed=0.0 spread=0.2117 recoil=1.72 target=-1 point=3300.0,-949.9,164.0 rewindMs=98.3 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=46 time=27.5094 rewindMs=98.3 used=body spread=0.2223 byMoves=0.2223 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=7/head pose+32=7/head
+OPERATOR_SHOT v=2 event=present player=256 id=46 time=27.5094 target=-1 point=2700.0,393.0,140.6
+OPERATOR_SHOT v=2 event=server player=256 id=46 time=27.5094 weapon=M4 speed=0.0 spread=0.2223 recoil=1.88 target=-1 point=2700.0,393.0,140.6 rewindMs=98.3 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=47 time=27.7736 rewindMs=98.3 used=body spread=0.2288 byMoves=0.2288 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=47 time=27.7736 target=-1 point=3300.0,1922.1,24.7
+OPERATOR_SHOT v=2 event=server player=256 id=47 time=27.7736 weapon=M4 speed=0.0 spread=0.2288 recoil=1.98 target=-1 point=3300.0,1922.1,24.7 rewindMs=98.3 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=48 time=28.0842 rewindMs=98.3 used=body spread=0.2096 byMoves=0.2096 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=48 time=28.0842 target=9 point=-12.3,-1170.0,160.7 bone=spine_05
+OPERATOR_SHOT v=2 event=server player=256 id=48 time=28.0842 weapon=M4 speed=0.0 spread=0.2096 recoil=1.69 target=-1 point=493.8,-1500.0,158.9 rewindMs=98.3 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_0 bone=head impact=X=-29.938 Y=-468.292 Z=165.069 crouch=0/0 headErrorCm=0.15
+OPERATOR_COMPARE v=1 player=256 id=49 time=28.3486 rewindMs=96.0 used=body spread=0.2199 byMoves=0.2199 body=6/head pose=6/head pose-32=6/head pose-16=6/head pose+16=6/head pose+32=6/head
+OPERATOR_SHOT v=2 event=present player=256 id=49 time=28.3486 target=6 point=-29.9,-468.3,165.1 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=49 time=28.3486 weapon=M4 speed=0.0 spread=0.2199 recoil=1.85 target=6 point=-29.9,-468.3,165.1 bone=head rewindMs=96.0 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_1 bone=head impact=X=-26.931 Y=-73.719 Z=166.834 crouch=0/0 headErrorCm=5.46
+OPERATOR_COMPARE v=1 player=256 id=50 time=28.6290 rewindMs=96.0 used=body spread=0.2193 byMoves=0.2193 body=7/head pose=7/head pose-32=-1/- pose-16=-1/- pose+16=7/head pose+32=7/head
+OPERATOR_SHOT v=2 event=present player=256 id=50 time=28.6290 target=-1 point=2700.0,160.1,168.1
+OPERATOR_SHOT v=2 event=server player=256 id=50 time=28.6290 weapon=M4 speed=0.0 spread=0.2193 recoil=1.83 target=7 point=-26.9,-73.7,166.8 bone=head rewindMs=96.0 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_2 bone=upperarm_r impact=X=18.016 Y=433.667 Z=116.529 crouch=1/1 headErrorCm=0.19
+OPERATOR_COMPARE v=1 player=256 id=51 time=28.9070 rewindMs=96.0 used=body spread=0.2200 byMoves=0.2200 body=8/upperarm_r pose=8/upperarm_r pose-32=8/upperarm_r pose-16=8/upperarm_r pose+16=8/upperarm_r pose+32=8/upperarm_r
+OPERATOR_SHOT v=2 event=present player=256 id=51 time=28.9070 target=8 point=18.0,433.7,116.5 bone=upperarm_r
+OPERATOR_SHOT v=2 event=server player=256 id=51 time=28.9070 weapon=M4 speed=0.0 spread=0.2200 recoil=1.85 target=8 point=18.0,433.7,116.5 bone=upperarm_r rewindMs=96.0 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_3 bone=head impact=X=-29.456 Y=-657.875 Z=166.001 crouch=0/0 headErrorCm=4.52
+OPERATOR_COMPARE v=1 player=256 id=52 time=29.1866 rewindMs=96.0 used=body spread=0.2197 byMoves=0.2197 body=9/head pose=9/head pose-32=-1/- pose-16=9/head pose+16=9/head pose+32=9/head
+OPERATOR_SHOT v=2 event=present player=256 id=52 time=29.1866 target=-1 point=2675.2,-1500.0,165.7
+OPERATOR_SHOT v=2 event=server player=256 id=52 time=29.1866 weapon=M4 speed=0.0 spread=0.2197 recoil=1.84 target=9 point=-29.5,-657.9,166.0 bone=head rewindMs=96.0 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=53 time=29.4816 rewindMs=96.4 used=body spread=0.1000 byMoves=0.1000 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=53 time=29.4816 target=-1 point=3300.0,-1026.2,221.0
+OPERATOR_SHOT v=2 event=server player=256 id=53 time=29.4816 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=-1 point=3300.0,-1026.2,221.0 rewindMs=96.4 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=54 time=29.7443 rewindMs=96.4 used=body spread=0.1450 byMoves=0.1450 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=54 time=29.7443 target=-1 point=3300.0,778.3,206.8
+OPERATOR_SHOT v=2 event=server player=256 id=54 time=29.7443 weapon=M4 speed=0.0 spread=0.1450 recoil=0.69 target=-1 point=3300.0,778.3,206.8 rewindMs=96.4 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=55 time=30.0249 rewindMs=96.4 used=body spread=0.1709 byMoves=0.1709 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=55 time=30.0249 target=-1 point=3300.0,1870.1,226.3
+OPERATOR_SHOT v=2 event=server player=256 id=55 time=30.0249 weapon=M4 speed=0.0 spread=0.1709 recoil=1.09 target=-1 point=3300.0,1870.1,226.3 rewindMs=96.4 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=56 time=30.3044 rewindMs=100.0 used=body spread=0.1879 byMoves=0.1879 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=56 time=30.3044 target=-1 point=658.5,-1500.0,183.6
+OPERATOR_SHOT v=2 event=server player=256 id=56 time=30.3044 weapon=M4 speed=0.0 spread=0.1879 recoil=1.35 target=-1 point=658.5,-1500.0,183.6 rewindMs=100.0 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_0 bone=head impact=X=-30.279 Y=-456.416 Z=164.528 crouch=0/0 headErrorCm=0.02
+OPERATOR_COMPARE v=1 player=256 id=57 time=30.5849 rewindMs=100.0 used=body spread=0.1986 byMoves=0.1986 body=6/head pose=6/head pose-32=6/head pose-16=6/head pose+16=6/head pose+32=6/head
+OPERATOR_SHOT v=2 event=present player=256 id=57 time=30.5849 target=6 point=-30.3,-456.4,164.5 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=57 time=30.5849 weapon=M4 speed=0.0 spread=0.1986 recoil=1.52 target=6 point=-30.3,-456.4,164.5 bone=head rewindMs=100.0 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_1 bone=head impact=X=-17.370 Y=-180.359 Z=166.958 crouch=0/0 headErrorCm=4.48
+OPERATOR_COMPARE v=1 player=256 id=58 time=30.8633 rewindMs=100.0 used=body spread=0.2064 byMoves=0.2064 body=7/head pose=7/head pose-32=7/head pose-16=7/head pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=58 time=30.8633 target=-1 point=2700.0,-144.4,168.4
+OPERATOR_SHOT v=2 event=server player=256 id=58 time=30.8633 weapon=M4 speed=0.0 spread=0.2064 recoil=1.64 target=7 point=-17.4,-180.4,167.0 bone=head rewindMs=100.0 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_2 bone=head impact=X=-29.384 Y=433.887 Z=165.699 crouch=0/0 headErrorCm=0.14
+OPERATOR_COMPARE v=1 player=256 id=59 time=31.1433 rewindMs=100.0 used=body spread=0.2107 byMoves=0.2107 body=8/head pose=8/head pose-32=8/head pose-16=8/head pose+16=8/head pose+32=8/head
+OPERATOR_SHOT v=2 event=present player=256 id=59 time=31.1433 target=8 point=-29.4,433.9,165.7 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=59 time=31.1433 weapon=M4 speed=0.0 spread=0.2107 recoil=1.70 target=8 point=-29.4,433.9,165.7 bone=head rewindMs=100.0 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=60 time=31.4223 rewindMs=97.8 used=body spread=0.2140 byMoves=0.2140 body=-1/- pose=-1/- pose-32=9/head pose-16=9/head pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=60 time=31.4223 target=-1 point=1923.0,-1500.0,171.0
+OPERATOR_SHOT v=2 event=server player=256 id=60 time=31.4223 weapon=M4 speed=0.0 spread=0.2140 recoil=1.75 target=-1 point=1923.0,-1500.0,171.0 rewindMs=97.8 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_0 bone=head impact=X=-26.539 Y=-453.021 Z=166.531 crouch=0/0 headErrorCm=0.08
+OPERATOR_COMPARE v=1 player=256 id=61 time=31.6870 rewindMs=97.8 used=body spread=0.2228 byMoves=0.2228 body=6/head pose=6/head pose-32=6/head pose-16=6/head pose+16=6/head pose+32=6/head
+OPERATOR_SHOT v=2 event=present player=256 id=61 time=31.6870 target=6 point=-26.5,-453.0,166.5 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=61 time=31.6870 weapon=M4 speed=0.0 spread=0.2228 recoil=1.89 target=6 point=-26.5,-453.0,166.5 bone=head rewindMs=97.8 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=62 time=31.9665 rewindMs=97.8 used=body spread=0.2215 byMoves=0.2215 body=-1/- pose=7/head pose-32=-1/- pose-16=7/head pose+16=7/head pose+32=7/head
+OPERATOR_SHOT v=2 event=present player=256 id=62 time=31.9665 target=-1 point=3300.0,1222.1,144.6
+OPERATOR_SHOT v=2 event=server player=256 id=62 time=31.9665 weapon=M4 speed=0.0 spread=0.2215 recoil=1.87 target=-1 point=3300.0,1222.1,144.6 rewindMs=97.8 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_2 bone=head impact=X=-20.149 Y=434.532 Z=126.156 crouch=1/1 headErrorCm=0.04
+OPERATOR_COMPARE v=1 player=256 id=63 time=32.2299 rewindMs=97.8 used=body spread=0.2287 byMoves=0.2287 body=8/head pose=8/head pose-32=8/head pose-16=8/head pose+16=8/head pose+32=8/head
+OPERATOR_SHOT v=2 event=present player=256 id=63 time=32.2298 target=8 point=-20.1,434.5,126.2 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=63 time=32.2298 weapon=M4 speed=0.0 spread=0.2287 recoil=1.98 target=8 point=-20.1,434.5,126.2 bone=head rewindMs=97.8 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_3 bone=head impact=X=-17.909 Y=-952.990 Z=161.836 crouch=0/0 headErrorCm=0.13
+OPERATOR_COMPARE v=1 player=256 id=64 time=32.5085 rewindMs=98.4 used=body spread=0.2258 byMoves=0.2258 body=9/head pose=9/head pose-32=-1/- pose-16=9/head pose+16=9/head pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=64 time=32.5085 target=-1 point=1058.8,-1500.0,158.7
+OPERATOR_SHOT v=2 event=server player=256 id=64 time=32.5085 weapon=M4 speed=0.0 spread=0.2258 recoil=1.93 target=9 point=-17.9,-953.0,161.8 bone=head rewindMs=98.4 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_0 bone=spine_03 impact=X=-16.423 Y=-444.907 Z=115.646 crouch=0/0 headErrorCm=0.06
+OPERATOR_COMPARE v=1 player=256 id=65 time=32.7881 rewindMs=98.4 used=body spread=0.2234 byMoves=0.2234 body=6/spine_03 pose=6/spine_03 pose-32=6/spine_03 pose-16=6/spine_03 pose+16=6/spine_03 pose+32=6/spine_03
+OPERATOR_SHOT v=2 event=present player=256 id=65 time=32.7881 target=6 point=-16.4,-444.9,115.6 bone=spine_03
+OPERATOR_SHOT v=2 event=server player=256 id=65 time=32.7881 weapon=M4 speed=0.0 spread=0.2234 recoil=1.90 target=6 point=-16.4,-444.9,115.6 bone=spine_03 rewindMs=98.4 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_1 bone=spine_03 impact=X=-9.459 Y=-295.986 Z=106.360 crouch=0/0 headErrorCm=12.56
+OPERATOR_COMPARE v=1 player=256 id=66 time=33.0668 rewindMs=98.4 used=body spread=0.2224 byMoves=0.2224 body=7/spine_03 pose=7/spine_03 pose-32=7/spine_03 pose-16=7/spine_03 pose+16=7/spine_03 pose+32=7/spine_03
+OPERATOR_SHOT v=2 event=present player=256 id=66 time=33.0668 target=-1 point=300.0,-315.9,93.9
+OPERATOR_SHOT v=2 event=server player=256 id=66 time=33.0668 weapon=M4 speed=0.0 spread=0.2224 recoil=1.88 target=7 point=-9.5,-296.0,106.4 bone=spine_03 rewindMs=98.4 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_2 bone=spine_03 impact=X=-8.840 Y=446.422 Z=75.069 crouch=1/1 headErrorCm=0.23
+OPERATOR_COMPARE v=1 player=256 id=67 time=33.3465 rewindMs=94.5 used=body spread=0.2212 byMoves=0.2212 body=8/spine_03 pose=8/spine_03 pose-32=8/spine_03 pose-16=8/spine_03 pose+16=8/spine_03 pose+32=8/spine_03
+OPERATOR_SHOT v=2 event=present player=256 id=67 time=33.3465 target=8 point=-8.8,446.4,75.1 bone=spine_03
+OPERATOR_SHOT v=2 event=server player=256 id=67 time=33.3465 weapon=M4 speed=0.0 spread=0.2212 recoil=1.86 target=8 point=-8.8,446.4,75.1 bone=spine_03 rewindMs=94.5 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=68 time=33.6255 rewindMs=94.5 used=body spread=0.2207 byMoves=0.2207 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=68 time=33.6255 target=-1 point=-160.0,-845.4,120.1
+OPERATOR_SHOT v=2 event=server player=256 id=68 time=33.6255 weapon=M4 speed=0.0 spread=0.2207 recoil=1.86 target=-1 point=-160.0,-845.4,120.1 rewindMs=94.5 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_0 bone=thigh_l impact=X=-21.818 Y=-437.039 Z=52.338 crouch=0/0 headErrorCm=0.16
+OPERATOR_COMPARE v=1 player=256 id=69 time=33.8887 rewindMs=94.5 used=body spread=0.2282 byMoves=0.2282 body=6/thigh_l pose=6/thigh_l pose-32=6/thigh_l pose-16=6/thigh_l pose+16=6/thigh_l pose+32=6/thigh_l
+OPERATOR_SHOT v=2 event=present player=256 id=69 time=33.8887 target=6 point=-21.8,-437.0,52.3 bone=thigh_l
+OPERATOR_SHOT v=2 event=server player=256 id=69 time=33.8887 weapon=M4 speed=0.0 spread=0.2282 recoil=1.97 target=6 point=-21.8,-437.0,52.3 bone=thigh_l rewindMs=94.5 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=70 time=34.1844 rewindMs=94.5 used=body spread=0.2168 byMoves=0.2168 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=7/thigh_l pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=70 time=34.1844 target=7 point=17.4,274.0,50.9 bone=calf_r
+OPERATOR_SHOT v=2 event=server player=256 id=70 time=34.1844 weapon=M4 speed=0.0 spread=0.2168 recoil=1.80 target=-1 point=687.6,483.4,0.0 rewindMs=94.5 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_2 bone=thigh_l impact=X=-24.262 Y=457.883 Z=50.995 crouch=0/0 headErrorCm=0.08
+OPERATOR_COMPARE v=1 player=256 id=71 time=34.4501 rewindMs=99.1 used=body spread=0.2243 byMoves=0.2243 body=8/thigh_l pose=8/thigh_l pose-32=8/thigh_l pose-16=8/thigh_l pose+16=8/thigh_l pose+32=8/thigh_l
+OPERATOR_SHOT v=2 event=present player=256 id=71 time=34.4501 target=8 point=-24.3,457.9,51.0 bone=thigh_l
+OPERATOR_SHOT v=2 event=server player=256 id=71 time=34.4501 weapon=M4 speed=0.0 spread=0.2243 recoil=1.91 target=8 point=-24.3,457.9,51.0 bone=thigh_l rewindMs=99.1 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_3 bone=calf_r impact=X=7.107 Y=-822.383 Z=50.289 crouch=0/0 headErrorCm=4.39
+OPERATOR_COMPARE v=1 player=256 id=72 time=34.7316 rewindMs=99.1 used=body spread=0.2215 byMoves=0.2215 body=9/calf_r pose=-1/- pose-32=9/calf_r pose-16=9/calf_r pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=72 time=34.7316 target=9 point=-11.1,-814.9,51.7 bone=thigh_l
+OPERATOR_SHOT v=2 event=server player=256 id=72 time=34.7316 weapon=M4 speed=0.0 spread=0.2215 recoil=1.87 target=9 point=7.1,-822.4,50.3 bone=calf_r rewindMs=99.1 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=73 time=34.9961 rewindMs=99.1 used=body spread=0.2281 byMoves=0.2281 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=73 time=34.9961 target=-1 point=3300.0,-954.5,158.1
+OPERATOR_SHOT v=2 event=server player=256 id=73 time=34.9961 weapon=M4 speed=0.0 spread=0.2281 recoil=1.97 target=-1 point=3300.0,-954.5,158.1 rewindMs=99.1 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_1 bone=spine_05 impact=X=-5.556 Y=-179.281 Z=152.087 crouch=0/0 headErrorCm=4.45
+OPERATOR_COMPARE v=1 player=256 id=74 time=35.2774 rewindMs=99.1 used=body spread=0.2241 byMoves=0.2241 body=7/spine_05 pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=7/head pose+32=7/head
+OPERATOR_SHOT v=2 event=present player=256 id=74 time=35.2774 target=-1 point=2700.0,-141.8,126.6
+OPERATOR_SHOT v=2 event=server player=256 id=74 time=35.2774 weapon=M4 speed=0.0 spread=0.2241 recoil=1.91 target=7 point=-5.6,-179.3,152.1 bone=spine_05 rewindMs=99.1 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=75 time=35.5588 rewindMs=100.7 used=body spread=0.2214 byMoves=0.2214 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=75 time=35.5588 target=-1 point=3300.0,1934.5,161.3
+OPERATOR_SHOT v=2 event=server player=256 id=75 time=35.5588 weapon=M4 speed=0.0 spread=0.2214 recoil=1.87 target=-1 point=3300.0,1934.5,161.3 rewindMs=100.7 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=76 time=35.8395 rewindMs=100.7 used=body spread=0.2200 byMoves=0.2200 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=76 time=35.8395 target=-1 point=763.3,-1500.0,157.3
+OPERATOR_SHOT v=2 event=server player=256 id=76 time=35.8395 weapon=M4 speed=0.0 spread=0.2200 recoil=1.85 target=-1 point=763.3,-1500.0,157.3 rewindMs=100.7 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_0 bone=head impact=X=-30.487 Y=-468.089 Z=160.146 crouch=0/0 headErrorCm=0.09
+OPERATOR_COMPARE v=1 player=256 id=77 time=36.1208 rewindMs=100.7 used=body spread=0.2189 byMoves=0.2189 body=6/head pose=6/head pose-32=6/head pose-16=6/head pose+16=6/head pose+32=6/head
+OPERATOR_SHOT v=2 event=present player=256 id=77 time=36.1208 target=6 point=-30.5,-468.1,160.1 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=77 time=36.1208 weapon=M4 speed=0.0 spread=0.2189 recoil=1.83 target=6 point=-30.5,-468.1,160.1 bone=head rewindMs=100.7 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_1 bone=head impact=X=-28.059 Y=101.446 Z=161.966 crouch=0/0 headErrorCm=3.57
+OPERATOR_COMPARE v=1 player=256 id=78 time=36.3865 rewindMs=100.8 used=body spread=0.2257 byMoves=0.2257 body=7/head pose=7/head pose-32=-1/- pose-16=-1/- pose+16=7/head pose+32=7/head
+OPERATOR_SHOT v=2 event=present player=256 id=78 time=36.3865 target=-1 point=3300.0,783.0,152.5
+OPERATOR_SHOT v=2 event=server player=256 id=78 time=36.3865 weapon=M4 speed=0.0 spread=0.2257 recoil=1.93 target=7 point=-28.1,101.4,162.0 bone=head rewindMs=100.8 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=79 time=36.6680 rewindMs=100.8 used=body spread=0.1000 byMoves=0.1000 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=79 time=36.6680 target=-1 point=3300.0,1800.6,24.2
+OPERATOR_SHOT v=2 event=server player=256 id=79 time=36.6680 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=-1 point=3300.0,1800.6,24.2 rewindMs=100.8 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_3 bone=head impact=X=-18.333 Y=-669.504 Z=153.374 crouch=0/0 headErrorCm=14.80
+OPERATOR_COMPARE v=1 player=256 id=80 time=36.9632 rewindMs=100.8 used=body spread=0.1394 byMoves=0.1394 body=9/head pose=9/head pose-32=9/head pose-16=9/head pose+16=9/head pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=80 time=36.9632 target=-1 point=1529.6,-1160.0,140.0
+OPERATOR_SHOT v=2 event=server player=256 id=80 time=36.9632 weapon=M4 speed=0.0 spread=0.1394 recoil=0.61 target=9 point=-18.3,-669.5,153.4 bone=head rewindMs=100.8 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=81 time=37.2446 rewindMs=100.8 used=body spread=0.1670 byMoves=0.1670 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=81 time=37.2446 target=-1 point=3300.0,-1030.1,222.6
+OPERATOR_SHOT v=2 event=server player=256 id=81 time=37.2446 weapon=M4 speed=0.0 spread=0.1670 recoil=1.03 target=-1 point=3300.0,-1030.1,222.6 rewindMs=100.8 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=82 time=37.4942 rewindMs=99.7 used=body spread=0.1958 byMoves=0.1958 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=82 time=37.4942 target=-1 point=2700.0,145.7,188.6
+OPERATOR_SHOT v=2 event=server player=256 id=82 time=37.4942 weapon=M4 speed=0.0 spread=0.1958 recoil=1.47 target=-1 point=2700.0,145.7,188.6 rewindMs=99.7 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=83 time=37.7744 rewindMs=99.7 used=body spread=0.2038 byMoves=0.2038 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=8/head
+OPERATOR_SHOT v=2 event=present player=256 id=83 time=37.7744 target=-1 point=3300.0,1844.9,105.4
+OPERATOR_SHOT v=2 event=server player=256 id=83 time=37.7744 weapon=M4 speed=0.0 spread=0.2038 recoil=1.60 target=-1 point=3300.0,1844.9,105.4 rewindMs=99.7 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=84 time=38.0556 rewindMs=99.7 used=body spread=0.2085 byMoves=0.2085 body=-1/- pose=-1/- pose-32=9/head pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=84 time=38.0556 target=-1 point=432.0,-1500.0,181.8
+OPERATOR_SHOT v=2 event=server player=256 id=84 time=38.0556 weapon=M4 speed=0.0 spread=0.2085 recoil=1.67 target=-1 point=432.0,-1500.0,181.8 rewindMs=99.7 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_0 bone=head impact=X=-30.119 Y=-457.389 Z=167.132 crouch=0/0 headErrorCm=0.07
+OPERATOR_COMPARE v=1 player=256 id=85 time=38.3354 rewindMs=98.8 used=body spread=0.2122 byMoves=0.2122 body=6/head pose=6/head pose-32=6/head pose-16=6/head pose+16=6/head pose+32=6/head
+OPERATOR_SHOT v=2 event=present player=256 id=85 time=38.3354 target=6 point=-30.1,-457.4,167.1 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=85 time=38.3354 weapon=M4 speed=0.0 spread=0.2122 recoil=1.73 target=6 point=-30.1,-457.4,167.1 bone=head rewindMs=98.8 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=86 time=38.5991 rewindMs=98.8 used=body spread=0.2220 byMoves=0.2220 body=-1/- pose=-1/- pose-32=7/head pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=86 time=38.5991 target=-1 point=2700.0,294.4,178.1
+OPERATOR_SHOT v=2 event=server player=256 id=86 time=38.5991 weapon=M4 speed=0.0 spread=0.2220 recoil=1.88 target=-1 point=2700.0,294.4,178.1 rewindMs=98.8 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_2 bone=head impact=X=-28.029 Y=433.211 Z=167.429 crouch=0/0 headErrorCm=0.15
+OPERATOR_COMPARE v=1 player=256 id=87 time=38.8956 rewindMs=98.8 used=body spread=0.2127 byMoves=0.2127 body=8/head pose=8/head pose-32=8/head pose-16=8/head pose+16=8/head pose+32=8/head
+OPERATOR_SHOT v=2 event=present player=256 id=87 time=38.8956 target=8 point=-28.0,433.2,167.4 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=87 time=38.8956 weapon=M4 speed=0.0 spread=0.2127 recoil=1.73 target=8 point=-28.0,433.2,167.4 bone=head rewindMs=98.8 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=88 time=39.1755 rewindMs=98.8 used=body spread=0.2148 byMoves=0.2148 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=88 time=39.1755 target=-1 point=3222.8,-1500.0,176.2
+OPERATOR_SHOT v=2 event=server player=256 id=88 time=39.1755 weapon=M4 speed=0.0 spread=0.2148 recoil=1.77 target=-1 point=3222.8,-1500.0,176.2 rewindMs=98.8 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_0 bone=head impact=X=-26.676 Y=-453.124 Z=168.666 crouch=0/0 headErrorCm=0.09
+OPERATOR_COMPARE v=1 player=256 id=89 time=39.4544 rewindMs=100.3 used=body spread=0.2167 byMoves=0.2167 body=6/head pose=6/head pose-32=6/head pose-16=6/head pose+16=6/head pose+32=6/head
+OPERATOR_SHOT v=2 event=present player=256 id=89 time=39.4544 target=6 point=-26.7,-453.1,168.7 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=89 time=39.4544 weapon=M4 speed=0.0 spread=0.2167 recoil=1.80 target=6 point=-26.7,-453.1,168.7 bone=head rewindMs=100.3 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_1 bone=head impact=X=-18.252 Y=73.747 Z=162.309 crouch=0/0 headErrorCm=4.03
+OPERATOR_COMPARE v=1 player=256 id=90 time=39.7361 rewindMs=100.3 used=body spread=0.2165 byMoves=0.2165 body=7/head pose=7/head pose-32=-1/- pose-16=7/head pose+16=7/head pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=90 time=39.7361 target=-1 point=3300.0,686.8,153.7
+OPERATOR_SHOT v=2 event=server player=256 id=90 time=39.7361 weapon=M4 speed=0.0 spread=0.2165 recoil=1.79 target=7 point=-18.3,73.7,162.3 bone=head rewindMs=100.3 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_2 bone=head impact=X=-30.470 Y=435.504 Z=166.903 crouch=0/0 headErrorCm=0.08
+OPERATOR_COMPARE v=1 player=256 id=91 time=40.0316 rewindMs=100.3 used=body spread=0.2099 byMoves=0.2099 body=8/head pose=8/head pose-32=8/head pose-16=8/head pose+16=8/head pose+32=8/head
+OPERATOR_SHOT v=2 event=present player=256 id=91 time=40.0316 target=8 point=-30.5,435.5,166.9 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=91 time=40.0316 weapon=M4 speed=0.0 spread=0.2099 recoil=1.69 target=8 point=-30.5,435.5,166.9 bone=head rewindMs=100.3 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_3 bone=head impact=X=-16.655 Y=-1119.779 Z=162.162 crouch=0/0 headErrorCm=4.83
+OPERATOR_COMPARE v=1 player=256 id=92 time=40.2961 rewindMs=100.3 used=body spread=0.2201 byMoves=0.2201 body=9/head pose=9/head pose-32=-1/- pose-16=-1/- pose+16=9/head pose+32=9/head
+OPERATOR_SHOT v=2 event=present player=256 id=92 time=40.2961 target=-1 point=596.5,-1500.0,160.5
+OPERATOR_SHOT v=2 event=server player=256 id=92 time=40.2961 weapon=M4 speed=0.0 spread=0.2201 recoil=1.85 target=9 point=-16.7,-1119.8,162.2 bone=head rewindMs=100.3 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_0 bone=spine_03 impact=X=-16.180 Y=-443.840 Z=115.612 crouch=0/0 headErrorCm=0.02
+OPERATOR_COMPARE v=1 player=256 id=93 time=40.5759 rewindMs=95.2 used=body spread=0.2196 byMoves=0.2196 body=6/spine_03 pose=6/spine_03 pose-32=6/spine_03 pose-16=6/spine_03 pose+16=6/spine_03 pose+32=6/spine_03
+OPERATOR_SHOT v=2 event=present player=256 id=93 time=40.5759 target=6 point=-16.2,-443.8,115.6 bone=spine_03
+OPERATOR_SHOT v=2 event=server player=256 id=93 time=40.5759 weapon=M4 speed=0.0 spread=0.2196 recoil=1.84 target=6 point=-16.2,-443.8,115.6 bone=spine_03 rewindMs=95.2 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_1 bone=spine_03 impact=X=-15.913 Y=-145.507 Z=118.119 crouch=0/0 headErrorCm=6.16
+OPERATOR_COMPARE v=1 player=256 id=94 time=40.8395 rewindMs=95.2 used=body spread=0.2272 byMoves=0.2272 body=7/spine_03 pose=7/spine_03 pose-32=7/spine_03 pose-16=7/spine_03 pose+16=7/spine_03 pose+32=7/spine_02
+OPERATOR_SHOT v=2 event=present player=256 id=94 time=40.8395 target=-1 point=2700.0,-45.8,30.2
+OPERATOR_SHOT v=2 event=server player=256 id=94 time=40.8395 weapon=M4 speed=0.0 spread=0.2272 recoil=1.96 target=7 point=-15.9,-145.5,118.1 bone=spine_03 rewindMs=95.2 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_2 bone=spine_03 impact=X=-6.631 Y=444.347 Z=71.349 crouch=1/1 headErrorCm=0.08
+OPERATOR_COMPARE v=1 player=256 id=95 time=41.1354 rewindMs=95.2 used=body spread=0.2161 byMoves=0.2161 body=8/spine_03 pose=8/spine_03 pose-32=8/spine_03 pose-16=8/spine_03 pose+16=8/spine_03 pose+32=8/spine_03
+OPERATOR_SHOT v=2 event=present player=256 id=95 time=41.1354 target=8 point=-6.6,444.3,71.3 bone=spine_03
+OPERATOR_SHOT v=2 event=server player=256 id=95 time=41.1354 weapon=M4 speed=0.0 spread=0.2161 recoil=1.79 target=8 point=-6.6,444.3,71.3 bone=spine_03 rewindMs=95.2 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_3 bone=spine_03 impact=X=-8.078 Y=-724.125 Z=115.915 crouch=0/0 headErrorCm=6.22
+OPERATOR_COMPARE v=1 player=256 id=96 time=41.4000 rewindMs=98.7 used=body spread=0.2243 byMoves=0.2243 body=9/spine_03 pose=9/spine_02 pose-32=9/spine_03 pose-16=9/spine_03 pose+16=9/spine_02 pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=96 time=41.4000 target=-1 point=1232.6,-1160.0,74.1
+OPERATOR_SHOT v=2 event=server player=256 id=96 time=41.4000 weapon=M4 speed=0.0 spread=0.2243 recoil=1.91 target=9 point=-8.1,-724.1,115.9 bone=spine_03 rewindMs=98.7 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_0 bone=thigh_l impact=X=-22.361 Y=-438.426 Z=51.036 crouch=0/0 headErrorCm=0.27
+OPERATOR_COMPARE v=1 player=256 id=97 time=41.6804 rewindMs=98.7 used=body spread=0.2221 byMoves=0.2221 body=6/thigh_l pose=6/thigh_l pose-32=6/thigh_l pose-16=6/thigh_l pose+16=6/thigh_l pose+32=6/thigh_l
+OPERATOR_SHOT v=2 event=present player=256 id=97 time=41.6804 target=6 point=-22.4,-438.4,51.0 bone=thigh_l
+OPERATOR_SHOT v=2 event=server player=256 id=97 time=41.6804 weapon=M4 speed=0.0 spread=0.2221 recoil=1.88 target=6 point=-22.4,-438.4,51.0 bone=thigh_l rewindMs=98.7 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_1 bone=thigh_l impact=X=-20.800 Y=212.568 Z=50.080 crouch=0/0 headErrorCm=5.76
+OPERATOR_COMPARE v=1 player=256 id=98 time=41.9585 rewindMs=98.7 used=body spread=0.2218 byMoves=0.2218 body=7/thigh_l pose=-1/- pose-32=7/thigh_l pose-16=-1/- pose+16=7/calf_r pose+32=7/calf_r
+OPERATOR_SHOT v=2 event=present player=256 id=98 time=41.9585 target=-1 point=617.4,390.6,0.0
+OPERATOR_SHOT v=2 event=server player=256 id=98 time=41.9585 weapon=M4 speed=0.0 spread=0.2218 recoil=1.87 target=7 point=-20.8,212.6,50.1 bone=thigh_l rewindMs=98.7 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_2 bone=thigh_l impact=X=-40.862 Y=469.124 Z=40.205 crouch=1/1 headErrorCm=15.02
+OPERATOR_COMPARE v=1 player=256 id=99 time=42.2221 rewindMs=98.7 used=body spread=0.2287 byMoves=0.2287 body=8/thigh_l pose=8/thigh_l pose-32=8/thigh_l pose-16=8/thigh_l pose+16=8/calf_l pose+32=8/calf_l
+OPERATOR_SHOT v=2 event=present player=256 id=99 time=42.2221 target=8 point=-40.9,469.1,40.2 bone=thigh_l
+OPERATOR_SHOT v=2 event=server player=256 id=99 time=42.2221 weapon=M4 speed=0.0 spread=0.2287 recoil=1.98 target=8 point=-40.9,469.1,40.2 bone=thigh_l rewindMs=98.7 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=100 time=42.5011 rewindMs=100.0 used=body spread=0.2256 byMoves=0.2256 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=100 time=42.5011 target=-1 point=669.3,-1364.5,0.0
+OPERATOR_SHOT v=2 event=server player=256 id=100 time=42.5011 weapon=M4 speed=0.0 spread=0.2256 recoil=1.93 target=-1 point=669.3,-1364.5,0.0 rewindMs=100.0 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=101 time=42.7962 rewindMs=100.0 used=body spread=0.2156 byMoves=0.2156 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=101 time=42.7962 target=-1 point=3300.0,-964.6,164.0
+OPERATOR_SHOT v=2 event=server player=256 id=101 time=42.7962 weapon=M4 speed=0.0 spread=0.2156 recoil=1.78 target=-1 point=3300.0,-964.6,164.0 rewindMs=100.0 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_1 bone=head impact=X=-21.727 Y=-271.098 Z=162.754 crouch=0/0 headErrorCm=23.16
+OPERATOR_COMPARE v=1 player=256 id=102 time=43.0765 rewindMs=100.0 used=body spread=0.2165 byMoves=0.2165 body=7/head pose=-1/- pose-32=7/head pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=102 time=43.0765 target=-1 point=2700.0,-402.0,156.5
+OPERATOR_SHOT v=2 event=server player=256 id=102 time=43.0765 weapon=M4 speed=0.0 spread=0.2165 recoil=1.79 target=7 point=-21.7,-271.1,162.8 bone=head rewindMs=100.0 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=103 time=43.3553 rewindMs=100.0 used=body spread=0.2178 byMoves=0.2178 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=103 time=43.3553 target=-1 point=3300.0,1933.0,145.7
+OPERATOR_SHOT v=2 event=server player=256 id=103 time=43.3553 weapon=M4 speed=0.0 spread=0.2178 recoil=1.81 target=-1 point=3300.0,1933.0,145.7 rewindMs=100.0 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=104 time=43.6331 rewindMs=96.3 used=body spread=0.2191 byMoves=0.2191 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=104 time=43.6331 target=-1 point=-160.0,-804.0,161.9
+OPERATOR_SHOT v=2 event=server player=256 id=104 time=43.6331 weapon=M4 speed=0.0 spread=0.2191 recoil=1.83 target=-1 point=-160.0,-804.0,161.9 rewindMs=96.3 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_0 bone=head impact=X=-30.239 Y=-468.744 Z=164.799 crouch=0/0 headErrorCm=0.17
+OPERATOR_COMPARE v=1 player=256 id=105 time=43.9114 rewindMs=96.3 used=body spread=0.1000 byMoves=0.1000 body=6/head pose=6/head pose-32=6/head pose-16=6/head pose+16=6/head pose+32=6/head
+OPERATOR_SHOT v=2 event=present player=256 id=105 time=43.9114 target=6 point=-30.2,-468.7,164.8 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=105 time=43.9114 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=6 point=-30.2,-468.7,164.8 bone=head rewindMs=96.3 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_1 bone=head impact=X=-24.851 Y=269.284 Z=164.453 crouch=0/0 headErrorCm=4.55
+OPERATOR_COMPARE v=1 player=256 id=106 time=44.1897 rewindMs=96.3 used=body spread=0.1423 byMoves=0.1423 body=7/head pose=7/head pose-32=-1/- pose-16=-1/- pose+16=7/head pose+32=7/head
+OPERATOR_SHOT v=2 event=present player=256 id=106 time=44.1897 target=7 point=-27.7,268.4,164.5 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=106 time=44.1897 weapon=M4 speed=0.0 spread=0.1423 recoil=0.65 target=7 point=-24.9,269.3,164.5 bone=head rewindMs=96.3 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_2 bone=spine_05 impact=X=-1.962 Y=426.837 Z=149.063 crouch=0/0 headErrorCm=12.30
+OPERATOR_COMPARE v=1 player=256 id=107 time=44.4677 rewindMs=96.3 used=body spread=0.1699 byMoves=0.1699 body=8/spine_05 pose=-1/- pose-32=8/spine_05 pose-16=8/upperarm_r pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=107 time=44.4677 target=8 point=-2.0,426.8,149.1 bone=spine_05
+OPERATOR_SHOT v=2 event=server player=256 id=107 time=44.4677 weapon=M4 speed=0.0 spread=0.1699 recoil=1.07 target=8 point=-2.0,426.8,149.1 bone=spine_05 rewindMs=96.3 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=108 time=44.7459 rewindMs=96.3 used=body spread=0.1877 byMoves=0.1877 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=108 time=44.7459 target=-1 point=-160.0,-800.4,156.5
+OPERATOR_SHOT v=2 event=server player=256 id=108 time=44.7459 weapon=M4 speed=0.0 spread=0.1877 recoil=1.35 target=-1 point=-160.0,-800.4,156.5 rewindMs=96.3 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=109 time=45.0246 rewindMs=96.3 used=body spread=0.1992 byMoves=0.1992 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=109 time=45.0246 target=-1 point=3300.0,-1025.6,227.7
+OPERATOR_SHOT v=2 event=server player=256 id=109 time=45.0246 weapon=M4 speed=0.0 spread=0.1992 recoil=1.53 target=-1 point=3300.0,-1025.6,227.7 rewindMs=96.3 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=110 time=45.3025 rewindMs=96.3 used=body spread=0.2070 byMoves=0.2070 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=110 time=45.3025 target=-1 point=2700.0,-359.4,198.0
+OPERATOR_SHOT v=2 event=server player=256 id=110 time=45.3025 weapon=M4 speed=0.0 spread=0.2070 recoil=1.65 target=-1 point=2700.0,-359.4,198.0 rewindMs=96.3 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=111 time=45.5826 rewindMs=97.0 used=body spread=0.2111 byMoves=0.2111 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=111 time=45.5826 target=-1 point=3300.0,1849.6,93.9
+OPERATOR_SHOT v=2 event=server player=256 id=111 time=45.5826 weapon=M4 speed=0.0 spread=0.2111 recoil=1.71 target=-1 point=3300.0,1849.6,93.9 rewindMs=97.0 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=112 time=45.8615 rewindMs=97.0 used=body spread=0.2142 byMoves=0.2142 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=112 time=45.8615 target=-1 point=831.4,-1500.0,199.4
+OPERATOR_SHOT v=2 event=server player=256 id=112 time=45.8615 weapon=M4 speed=0.0 spread=0.2142 recoil=1.76 target=-1 point=831.4,-1500.0,199.4 rewindMs=97.0 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_0 bone=head impact=X=-28.307 Y=-455.231 Z=168.539 crouch=0/0 headErrorCm=0.11
+OPERATOR_COMPARE v=1 player=256 id=113 time=46.1415 rewindMs=97.0 used=body spread=0.2157 byMoves=0.2157 body=6/head pose=6/head pose-32=6/head pose-16=6/head pose+16=6/head pose+32=6/head
+OPERATOR_SHOT v=2 event=present player=256 id=113 time=46.1415 target=6 point=-28.3,-455.2,168.5 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=113 time=46.1415 weapon=M4 speed=0.0 spread=0.2157 recoil=1.78 target=6 point=-28.3,-455.2,168.5 bone=head rewindMs=97.0 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_1 bone=head impact=X=-25.230 Y=172.597 Z=168.681 crouch=0/0 headErrorCm=2.11
+OPERATOR_COMPARE v=1 player=256 id=114 time=46.4206 rewindMs=97.9 used=body spread=0.2172 byMoves=0.2172 body=7/head pose=7/head pose-32=7/head pose-16=7/head pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=114 time=46.4206 target=-1 point=3300.0,1012.7,174.4
+OPERATOR_SHOT v=2 event=server player=256 id=114 time=46.4206 weapon=M4 speed=0.0 spread=0.2172 recoil=1.80 target=7 point=-25.2,172.6,168.7 bone=head rewindMs=97.9 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=115 time=46.6991 rewindMs=97.9 used=body spread=0.2184 byMoves=0.2184 body=-1/- pose=8/head pose-32=-1/- pose-16=8/head pose+16=8/head pose+32=8/head
+OPERATOR_SHOT v=2 event=present player=256 id=115 time=46.6991 target=-1 point=3300.0,1866.3,119.8
+OPERATOR_SHOT v=2 event=server player=256 id=115 time=46.6991 weapon=M4 speed=0.0 spread=0.2184 recoil=1.82 target=-1 point=3300.0,1866.3,119.8 rewindMs=97.9 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_3 bone=head impact=X=-22.652 Y=-703.503 Z=162.322 crouch=0/0 headErrorCm=1.78
+OPERATOR_COMPARE v=1 player=256 id=116 time=46.9789 rewindMs=97.9 used=body spread=0.2185 byMoves=0.2185 body=9/head pose=9/head pose-32=-1/- pose-16=9/head pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=116 time=46.9789 target=-1 point=2314.4,-1500.0,156.3
+OPERATOR_SHOT v=2 event=server player=256 id=116 time=46.9789 weapon=M4 speed=0.0 spread=0.2185 recoil=1.82 target=9 point=-22.7,-703.5,162.3 bone=head rewindMs=97.9 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_0 bone=head impact=X=-24.770 Y=-451.765 Z=168.815 crouch=0/0 headErrorCm=0.16
+OPERATOR_COMPARE v=1 player=256 id=117 time=47.2423 rewindMs=97.9 used=body spread=0.2266 byMoves=0.2266 body=6/head pose=6/head pose-32=6/head pose-16=6/head pose+16=6/head pose+32=6/head
+OPERATOR_SHOT v=2 event=present player=256 id=117 time=47.2423 target=6 point=-24.8,-451.8,168.8 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=117 time=47.2423 weapon=M4 speed=0.0 spread=0.2266 recoil=1.95 target=6 point=-24.8,-451.8,168.8 bone=head rewindMs=97.9 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_1 bone=head impact=X=-25.327 Y=-109.427 Z=160.218 crouch=0/0 headErrorCm=2.28
+OPERATOR_COMPARE v=1 player=256 id=118 time=47.5219 rewindMs=98.2 used=body spread=0.2240 byMoves=0.2240 body=7/head pose=7/head pose-32=-1/- pose-16=7/head pose+16=7/head pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=118 time=47.5219 target=-1 point=2700.0,58.0,149.3
+OPERATOR_SHOT v=2 event=server player=256 id=118 time=47.5219 weapon=M4 speed=0.0 spread=0.2240 recoil=1.91 target=7 point=-25.3,-109.4,160.2 bone=head rewindMs=98.2 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_2 bone=head impact=X=-30.131 Y=438.658 Z=169.035 crouch=0/0 headErrorCm=0.07
+OPERATOR_COMPARE v=1 player=256 id=119 time=47.7998 rewindMs=98.2 used=body spread=0.2231 byMoves=0.2231 body=8/head pose=8/head pose-32=8/head pose-16=8/head pose+16=8/head pose+32=8/head
+OPERATOR_SHOT v=2 event=present player=256 id=119 time=47.7998 target=8 point=-30.1,438.7,169.0 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=119 time=47.7998 weapon=M4 speed=0.0 spread=0.2231 recoil=1.89 target=8 point=-30.1,438.7,169.0 bone=head rewindMs=98.2 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_3 bone=head impact=X=-22.017 Y=-1163.416 Z=164.759 crouch=0/0 headErrorCm=7.74
+OPERATOR_COMPARE v=1 player=256 id=120 time=48.0800 rewindMs=98.2 used=body spread=0.2214 byMoves=0.2214 body=9/head pose=9/head pose-32=9/head pose-16=9/head pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=120 time=48.0800 target=-1 point=494.3,-1500.0,164.3
+OPERATOR_SHOT v=2 event=server player=256 id=120 time=48.0800 weapon=M4 speed=0.0 spread=0.2214 recoil=1.87 target=9 point=-22.0,-1163.4,164.8 bone=head rewindMs=98.2 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_0 bone=spine_03 impact=X=-15.093 Y=-441.198 Z=115.296 crouch=0/0 headErrorCm=0.04
+OPERATOR_COMPARE v=1 player=256 id=121 time=48.3435 rewindMs=98.2 used=body spread=0.2285 byMoves=0.2285 body=6/spine_03 pose=6/spine_03 pose-32=6/spine_03 pose-16=6/spine_03 pose+16=6/spine_03 pose+32=6/spine_03
+OPERATOR_SHOT v=2 event=present player=256 id=121 time=48.3435 target=6 point=-15.1,-441.2,115.3 bone=spine_03
+OPERATOR_SHOT v=2 event=server player=256 id=121 time=48.3435 weapon=M4 speed=0.0 spread=0.2285 recoil=1.98 target=6 point=-15.1,-441.2,115.3 bone=spine_03 rewindMs=98.2 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_1 bone=spine_03 impact=X=-11.395 Y=13.773 Z=110.235 crouch=0/0 headErrorCm=4.20
+OPERATOR_COMPARE v=1 player=256 id=122 time=48.6235 rewindMs=95.5 used=body spread=0.2250 byMoves=0.2250 body=7/spine_03 pose=7/spine_03 pose-32=7/spine_02 pose-16=7/spine_02 pose+16=7/spine_03 pose+32=7/spine_02
+OPERATOR_SHOT v=2 event=present player=256 id=122 time=48.6235 target=-1 point=2700.0,403.1,8.4
+OPERATOR_SHOT v=2 event=server player=256 id=122 time=48.6235 weapon=M4 speed=0.0 spread=0.2250 recoil=1.92 target=7 point=-11.4,13.8,110.2 bone=spine_03 rewindMs=95.5 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_2 bone=thigh_r impact=X=-2.024 Y=449.317 Z=70.472 crouch=0/0 headErrorCm=34.74
+OPERATOR_COMPARE v=1 player=256 id=123 time=48.9029 rewindMs=95.5 used=body spread=0.2230 byMoves=0.2230 body=8/thigh_r pose=8/spine_02 pose-32=8/pelvis pose-16=8/pelvis pose+16=8/spine_03 pose+32=8/spine_03
+OPERATOR_SHOT v=2 event=present player=256 id=123 time=48.9029 target=8 point=-2.0,449.3,70.5 bone=thigh_r
+OPERATOR_SHOT v=2 event=server player=256 id=123 time=48.9029 weapon=M4 speed=0.0 spread=0.2230 recoil=1.89 target=8 point=-2.0,449.3,70.5 bone=thigh_r rewindMs=95.5 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_3 bone=spine_03 impact=X=-10.469 Y=-585.408 Z=108.357 crouch=0/0 headErrorCm=6.71
+OPERATOR_COMPARE v=1 player=256 id=124 time=49.1814 rewindMs=95.5 used=body spread=0.2222 byMoves=0.2222 body=9/spine_03 pose=9/spine_02 pose-32=9/spine_03 pose-16=9/spine_03 pose+16=9/spine_02 pose+32=9/spine_02
+OPERATOR_SHOT v=2 event=present player=256 id=124 time=49.1814 target=9 point=-9.0,-585.8,108.3 bone=spine_03
+OPERATOR_SHOT v=2 event=server player=256 id=124 time=49.1814 weapon=M4 speed=0.0 spread=0.2222 recoil=1.88 target=9 point=-10.5,-585.4,108.4 bone=spine_03 rewindMs=95.5 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_0 bone=calf_l impact=X=-19.916 Y=-435.095 Z=47.541 crouch=0/0 headErrorCm=0.21
+OPERATOR_COMPARE v=1 player=256 id=125 time=49.4452 rewindMs=100.1 used=body spread=0.2289 byMoves=0.2289 body=6/calf_l pose=6/calf_l pose-32=6/calf_l pose-16=6/calf_l pose+16=6/calf_l pose+32=6/calf_l
+OPERATOR_SHOT v=2 event=present player=256 id=125 time=49.4452 target=6 point=-19.9,-435.1,47.5 bone=calf_l
+OPERATOR_SHOT v=2 event=server player=256 id=125 time=49.4452 weapon=M4 speed=0.0 spread=0.2289 recoil=1.98 target=6 point=-19.9,-435.1,47.5 bone=calf_l rewindMs=100.1 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=126 time=49.7381 rewindMs=100.1 used=body spread=0.2187 byMoves=0.2187 body=-1/- pose=-1/- pose-32=7/calf_r pose-16=-1/- pose+16=7/calf_l pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=126 time=49.7381 target=7 point=9.4,66.1,38.1 bone=foot_r
+OPERATOR_SHOT v=2 event=server player=256 id=126 time=49.7381 weapon=M4 speed=0.0 spread=0.2187 recoil=1.83 target=-1 point=459.0,145.4,0.0 rewindMs=100.1 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_2 bone=thigh_l impact=X=-42.406 Y=465.298 Z=40.816 crouch=1/1 headErrorCm=0.31
+OPERATOR_COMPARE v=1 player=256 id=127 time=50.0166 rewindMs=100.1 used=body spread=0.2193 byMoves=0.2193 body=8/thigh_l pose=8/thigh_l pose-32=8/thigh_l pose-16=8/thigh_l pose+16=8/thigh_l pose+32=8/thigh_l
+OPERATOR_SHOT v=2 event=present player=256 id=127 time=50.0166 target=8 point=-42.4,465.3,40.8 bone=thigh_l
+OPERATOR_SHOT v=2 event=server player=256 id=127 time=50.0166 weapon=M4 speed=0.0 spread=0.2193 recoil=1.84 target=8 point=-42.4,465.3,40.8 bone=thigh_l rewindMs=100.1 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=128 time=50.2949 rewindMs=100.1 used=body spread=0.2199 byMoves=0.2199 body=-1/- pose=9/calf_l pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=128 time=50.2949 target=-1 point=427.9,-1423.3,0.0
+OPERATOR_SHOT v=2 event=server player=256 id=128 time=50.2949 weapon=M4 speed=0.0 spread=0.2199 recoil=1.84 target=-1 point=427.9,-1423.3,0.0 rewindMs=100.1 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=129 time=50.5751 rewindMs=98.4 used=body spread=0.2193 byMoves=0.2193 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=129 time=50.5751 target=-1 point=3300.0,-965.0,148.3
+OPERATOR_SHOT v=2 event=server player=256 id=129 time=50.5751 weapon=M4 speed=0.0 spread=0.2193 recoil=1.84 target=-1 point=3300.0,-965.0,148.3 rewindMs=98.4 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=130 time=50.8559 rewindMs=98.4 used=body spread=0.2187 byMoves=0.2187 body=-1/- pose=-1/- pose-32=7/head pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=130 time=50.8559 target=-1 point=2700.0,56.6,148.2
+OPERATOR_SHOT v=2 event=server player=256 id=130 time=50.8559 weapon=M4 speed=0.0 spread=0.2187 recoil=1.83 target=-1 point=2700.0,56.6,148.2 rewindMs=98.4 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=131 time=51.1188 rewindMs=98.4 used=body spread=0.1000 byMoves=0.1000 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=131 time=51.1188 target=-1 point=3300.0,1930.6,160.8
+OPERATOR_SHOT v=2 event=server player=256 id=131 time=51.1188 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=-1 point=3300.0,1930.6,160.8 rewindMs=98.4 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=132 time=51.4137 rewindMs=98.4 used=body spread=0.1394 byMoves=0.1394 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=132 time=51.4137 target=-1 point=2394.7,-1500.0,155.1
+OPERATOR_SHOT v=2 event=server player=256 id=132 time=51.4137 weapon=M4 speed=0.0 spread=0.1394 recoil=0.61 target=-1 point=2394.7,-1500.0,155.1 rewindMs=98.4 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_0 bone=head impact=X=-29.524 Y=-469.613 Z=164.881 crouch=0/0 headErrorCm=0.05
+OPERATOR_COMPARE v=1 player=256 id=133 time=51.6770 rewindMs=98.0 used=body spread=0.1721 byMoves=0.1721 body=6/head pose=6/head pose-32=6/head pose-16=6/head pose+16=6/head pose+32=6/head
+OPERATOR_SHOT v=2 event=present player=256 id=133 time=51.6770 target=6 point=-29.5,-469.6,164.9 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=133 time=51.6770 weapon=M4 speed=0.0 spread=0.1721 recoil=1.11 target=6 point=-29.5,-469.6,164.9 bone=head rewindMs=98.0 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=134 time=51.9578 rewindMs=98.0 used=body spread=0.1882 byMoves=0.1882 body=-1/- pose=-1/- pose-32=7/head pose-16=7/head pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=134 time=51.9578 target=-1 point=3300.0,1034.5,124.0
+OPERATOR_SHOT v=2 event=server player=256 id=134 time=51.9578 weapon=M4 speed=0.0 spread=0.1882 recoil=1.36 target=-1 point=3300.0,1034.5,124.0 rewindMs=98.0 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=135 time=52.2379 rewindMs=98.0 used=body spread=0.1989 byMoves=0.1989 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=135 time=52.2379 target=-1 point=3300.0,1813.5,164.2
+OPERATOR_SHOT v=2 event=server player=256 id=135 time=52.2379 weapon=M4 speed=0.0 spread=0.1989 recoil=1.52 target=-1 point=3300.0,1813.5,164.2 rewindMs=98.0 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=136 time=52.5175 rewindMs=96.1 used=body spread=0.2061 byMoves=0.2061 body=-1/- pose=-1/- pose-32=9/head pose-16=9/head pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=136 time=52.5175 target=-1 point=858.0,-1500.0,146.1
+OPERATOR_SHOT v=2 event=server player=256 id=136 time=52.5175 weapon=M4 speed=0.0 spread=0.2061 recoil=1.63 target=-1 point=858.0,-1500.0,146.1 rewindMs=96.1 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=137 time=52.7966 rewindMs=96.1 used=body spread=0.2109 byMoves=0.2109 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=137 time=52.7966 target=-1 point=3300.0,-1028.8,230.8
+OPERATOR_SHOT v=2 event=server player=256 id=137 time=52.7966 weapon=M4 speed=0.0 spread=0.2109 recoil=1.71 target=-1 point=3300.0,-1028.8,230.8 rewindMs=96.1 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=138 time=53.0775 rewindMs=96.1 used=body spread=0.2132 byMoves=0.2132 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=138 time=53.0775 target=-1 point=2700.0,-344.9,197.4
+OPERATOR_SHOT v=2 event=server player=256 id=138 time=53.0775 weapon=M4 speed=0.0 spread=0.2132 recoil=1.74 target=-1 point=2700.0,-344.9,197.4 rewindMs=96.1 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_2 bone=head impact=X=-22.960 Y=431.680 Z=145.254 crouch=1/0 headErrorCm=20.98
+OPERATOR_COMPARE v=1 player=256 id=139 time=53.3577 rewindMs=96.1 used=body spread=0.2150 byMoves=0.2150 body=8/head pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=139 time=53.3577 target=8 point=-23.0,431.7,145.3 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=139 time=53.3577 weapon=M4 speed=0.0 spread=0.2150 recoil=1.77 target=8 point=-23.0,431.7,145.3 bone=head rewindMs=96.1 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=140 time=53.6536 rewindMs=95.9 used=body spread=0.2087 byMoves=0.2087 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=140 time=53.6536 target=-1 point=-160.0,-792.7,183.9
+OPERATOR_SHOT v=2 event=server player=256 id=140 time=53.6536 weapon=M4 speed=0.0 spread=0.2087 recoil=1.67 target=-1 point=-160.0,-792.7,183.9 rewindMs=95.9 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_0 bone=head impact=X=-26.780 Y=-453.744 Z=170.506 crouch=0/0 headErrorCm=0.20
+OPERATOR_COMPARE v=1 player=256 id=141 time=53.9166 rewindMs=95.9 used=body spread=0.2200 byMoves=0.2200 body=6/head pose=6/head pose-32=6/head pose-16=6/head pose+16=6/head pose+32=6/head
+OPERATOR_SHOT v=2 event=present player=256 id=141 time=53.9166 target=6 point=-26.8,-453.7,170.5 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=141 time=53.9166 weapon=M4 speed=0.0 spread=0.2200 recoil=1.85 target=6 point=-26.8,-453.7,170.5 bone=head rewindMs=95.9 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=142 time=54.1801 rewindMs=95.9 used=body spread=0.2275 byMoves=0.2275 body=-1/- pose=7/head pose-32=7/head pose-16=7/head pose+16=7/head pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=142 time=54.1801 target=-1 point=3300.0,1456.1,137.5
+OPERATOR_SHOT v=2 event=server player=256 id=142 time=54.1801 weapon=M4 speed=0.0 spread=0.2275 recoil=1.96 target=-1 point=3300.0,1456.1,137.5 rewindMs=95.9 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_2 bone=head impact=X=-19.967 Y=435.322 Z=124.485 crouch=1/1 headErrorCm=0.05
+OPERATOR_COMPARE v=1 player=256 id=143 time=54.4745 rewindMs=95.9 used=body spread=0.2171 byMoves=0.2171 body=8/head pose=8/head pose-32=8/head pose-16=8/head pose+16=8/head pose+32=8/head
+OPERATOR_SHOT v=2 event=present player=256 id=143 time=54.4745 target=8 point=-20.0,435.3,124.5 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=143 time=54.4745 weapon=M4 speed=0.0 spread=0.2171 recoil=1.80 target=8 point=-20.0,435.3,124.5 bone=head rewindMs=95.9 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=144 time=54.7545 rewindMs=97.1 used=body spread=0.2176 byMoves=0.2176 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=144 time=54.7545 target=-1 point=-160.0,-800.2,158.3
+OPERATOR_SHOT v=2 event=server player=256 id=144 time=54.7545 weapon=M4 speed=0.0 spread=0.2176 recoil=1.81 target=-1 point=-160.0,-800.2,158.3 rewindMs=97.1 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_0 bone=head impact=X=-22.192 Y=-450.073 Z=168.636 crouch=0/0 headErrorCm=0.15
+OPERATOR_COMPARE v=1 player=256 id=145 time=55.0336 rewindMs=97.1 used=body spread=0.2184 byMoves=0.2184 body=6/head pose=6/head pose-32=6/head pose-16=6/head pose+16=6/head pose+32=6/head
+OPERATOR_SHOT v=2 event=present player=256 id=145 time=55.0336 target=6 point=-22.2,-450.1,168.6 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=145 time=55.0336 weapon=M4 speed=0.0 spread=0.2184 recoil=1.82 target=6 point=-22.2,-450.1,168.6 bone=head rewindMs=97.1 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=146 time=55.3138 rewindMs=97.1 used=body spread=0.2184 byMoves=0.2184 body=-1/- pose=7/head pose-32=7/head pose-16=7/head pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=146 time=55.3138 target=-1 point=2700.0,-423.3,150.3
+OPERATOR_SHOT v=2 event=server player=256 id=146 time=55.3138 weapon=M4 speed=0.0 spread=0.2184 recoil=1.82 target=-1 point=2700.0,-423.3,150.3 rewindMs=97.1 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_2 bone=head impact=X=-23.701 Y=439.270 Z=165.993 crouch=0/1 headErrorCm=8.82
+OPERATOR_COMPARE v=1 player=256 id=147 time=55.5772 rewindMs=97.1 used=body spread=0.2264 byMoves=0.2264 body=8/head pose=8/head pose-32=8/head pose-16=8/head pose+16=8/head pose+32=8/head
+OPERATOR_SHOT v=2 event=present player=256 id=147 time=55.5772 target=8 point=-23.7,439.3,166.0 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=147 time=55.5772 weapon=M4 speed=0.0 spread=0.2264 recoil=1.95 target=8 point=-23.7,439.3,166.0 bone=head rewindMs=97.1 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=148 time=55.8559 rewindMs=97.1 used=body spread=0.2243 byMoves=0.2243 body=-1/- pose=-1/- pose-32=9/head pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=148 time=55.8559 target=-1 point=927.0,-1500.0,170.0
+OPERATOR_SHOT v=2 event=server player=256 id=148 time=55.8559 weapon=M4 speed=0.0 spread=0.2243 recoil=1.91 target=-1 point=927.0,-1500.0,170.0 rewindMs=97.1 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_0 bone=spine_03 impact=X=-15.949 Y=-443.823 Z=113.315 crouch=0/0 headErrorCm=0.07
+OPERATOR_COMPARE v=1 player=256 id=149 time=56.1372 rewindMs=97.1 used=body spread=0.2216 byMoves=0.2216 body=6/spine_03 pose=6/spine_03 pose-32=6/spine_03 pose-16=6/spine_03 pose+16=6/spine_03 pose+32=6/spine_03
+OPERATOR_SHOT v=2 event=present player=256 id=149 time=56.1372 target=6 point=-15.9,-443.8,113.3 bone=spine_03
+OPERATOR_SHOT v=2 event=server player=256 id=149 time=56.1372 weapon=M4 speed=0.0 spread=0.2216 recoil=1.87 target=6 point=-15.9,-443.8,113.3 bone=spine_03 rewindMs=97.1 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_1 bone=spine_03 impact=X=-7.016 Y=209.414 Z=115.080 crouch=0/0 headErrorCm=4.51
+OPERATOR_COMPARE v=1 player=256 id=150 time=56.4167 rewindMs=97.1 used=body spread=0.2208 byMoves=0.2208 body=7/spine_03 pose=7/spine_03 pose-32=7/spine_03 pose-16=7/spine_03 pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=150 time=56.4167 target=-1 point=3300.0,1116.3,2.0
+OPERATOR_SHOT v=2 event=server player=256 id=150 time=56.4167 weapon=M4 speed=0.0 spread=0.2208 recoil=1.86 target=7 point=-7.0,209.4,115.1 bone=spine_03 rewindMs=97.1 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_2 bone=spine_03 impact=X=-16.398 Y=445.505 Z=112.474 crouch=0/0 headErrorCm=0.04
+OPERATOR_COMPARE v=1 player=256 id=151 time=56.6962 rewindMs=94.6 used=body spread=0.2203 byMoves=0.2203 body=8/spine_03 pose=8/spine_03 pose-32=8/spine_03 pose-16=8/spine_03 pose+16=8/spine_03 pose+32=8/spine_03
+OPERATOR_SHOT v=2 event=present player=256 id=151 time=56.6962 target=8 point=-16.4,445.5,112.5 bone=spine_03
+OPERATOR_SHOT v=2 event=server player=256 id=151 time=56.6962 weapon=M4 speed=0.0 spread=0.2203 recoil=1.85 target=8 point=-16.4,445.5,112.5 bone=spine_03 rewindMs=94.6 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_3 bone=spine_03 impact=X=-8.929 Y=-726.553 Z=103.349 crouch=0/0 headErrorCm=5.77
+OPERATOR_COMPARE v=1 player=256 id=152 time=56.9773 rewindMs=94.6 used=body spread=0.2191 byMoves=0.2191 body=9/spine_03 pose=9/spine_03 pose-32=9/spine_02 pose-16=9/spine_03 pose+16=9/spine_02 pose+32=9/spine_02
+OPERATOR_SHOT v=2 event=present player=256 id=152 time=56.9773 target=-1 point=1218.5,-1160.0,51.7
+OPERATOR_SHOT v=2 event=server player=256 id=152 time=56.9773 weapon=M4 speed=0.0 spread=0.2191 recoil=1.83 target=9 point=-8.9,-726.6,103.3 bone=spine_03 rewindMs=94.6 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_0 bone=thigh_l impact=X=-21.454 Y=-438.617 Z=48.990 crouch=0/0 headErrorCm=0.13
+OPERATOR_COMPARE v=1 player=256 id=153 time=57.2417 rewindMs=94.6 used=body spread=0.2265 byMoves=0.2265 body=6/thigh_l pose=6/thigh_l pose-32=6/thigh_l pose-16=6/thigh_l pose+16=6/thigh_l pose+32=6/thigh_l
+OPERATOR_SHOT v=2 event=present player=256 id=153 time=57.2417 target=6 point=-21.5,-438.6,49.0 bone=thigh_l
+OPERATOR_SHOT v=2 event=server player=256 id=153 time=57.2417 weapon=M4 speed=0.0 spread=0.2265 recoil=1.95 target=6 point=-21.5,-438.6,49.0 bone=thigh_l rewindMs=94.6 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_1 bone=calf_l impact=X=-9.358 Y=-122.468 Z=40.484 crouch=0/0 headErrorCm=6.63
+OPERATOR_COMPARE v=1 player=256 id=154 time=57.5233 rewindMs=94.6 used=body spread=0.2229 byMoves=0.2229 body=7/calf_l pose=7/calf_r pose-32=7/calf_r pose-16=7/calf_r pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=154 time=57.5233 target=-1 point=470.9,-97.5,0.0
+OPERATOR_SHOT v=2 event=server player=256 id=154 time=57.5233 weapon=M4 speed=0.0 spread=0.2229 recoil=1.89 target=7 point=-9.4,-122.5,40.5 bone=calf_l rewindMs=94.6 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_2 bone=calf_l impact=X=-38.691 Y=466.486 Z=36.089 crouch=1/0 headErrorCm=9.16
+OPERATOR_COMPARE v=1 player=256 id=155 time=57.8194 rewindMs=93.5 used=body spread=0.2134 byMoves=0.2134 body=8/calf_l pose=8/thigh_l pose-32=8/thigh_l pose-16=8/thigh_l pose+16=8/thigh_l pose+32=8/thigh_l
+OPERATOR_SHOT v=2 event=present player=256 id=155 time=57.8194 target=8 point=-38.7,466.5,36.1 bone=calf_l
+OPERATOR_SHOT v=2 event=server player=256 id=155 time=57.8194 weapon=M4 speed=0.0 spread=0.2134 recoil=1.74 target=8 point=-38.7,466.5,36.1 bone=calf_l rewindMs=93.5 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_3 bone=thigh_l impact=X=-11.633 Y=-1129.674 Z=49.509 crouch=0/0 headErrorCm=12.87
+OPERATOR_COMPARE v=1 player=256 id=156 time=58.0840 rewindMs=93.5 used=body spread=0.2225 byMoves=0.2225 body=9/thigh_l pose=9/thigh_l pose-32=-1/- pose-16=9/calf_r pose+16=9/thigh_l pose+32=9/thigh_l
+OPERATOR_SHOT v=2 event=present player=256 id=156 time=58.0840 target=-1 point=581.2,-1500.0,3.0
+OPERATOR_SHOT v=2 event=server player=256 id=156 time=58.0840 weapon=M4 speed=0.0 spread=0.2225 recoil=1.88 target=9 point=-11.6,-1129.7,49.5 bone=thigh_l rewindMs=93.5 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=157 time=58.3788 rewindMs=93.5 used=body spread=0.1000 byMoves=0.1000 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=157 time=58.3788 target=-1 point=3300.0,-965.1,162.7
+OPERATOR_SHOT v=2 event=server player=256 id=157 time=58.3788 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=-1 point=3300.0,-965.1,162.7 rewindMs=93.5 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=158 time=58.6578 rewindMs=95.6 used=body spread=0.1422 byMoves=0.1422 body=-1/- pose=-1/- pose-32=7/head pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=158 time=58.6578 target=-1 point=3300.0,741.4,167.5
+OPERATOR_SHOT v=2 event=server player=256 id=158 time=58.6578 weapon=M4 speed=0.0 spread=0.1422 recoil=0.65 target=-1 point=3300.0,741.4,167.5 rewindMs=95.6 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=159 time=58.9377 rewindMs=95.6 used=body spread=0.1693 byMoves=0.1693 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=159 time=58.9377 target=-1 point=3300.0,1917.5,25.4
+OPERATOR_SHOT v=2 event=server player=256 id=159 time=58.9377 weapon=M4 speed=0.0 spread=0.1693 recoil=1.07 target=-1 point=3300.0,1917.5,25.4 rewindMs=95.6 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=160 time=59.2179 rewindMs=95.6 used=body spread=0.1866 byMoves=0.1866 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=160 time=59.2179 target=-1 point=3268.8,-1500.0,160.3
+OPERATOR_SHOT v=2 event=server player=256 id=160 time=59.2179 weapon=M4 speed=0.0 spread=0.1866 recoil=1.33 target=-1 point=3268.8,-1500.0,160.3 rewindMs=95.6 damage=0.0 kill=0
+OPERATOR_POSE target=OperatorCharacter_0 bone=head impact=X=-24.761 Y=-472.619 Z=165.542 crouch=0/0 headErrorCm=0.12
+OPERATOR_COMPARE v=1 player=256 id=161 time=59.4980 rewindMs=95.6 used=body spread=0.1979 byMoves=0.1979 body=6/head pose=6/head pose-32=6/head pose-16=6/head pose+16=6/head pose+32=6/head
+OPERATOR_SHOT v=2 event=present player=256 id=161 time=59.4980 target=6 point=-24.8,-472.6,165.5 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=161 time=59.4980 weapon=M4 speed=0.0 spread=0.1979 recoil=1.51 target=6 point=-24.8,-472.6,165.5 bone=head rewindMs=95.6 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=162 time=59.7779 rewindMs=94.0 used=body spread=0.2053 byMoves=0.2053 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=162 time=59.7779 target=-1 point=2700.0,245.8,152.4
+OPERATOR_SHOT v=2 event=server player=256 id=162 time=59.7779 weapon=M4 speed=0.0 spread=0.2053 recoil=1.62 target=-1 point=2700.0,245.8,152.4 rewindMs=94.0 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=163 time=60.0573 rewindMs=94.0 used=body spread=0.2103 byMoves=0.2103 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=163 time=60.0573 target=-1 point=3300.0,1801.2,170.0
+OPERATOR_SHOT v=2 event=server player=256 id=163 time=60.0573 weapon=M4 speed=0.0 spread=0.2103 recoil=1.70 target=-1 point=3300.0,1801.2,170.0 rewindMs=94.0 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=164 time=60.3371 rewindMs=94.0 used=body spread=0.2133 byMoves=0.2133 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=164 time=60.3371 target=-1 point=379.0,-1500.0,167.9
+OPERATOR_SHOT v=2 event=server player=256 id=164 time=60.3371 weapon=M4 speed=0.0 spread=0.2133 recoil=1.74 target=-1 point=379.0,-1500.0,167.9 rewindMs=94.0 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=165 time=60.6172 rewindMs=95.2 used=body spread=0.2151 byMoves=0.2151 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=165 time=60.6172 target=-1 point=3300.0,-1032.2,242.1
+OPERATOR_SHOT v=2 event=server player=256 id=165 time=60.6172 weapon=M4 speed=0.0 spread=0.2151 recoil=1.77 target=-1 point=3300.0,-1032.2,242.1 rewindMs=95.2 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=166 time=60.8981 rewindMs=95.2 used=body spread=0.2159 byMoves=0.2159 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=166 time=60.8981 target=-1 point=2700.0,202.9,231.4
+OPERATOR_SHOT v=2 event=server player=256 id=166 time=60.8981 weapon=M4 speed=0.0 spread=0.2159 recoil=1.78 target=-1 point=2700.0,202.9,231.4 rewindMs=95.2 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=167 time=61.1772 rewindMs=95.2 used=body spread=0.2173 byMoves=0.2173 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=167 time=61.1772 target=-1 point=3300.0,1872.1,235.5
+OPERATOR_SHOT v=2 event=server player=256 id=167 time=61.1772 weapon=M4 speed=0.0 spread=0.2173 recoil=1.80 target=-1 point=3300.0,1872.1,235.5 rewindMs=95.2 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=168 time=61.4411 rewindMs=95.2 used=body spread=0.2255 byMoves=0.2255 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=168 time=61.4411 target=-1 point=2759.3,-1500.0,228.5
+OPERATOR_SHOT v=2 event=server player=256 id=168 time=61.4411 weapon=M4 speed=0.0 spread=0.2255 recoil=1.93 target=-1 point=2759.3,-1500.0,228.5 rewindMs=95.2 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=169 time=62.9646 rewindMs=96.0 used=body spread=3.0000 byMoves=3.0000 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=169 time=62.9646 target=-1 point=2700.0,67.5,314.6
+OPERATOR_SHOT v=2 event=server player=256 id=169 time=62.9646 weapon=M4 speed=550.0 spread=3.0000 recoil=0.00 target=-1 point=2700.0,67.5,314.6 rewindMs=96.0 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=170 time=63.9453 rewindMs=95.1 used=body spread=3.0000 byMoves=3.0000 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=170 time=63.9453 target=-1 point=2700.0,-148.8,204.7
+OPERATOR_SHOT v=2 event=server player=256 id=170 time=63.9453 weapon=M4 speed=550.0 spread=3.0000 recoil=0.00 target=-1 point=2700.0,-148.8,204.7 rewindMs=95.1 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=171 time=64.9423 rewindMs=98.3 used=body spread=3.0000 byMoves=3.0000 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=171 time=64.9423 target=-1 point=2700.0,164.1,302.7
+OPERATOR_SHOT v=2 event=server player=256 id=171 time=64.9423 weapon=M4 speed=550.0 spread=3.0000 recoil=0.00 target=-1 point=2700.0,164.1,302.7 rewindMs=98.3 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=172 time=65.9231 rewindMs=98.1 used=body spread=2.8933 byMoves=2.7837 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=172 time=65.9231 target=-1 point=2700.0,-72.5,228.6
+OPERATOR_SHOT v=2 event=server player=256 id=172 time=65.9231 weapon=M4 speed=364.2 spread=2.8933 recoil=0.00 target=-1 point=2700.0,-72.5,228.6 rewindMs=98.1 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=173 time=66.9181 rewindMs=95.0 used=body spread=2.7842 byMoves=2.6643 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=173 time=66.9181 target=-1 point=2700.0,119.2,188.6
+OPERATOR_SHOT v=2 event=server player=256 id=173 time=66.9181 weapon=M4 speed=282.3 spread=2.7842 recoil=0.00 target=-1 point=2700.0,119.2,188.6 rewindMs=95.0 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=174 time=67.8976 rewindMs=99.4 used=body spread=2.6638 byMoves=2.5397 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=174 time=67.8976 target=-1 point=2700.0,-26.8,167.8
+OPERATOR_SHOT v=2 event=server player=256 id=174 time=67.8976 weapon=M4 speed=208.4 spread=2.6638 recoil=0.00 target=-1 point=2700.0,-26.8,167.8 rewindMs=99.4 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=175 time=68.8791 rewindMs=98.5 used=body spread=2.4364 byMoves=2.4706 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=175 time=68.8791 target=-1 point=2700.0,65.5,159.7
+OPERATOR_SHOT v=2 event=server player=256 id=175 time=68.8791 weapon=M4 speed=171.8 spread=2.4364 recoil=0.00 target=-1 point=2700.0,65.5,159.7 rewindMs=98.5 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=176 time=69.8555 rewindMs=98.4 used=body spread=2.5416 byMoves=2.5412 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=176 time=69.8555 target=-1 point=2700.0,-177.2,157.4
+OPERATOR_SHOT v=2 event=server player=256 id=176 time=69.8555 weapon=M4 speed=209.2 spread=2.5416 recoil=0.00 target=-1 point=2700.0,-177.2,157.4 rewindMs=98.4 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=177 time=70.8359 rewindMs=99.8 used=body spread=2.5378 byMoves=1.3566 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=177 time=70.8359 target=-1 point=2700.0,95.9,118.7
+OPERATOR_SHOT v=2 event=server player=256 id=177 time=70.8359 weapon=M4 speed=63.7 spread=2.5378 recoil=0.00 target=-1 point=2700.0,95.9,118.7 rewindMs=99.8 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=178 time=71.8426 rewindMs=95.1 used=body spread=2.2544 byMoves=2.2629 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=178 time=71.8426 target=-1 point=2700.0,-115.8,50.3
+OPERATOR_SHOT v=2 event=server player=256 id=178 time=71.8426 weapon=M4 speed=67.1 spread=2.2544 recoil=0.00 target=-1 point=2700.0,-115.8,50.3 rewindMs=95.1 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=179 time=72.8374 rewindMs=97.2 used=body spread=0.6042 byMoves=0.1000 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=179 time=72.8374 target=-1 point=2700.0,45.8,157.8
+OPERATOR_SHOT v=2 event=server player=256 id=179 time=72.8374 weapon=M4 speed=0.0 spread=0.6042 recoil=0.00 target=-1 point=2700.0,45.8,157.8 rewindMs=97.2 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=180 time=73.8440 rewindMs=95.0 used=body spread=0.1779 byMoves=0.9843 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=180 time=73.8440 target=-1 point=2700.0,-196.5,165.9
+OPERATOR_SHOT v=2 event=server player=256 id=180 time=73.8440 weapon=M4 speed=0.0 spread=0.1779 recoil=0.00 target=-1 point=2700.0,-196.5,165.9 rewindMs=95.0 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=181 time=74.8094 rewindMs=98.3 used=body spread=0.1000 byMoves=0.1000 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=181 time=74.8094 target=-1 point=2700.0,42.6,161.3
+OPERATOR_SHOT v=2 event=server player=256 id=181 time=74.8094 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=-1 point=2700.0,42.6,161.3 rewindMs=98.3 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=182 time=75.8034 rewindMs=97.3 used=body spread=0.1000 byMoves=0.1000 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=182 time=75.8034 target=-1 point=2700.0,-197.1,163.9
+OPERATOR_SHOT v=2 event=server player=256 id=182 time=75.8034 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=-1 point=2700.0,-197.1,163.9 rewindMs=97.3 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=183 time=76.7787 rewindMs=99.0 used=body spread=0.1000 byMoves=0.1000 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=183 time=76.7787 target=-1 point=2700.0,40.0,164.3
+OPERATOR_SHOT v=2 event=server player=256 id=183 time=76.7787 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=-1 point=2700.0,40.0,164.3 rewindMs=99.0 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=184 time=77.7592 rewindMs=99.0 used=body spread=0.1000 byMoves=0.1000 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=184 time=77.7592 target=-1 point=2700.0,-202.0,163.5
+OPERATOR_SHOT v=2 event=server player=256 id=184 time=77.7592 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=-1 point=2700.0,-202.0,163.5 rewindMs=99.0 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=185 time=78.7696 rewindMs=93.9 used=body spread=0.1000 byMoves=0.1000 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=185 time=78.7696 target=-1 point=2700.0,40.0,166.0
+OPERATOR_SHOT v=2 event=server player=256 id=185 time=78.7696 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=-1 point=2700.0,40.0,166.0 rewindMs=93.9 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=186 time=79.7475 rewindMs=95.4 used=body spread=0.1000 byMoves=0.1000 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=186 time=79.7475 target=-1 point=2700.0,-204.9,164.7
+OPERATOR_SHOT v=2 event=server player=256 id=186 time=79.7475 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=-1 point=2700.0,-204.9,164.7 rewindMs=95.4 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=187 time=80.7406 rewindMs=95.9 used=body spread=0.1000 byMoves=0.1000 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=187 time=80.7406 target=-1 point=2700.0,36.4,166.2
+OPERATOR_SHOT v=2 event=server player=256 id=187 time=80.7406 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=-1 point=2700.0,36.4,166.2 rewindMs=95.9 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=188 time=81.7348 rewindMs=95.2 used=body spread=0.1000 byMoves=0.1000 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=188 time=81.7348 target=-1 point=2700.0,-199.7,166.3
+OPERATOR_SHOT v=2 event=server player=256 id=188 time=81.7348 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=-1 point=2700.0,-199.7,166.3 rewindMs=95.2 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=189 time=82.4780 rewindMs=97.0 used=body spread=3.0000 byMoves=3.0000 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=189 time=82.4780 target=-1 point=2700.0,-154.5,252.7
+OPERATOR_SHOT v=2 event=server player=256 id=189 time=82.4780 weapon=M4 speed=550.0 spread=3.0000 recoil=0.00 target=-1 point=2700.0,-154.5,252.7 rewindMs=97.0 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=190 time=83.4581 rewindMs=96.2 used=body spread=3.0000 byMoves=3.0000 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=190 time=83.4581 target=-1 point=2700.0,-288.9,270.2
+OPERATOR_SHOT v=2 event=server player=256 id=190 time=83.4581 weapon=M4 speed=550.0 spread=3.0000 recoil=0.00 target=-1 point=2700.0,-288.9,270.2 rewindMs=96.2 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=191 time=84.4507 rewindMs=97.0 used=body spread=3.0000 byMoves=3.0000 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=191 time=84.4507 target=-1 point=2700.0,-40.1,244.9
+OPERATOR_SHOT v=2 event=server player=256 id=191 time=84.4507 weapon=M4 speed=550.0 spread=3.0000 recoil=0.00 target=-1 point=2700.0,-40.1,244.9 rewindMs=97.0 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=192 time=85.4435 rewindMs=95.6 used=body spread=2.7835 byMoves=2.8962 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=192 time=85.4435 target=-1 point=2700.0,-204.9,226.7
+OPERATOR_SHOT v=2 event=server player=256 id=192 time=85.4435 weapon=M4 speed=453.6 spread=2.7835 recoil=0.00 target=-1 point=2700.0,-204.9,226.7 rewindMs=95.6 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=193 time=86.4386 rewindMs=95.9 used=body spread=2.6591 byMoves=2.6607 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=193 time=86.4386 target=-1 point=2700.0,27.5,198.3
+OPERATOR_SHOT v=2 event=server player=256 id=193 time=86.4386 weapon=M4 speed=280.4 spread=2.6591 recoil=0.00 target=-1 point=2700.0,27.5,198.3 rewindMs=95.9 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=194 time=87.4317 rewindMs=96.8 used=body spread=2.6638 byMoves=2.5433 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=194 time=87.4317 target=-1 point=2700.0,-185.7,246.4
+OPERATOR_SHOT v=2 event=server player=256 id=194 time=87.4317 weapon=M4 speed=210.4 spread=2.6638 recoil=0.00 target=-1 point=2700.0,-185.7,246.4 rewindMs=96.8 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=195 time=88.4227 rewindMs=95.3 used=body spread=2.5377 byMoves=2.5366 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=195 time=88.4227 target=-1 point=2700.0,66.4,248.0
+OPERATOR_SHOT v=2 event=server player=256 id=195 time=88.4227 weapon=M4 speed=206.6 spread=2.5377 recoil=0.00 target=-1 point=2700.0,66.4,248.0 rewindMs=95.3 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=196 time=89.3995 rewindMs=98.6 used=body spread=2.5395 byMoves=2.5408 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=196 time=89.3995 target=-1 point=2700.0,-140.2,245.4
+OPERATOR_SHOT v=2 event=server player=256 id=196 time=89.3995 weapon=M4 speed=209.4 spread=2.5395 recoil=0.00 target=-1 point=2700.0,-140.2,245.4 rewindMs=98.6 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=197 time=90.3930 rewindMs=95.1 used=body spread=2.2647 byMoves=2.2618 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=197 time=90.3930 target=-1 point=2700.0,121.1,236.7
+OPERATOR_SHOT v=2 event=server player=256 id=197 time=90.3930 weapon=M4 speed=66.6 spread=2.2647 recoil=0.00 target=-1 point=2700.0,121.1,236.7 rewindMs=95.1 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=198 time=91.3841 rewindMs=96.3 used=body spread=1.1785 byMoves=1.3634 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=198 time=91.3841 target=-1 point=2700.0,-198.0,167.7
+OPERATOR_SHOT v=2 event=server player=256 id=198 time=91.3841 weapon=M4 speed=65.5 spread=1.1785 recoil=0.00 target=-1 point=2700.0,-198.0,167.7 rewindMs=96.3 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=199 time=92.3795 rewindMs=95.5 used=body spread=0.6100 byMoves=0.1000 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=199 time=92.3795 target=-1 point=2700.0,72.2,173.4
+OPERATOR_SHOT v=2 event=server player=256 id=199 time=92.3795 weapon=M4 speed=0.0 spread=0.6100 recoil=0.00 target=-1 point=2700.0,72.2,173.4 rewindMs=95.5 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=200 time=93.3732 rewindMs=97.9 used=body spread=0.1000 byMoves=0.1000 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=200 time=93.3732 target=-1 point=2700.0,-195.1,166.0
+OPERATOR_SHOT v=2 event=server player=256 id=200 time=93.3732 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=-1 point=2700.0,-195.1,166.0 rewindMs=97.9 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=201 time=94.3567 rewindMs=99.1 used=body spread=0.1000 byMoves=0.1000 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=201 time=94.3567 target=-1 point=2700.0,30.4,166.0
+OPERATOR_SHOT v=2 event=server player=256 id=201 time=94.3567 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=-1 point=2700.0,30.4,166.0 rewindMs=99.1 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=202 time=95.3379 rewindMs=94.6 used=body spread=0.1000 byMoves=0.1000 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=202 time=95.3379 target=7 point=-29.1,-208.6,165.1 bone=head
+OPERATOR_SHOT v=2 event=server player=256 id=202 time=95.3379 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=-1 point=2700.0,-205.2,163.2 rewindMs=94.6 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=203 time=96.3338 rewindMs=96.8 used=body spread=0.1000 byMoves=0.1000 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=203 time=96.3338 target=-1 point=2700.0,32.4,163.5
+OPERATOR_SHOT v=2 event=server player=256 id=203 time=96.3338 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=-1 point=2700.0,32.4,163.5 rewindMs=96.8 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=204 time=97.3311 rewindMs=95.8 used=body spread=0.1000 byMoves=0.1000 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=204 time=97.3311 target=-1 point=2700.0,-207.5,160.9
+OPERATOR_SHOT v=2 event=server player=256 id=204 time=97.3311 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=-1 point=2700.0,-207.5,160.9 rewindMs=95.8 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=205 time=98.3118 rewindMs=96.7 used=body spread=0.1000 byMoves=0.1000 body=-1/- pose=-1/- pose-32=7/head pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=205 time=98.3118 target=-1 point=2700.0,30.7,161.9
+OPERATOR_SHOT v=2 event=server player=256 id=205 time=98.3118 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=-1 point=2700.0,30.7,161.9 rewindMs=96.7 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=206 time=99.2896 rewindMs=99.5 used=body spread=0.1000 byMoves=0.1000 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=206 time=99.2896 target=-1 point=2700.0,-210.0,165.5
+OPERATOR_SHOT v=2 event=server player=256 id=206 time=99.2896 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=-1 point=2700.0,-210.0,165.5 rewindMs=99.5 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=207 time=100.2839 rewindMs=95.7 used=body spread=0.1000 byMoves=0.1000 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=207 time=100.2839 target=-1 point=2700.0,28.9,162.5
+OPERATOR_SHOT v=2 event=server player=256 id=207 time=100.2839 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=-1 point=2700.0,28.9,162.5 rewindMs=95.7 damage=0.0 kill=0
+OPERATOR_COMPARE v=1 player=256 id=208 time=101.2766 rewindMs=94.3 used=body spread=0.1000 byMoves=0.1000 body=-1/- pose=-1/- pose-32=-1/- pose-16=-1/- pose+16=-1/- pose+32=-1/-
+OPERATOR_SHOT v=2 event=present player=256 id=208 time=101.2766 target=-1 point=2700.0,-209.7,165.9
+OPERATOR_SHOT v=2 event=server player=256 id=208 time=101.2766 weapon=M4 speed=0.0 spread=0.1000 recoil=0.00 target=-1 point=2700.0,-209.7,165.9 rewindMs=94.3 damage=0.0 kill=0
