@@ -63,6 +63,24 @@ constexpr float StampWithin(float Shot,float Newest,float LastShot,float Period)
     if(LastShot>=0 && StampGap(Use,LastShot,Period)<0) Use=LastShot;
     return StampGap(Use,Newest,Period)>0 ? Newest : Use;
 }
+// The allowed shot time can lie between records. Enforce both bounds again
+// on the pose we actually use. Records arrive oldest first, including at wrap.
+template<class Record>
+const Record* NearestShotMove(const Record* Moves,int Count,float ShotTime,float LastShot,float Period) {
+    if(Count<=0)return nullptr;
+    const float Newest=Moves[Count-1].Stamp;
+    const Record* Best=nullptr;
+    float BestDistance=0;
+    for(int I=Count-1;I>=0;--I){
+        const float Time=Moves[I].Stamp;
+        const float Age=StampGap(Newest,Time,Period);
+        if(Age<0 || Age>StampAge || (LastShot>=0 && StampGap(Time,LastShot,Period)<0))continue;
+        const float Gap=StampGap(Time,ShotTime,Period);
+        const float Distance=Gap<0?-Gap:Gap;
+        if(!Best || Distance<BestDistance){Best=&Moves[I];BestDistance=Distance;}
+    }
+    return Best;   // Prefer the more recent record on an exact tie.
+}
 // Stamps start over, so after a long pause the gap between two of them says nothing. Then the clock has to do.
 constexpr bool StampsCompare(float Pause,float Period) { return Pause<Period*.25f; }
 constexpr bool BeforeFuse(double Finish,double Expiry) {

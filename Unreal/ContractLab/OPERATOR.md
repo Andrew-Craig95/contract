@@ -277,6 +277,10 @@ and just beside it, at 0, 60 and 100 ms of added round trip. The server judges e
   outside that gets the nearest record inside it (`sync=limited`). The server waits at most 0.05 s for a move that is missing.
 - A shot that was lost and sent again looks back further at the others by as much as it is late, but never past the usual 200 ms.
 - `sync` is `exact`, `near` (the move was lost, the closest one is used), `limited`, `none` or `off`. `lateMs` is how late the shot was judged.
+- For synced shots with movement history, `OPERATOR_STAMP` and the comparison CSV give three ages in ms relative to the newest processed move.
+  `requestedAgeMs` describes the original request (negative if ahead), `boundedAgeMs` the shot time used for cooling and
+  `selectedAgeMs` the actual record used for the eye and aim. The selected record must also be within 250 ms and at or after the previous shot.
+  `holdMs` measures time spent waiting on the server. `lateMs` also accounts for delayed arrival. Missing history leaves the age columns empty.
 - `Tools\CompareHits.ps1 -AimSync -Pose16` tries both. `-Fps`, `-Jitter`, `-Loss` and `-StampPeriod` make it harder.
 
 ## Blind start trial
