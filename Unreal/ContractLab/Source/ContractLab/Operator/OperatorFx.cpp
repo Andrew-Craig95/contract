@@ -84,14 +84,12 @@ void UOperatorFx::Case(const FVector& From,const FVector& Speed){
     NextCase=(NextCase+1)%CaseCount;
 }
 void UOperatorFx::Move(TArray<FBit>& Bits,UInstancedStaticMeshComponent* Mesh,const FVector& Shape,float Dt){
-    bool Changed=false;
     for(int32 I=0;I<Bits.Num();++I){
         auto& B=Bits[I];if(B.Age>B.Life+.1f)continue;
         B.Age+=Dt;B.Speed.Z-=980*Dt;B.At+=B.Speed*Dt;B.Turn+=B.Spin*Dt;
         const float Size=B.Age>=B.Life?.001f:B.Size*FMath::Min(1.f,(B.Life-B.Age)*8);
-        Mesh->UpdateInstanceTransform(I,FTransform(B.Turn,B.At,Shape*Size),true,false,true);Changed=true;
+        Mesh->UpdateInstanceTransform(I,FTransform(B.Turn,B.At,Shape*Size),true,false,true);   // Sent on its own, without rebuilding the mesh.
     }
-    if(Changed)Mesh->MarkRenderStateDirty();
 }
 void UOperatorFx::Tick(float Dt){
     Super::Tick(Dt);

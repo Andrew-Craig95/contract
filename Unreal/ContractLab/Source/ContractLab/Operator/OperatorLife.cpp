@@ -57,7 +57,7 @@ void UOperatorLife::Tick(float Dt){
             Wings->UpdateInstanceTransform(I*2+S,FTransform(Q,At+Q.RotateVector(FVector(0,S?17:-17,0)),FVector(.13,.36,.02)),true,false,true);
         }
     }
-    Wings->MarkRenderStateDirty();
+    // Moved instances are sent on their own. Marking the whole mesh dirty would rebuild it in the scene every frame.
     // Scraps of paper roll along with the wind near whoever is watching.
     const auto* PC=UGameplayStatics::GetPlayerController(this,0);if(!PC||!PC->PlayerCameraManager)return;
     const FVector Eye=PC->PlayerCameraManager->GetCameraLocation();const float Gust=.6f+.4f*FMath::Sin(Now*.35f)+.3f*FMath::Sin(Now*.9f+1);
@@ -76,5 +76,4 @@ void UOperatorLife::Tick(float Dt){
             const float Size=FMath::Clamp(L.Life,0.f,1.f);Paper->UpdateInstanceTransform(I,FTransform(L.Turn,L.At+FVector(0,0,Lift*26),FVector(.15,.11,.004)*FMath::Max(.001f,Size)),true,false,true);
         }else Paper->UpdateInstanceTransform(I,FTransform(FQuat::Identity,L.At,FVector(.001)),true,false,true);
     }
-    Paper->MarkRenderStateDirty();
 }
