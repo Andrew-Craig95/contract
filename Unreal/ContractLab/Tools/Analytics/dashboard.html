@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'">
+<title>Contract · Combat Lab</title>
+<style>/*style.css*/</style>
+<header><div class="wrap">
+  <div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+    <path fill="currentColor" d="M10 2h20l-4 7H14l-7 14h12l-4 7H0L1 20Z M16 13h13L20 30h-2l4-10h-9Z"/></svg>
+    CONTRACT <span>Combat Lab</span></div>
+  <nav aria-label="Report"><button id="movement">Movement</button><button id="weapons">Weapons</button><button id="shots">Shot review</button></nav>
+  <span class="offline">● &nbsp; OFFLINE</span>
+</div></header>
+<main class="wrap">
+<section id="model">
+  <div class="lead"><div><div class="tag" id="tag"></div><h1 id="title"></h1></div>
+  <div class="controls">
+    <label>Weapon<select id="gun"></select></label>
+    <label id="profiles">Profile<select id="profile"></select></label>
+    <label id="compare">Compare with<select id="other"></select></label>
+    <label id="rates">Rate<select id="hz"></select></label>
+    <label>Range<select id="distance"></select></label>
+  </div></div>
+  <div class="stats" id="stats"></div>
+  <div class="split">
+    <article><div class="row"><h2 id="plotTitle"></h2><div id="legend"></div></div>
+      <div id="plot"></div><p id="insight"></p></article>
+    <article><h2 id="tableTitle"></h2><div id="comparison"></div><p id="note"></p></article>
+  </div>
+  <article id="secondary"></article>
+  <footer>Source defaults from the Operator armoury and movement headers. These simulations exclude local asset edits, collisions, player input latency and network corrections. The Scout assumes settled zoom.</footer>
+</section>
+<section id="review" hidden>
+  <div class="lead"><div><div class="tag">OPERATOR_SHOT &nbsp; / &nbsp; V2</div><h1>Shot review</h1></div>
+  <div class="controls">
+    <label>One match per import<input id="files" type="file" multiple accept=".log,.txt"></label>
+    <button id="demo">Try sample</button><button id="clear">Clear</button>
+  </div></div>
+  <p id="message" role="status"></p>
+  <div id="report" hidden>
+    <div class="stats" id="shotStats"></div>
+    <article><div class="row"><h2>Event ledger</h2>
+      <div class="controls"><label>Player<select id="player"></select></label><label>Weapon<select id="filterGun"></select></label>
+      <label>Outcome<select id="outcome"></select></label></div></div>
+      <div id="ledger"></div>
+      <div class="row"><p id="coverage"></p><div class="controls"><button id="prev">Previous</button><button id="next">Next</button></div></div>
+    </article>
+    <article><h2>Shot detail</h2><div id="detail"></div></article>
+  </div>
+  <footer>Files stay on this device. Import one server log and one log per local shooter from the same match. Positive server damage counts as a hit. Missing confirmations do not change server results. Times come from separate clocks.</footer>
+</section>
+</main>
+<script>
+const data = /*data*/;
+/*combat.js*/
+/*ui.js*/
+</script>
+</html>

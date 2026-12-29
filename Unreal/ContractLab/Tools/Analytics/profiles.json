@@ -1,0 +1,6 @@
+{
+  "Baseline": {},
+  "Faster start": {"groundAccel": 6.5},
+  "More friction": {"friction": 6.2},
+  "Air control": {"airProjection": 95, "maxHop": 1.18}
+}
