@@ -202,7 +202,10 @@ void AOperatorController::RunCheck(float Dt){
         }
         Next(1.2f);break;
     case 1:{
-        // Check the final skeleton after both IK passes, not just the requested transform.
+        // Check the final skeleton after both IK passes, not just the requested transform. On guns from the shop: the range's own rifle has no fitted hold.
+        using namespace OperatorArmory;static int32 Turn=0;static uint8 Own[2];
+        if(Turn==0){Own[0]=C->Gun->CarriedAt(0);Own[1]=C->Gun->CarriedAt(1);C->Gun->Give(M4,Glock);++Turn;CheckAt=Now+1.2f;break;}
+        if(Turn==3){Shoot(TEXT("01-rifle-idle"));Next(.4f);break;}
         const auto* Rifle=C->Gun->Weapon();
         const FTransform Holder=C->ArmsGun->GetComponentTransform();
         auto Joint=[&](const TCHAR* Bone){
@@ -213,10 +216,12 @@ void AOperatorController::RunCheck(float Dt){
             const FVector Across=Joint(TEXT("index_01_l"))-Joint(TEXT("pinky_01_l"));
             const FVector Palm=(Across^(Knuckle-Wrist)).GetSafeNormal();
             const double Below=Rifle->MuzzleAt.Z-Knuckle.Z;
-            Expect(Wrist.X>Knuckle.X&&Wrist.Y<Knuckle.Y&&Across.Y>0&&Palm.Z>.5&&Below>1&&Below<8,
-                FString::Printf(TEXT("support hand under rifle, palm up %.2f, index ahead %.1f cm, below bore %.1f cm"),Palm.Z,Across.Y,Below));
+            const double Thumb=Joint(TEXT("thumb_03_l")).Z-Rifle->MuzzleAt.Z;
+            Expect(Wrist.X>Knuckle.X&&Wrist.Y<Knuckle.Y&&Across.Y>0&&Palm.Z>.5&&Below>1&&Below<8&&Thumb<2.5,
+                FString::Printf(TEXT("%s: support hand under the gun, palm up %.2f, index ahead %.1f cm, below bore %.1f cm, thumb %.1f cm above it"),*Rifle->DisplayName.ToString(),Palm.Z,Across.Y,Below,Thumb));
         }
-        Shoot(TEXT("01-rifle-idle"));Next(.4f);break;
+        if(Turn==1)C->Gun->Give(Ak,Glock);else C->Gun->Give(Own[0],Own[1]);
+        ++Turn;CheckAt=Now+1.2f;break;
     }
     case 2:C->Gun->Press();Shoot(TEXT("02-rifle-firing"));Next(.018f);break;
     case 3:Next(.75f);break;

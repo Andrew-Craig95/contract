@@ -13,6 +13,16 @@ constexpr float JogReference=560.f;
 
 float Ease(float X){X=FMath::Clamp(X,0.f,1.f);return X*X*(3-2*X);}
 
+/** How the left hand holds a long gun in first person, by weapon asset. Tools/fit_support.py closes it on the model. */
+struct FSupportHold{const TCHAR* Gun;float Wrist[7];float Fingers[15][4];};
+static const FSupportHold SupportHolds[]={
+#include "OperatorSupport.inl"
+};
+static const FSupportHold* SupportOf(const UOperatorWeaponData& W){
+    static const TArray<FName> Names=[]{TArray<FName> N;for(const auto& H:SupportHolds)N.Add(H.Gun);return N;}();
+    const int32 I=Names.Find(W.GetFName());return I==INDEX_NONE?nullptr:&SupportHolds[I];
+}
+
 struct FOperatorAnimProxy : FAnimInstanceProxy {
     FOperatorPose In;
     explicit FOperatorAnimProxy(UAnimInstance* I):FAnimInstanceProxy(I){}
@@ -76,12 +86,13 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
         P[I].SetRotation((Parent.Inverse()*By*Parent*P[I].GetRotation()).GetNormalized());
     }
     /** Close the fingers of one hand the way they were fitted to this gun. */
-    static void Close(FCompactPose& P,const UOperatorWeaponData& W,bool Right,float Weight){
+    static void Close(FCompactPose& P,const UOperatorWeaponData& W,bool Right,float Weight,const FSupportHold* Hold=nullptr){
         if(W.Fingers.Num()!=30||Weight<.01f)return;
         static const TCHAR* Names[]={TEXT("thumb"),TEXT("index"),TEXT("middle"),TEXT("ring"),TEXT("pinky")};
         for(int32 F=0;F<5;++F)for(int32 K=0;K<3;++K){
             const auto I=Find(P,*FString::Printf(TEXT("%s_0%d_%s"),Names[F],K+1,Right?TEXT("r"):TEXT("l")));if(I.GetInt()==INDEX_NONE)continue;
-            P[I].SetRotation(FQuat::Slerp(P[I].GetRotation(),W.Fingers[(Right?15:0)+F*3+K],Weight).GetNormalized());
+            const float* Q=Hold&&!Right?Hold->Fingers[F*3+K]:nullptr;
+            P[I].SetRotation(FQuat::Slerp(P[I].GetRotation(),Q?FQuat(Q[0],Q[1],Q[2],Q[3]).GetNormalized():W.Fingers[(Right?15:0)+F*3+K],Weight).GetNormalized());
         }
     }
     bool Reloading() const{return In.ReloadAge>=0&&In.ReloadAge<In.Weapon->ReloadTime;}
@@ -90,6 +101,10 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
     // not comparable. Work in wrist space, then place the hand in gun space.
     FTransform ForeEnd(const FCompactPose& P,FCompactPoseBoneIndex Wrist) const{
         const auto& W=*In.Weapon;
+        if(const auto* Hold=In.bFirstPerson?SupportOf(W):nullptr){
+            const float* H=Hold->Wrist;return FTransform(FQuat(H[3],H[4],H[5],H[6]).GetNormalized(),FVector(H[0],H[1],H[2]));
+        }
+        // A gun that has not been through the fitter yet.
         const FVector Fit=W.LeftHand.GetLocation();
         // Short receiver grips (MAC10, P90) have no separate fore-end here.
         if(!In.bFirstPerson||W.Grip!=EOperatorGrip::Rifle||W.Melee>0||Fit.Y<10||W.MuzzleAt.Y<=Fit.Y+10)return W.LeftHand;
@@ -160,7 +175,7 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
             Below[I.GetInt()]=true;FTransform Finger;Finger.Blend(P[I],Touch.Pose[I],Weight);P[I]=Finger;
         }
         if(Works){const float T=In.ReloadAge/W.ReloadTime;Weight=FMath::Max(1-Ease(T/.1f),Ease((T-.76f)/.16f));}   // The fitted fingers are for the hold only.
-        Close(P,W,false,Weight);
+        Close(P,W,false,Weight,In.bFirstPerson?SupportOf(W):nullptr);
     }
     /**
      * First person is framed by the gun, not the head: at rest it sits on the component origin
