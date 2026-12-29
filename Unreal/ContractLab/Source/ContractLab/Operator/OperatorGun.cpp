@@ -123,11 +123,10 @@ float UOperatorGun::TraceSpread() const{   // The server keeps its own count of 
     const auto* W=Weapon();if(!W||!Me())return 0;
     return GetOwner()->HasAuthority()&&!IsOwn()?AngleNow(W->Cool(ServerHeat,Now()-ServerLast),SettledScope()&&W->Zoom>0):SpreadNow();
 }
-void UOperatorGun::Refill(){
+void UOperatorGun::Refill(){   // The heat stays. The owner isn't told of a refill, and would count on from another number.
     GetWorld()->GetTimerManager().ClearTimer(Loading);bReloading=false;
     Ammo.SetNum(Weapons.Num());
     for(int32 I=0;I<Weapons.Num();++I)if(Weapons[I])Ammo[I]={Weapons[I]->Magazine,Weapons[I]->Reserve};
-    ServerHeat=0;
 }
 void UOperatorGun::Rearm(){
     if(const uint8 Best=HasMain()?0:1;Slot!=Best){Slot=Best;OnRep_Slot();}
