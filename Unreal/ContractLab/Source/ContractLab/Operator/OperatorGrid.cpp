@@ -58,6 +58,9 @@ bool FOperatorGrid::Build(UWorld* World,const FBox& Area,const FVector& Start){
     while(!Todo.IsEmpty()){const int32 N=Todo.Pop(EAllowShrinking::No);Around(N,[&](int32 To,float){if(!Seen[To]){Seen[To]=1;Todo.Add(To);}});}
     for(int32 N=0;N<Floor.Num();++N)if(!Seen[N])Floor[N]=None;
     for(int32 N=0;N<Floor.Num();++N)if(Floor[N]>None){int32 Open=0;Around(N,[&](int32,float Far){Open+=Far<2;});Tight[N]=Open<8;}
+    Links.Reset();LinksFrom.SetNumUninitialized(Floor.Num()+1);
+    for(int32 N=0;N<Floor.Num();++N){LinksFrom[N]=Links.Num();if(Floor[N]>None)Around(N,[&](int32 To,float Far){Links.Add({To,Far,1+Tight[To]*.9f,To/Layers/W/8*(W/8+1)+To/Layers%W/8});});}
+    LinksFrom.Last()=Links.Num();Found.Reset();Found.SetNum(Floor.Num());Round=0;
     return FreeCells()>50;
 }
 bool FOperatorGrid::Clear(const FVector& A,const FVector& B) const{
@@ -81,20 +84,22 @@ FVector FOperatorGrid::Snap(const FVector& P) const{
 bool FOperatorGrid::Route(const FVector& From,const FVector& To,uint32 Taste,TArray<FVector>& Out) const{
     Out.Reset();
     const int32 Start=Node(Snap(From),5),Goal=Node(Snap(To),5);if(Start<0||Goal<0)return false;
-    struct FOpen{float Score;int32 N;bool operator<(const FOpen& O) const{return Score<O.Score;}};
-    TArray<float> Cost;Cost.Init(1e9f,Floor.Num());TArray<int32> Came;Came.Init(-1,Floor.Num());
-    TArray<FOpen> Open;Cost[Start]=0;Open.HeapPush({0,Start});const FVector End=Middle(Goal);
+    struct FOpen{float Score;int32 N;float Spent;bool operator<(const FOpen& O) const{return Score<O.Score;}};
+    if(!++Round){for(auto& R:Found)R.Round=0;Round=1;}
+    TArray<float,TInlineAllocator<512>> Whim;for(int32 Y=0;Y<=H/8;++Y)for(int32 X=0;X<=W/8;++X)Whim.Add((HashCombine(Taste,uint32(X*73+Y*911))%100)*.007f);
+    TArray<FOpen,TInlineAllocator<1024>> Open;Found[Start]={Round,0,-1};Open.HeapPush({0,Start,0});const FVector End=Middle(Goal);
     while(!Open.IsEmpty()){
         FOpen Now;Open.HeapPop(Now,EAllowShrinking::No);if(Now.N==Goal)break;
-        Around(Now.N,[&](int32 N,float Far){
-            const int32 C=N/Layers;
-            const float Whim=(HashCombine(Taste,uint32((C%W/8)*73+(C/W/8)*911))%100)*.007f,Sum=Cost[Now.N]+Far*(1+Tight[N]*.9f+Whim);
-            if(Sum>=Cost[N])return;
-            Cost[N]=Sum;Came[N]=Now.N;Open.HeapPush({float(Sum+FVector::Dist2D(Middle(N),End)/Cell),N});
-        });
+        if(Now.Spent>Found[Now.N].Cost)continue;   // Reached more cheaply since, and already searched from.
+        for(int32 I=LinksFrom[Now.N];I<LinksFrom[Now.N+1];++I){
+            const FStep& L=Links[I];const int32 N=L.To;FReach& R=Found[N];
+            const float Sum=Now.Spent+L.Far*(L.Weight+Whim[L.Block]);
+            if(R.Round==Round&&Sum>=R.Cost)continue;
+            R={Round,Sum,Now.N};Open.HeapPush({float(Sum+FVector::Dist2D(Middle(N),End)/Cell),N,Sum});
+        }
     }
-    if(Goal!=Start&&Came[Goal]<0)return false;
-    TArray<FVector> Raw;for(int32 N=Goal;N>=0;N=Came[N])Raw.Add(Middle(N));
+    if(Goal!=Start&&Found[Goal].Round!=Round)return false;
+    TArray<FVector> Raw;for(int32 N=Goal;N>=0;N=Found[N].Came)Raw.Add(Middle(N));
     Algo::Reverse(Raw);
     for(int32 I=0;I<Raw.Num();){   // Keep only the corners.
         Out.Add(Raw[I]);if(I==Raw.Num()-1)break;

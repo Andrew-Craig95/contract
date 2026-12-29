@@ -24,6 +24,13 @@ private:
     TArray<float> Floor;           // W*H*Layers heights.
     TArray<uint8> Tight;
     TMultiMap<int32,int32> Drops;  // Ways to jump down.
+    struct FStep{int32 To;float Far,Weight;int32 Block;};   // Block: the patch of ground a taste applies to.
+    TArray<FStep> Links;           // Every step from every cell, so a search doesn't work them out again.
+    TArray<int32> LinksFrom;       // Where each cell's steps begin. One longer than Floor.
+    // Kept between searches. A cell's cost only counts if its round is the current one, so nothing needs clearing.
+    struct FReach{uint32 Round=0;float Cost=0;int32 Came=-1;};
+    mutable TArray<FReach> Found;
+    mutable uint32 Round=0;
     int32 Column(double X,double Y) const{
         const int32 I=FMath::FloorToInt((X-Low.X)/Cell),J=FMath::FloorToInt((Y-Low.Y)/Cell);
         return I<0||J<0||I>=W||J>=H?-1:J*W+I;
