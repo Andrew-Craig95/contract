@@ -1,6 +1,7 @@
 #include "../Source/ContractLab/Operator/OperatorRules.h"
 #include <cassert>
 #include <iostream>
+#include <initializer_list>
 
 int main(){
     {   // Shots are matched to the server's own record of a move, also when the stamps start over.
@@ -18,6 +19,28 @@ int main(){
         // Two shots that were both held up keep the pause between them.
         const float A=StampWithin(9.8f,10,9.7f,P),B=StampWithin(9.9f,10,A,P);assert(Near(StampGap(B,A,P),.1f));
         assert(StampsCompare(2,P)&&!StampsCompare(130,P)&&!StampsCompare(239,P));   // Half a period looks like going back, a whole one like no time.
+    }
+    {
+        using namespace OperatorRules;
+        struct Move {float Stamp;};
+        const Move Sparse[]={{9.748f},{9.764f},{10.f}};
+        for(float Shot : {9.5f,9.751f,9.764f}){
+            const float Allowed=StampWithin(Shot,10.f,-1.f,240.f);
+            assert(NearestShotMove(Sparse,3,Allowed,-1.f,240.f)==&Sparse[1]);
+        }
+        assert(NearestShotMove(Sparse,3,9.765f,9.765f,240.f)==&Sparse[2]);
+        assert(NearestShotMove(Sparse,3,9.764f,9.764f,240.f)==&Sparse[1]);
+        assert(!NearestShotMove(Sparse,0,10.f,-1.f,240.f));
+        assert(!NearestShotMove(Sparse,3,10.f,10.1f,240.f));
+        const Move Edge[]={{9.75f},{9.875f},{10.f}};
+        assert(NearestShotMove(Edge,3,9.75f,-1.f,240.f)==&Edge[0]);
+        assert(NearestShotMove(Edge,3,9.8125f,-1.f,240.f)==&Edge[1]);
+        for(float P : {20.f,240.f}){
+            const Move Wrapped[]={{P-.203f},{P-.187f},{.05f}};
+            const float Use=StampWithin(P-.5f,.05f,-1.f,P);
+            assert(NearestShotMove(Wrapped,3,Use,-1.f,P)==&Wrapped[1]);
+            assert(NearestShotMove(Wrapped,3,Use,.01f,P)==&Wrapped[2]);
+        }
     }
     using namespace OperatorRules;
     for(int size=1;size<=5;size++){

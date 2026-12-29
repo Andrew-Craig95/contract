@@ -346,14 +346,23 @@ void UOperatorGun::JudgeHeld(){
     if(Marks.IsEmpty()){Judge(Shot.Aim,Shot.Id,Shot.Slot,nullptr,-1,Now()-Shot.At,TEXT("none"));return;}
     // Everything used is the server's own record. The player only says which of their recent moves it was.
     const float Period=Me()->GetCharacterMovement()->MinTimeBetweenTimeStampResets;
-    const FOperatorMark* Mark=&Marks.Last();const float Newest=Mark->Stamp;
-    const float Stamp=OperatorRules::StampWithin(Shot.Stamp,Newest,OperatorRules::StampsCompare(Now()-ServerLast,Period)?LastStamp:-1,Period);
-    for(const auto& One:Marks)if(FMath::Abs(OperatorRules::StampGap(One.Stamp,Stamp,Period))<FMath::Abs(OperatorRules::StampGap(Mark->Stamp,Stamp,Period)))Mark=&One;
+    const float Newest=Marks.Last().Stamp;
+    const float Previous=OperatorRules::StampsCompare(Now()-ServerLast,Period)?LastStamp:-1.f;
+    const float Stamp=OperatorRules::StampWithin(Shot.Stamp,Newest,Previous,Period);
+    const auto* Mark=OperatorRules::NearestShotMove(Marks.GetData(),Marks.Num(),Stamp,Previous,Period);
+    if(!Mark){Judge(Shot.Aim,Shot.Id,Shot.Slot,nullptr,-1,Now()-Shot.At,TEXT("none"));return;}
     const TCHAR* How=Stamp!=Shot.Stamp&&OperatorRules::StampGap(Shot.Stamp,Newest,Period)<=0?TEXT("limited"):FMath::Abs(OperatorRules::StampGap(Shot.Stamp,Mark->Stamp,Period))<.0005f?TEXT("exact"):TEXT("near");
     // Held back here, or lost and sent again: either way the others have moved on since, and the shot has to look back further.
     // A shot leaves together with the move after the one it names, so it was due when that one came.
     float Late=Now()-Shot.At;
     for(const auto& One:Marks)if(OperatorRules::StampGap(One.Stamp,Stamp,Period)>.0005f){Late=FMath::Max(Late,Now()-One.At);break;}
+    if(TraceShots() && Me()->IsPlayerControlled()){
+        // Keep the three move ages on the same clock. The server hold is a separate duration.
+        UE_LOG(LogTemp,Display,TEXT("OPERATOR_STAMP v=1 player=%d id=%d requestedAgeMs=%.3f boundedAgeMs=%.3f selectedAgeMs=%.3f holdMs=%.3f"),
+            NumberOf(Me()),int32(Shot.Id),OperatorRules::StampGap(Newest,Shot.Stamp,Period)*1000,
+            OperatorRules::StampGap(Newest,Stamp,Period)*1000,OperatorRules::StampGap(Newest,Mark->Stamp,Period)*1000,
+            (Now()-Shot.At)*1000);
+    }
     const FOperatorMark Copy=*Mark;Judge(Shot.Aim,Shot.Id,Shot.Slot,&Copy,Stamp,Late,How);
 }
 void UOperatorGun::Judge(const FVector& Aim,uint16 Id,uint8 FromSlot,const FOperatorMark* Mark,float Stamp,float Late,const TCHAR* How){
