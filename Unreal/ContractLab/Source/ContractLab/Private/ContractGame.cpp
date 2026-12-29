@@ -237,7 +237,10 @@ void AContractController::ApplyRenderProfile(){
         Var->Set(bFastRender?Option.Fast:Option.Before,ECVF_SetByCode);
         Option.Active=bFastRender;
     }
-    if(GetWorld()->GetMapName().Contains(TEXT("Operator_"))){
+    const bool Operator=GetWorld()->GetMapName().Contains(TEXT("Operator_"));
+    // These maps are small. Asking the graphics card what is hidden makes the next frame wait for longer than drawing it takes.
+    if(auto* Hidden=Manager.FindConsoleVariable(TEXT("r.AllowOcclusionQueries")))Hidden->Set(Operator?0:1,ECVF_SetByCode);
+    if(Operator){
         if(!bFastRender){
             if(auto* AA=Manager.FindConsoleVariable(TEXT("r.AntiAliasingMethod")))AA->Set(4,ECVF_SetByCode);
             // The highest preset keeps its history at twice the screen size each way. At the screen's own size it costs half as much.
