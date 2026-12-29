@@ -201,7 +201,23 @@ void AOperatorController::RunCheck(float Dt){
             Expect(Pistol&&C->Gun->Weapon()==Gun(Ak)&&C->ShownModel()==Gun(Ak)->Model,TEXT("the gun shown is the gun held after a new round"));C->Gun->Give(A,B);
         }
         Next(1.2f);break;
-    case 1:Shoot(TEXT("01-rifle-idle"));Next(.4f);break;
+    case 1:{
+        // Check the final skeleton after both IK passes, not just the requested transform.
+        const auto* Rifle=C->Gun->Weapon();
+        const FTransform Holder=C->ArmsGun->GetComponentTransform();
+        auto Joint=[&](const TCHAR* Bone){
+            return Holder.InverseTransformPosition(C->Arms->GetBoneLocation(FName(Bone)))-Rifle->Seat;
+        };
+        if(Rifle){
+            const FVector Wrist=Joint(TEXT("hand_l")),Knuckle=Joint(TEXT("middle_01_l"));
+            const FVector Across=Joint(TEXT("index_01_l"))-Joint(TEXT("pinky_01_l"));
+            const FVector Palm=(Across^(Knuckle-Wrist)).GetSafeNormal();
+            const double Below=Rifle->MuzzleAt.Z-Knuckle.Z;
+            Expect(Wrist.X>Knuckle.X&&Wrist.Y<Knuckle.Y&&Across.Y>0&&Palm.Z>.5&&Below>1&&Below<8,
+                FString::Printf(TEXT("support hand under rifle, palm up %.2f, index ahead %.1f cm, below bore %.1f cm"),Palm.Z,Across.Y,Below));
+        }
+        Shoot(TEXT("01-rifle-idle"));Next(.4f);break;
+    }
     case 2:C->Gun->Press();Shoot(TEXT("02-rifle-firing"));Next(.018f);break;
     case 3:Next(.75f);break;
     case 4:C->Gun->Release();CheckValue=FRotator::NormalizeAxis(GetControlRotation().Pitch);
@@ -225,8 +241,10 @@ void AOperatorController::RunCheck(float Dt){
     case 18:Expect(FMath::Abs(CheckValue-C->Eye().Z-46)<2,TEXT("crouch camera arrives"));Shoot(TEXT("10-crouched"));Next(.2f);break;
     case 19:C->UnCrouch();Next(.5f);break;
     case 20:CheckValue=C->GetActorLocation().Z;C->DoJump();Next(.29f);break;
-    case 21:Expect(C->GetActorLocation().Z-CheckValue>70,FString::Printf(TEXT("jump height %.0f cm"),C->GetActorLocation().Z-CheckValue));Shoot(TEXT("11-airborne"));Next(1);break;
-    case 22:D->Revive(D->GetActorTransform());Stand(FVector(D->GetActorLocation().X-900,D->GetActorLocation().Y,95),0);Next(.8f);break;
+    case 21:Expect(C->GetActorLocation().Z-CheckValue>70,FString::Printf(TEXT("jump height %.0f cm"),C->GetActorLocation().Z-CheckValue));Shoot(TEXT("11-airborne"));Next(.29f);break;
+    case 22:
+        Expect(FMath::Abs(C->GetActorLocation().Z-CheckValue)<4,TEXT("back on the ground after the shorter jump"));
+        D->Revive(D->GetActorTransform());Stand(FVector(D->GetActorLocation().X-900,D->GetActorLocation().Y,95),0);Next(.8f);break;
     case 23:{Face(D->GetMesh()->GetBoneLocation(TEXT("spine_03")));CheckMark=D->Health;C->Gun->Press();C->Gun->Release();
         Expect(D->Health<CheckMark&&D->IsAlive(),FString::Printf(TEXT("chest hit leaves %.1f"),D->Health));Next(.12f);break;}
     case 24:Shoot(TEXT("12-hit-dummy"));Next(.8f);break;

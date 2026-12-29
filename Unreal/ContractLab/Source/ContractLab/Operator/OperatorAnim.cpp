@@ -85,6 +85,34 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
         }
     }
     bool Reloading() const{return In.ReloadAge>=0&&In.ReloadAge<In.Weapon->ReloadTime;}
+    // Build the first-person support pose from the actual knuckles. Some rigs
+    // have metacarpals between hand_l and *_01_l, so parent-local offsets are
+    // not comparable. Work in wrist space, then place the hand in gun space.
+    FTransform ForeEnd(const FCompactPose& P,FCompactPoseBoneIndex Wrist) const{
+        const auto& W=*In.Weapon;
+        const FVector Fit=W.LeftHand.GetLocation();
+        // Short receiver grips (MAC10, P90) have no separate fore-end here.
+        if(!In.bFirstPerson||W.Grip!=EOperatorGrip::Rifle||W.Melee>0||Fit.Y<10||W.MuzzleAt.Y<=Fit.Y+10)return W.LeftHand;
+        const auto Middle=Find(P,TEXT("middle_01_l"));
+        const auto Index=Find(P,TEXT("index_01_l"));
+        const auto Little=Find(P,TEXT("pinky_01_l"));
+        if(Middle.GetInt()==INDEX_NONE||Index.GetInt()==INDEX_NONE||Little.GetInt()==INDEX_NONE)return W.LeftHand;
+        const FTransform Hand=Component(P,Wrist);
+        auto Joint=[&](FCompactPoseBoneIndex Bone){
+            return Hand.InverseTransformPosition(Component(P,Bone).GetLocation());
+        };
+        const FVector Center=Joint(Middle),Across=Joint(Index)-Joint(Little);
+        if(Center.IsNearlyZero()||(Center^Across).IsNearlyZero())return W.LeftHand;
+        const FQuat Local=FRotationMatrix::MakeFromXY(Center,Across).ToQuat();
+        // +X is shooter left, +Y downrange. Reach under from the left, palm
+        // up, with the index ahead of the little finger and thumb on the left.
+        const FQuat Target=FRotationMatrix::MakeFromXY(FVector(-.80,.60,-.14),FVector(.60,.80,0)).ToQuat();
+        const FQuat TurnToGrip=(Target*Local.Inverse()).GetNormalized();
+        // Keep the fitted longitudinal station. Offset the middle knuckle by
+        // the handguard radius plus glove thickness, then solve back to wrist.
+        const FVector Contact(-1.7,Fit.Y+8.,W.MuzzleAt.Z-4.25);
+        return FTransform(TurnToGrip,Contact-TurnToGrip.RotateVector(Center));
+    }
     /** The left hand through a reload, on the gun: from its hold to the magazine, away and back with it, a slap on the bolt, home. */
     FTransform Reach(const FCompactPose& P,const FTransform& Home) const{
         const auto& W=*In.Weapon;const float T=In.ReloadAge/W.ReloadTime;const FVector Cue=W.ReloadCues;const bool Pistol=W.Grip==EOperatorGrip::Pistol,Above=W.MagWay.Z<0;
@@ -118,7 +146,8 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
         const auto U=Find(P,TEXT("upperarm_l")),L=Find(P,TEXT("lowerarm_l")),H=Find(P,TEXT("hand_l"));
         if(U.GetInt()==INDEX_NONE||L.GetInt()==INDEX_NONE||H.GetInt()==INDEX_NONE)return;
         FTransform Upper=Component(P,U),Lower=Component(P,L),Hand=Component(P,H);
-        const FTransform Contact=(Works?Reach(P,W.LeftHand):Fitted?W.LeftHand:Component(Touch.Pose,H).GetRelativeTransform(GunIn(Touch.Pose)))*GunIn(P);
+        const FTransform Home=Fitted?ForeEnd(Touch.Pose,H):Component(Touch.Pose,H).GetRelativeTransform(GunIn(Touch.Pose));
+        const FTransform Contact=(Works?Reach(P,Home):Home)*GunIn(P);
         FTransform Goal;Goal.Blend(Hand,Contact,Weight);
         const FVector Elbow=Lower.GetLocation();
         AnimationCore::SolveTwoBoneIK(Upper,Lower,Hand,Elbow,Goal.GetLocation(),false,1,1);
