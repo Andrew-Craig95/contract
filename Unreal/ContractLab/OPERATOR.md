@@ -283,6 +283,16 @@ and just beside it, at 0, 60 and 100 ms of added round trip. The server judges e
   `holdMs` measures time spent waiting on the server. `lateMs` also accounts for delayed arrival. Missing history leaves the age columns empty.
 - `Tools\CompareHits.ps1 -AimSync -Pose16` tries both. `-Fps`, `-Jitter`, `-Loss` and `-StampPeriod` make it harder.
 
+## High refresh and jump playtest
+
+Check Windows **Advanced display** on the monitor you will play on. Select its native refresh rate there. In a match or the range press **F10**, choose **Borderless**, cycle the FPS limit to **Uncapped**, turn **VSync off** and **Stats on**. Switch **Quality** to **Fast** to trade some detail for frame time. These controls are independent and saved locally. Fast uses 80% internal resolution and FXAA, with fewer post effects. The HUD stays at display resolution.
+
+Stats shows engine frames and mean milliseconds per frame over about half a second. A 360 FPS average needs 2.78 ms per frame. This cannot tell you the monitor refresh or the worst stalls. Compare the same warmed-up view in Quality and Fast without a fixed timestep. Record game thread, render thread and GPU times with `stat unit` in Development. Check the range, a populated Customs match and a joining client separately.
+
+The Operator jump now targets 96 cm in 521 ms on level ground. At 550 cm/s that shortens a flat running jump by about 52 cm. Check long gaps, crates and air steering on each map, both locally and online. Tap Space on the ground, then just before landing. A press in the last 75 ms should queue one hop. Holding it must never repeat, and opening the shop or becoming burdened must cancel the queue. Keep the same build on host and clients.
+
+Run `Tools\CheckOperator.ps1` for the height, landing and support-hand checks. Inspect the idle and firing captures, then `Tools\PhotoGuns.ps1` and `Tools\PhotoGuns.ps1 -Reloads -Pick '8,9'` for AK and M4 reloads. Check the support wrist enters from the left, the palm sits below the handguard, the index is closer to the muzzle than the little finger and the fingers clear the rail and magazine. Check a pistol and a third-person view for regressions. Keep captures under Saved.
+
 ## Blind start trial
 
 `-OperatorStartTrial` on the range, alone, compares the normal start with one that speeds up harder (ground acceleration 6.5 instead of 5.5, only
