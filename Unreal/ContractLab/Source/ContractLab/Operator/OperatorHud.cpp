@@ -55,6 +55,9 @@ void AOperatorHUD::DrawHUD(){
     if(Choosing||Buying)Pen.Box(0,0,Pen.W,Pen.H,FLinearColor(.004f,.008f,.013f,.72f));   // The world steps back while there is something to read.
     if(GS){if(!Choosing){if(!Buying&&!PC->bScoreboard){DrawWorldMarks(Pen,PC,GS);DrawGoalMarks(Pen,PC,GS);}}PaintRings(PC,GS);}
     if(C){if(!Choosing&&!Buying)DrawAim(Pen,PC,C);if(!Choosing)DrawVitals(Pen,PC,C,!Buying);DrawPrompt(Pen,C);}
+#if !UE_BUILD_SHIPPING
+    if(const auto* Range=GetWorld()->GetAuthGameMode<AOperatorRange>();PC->bCombat&&C&&C==PC->GetPawn()&&C->IsAlive()&&!Choosing&&!Buying&&!PC->bScoreboard&&!(Range&&Range->StartTrial.enabled&&!Range->StartTrial.Done()))DrawCombat(Pen,PC,C);   // Its numbers would give a blind trial away.
+#endif
     if(GS){if(!Choosing)DrawRadar(Pen,PC,GS);DrawScore(Pen,PC,GS);DrawFeed(Pen,PC,GS);if(Choosing)DrawPlanning(Pen,PC,GS);else{DrawContract(Pen,PC,GS);if(Buying)DrawShop(Pen,PC,GS);else{DrawMessages(Pen,PC,GS);DrawRadio(Pen,PC,GS);}}if(PC->bScoreboard||GS->Phase==EOperatorPhase::Finished)DrawBoard(Pen,PC,GS);
         if(Me&&Me->Plan.RequestId&&GS->Phase==EOperatorPhase::Ready&&!PC->bScoreboard){
             const FString& Line=Me->Plan.RequestText;

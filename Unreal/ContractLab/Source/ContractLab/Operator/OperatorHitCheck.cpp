@@ -44,6 +44,7 @@ void AOperatorController::HitTour(){
         return;
     }
     UE_LOG(LogTemp,Display,TEXT("OPERATOR_COST v=1 shots=%d heldMovesSent=%d"),Shots,AOperatorCharacter::HeldMovesSent);
+    UE_LOG(LogTemp,Display,TEXT("OPERATOR_NOTES v=1 judged=%d agreed=%d"),C->Gun->Judged,C->Gun->Agreed);
     bDone=true;UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK done pass=%d fail=0"),Shots);Next=Now+1;
     FTimerHandle H;GetWorld()->GetTimerManager().SetTimer(H,FTimerDelegate::CreateWeakLambda(this,[this]{ConsoleCommand(TEXT("quit"));}),1,false);
 #endif

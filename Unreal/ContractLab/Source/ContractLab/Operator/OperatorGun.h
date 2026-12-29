@@ -99,7 +99,22 @@ public:
     /** Looking through the scope. */
     void Scope(bool bOn);
     bool IsScoped() const{return bScoped;}
+
+    // The combat overlay: your own last rounds, as you saw them and as the server judged them. It only asks while it is on.
+    enum class EFate:uint8{Waiting,Miss,Body,Head,Refused};
+    struct FNote{uint16 Id=0;float At=0,Spread=0,ServerSpread=0;int32 Saw=-1,Met=-1;EFate Mine=EFate::Miss,Server=EFate::Waiting;};
+    void Note(bool bOn);
+    bool IsNoting() const{return bNoting;}
+    const TArray<FNote>& Notes() const{return Noted;}
+    static bool Agrees(const FNote& N){return N.Server==N.Mine&&N.Met==N.Saw;}
+    int32 Judged=0,Agreed=0;
+    float HeatNow() const;
 private:
+    bool bNoting=false,bTells=false;   // The owner wants to know, and the server tells them.
+    TArray<FNote> Noted;
+    EFate FateOf(const FHitResult& Hit,bool bHit) const;
+    UFUNCTION(Server,Reliable) void ServerNote(bool bOn);
+    UFUNCTION(Client,Unreliable) void ClientFate(uint16 Id,uint8 Fate,int32 Met,float Spread);
     UPROPERTY() TArray<TObjectPtr<UOperatorWeaponData>> Weapons;
     UPROPERTY(ReplicatedUsing=OnRep_Carried) uint8 Carried[2]={200,201};   // The range's own pair.
     bool bScoped=false;

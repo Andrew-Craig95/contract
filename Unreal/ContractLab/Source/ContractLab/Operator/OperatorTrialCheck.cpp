@@ -44,10 +44,10 @@ void AOperatorController::TrialTour(){
         Began=0;From=Now+.05;return true;};   // A moment at rest, so that the range sees it.
     if(!Trial){   // The switch is missing, or this is no solo game.
         if(Stage<6){
-            if(!Stage&&!bTried){bTried=true;for(const FKey Key:{EKeys::K,EKeys::L,EKeys::N})Tap(Key);return;}
+            if(!Stage&&!bTried){bTried=true;for(const FKey Key:{EKeys::K,EKeys::L,EKeys::N,EKeys::F6})Tap(Key);return;}
             if(Start(Plain))++Stage;return;
         }
-        if(Stage==6){Expect(!Range||!Range->StartTrial.enabled,TEXT("no trial here, also after K, L and N"));Expect(!Move->bTrialFastStart&&!Move->TrialLaunch.active,TEXT("the faster start is off"));
+        if(Stage==6){Expect(!Range||!Range->StartTrial.enabled,TEXT("no trial here, also after K, L and N"));Expect(!Move->bTrialFastStart&&!Move->TrialLaunch.active,TEXT("the faster start is off"));Expect(bCombat&&C->Gun->IsNoting(),TEXT("F6 shows the combat overlay"));
             UE_LOG(LogTemp,Display,TEXT("OPERATOR_TRIAL mode=%d plain=%.1f runs=%d"),int32(GetNetMode()),Mean(Plain),Plain.Num());if(GetNetMode()==NM_Standalone)Shoot(TEXT("no-trial"));++Stage;From=Now+.5;return;}
         Finish();return;
     }

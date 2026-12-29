@@ -185,6 +185,10 @@ void UOperatorGun::TryFire(){
     FHitResult Hit;const bool bHit=Trace(From,Way,Hit);
     if(TraceShots())ShotLog(TEXT("predicted"),C,Id,ShotText(W,{float(C->GetVelocity().Size2D()),AngleNow(Heat,SettledScope()),Heat})+HitText(Hit,bHit));
     ShowShot(bHit?Hit.ImpactPoint:From+Way*Reach,Hit.ImpactNormal,OperatorSurfaceOf(Hit),bHit,true);
+    if(bNoting){
+        if(Noted.Num()>=8)Noted.RemoveAt(0,1,EAllowShrinking::No);
+        FNote N;N.Id=Id;N.At=T;N.Spread=AngleNow(Heat,SettledScope());N.Mine=FateOf(Hit,bHit);N.Saw=N.Mine==EFate::Miss?-1:NumberOf(Hit.GetActor());Noted.Add(N);
+    }
     PendingKick+=W->Kick(FMath::FloorToInt(Heat));
     C->KickView(W->ViewKick);
     Heat+=1;
@@ -219,6 +223,22 @@ void UOperatorGun::BeginSwap(){
 }
 void UOperatorGun::OnRep_Slot(){if(ShownSlot!=Slot){LastSlot=ShownSlot;ShownSlot=Slot;}BeginSwap();if(auto* C=Me();C&&C->HasActorBegunPlay())C->Audio->Swap(IsOwn());}
 void UOperatorGun::OnRep_Reloading(){if(bReloading){ReloadAt=Now();NextCue=0;}else NextCue=3;}
+
+// --- For the overlay -------------------------------------------------------------------
+float UOperatorGun::HeatNow() const{const auto* W=Weapon();return W?W->Cool(Heat,Now()-LastShot):0;}
+UOperatorGun::EFate UOperatorGun::FateOf(const FHitResult& Hit,bool bHit) const{
+    if(const auto* Who=bHit?Cast<AOperatorCharacter>(Hit.GetActor()):nullptr)return !Who->IsAlive()?EFate::Miss:AOperatorCharacter::ZoneScale(Hit.BoneName,*Weapon())>1?EFate::Head:EFate::Body;
+    return bHit&&Cast<AOperatorSentry>(Hit.GetActor())?EFate::Body:EFate::Miss;
+}
+void UOperatorGun::Note(bool bOn){if(bNoting==bOn)return;bNoting=bOn;Noted.Reset();Judged=Agreed=0;ServerNote(bOn);}
+void UOperatorGun::ServerNote_Implementation(bool bOn){
+#if !UE_BUILD_SHIPPING
+    bTells=bOn;
+#endif
+}
+void UOperatorGun::ClientFate_Implementation(uint16 Id,uint8 Fate,int32 Met,float Spread){
+    for(auto& N:Noted)if(N.Id==Id&&N.Server==EFate::Waiting){N.Server=EFate(FMath::Min(Fate,uint8(EFate::Refused)));N.Met=Met;N.ServerSpread=Spread;++Judged;Agreed+=Agrees(N);return;}
+}
 
 // --- Shared ----------------------------------------------------------------------------
 float UOperatorGun::AngleNow(float ShotHeat,bool bAimed) const{const auto* C=Me();return AngleAt(C->Unsteady(),C->GetCharacterMovement()->IsFalling(),C->bIsCrouched,ShotHeat,bAimed);}
@@ -338,6 +358,7 @@ void UOperatorGun::JudgeHeld(){
 }
 void UOperatorGun::Judge(const FVector& Aim,uint16 Id,uint8 FromSlot,const FOperatorMark* Mark,float Stamp,float Late,const TCHAR* How){
     auto Reject=[&](const TCHAR* Why){   // Bots ask again every frame, which would bury the rest.
+        if(bTells)ClientFate(Id,uint8(EFate::Refused),-1,0);
         if(const auto* Who=Me();TraceShots()&&Who&&Who->IsPlayerControlled())ShotLog(TEXT("rejected"),Who,Id,FString::Printf(TEXT(" reason=%s"),Why));};
     if(!OperatorRules::NextShotId(Acknowledged,Id)){Reject(TEXT("sequence"));return;}
     Acknowledged=Id;   // Refused requests are acknowledged too, so the ammo display recovers.
@@ -365,6 +386,7 @@ void UOperatorGun::Judge(const FVector& Aim,uint16 Id,uint8 FromSlot,const FOper
     FHitResult Hit;const bool bHit=TraceBack(From,Path,Hit,PoseRewind()&&Ago>=.008f?FMath::Max(.008f,Ago-PoseNewer()):Ago,PoseRewind());
     if(TraceShots())CompareRewinds(Id,From,Way,Path,ShotHeat,Angle,Ago,Late,How,bAimed,Hit,bHit);
     if(TraceShots()){FHitResult Current;const bool bCurrent=Trace(From,Path,Current);ShotLog(TEXT("present"),C,Id,HitText(Current,bCurrent));}
+    if(bTells){const EFate Fate=FateOf(Hit,bHit);ClientFate(Id,uint8(Fate),Fate==EFate::Miss?-1:NumberOf(Hit.GetActor()),Angle);}   // Before the damage: a body that falls was hit.
     float Dealt=0;bool bKill=false;
     FOperatorShot Shot;Shot.End=bHit?Hit.ImpactPoint:From+Path*Reach;Shot.Normal=Hit.ImpactNormal;
     Shot.Surface=uint8(OperatorSurfaceOf(Hit));Shot.bHit=bHit;

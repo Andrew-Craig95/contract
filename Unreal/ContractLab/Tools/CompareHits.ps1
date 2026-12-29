@@ -30,7 +30,7 @@ try{
     foreach($L in $Lag){$null=Start-Game "server-$L" '/Game/Operator/Maps/Operator_Range' (@('-server',"-port=$($Port+$Lag.IndexOf($L))")+$Rules+$(if($L){"-PktLag=$([int]($L/2))"}))}
     $Until=(Get-Date).AddSeconds(60)
     foreach($L in $Lag){while((Get-Date) -lt $Until -and !(Select-String -LiteralPath "$Out\server-$L.log" -SimpleMatch 'OPERATOR range dummies' -Quiet -ErrorAction SilentlyContinue)){Start-Sleep -Milliseconds 500}}
-    $Clients=foreach($L in $Lag){Start-Game "client-$L" "127.0.0.1:$($Port+$Lag.IndexOf($L))" (@("-ExecCmds=`"t.MaxFPS $Fps`"")+$Worse+$(if($L){"-PktLag=$([int]($L/2))"}))}
+    $Clients=foreach($L in $Lag){Start-Game "client-$L" "127.0.0.1:$($Port+$Lag.IndexOf($L))" (@('-OperatorCombat',"-ExecCmds=`"t.MaxFPS $Fps`"")+$Worse+$(if($L){"-PktLag=$([int]($L/2))"}))}
     $Until=(Get-Date).AddSeconds($TimeoutSeconds)
     foreach($P in $Clients){$Left=[int][Math]::Max(1,($Until-(Get-Date)).TotalMilliseconds);if(!$P.WaitForExit($Left)){Write-Warning "Timed out: $($P.Id)"}}
 }finally{foreach($P in $script:Running){if(!$P.HasExited){Stop-Process -Id $P.Id -Force}}}   # Only what this script started.
@@ -64,6 +64,7 @@ foreach($L in $Lag){
             $Line+=" $K rejected $No awarded $Yes head/body swapped $Part |"
         };Write-Host $Line
     }
+    $Note=Read-Rows "$Out\client-$L.log" 'OPERATOR_NOTES';if($Note){Write-Host "  overlay: $($Note.agreed) of $($Note.judged) answers agree"}
     $Brake=@($Rows | Where-Object {$_.lag -eq $L -and $_.kind -eq 'brake' -and $_.judged})
     foreach($Name in 'standing','counter-strafe'){
         $Set=@(if($Name -eq 'standing'){$Got}else{$Brake});if(!$Set.Count){continue}

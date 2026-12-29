@@ -20,6 +20,7 @@ public:
     virtual void SetupInputComponent() override;
     bool bHelp=true;
     bool bGuide=false;   // The rules, opened again by hand.
+    bool bCombat=false;  // The combat overlay, F6. Never in Shipping.
     UFUNCTION(Server,Reliable) void ServerVote(uint8 Broker);
     UFUNCTION(Server,Reliable) void ServerBuy(uint8 Service);
     UFUNCTION(Server,Reliable) void ServerShop(uint8 Item);
@@ -108,6 +109,7 @@ private:
     void DrawContract(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
     void DrawGoalMarks(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorState* GS);
     void DrawPrompt(const FOperatorPen& Pen,const AOperatorCharacter* C);
+    void DrawCombat(const FOperatorPen& Pen,const AOperatorController* PC,const AOperatorCharacter* C);
     void PaintRings(const AOperatorController* PC,const AOperatorState* GS);
     // The radar is drawn from the level's own walls (actors tagged Plan), so it can't go out of date.
     TArray<TPair<FBox2D,bool>> Walls;

@@ -286,6 +286,10 @@ on full input from rest). From a stop, run up and stop three times on side A, pr
 on, **N** says no preference. After four pairs the results show and the normal start is back; **K** begins again. Without the switch, in a
 match, or with anyone connected, it isn't there. `Tools\CheckTrial.ps1` plays all of it by script.
 
+**F6** shows the combat overlay (or start with `-OperatorCombat`): speed, cone, what movement and spray add to it, the connection, and your last
+eight rounds as you saw them beside what the server decided. Red means the two differ. The server only answers while the overlay is on. It is
+hidden during a blind trial and isn't in Shipping builds. The code is in `OperatorCombatHud.cpp`.
+
 ## Checks
 
 `Tools\CheckOperator.ps1` drives the range, measures the results and saves screenshots under

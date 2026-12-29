@@ -118,6 +118,9 @@ void AOperatorController::SetupInputComponent(){
         BindTrial(EKeys::L,ContractStartTrial::Action::Prefer);
         BindTrial(EKeys::N,ContractStartTrial::Action::Tie);
     }
+    bCombat=FParse::Param(FCommandLine::Get(),TEXT("OperatorCombat"));
+    FInputKeyBinding Overlay(FInputChord(EKeys::F6),IE_Pressed);Overlay.KeyDelegate.GetDelegateForManualSet().BindLambda([this]{if(!bSettingsOpen)bCombat=!bCombat;});
+    InputComponent->KeyBindings.Add(Overlay);
 #endif
     InputComponent->BindAction(TEXT("PracticeDamage"),IE_Pressed,this,&AOperatorController::ToggleShooter);
     InputComponent->BindAction(TEXT("PracticeReset"),IE_Pressed,this,&AOperatorController::ResetRange);
@@ -190,6 +193,7 @@ void AOperatorController::PlayerTick(float Dt){
     Super::PlayerTick(Dt);
     if(IsLocalController()){if(GetWorld()->GetGameState<AOperatorState>())Watch();ShopTick();}
 #if !UE_BUILD_SHIPPING
+    if(auto* C=Cast<AOperatorCharacter>(GetPawn());C&&C->Gun&&IsLocalController())C->Gun->Note(bCombat);   // A new body starts without it.
     if(IsLocalController()){RunCheck(Dt);Tour();Album();OrgTour();LootTour();GiftTour();KitTour();RuleTour();LookTour();MoveTour();HitTour();TrialTour();GuestTour();MidTour();}
 #endif
 }
