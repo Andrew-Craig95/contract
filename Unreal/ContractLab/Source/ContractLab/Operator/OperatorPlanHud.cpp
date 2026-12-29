@@ -79,7 +79,7 @@ void AOperatorHUD::DrawPlanning(const FPen& Pen,AOperatorController* PC,const AO
     };
     Pen.Box(X0,Y-92,All,78,FPen::Plate(.86f));Pen.Box(X0,Y-92,All,4,Tint);
     Pen.Text(Side?TEXT("DEFEND"):TEXT("ATTACK"),X0+20,Y-90,64,Tint);
-    const FString How=Side?TEXT("Vote for one contract. It shapes both sites and brings a free extra"):TEXT("Vote for one contract. Finish either job. The free extra is yours all round");
+    const FString How=Side?TEXT("Vote for one contract. It shapes both sites"):TEXT("Vote for one contract. Finish either job");
     Pen.Text(How,X0+Pen.Measure(TEXT("DEFEND"),64)+44,Y-80,30,FPen::Ink());
     Pen.Text((GS->Round==ContractMatch::RoundsPerHalf+1?FString(TEXT("Sides have swapped and the money starts over.  ")):FString())+TEXT("Vote with a click or 1 to 4. The most votes wins. That contact isn't on offer next round."),X0+Pen.Measure(TEXT("DEFEND"),64)+44,Y-47,24,FPen::Soft(),0,false);
     Pen.Text(TEXT("TEAM BANK"),X0+All-20,Y-86,18,FPen::Soft(),1);Pen.Text(Money(Ours.Bank),X0+All-20,Y-70,46,Cash,1);
@@ -100,7 +100,8 @@ void AOperatorHUD::DrawPlanning(const FPen& Pen,AOperatorController* PC,const AO
             Lines(Pen,G.Brief,X+134,RY+34,Wide-152,24,FPen::Ink());
         }
         Pen.Box(X+10,Y+342,Wide-20,52,Fade(FPen::Alert(),.13f));Pen.Box(X+10,Y+342,4,52,FPen::Alert());
-        Pen.Text(FString(TEXT("FREE  "))+Who.Gift.Name,X+22,Y+343,24,FPen::Alert());Pen.Text(Who.Gift.Brief,X+22,Y+367,22,FPen::Ink(),0,false);
+        if(OC::Extras()){Pen.Text(FString(TEXT("FREE  "))+Who.Gift.Name,X+22,Y+343,24,FPen::Alert());Pen.Text(Who.Gift.Brief,X+22,Y+367,22,FPen::Ink(),0,false);}
+        else{Pen.Text(FString(TEXT("SELLS  "))+Who.Perk.Name,X+22,Y+343,24,FPen::Alert());Pen.Text(Money(Who.Perk.Price),X+Wide-20,Y+343,24,Cash,1);Pen.Text(Who.Perk.Brief,X+22,Y+369,Pen.Measure(Who.Perk.Brief,21,false)>Wide-40?17:21,FPen::Ink(),0,false);}
         Pen.Text(Side?Money(OC::GoalAt(1,O,0).Pay)+TEXT("  if you stop them"):FString(TEXT("Finish either one")),X+18,Y+High-42,Side?28:24,Side?Cash:FPen::Soft());
         const int32 Votes=Ours.Votes[I];if(Votes)Pen.Text(FString::Printf(TEXT("%d VOTE%s"),Votes,Votes>1?TEXT("S"):TEXT("")),X+Wide-18,Y+High-43,28,Tint,1);
     }
@@ -203,8 +204,8 @@ void AOperatorHUD::DrawContract(const FPen& Pen,const AOperatorController* PC,co
             Pen.Text(S?TEXT("B"):TEXT("A"),X,Y,27,Mood);const float W=Pen.Text(Side?FString(OC::Layouts()[G.Layout].Name):Short(G),X+24,Y+1,25,FPen::Ink());
             Pen.Text(Side?FString(Second?TEXT("weak"):TEXT("strong")):Money(G.Pay),X+36+W,Y+4,21,Side?Mood:Cash);Y+=30;
         }
-        {const auto& Gift=OC::Broker(Side,OC::Person(Ours.Job)).Gift;Pen.Text(Gift.Name,X,Y,22,FPen::Alert());Y+=27;}
-        if(Ours.Seen!=OC::None){Pen.Text(FString(TEXT("They have "))+OC::Job(1-Side,Ours.Seen).Name+TEXT(", ")+FString(OC::Broker(1-Side,OC::Person(Ours.Seen)).Gift.Name).ToLower(),X,Y,22,FPen::Warn());Y+=27;}
+        if(OC::Extras()){const auto& Gift=OC::Broker(Side,OC::Person(Ours.Job)).Gift;Pen.Text(Gift.Name,X,Y,22,FPen::Alert());Y+=27;}
+        if(Ours.Seen!=OC::None){Pen.Text(FString(TEXT("They have "))+OC::Job(1-Side,Ours.Seen).Name+(OC::Extras()?TEXT(", ")+FString(OC::Broker(1-Side,OC::Person(Ours.Seen)).Gift.Name).ToLower():FString()),X,Y,22,FPen::Warn());Y+=27;}
         if(Ours.ClauseState==1||Ours.ClauseState==2){
             const auto& B=OC::Clauses(Side)[Ours.Clauses[Ours.Clause&1]];const bool Done=Ours.ClauseState==2,Soon=Ours.ClauseFrom>Time;const float Ends=Soon?Ours.ClauseFrom:Ours.ClauseTo;
             FString Line=B.Name;if(Done)Line+=TEXT("  +")+Money(B.Pay);else{if(B.Need>1)Line+=FString::Printf(TEXT("  %d/%d"),Ours.ClauseHave,B.Need);if(Ends>0)Line+=FString::Printf(TEXT("  %s%.0f s"),Soon?TEXT("in "):TEXT(""),FMath::CeilToFloat(FMath::Max(0.f,Ends-Time)));}
@@ -225,8 +226,8 @@ void AOperatorHUD::DrawContract(const FPen& Pen,const AOperatorController* PC,co
         if(!Side)Pen.Text(Money(G.Pay),X+16,RY+21,20,Cash);
         Lines(Pen,Side?OC::Layouts()[G.Layout].Name:G.Brief,X+104,RY,Wide-112,18,FPen::Ink());
     }
-    Y+=164;{const auto& Gift=OC::Broker(Side,OC::Person(Ours.Job)).Gift;Pen.Box(X,Y,Wide,48,FPen::Plate(.62f));Pen.Box(X,Y,4,48,FPen::Alert());Pen.Text(FString(TEXT("FREE  "))+Gift.Name,X+16,Y+3,20,FPen::Alert());Pen.Text(Gift.Brief,X+16,Y+24,18,FPen::Ink(),0,false);}
-    Y+=54;Pen.Box(X,Y,Wide,54,FPen::Plate(.62f));
+    Y+=164;if(OC::Extras()){const auto& Gift=OC::Broker(Side,OC::Person(Ours.Job)).Gift;Pen.Box(X,Y,Wide,48,FPen::Plate(.62f));Pen.Box(X,Y,4,48,FPen::Alert());Pen.Text(FString(TEXT("FREE  "))+Gift.Name,X+16,Y+3,20,FPen::Alert());Pen.Text(Gift.Brief,X+16,Y+24,18,FPen::Ink(),0,false);Y+=54;}
+    Pen.Box(X,Y,Wide,54,FPen::Plate(.62f));
     if(Ours.Seen==OC::None)Pen.Text(TEXT("THEIR CONTRACT IS UNKNOWN"),X+16,Y+4,18,FPen::Soft());else Pen.Text(FString(TEXT("THEIR CONTRACT  "))+OC::Job(1-Side,Ours.Seen).Name,X+16,Y+4,20,FPen::Alert());
     Pen.Text((Ours.Bank<0?TEXT("OWED  "):TEXT("OUR BANK  "))+Money(FMath::Abs(Ours.Bank)),X+16,Y+27,20,Ours.Bank<0?FPen::Warn():Cash);
     Y+=60;

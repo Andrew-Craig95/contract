@@ -94,7 +94,7 @@ void AOperatorController::Tour(){
     case 14:Snap(TEXT("08-fight-later"),.3f);break;
     case 15:bScoreboard=true;Go(.2f);break;
     case 16:Snap(TEXT("09-scoreboard"),.4f);break;
-    case 17:bScoreboard=false;TourStep=-1;Go(2.2f);break;   // Longer than the pause after a death.
+    case 17:bScoreboard=false;TourStep=-1;Go(2.8f);break;   // Longer than the 2.5 s pause after a death, which only starts counting here.
     case 18:{
         const auto* Mine=Cast<AOperatorCharacter>(GetPawn());const auto* Seen=Cast<AOperatorCharacter>(GetViewTarget());
         const auto* PS=GetPlayerState<AOperatorPlayer>();int32 Mates=0,Operators=0;
@@ -227,7 +227,7 @@ void AOperatorController::GiftTour(){
         if(Part%2==0){Box=nullptr;for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)if(It->Kind==AOperatorItem::FuseBox&&It->Site==I&&It->bOpen)Box=*It;
             if(!Box.IsValid()){Check(TEXT("a box is left"),false);Step=14;break;}
             const FVector To=Box->Where(),Off=FRotator(0,Box->Facing,0).Vector();Stand(To+Off*88,To+FVector(0,0,110));Me->SetUsing(false);++Part;At=Now+.5f;break;}
-        if(!Me->IsUsing()){Check(TEXT("fuse box can be cut"),Me->Prompt==EOperatorUse::CutBox);if(Part==1)Shoot(TEXT("45-fuse-box"));Me->SetUsing(true);At=Now+.4f;break;}
+        if(!Me->IsUsing()&&Box.IsValid()&&Box->bOpen&&GS->Phase==EOperatorPhase::Live){Check(TEXT("fuse box can be cut"),Me->Prompt==EOperatorUse::CutBox);if(Part==1)Shoot(TEXT("45-fuse-box"));Me->SetUsing(true);At=Now+.4f;break;}
         if(Box.IsValid()&&Box->bOpen&&GS->Phase==EOperatorPhase::Live){static float Until=0;static int32 For=-1;if(For!=Part){For=Part;Until=Now+12;}if(Now>Until){Check(TEXT("cut in time"),false);Step=14;}break;}
         Me->SetUsing(false);++Part;if(Part<6){if(Part==4)Shoot(TEXT("46-two-cut"));At=Now+.5f;break;}
         Check(TEXT("power cut wins the round"),GS->Phase==EOperatorPhase::Over&&GS->Winner==PS->Team&&GS->Reason.Contains(TEXT("Power cut")));Go(1.4f);break;}

@@ -1,7 +1,7 @@
 """Unreal Editor Python: sounds, materials, weapon data and the practice range.
 
 Existing weapon data and the map are never replaced, so tuning is safe.
-Set OPERATOR_REBUILD=weapons, materials, scenery, map, arena, customs, cala, roster, people (comma separated) to start one over.
+Set OPERATOR_REBUILD=looks (colours of people and scenery, in place), weapons, materials, scenery, map, arena, customs, cala, roster, people (comma separated) to start one over.
 """
 import json,math,os,pathlib
 import unreal as u
@@ -46,7 +46,7 @@ def sounds():
 P=u.MaterialProperty;REDONE=set()
 def material(name,build,**props):
     path=f"{BASE}/Materials/{name}"
-    if lib.does_asset_exist(path) and name not in REDONE and REBUILD&dict(M_Person={"guns","people"},M_Rim={"rim"}).get(name,set()):   # In place: people and guns both hang on it.
+    if lib.does_asset_exist(path) and name not in REDONE and REBUILD&dict(M_Person={"guns","people","looks"}).get(name,{"looks"} if name.startswith("M_Cala_") else set()):   # In place: people and guns both hang on it.
         REDONE.add(name);m=need(path);edit.delete_all_material_expressions(m);build(m);edit.recompile_material(m);lib.save_loaded_asset(m);return m
     if not fresh(path,"materials"):return need(path)
     m=tools.create_asset(name,BASE+"/Materials",u.Material,u.MaterialFactoryNew())
@@ -165,12 +165,16 @@ def hlsl(m,code,size,**inputs):
     e.set_editor_property("output_type",{1:u.CustomMaterialOutputType.CMOT_FLOAT1,2:u.CustomMaterialOutputType.CMOT_FLOAT2,3:u.CustomMaterialOutputType.CMOT_FLOAT3}[size])
     for n,x in inputs.items():link(x,e,n)
     return e
+# People are painted, places are not. This much of every wall's, crate's and door's own colour is taken out, on top of its own setting.
+CALM=.6
+def calm(c):l=.3*c[0]+.59*c[1]+.11*c[2];return tuple(v+(l-v)*CALM for v in c)
 def coated(name,stem,size,tint=(1,1,1),grey=.5,lift=1.,shine=1.,metal=0,bump=1.,grime=.35,band=None,band_top=105):
     """grey: how much of the photo's own colour is dropped. Backgrounds stay calm so people stand out.
     band: a painted strip up to band_top cm, used to tell the two sites apart."""
+    grey+=(1-grey)*CALM;tint=calm(tint);band=band and calm(band)
     path=f"{SCENE}/Materials/{name}"
     if lib.does_asset_exist(path):
-        if "scenery" not in REBUILD:return
+        if not {"scenery","looks"}&REBUILD:return
         m=need(path);edit.delete_all_material_expressions(m)
     else:m=tools.create_asset(name,SCENE+"/Materials",u.Material,u.MaterialFactoryNew())
     m.set_editor_property("tangent_space_normal",False)
@@ -211,14 +215,6 @@ def scenery():
     coated("M_Container","container_side",240,(.62,.74,.80),1.,1.25,.9,.0)
     coated("M_Steel","corrugated_iron_02",200,(1.,1.03,1.06),.9,1.3,.85,.35)
     coated("M_Trim","floor",260,(.92,.97,1.05),1.,.62,.75,0,bump=.5,grime=0)
-    def rim(m):
-        f=edit.create_material_expression(m,u.MaterialExpressionFresnel,-900,0);f.set_editor_property("exponent",3.2);f.set_editor_property("base_reflect_fraction",.02)
-        v=edit.create_material_expression(m,u.MaterialExpressionVectorParameter,-900,200);v.set_editor_property("parameter_name","Tint");v.set_editor_property("default_value",u.LinearColor(1,1,1,1))
-        x=edit.create_material_expression(m,u.MaterialExpressionMultiply,-500,0);link(f,x,"A");link(v,x,"B")
-        # Strong enough to find someone across the yard, and all but gone at arm's length.
-        near=custom(m,"return smoothstep(180,1000,UV);",1,u.MaterialExpressionPixelDepth)
-        y=edit.create_material_expression(m,u.MaterialExpressionMultiply,-300,0);link(x,y,"A");link(near,y,"B");to(y,P.MP_EMISSIVE_COLOR)
-    material("M_Rim",rim,shading_model=u.MaterialShadingModel.MSM_UNLIT,blend_mode=u.BlendMode.BLEND_ADDITIVE,used_with_skeletal_mesh=True)
     def mark(m):
         v=edit.create_material_expression(m,u.MaterialExpressionVectorParameter,-900,0);v.set_editor_property("parameter_name","Tint");v.set_editor_property("default_value",u.LinearColor(.72,.76,.78,1))
         to(v,P.MP_EMISSIVE_COLOR)
@@ -302,12 +298,21 @@ def textured(d):
         def num(n,v,y):e=edit.create_material_expression(m,u.MaterialExpressionScalarParameter,-900,y);e.set_editor_property("parameter_name",n);e.set_editor_property("default_value",v);return e
         def times(a,b,p,out="",y=0):e=edit.create_material_expression(m,u.MaterialExpressionMultiply,-400,y);link(a,e,"A",out);link(b,e,"B");to(e,p)
         K=u.MaterialSamplerType;tint=edit.create_material_expression(m,u.MaterialExpressionVectorParameter,-900,250);tint.set_editor_property("parameter_name","Tint");tint.set_editor_property("default_value",u.LinearColor(1,1,1,1))
-        c=tex("Color",d["C"],K.SAMPLERTYPE_COLOR,0);times(c,tint,P.MP_BASE_COLOR)
+        c=tex("Color",d["C"],K.SAMPLERTYPE_COLOR,0);
+        # Cloth takes the team's colour and keeps its folds. TeamMix stays 0 on skin, gear and guns.
+        team=edit.create_material_expression(m,u.MaterialExpressionVectorParameter,-900,1500);team.set_editor_property("parameter_name","Team");team.set_editor_property("default_value",u.LinearColor(1,1,1,1));mix=num("TeamMix",0,1400)
+        gear=edit.create_material_expression(m,u.MaterialExpressionVectorParameter,-900,1700);gear.set_editor_property("parameter_name","Gear");gear.set_editor_property("default_value",u.LinearColor(.1,.1,.1,1))
+        # The vest is part of the same texture, so it is found by where it sits on the body before any pose: the chest between the arms.
+        at=edit.create_material_expression(m,u.MaterialExpressionVertexInterpolator,-1200,1900);link(edit.create_material_expression(m,u.MaterialExpressionPreSkinnedPosition,-1500,1900),at)
+        worn=hlsl(m,"float3 b=C*T;float vest=smoothstep(21,18,abs(At.x))*smoothstep(97,100,At.z)*smoothstep(147,143,At.z);return lerp(b,lerp(Team,Gear,vest)*(.3+1.9*sqrt(dot(b,float3(.3,.59,.11)))),Mix);",3,C=c,T=tint,Team=team,Gear=gear,Mix=mix,At=at);to(worn,P.MP_BASE_COLOR)
         to(tex("Normal",d["N"],K.SAMPLERTYPE_NORMAL,500),P.MP_NORMAL)
         r=tex("Rough",d["R"],K.SAMPLERTYPE_MASKS,800);times(r,num("Roughness",1,1100),P.MP_ROUGHNESS,"G",800);times(r,num("Metal",0,1200),P.MP_METALLIC,"B",1000)
         # A painted sky in the shine. Bare metal shows only what it reflects, and in the open that is close to nothing.
-        to(custom(m,"float s=smoothstep(-.25,.9,normalize(UV).z);return Lift*(Color*Tint*(.10+.5*s)+.04*s*s);",3,u.MaterialExpressionReflectionVectorWS,Color=c,Tint=tint,Lift=num("Lift",0,1300)),P.MP_EMISSIVE_COLOR)
+        to(custom(m,"float s=smoothstep(-.25,.9,normalize(UV).z);return Lift*(Worn*(.10+.5*s)+.04*s*s)+Worn*Mix*.08;",3,u.MaterialExpressionReflectionVectorWS,Worn=worn,Mix=mix,Lift=num("Lift",0,1300)),P.MP_EMISSIVE_COLOR)
     return material("M_Person",build,used_with_skeletal_mesh=True)
+def looks():
+    """New colours for people already imported."""
+    if "looks" in REBUILD:textured({k:need(f"{BASE}/People/Assault/T_Uniform_{k}") for k in "CRN"})
 def plain_look():
     def build(m):
         def p(c,n,v,to_):e=edit.create_material_expression(m,c,-500,0);e.set_editor_property("parameter_name",n);e.set_editor_property("default_value",v);to(e,to_)
@@ -824,7 +829,7 @@ def cala_town():
     def finish(n):
         if n in looks:return looks[n]
         if n in cala.PALETTE:
-            c,rough,metal,glow=cala.PALETTE[n]
+            c,rough,metal,glow=cala.PALETTE[n];c=calm(c)
             def plain(m):
                 to(color(m,c),P_.MP_BASE_COLOR);number(m,rough,P_.MP_ROUGHNESS);number(m,metal,P_.MP_METALLIC)
                 if glow:to(color(m,tuple(v*glow for v in c)),P_.MP_EMISSIVE_COLOR)
@@ -881,7 +886,7 @@ def cala_town():
     for side,lane,depth,l in P.POSTS:post(side,lane,depth,*l)
     air();close_map(u.OperatorMatch)
 
-sounds();materials();weapons();scenery();armoury();trophy();roster();range_map();arena();customs();cala_town()
+sounds();materials();weapons();scenery();looks();armoury();trophy();roster();range_map();arena();customs();cala_town()
 # Check generated scenery on disk too. An asset registry entry alone can
 # survive a partial import or a failed save. Map strings identify the packages
 # used by the actual checked-out levels, including locally edited variants.

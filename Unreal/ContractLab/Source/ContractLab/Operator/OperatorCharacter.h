@@ -132,7 +132,11 @@ public:
 
     // Read by the HUD.
     float HitAt=-10,HurtAt=-10;
-    FVector HurtFrom=FVector::ZeroVector;   // Direction the last bullet travelled.
+    /** Which way each recent hit travelled. Hits from about the same place share an entry, so two shooters show as two. */
+    struct FHurt{FVector Way;float At;};
+    TArray<FHurt> Hurts;
+    /** Where the shot that killed you came from. The view from above turns that way. */
+    float KillerYaw=0,AimYawAtDeath=0;bool bKillerKnown=false;
     bool bHitHead=false,bHitKill=false;
     float LandPenalty=0;
     float LastTopSpeed=0;

@@ -3,6 +3,8 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 namespace OperatorContracts {
 using enum EOperatorWork;
@@ -34,7 +36,7 @@ static const TArray<FOperatorBroker>& Attack(){
             {TEXT("Clean Up"),{Bomb(TEXT("Plant the bomb and guard it for 45 seconds"),17000),Kill(TEXT("Kill 3 opposing defenders within 7.2 m of the site centre"),25000,3)}},
             {TEXT("Grid Failure"),{Power(TEXT("Switch off all 3 fuse boxes around the site"),18000,2.5f),Power(TEXT("Switch off all 3 fuse boxes around the site, 5 seconds each"),28000,5)}}},
             {TEXT("Short Fuse"),TEXT("Plant and cut in half the time. The bomb goes off 5 seconds sooner"),3000},
-            {TEXT("Fireworks"),TEXT("A frag and a fire grenade for each of you"),TEXT("Grenades are on me. Make some noise.")}},
+            {TEXT("Fireworks"),TEXT("A frag and a fire grenade for each of you"),TEXT("Get in, light it, get out. Make some noise.")}},
         {TEXT("Madame Voss"),TEXT("Fixer"),{
             {TEXT("House Call"),{Stay(TEXT("Keep your VIP in the ring for 5 seconds"),18000,5,H::Vip),Stay(TEXT("Keep your VIP in the ring for 12 seconds"),29000,12,H::Vip)}},
             {TEXT("Discretion"),{Stay(TEXT("Keep your VIP in the ring for 6 seconds"),18000,6,H::Vip),Stay(TEXT("Keep your VIP in the ring for 7 seconds without a shot or a running step"),31000,7,H::Vip|H::Quiet)}},
@@ -66,7 +68,7 @@ static const TArray<FOperatorBroker>& Defence(){
             Pair(TEXT("Penthouse"),16500,Tower,TEXT("A tower with cover on top"),Crossfire,TEXT("Open ring, two covered pockets")),
             Pair(TEXT("Overlook"),16500,Keyhole,TEXT("A single way in from the attackers' side"),Catwalk,TEXT("High walkways with little cover"))},
             {TEXT("Floor Plates"),TEXT("Attackers who step onto a site show on your radar"),3000},
-            {TEXT("Sentry gun"),TEXT("A sentry gun guards your strong site"),TEXT("I left something on the strong site. Don't stand in front of it.")}},
+            {TEXT("Sentry gun"),TEXT("A sentry gun guards your strong site"),TEXT("The strong site will hold. See that you do too.")}},
         {TEXT("Brick"),TEXT("Mason"),{
             Pair(TEXT("One Way In"),16500,Keyhole,TEXT("A single way in from the attackers' side"),Trench,TEXT("Only low walls to crouch behind")),
             Pair(TEXT("Strongroom"),21500,Bunker,TEXT("Walls around the ring, four gaps"),Open,TEXT("Almost nothing to hide behind")),
@@ -75,7 +77,7 @@ static const TArray<FOperatorBroker>& Defence(){
             Pair(TEXT("Cellar"),16500,Bunker,TEXT("Walls around the ring, four gaps"),Crossfire,TEXT("Open ring, two covered pockets")),
             Pair(TEXT("Thick Walls"),21500,Keyhole,TEXT("A single way in from the attackers' side"),Open,TEXT("Almost nothing to hide behind"))},
             {TEXT("Reinforced"),TEXT("Holds, planting and lifting take them a third longer"),3000},
-            {TEXT("Plated"),TEXT("A vest and helmet for each of you"),TEXT("Plates for everyone. Now stand your ground.")}},
+            {TEXT("Plated"),TEXT("A vest and helmet for each of you"),TEXT("Good walls, those. Now stand your ground.")}},
         {TEXT("Mirage"),TEXT("Stage magician"),{
             Pair(TEXT("Labyrinth"),16500,Maze,TEXT("A maze of tall screens"),Stage,TEXT("The goal stands raised, in plain view")),
             Pair(TEXT("Shell Game"),21500,Maze,TEXT("A maze of tall screens"),Open,TEXT("Almost nothing to hide behind")),
@@ -84,7 +86,7 @@ static const TArray<FOperatorBroker>& Defence(){
             Pair(TEXT("Trapdoor"),16500,Maze,TEXT("A maze of tall screens"),Catwalk,TEXT("High walkways with little cover")),
             Pair(TEXT("Sleight"),16500,Maze,TEXT("A maze of tall screens"),Trench,TEXT("Only low walls to crouch behind"))},
             {TEXT("Tall Tales"),TEXT("The terminals tell attackers the wrong site"),2000},
-            {TEXT("Smoke trap"),TEXT("The first attacker onto a site sets off smoke"),TEXT("When the smoke rises, they are inside. Watch closely.")}},
+            {TEXT("Smoke trap"),TEXT("The first attacker onto a site sets off smoke"),TEXT("Let them get lost in there. Watch closely.")}},
         {TEXT("Longshot"),TEXT("Retired marksman"),{
             Pair(TEXT("Crossfire"),16500,Keyhole,TEXT("A single way in from the attackers' side"),Crossfire,TEXT("Open ring, two covered pockets")),
             Pair(TEXT("Long Lines"),21500,Tower,TEXT("A tower with cover on top"),Open,TEXT("Almost nothing to hide behind")),
@@ -93,10 +95,11 @@ static const TArray<FOperatorBroker>& Defence(){
             Pair(TEXT("Rafters"),16500,Bunker,TEXT("Walls around the ring, four gaps"),Catwalk,TEXT("High walkways with little cover")),
             Pair(TEXT("No Man's Land"),21500,Stacks,TEXT("Tall stacks all around the ring"),Open,TEXT("Almost nothing to hide behind"))},
             {TEXT("Muzzle Watch"),TEXT("Attackers who fire a loud gun show on your radar"),3000},
-            {TEXT("Spotter"),TEXT("Every 14 seconds, attackers show on your radar"),TEXT("I have the high ground. I'll call out what I see.")}}};
+            {TEXT("Spotter"),TEXT("Every 14 seconds, attackers show on your radar"),TEXT("Long lines today. Be patient, let them come to you.")}}};
     return All;
 }
 
+bool Extras(){static const bool On=[]{FString F;return FParse::Value(FCommandLine::Get(),TEXT("OperatorGifts="),F);}();return On;}
 const FOperatorBroker& Broker(int32 Side,int32 I){return (Side?Defence():Attack())[FMath::Clamp(I,0,Brokers-1)];}
 const FOperatorService& Service(int32 I){
     static const FOperatorService All[Services]={

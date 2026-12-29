@@ -14,7 +14,8 @@ import cala_match
 def test_committed_cala():
     source = (project / "Tools/build_operator.py").read_text(encoding="utf8")
     module = ast.parse(source)
-    module.body = [f for f in module.body if isinstance(f, ast.FunctionDef) and f.name in ("open_map", "cala_town")]
+    module.body = [f for f in module.body if isinstance(f, ast.FunctionDef) and f.name in ("open_map", "cala_town", "calm")
+                   or isinstance(f, ast.Assign) and getattr(f.targets[0], "id", "") == "CALM"]
     packages = {"/Game/Operator/Maps/Operator_Cala"}
     imported = []
     base = "/Game/Operator/Scenery"

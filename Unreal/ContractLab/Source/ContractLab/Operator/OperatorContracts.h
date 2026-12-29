@@ -73,6 +73,8 @@ namespace OperatorContracts {
     // Whose perk is whose.
     enum EAttackPerk : uint8 {LightFingers,ShortFuse,BodyDouble,RushJob};
     enum EDefencePerk : uint8 {FloorPlates,Reinforced,TallTales,MuzzleWatch};
+    /** Free extras are switched off: whatever anybody carries has been paid for. Only the -Tour Gifts check still turns them on. */
+    CONTRACTLAB_API bool Extras();
     // The gifts, in the same order.
     enum EAttackGift : uint8 {QuickFeet,Fireworks,SuitedUp,OpenDoors};
     enum EDefenceGift : uint8 {Sentry,Plated,SmokeTrap,Spotter};

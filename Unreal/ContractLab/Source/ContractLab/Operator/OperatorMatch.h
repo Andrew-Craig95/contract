@@ -299,7 +299,7 @@ private:
     int32 PerkUse[8][4]={};                     // For the report: taken, won, on credit, credit won.
     bool HasPerk(int32 Side,int32 Person) const;
     // What the contract people bring along. See FOperatorGift.
-    bool HasGift(int32 Side,int32 Person) const{return OperatorContracts::Person(Job[Side])==Person;}
+    bool HasGift(int32 Side,int32 Person) const{return OperatorContracts::Extras()&&OperatorContracts::Person(Job[Side])==Person;}
     void GiveGifts();
     bool bTrap[2]={false,false};
     float SpotAt=0,CallAt[2]={0,0},SamePlace[2]={0,0},WarnAt[2]={0,0};

@@ -113,20 +113,28 @@ void AOperatorHUD::DrawAim(const FPen& Pen,const AOperatorController* PC,const A
         const float In=9+Age*26,Out=In+(C->bHitKill?13:9);
         for(int32 I=0;I<4;++I){const float A=I&1?1:-1,B=I&2?1:-1;Pen.Line({X+A*In,Y+B*In},{X+A*Out,Y+B*Out},FLinearColor(0,0,0,.5f*M.A),5);Pen.Line({X+A*In,Y+B*In},{X+A*Out,Y+B*Out},M,3);}
     }
-    if(!C->IsAlive())return;
-    const float Age=Now-C->HurtAt;
-    // Red creeps in from the edges only, so the fight in the middle stays readable.
-    const float Pulse=FMath::Max(Age<.5f?.34f*(1-Age/.5f):0.f,C->Health<30?.12f:0.f);
-    if(Pulse>0)for(int32 I=0;I<14;++I){
-        const float B=9,D=I*B;const FLinearColor R(.75f,.02f,.01f,Pulse*FMath::Square(1-I/14.f));
-        Pen.Box(D,D,Pen.W-2*D,B,R);Pen.Box(D,Pen.H-D-B,Pen.W-2*D,B,R);Pen.Box(D,D+B,B,Pen.H-2*D-2*B,R);Pen.Box(Pen.W-D-B,D+B,B,Pen.H-2*D-2*B,R);
+    const bool Down=!C->IsAlive();if(Down&&C!=PC->GetPawn())return;
+    // Where it came from: the edge of the screen on that side, and a wedge round the crosshair for each shooter. Both turn with you.
+    float Side[4]={0,0,0,0};const float View=PC->PlayerCameraManager->GetCameraRotation().Yaw;   // Top, right, bottom, left.
+    const float Last=Down?2.5f:2.f;
+    for(const auto& H:C->Hurts){
+        const float Age=Now-H.At;if(Age>Last)continue;
+        const float Yaw=FMath::DegreesToRadians(FRotator::NormalizeAxis((-H.Way).Rotation().Yaw-View)),Sin=FMath::Sin(Yaw),Cos=FMath::Cos(Yaw);
+        const float Flash=FMath::Clamp(1-Age/.8f,0.f,1.f);const float Part[4]={Cos,Sin,-Cos,-Sin};
+        for(int32 I=0;I<4;++I)Side[I]=FMath::Max(Side[I],Flash*FMath::Square(FMath::Max(0.f,Part[I])));
+        const float A=FMath::Min(1.f,(Last-Age)*1.6f),Pop=1+.25f*FMath::Clamp(1-Age/.12f,0.f,1.f),In=168*Pop,Out=In+26;
+        auto At=[&](float Turn,float R){return FVector2D(X+FMath::Sin(Yaw+Turn)*R,Y-FMath::Cos(Yaw+Turn)*R);};
+        auto Wedge=[&](float Half,float R0,float R1,float Tip,const FLinearColor& Tone){   // Thick in the middle, thin at the ends, with a point.
+            constexpr int32 N=12;auto Thin=[&](int32 K){return FMath::Lerp(R0,R1,.35f+.65f*(1-FMath::Abs(2.f*K/N-1)));};
+            for(int32 K=0;K<N;++K){const float T0=Half*(2.f*K/N-1),T1=Half*(2.f*(K+1)/N-1);Pen.Triangle(At(T0,R0),At(T0,Thin(K)),At(T1,Thin(K+1)),Tone);Pen.Triangle(At(T0,R0),At(T1,Thin(K+1)),At(T1,R0),Tone);}
+            Pen.Triangle(At(-.075f,R1-2),At(0,Tip),At(.075f,R1-2),Tone);};
+        Wedge(.40f,In-4,Out+4,Out+30,FLinearColor(0,0,0,.6f*A));
+        Wedge(.37f,In,Out,Out+22,FLinearColor(1.f,.035f,.02f,A));
     }
-    if(Age<1.6f){   // Points at whoever fired.
-        const float Yaw=FMath::DegreesToRadians(FRotator::NormalizeAxis((-C->HurtFrom).Rotation().Yaw-PC->PlayerCameraManager->GetCameraRotation().Yaw));
-        const FLinearColor Red=Fade(FPen::Warn(),FMath::Min(1.f,(1.6f-Age)*1.4f));
-        auto Rim=[&](float A,float R){return FVector2D(X+FMath::Sin(A)*R,Y-FMath::Cos(A)*R);};
-        for(int32 I=-6;I<6;++I)Pen.Line(Rim(Yaw+I*.045f,150),Rim(Yaw+I*.045f+.05f,150),Red,6);
-        Pen.Triangle(Rim(Yaw-.07f,157),Rim(Yaw+.07f,157),Rim(Yaw,176),Red);
+    const float Low=!Down&&C->Health<30?.12f:0.f;
+    for(int32 S=0;S<4;++S)if(const float Pulse=FMath::Max(.62f*Side[S],Low);Pulse>.01f)for(int32 I=0;I<20;++I){
+        const float B=9,D=I*B;const FLinearColor R(.85f,.02f,.01f,Pulse*FMath::Square(1-I/20.f));
+        if(S==0)Pen.Box(0,D,Pen.W,B,R);else if(S==2)Pen.Box(0,Pen.H-D-B,Pen.W,B,R);else if(S==3)Pen.Box(D,0,B,Pen.H,R);else Pen.Box(Pen.W-D-B,0,B,Pen.H,R);
     }
 }
 

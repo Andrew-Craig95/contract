@@ -69,6 +69,7 @@ private:
     void GiftTour();
     void KitTour();
     void RuleTour();
+    void LookTour();
     void GuestTour();
     void MidTour();
     void ResetRange();

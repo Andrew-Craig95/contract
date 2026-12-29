@@ -94,14 +94,9 @@ Which site gets which is drawn at random with the offer. The goals are:
 
 The four offers are drawn so that they repeat each other as little as possible (`MakeOffers`).
 
-Whoever a team hires also brings something free for the round (`OperatorGifts.cpp`):
-
-| Attack | Free | Defence | Free |
-|---|---|---|---|
-| Magpie | The team runs a tenth faster | Ines | A sentry gun on the strong site. It can be shot to pieces |
-| Fuse | A frag and a fire grenade each | Brick | Vest and helmet each |
-| Madame Voss | Vest, helmet and kit for the VIP | Mirage | The first attacker onto a site sets off smoke |
-| The Landlord | A smoke and a flash each | Longshot | Attackers show on the radar every 14 seconds |
+Nobody is handed anything for free. What a player carries was bought this round, picked up, or kept by surviving the last one.
+The voting cards show the one thing each contact sells, with its price. The earlier free extras (`OperatorGifts.cpp`) are switched off
+in `OperatorContracts::Extras`; only `CheckMatch.ps1 -Tour Gifts` still turns them on.
 
 Eliminating the other side also wins, but pays attackers less than finishing the contract. When time runs
 out the defenders win unless a goal is under way. A live fuse follows its own clock. Last Push allows up to 20 extra seconds for a plant, trophy lift or cut begun before expiry, a carried trophy, or a hold with progress that is filling or contested. Losing all qualifying activity ends the extension. Hold `E` with a clear path to one target. Releasing it, switching targets, shooting, swapping, reloading or drawing utility interrupts progress.
@@ -200,7 +195,14 @@ the space under them. Leave the inside of the sites empty: the layouts fill it.
   to the teams, so avoid both in scenery.
 - Site A has an ochre band on its walls, site B a teal one. Each ring turns to the attackers' colour
   during a takeover and yellow when contested.
-- `M_Rim` is a faint team-coloured edge on every operator. Walls hide it like anything else.
+- People carry the colour, places don't: sleeves and trousers in the team's colour under a dark vest, against scenery with most of its
+  colour taken out (`CALM` in `build_operator.py`). No outline and no glow. Each map has its own shades, in `AOperatorCharacter::OnRep_Team`.
+- After changing either, run `SetupOperator.ps1 -Rebuild looks`, then `CheckMatch.ps1 -Tour Look -Job 8 -Setup 0 -Level <map>` and
+  `MeasureLook.ps1` on its results. That gives the colour difference between each person and the wall beside them. Average before this
+  change: 15 to 17. Aim for 25 or more.
+- Being hit reddens the edge of the screen on the shooter's side and puts a wedge round the crosshair for each shooter. Both turn with
+  you. When you are killed, the view from above turns towards whoever did it. Tracers and other people's muzzle flashes never shrink
+  below a few pixels.
 - The radar is drawn from level pieces tagged `Plan`. It shows teammates only.
 - Textures and props come from the repository's CC0 files in `assets/`. `SetupOperator.ps1` imports
   them into `Content/Operator/Scenery`, which stays out of Git.

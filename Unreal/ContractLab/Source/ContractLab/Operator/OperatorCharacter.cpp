@@ -172,10 +172,19 @@ void AOperatorCharacter::OnRep_Team(){
             Paint->SetVectorParameterValue(TEXT("Paint Tint"),Look.Paint);Paint->SetVectorParameterValue(TEXT("LogoTint"),Look.Accent);
         }
     }
-    // A soft edge light in the team's colour lifts people off the background. Walls still hide it.
-    if(auto* Rim=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Operator/Materials/M_Rim.M_Rim"))){
-        auto* Edge=UMaterialInstanceDynamic::Create(Rim,this);Edge->SetVectorParameterValue(TEXT("Tint"),Team==0?FLinearColor(.02f,.09f,.25f):FLinearColor(.22f,.06f,.005f));
-        GetMesh()->SetOverlayMaterial(Edge);
+    // Sleeves and trousers in the team's colour under a dark vest are what tell people from walls, as in Counter-Strike: no outline and no glow. Skin, boots and gear keep their own.
+    // Each map has its own shades, chosen with -Tour Look against that map's walls. Blue stays blue and orange orange, as on the HUD.
+    struct FKit{const TCHAR* Map;FLinearColor Cloth[2],Vest[2];};
+    static const FKit Kits[]={
+        {TEXT("Cala"),{{.13f,.30f,.74f},{.60f,.17f,.03f}},{{.035f,.05f,.09f},{.10f,.055f,.03f}}},     // Pale stone, teal shutters.
+        {TEXT("Arena"),{{.12f,.31f,.74f},{.58f,.18f,.03f}},{{.035f,.05f,.09f},{.09f,.055f,.035f}}},   // Concrete, half of it in shade.
+        {TEXT(""),{{.10f,.26f,.66f},{.56f,.18f,.035f}},{{.03f,.045f,.08f},{.09f,.055f,.035f}}}};      // Customs and the rest: brick and steel.
+    const FString Level=GetWorld()->GetMapName();const FKit* Kit=Kits;while(*Kit->Map&&!Level.Contains(Kit->Map))++Kit;
+    const FLinearColor Cloth=Kit->Cloth[Team==0?0:1],Vest=Kit->Vest[Team==0?0:1];
+    const TArray<FName> Slots=GetMesh()->GetMaterialSlotNames();
+    for(int32 I=0;I<Slots.Num();++I)if(auto* Paint=Cast<UMaterialInstanceDynamic>(GetMesh()->GetMaterial(I))){
+        const float Mix=Slots[I]==TEXT("Uniform")?.85f:Slots[I]==TEXT("Helmet")?.3f:0;
+        Paint->SetVectorParameterValue(TEXT("Team"),Cloth);Paint->SetVectorParameterValue(TEXT("Gear"),Vest);Paint->SetScalarParameterValue(TEXT("TeamMix"),Mix);
     }
 }
 void AOperatorCharacter::OnWeaponChanged(){
@@ -430,7 +439,7 @@ void AOperatorCharacter::MoveCamera(float Dt){
 void AOperatorCharacter::CalcCamera(float Dt,FMinimalViewInfo& Out){
     Super::CalcCamera(Dt,Out);
     if(!IsAlive()&&bFell){
-        const FVector From=GetMesh()->GetBoneLocation(TEXT("spine_03"))+FVector(0,0,25),Back=FRotator(-32,(IsLocallyControlled()?GetControlRotation():GetActorRotation()).Yaw,0).Vector();
+        const FVector From=GetMesh()->GetBoneLocation(TEXT("spine_03"))+FVector(0,0,25),Back=FRotator(-22,bKillerKnown?KillerYaw+GetControlRotation().Yaw-AimYawAtDeath:(IsLocallyControlled()?GetControlRotation():GetActorRotation()).Yaw,0).Vector();   // Towards whoever fired, and the mouse still turns it.
         FHitResult Hit;FCollisionQueryParams Q(TEXT("Down"),false,this);const FVector To=From-Back*230;
         const bool Wall=GetWorld()->SweepSingleByObjectType(Hit,From,To,FQuat::Identity,FCollisionObjectQueryParams(ECC_WorldStatic),FCollisionShape::MakeSphere(14),Q);
         const float Ease=FMath::InterpEaseInOut(0.f,1.f,FMath::Clamp(float(GetWorld()->GetTimeSeconds()-FellAt)/.7f,0.f,1.f),2.f);
@@ -490,9 +499,11 @@ FVector AOperatorCharacter::MuzzlePoint(bool bOwn) const{
 }
 UStaticMesh* AOperatorCharacter::ShownModel() const{return Models[0]->GetStaticMesh();}
 void AOperatorCharacter::FlashMuzzle(bool bOwn){
-    FlashLeft=.032f;FlashFrame=GFrameCounter;   // Always drawn at least once, even on a slow frame.
+    const float Far=bOwn||Gun->Weapon()->bQuiet||!GetWorld()->GetFirstPlayerController()||!GetWorld()->GetFirstPlayerController()->PlayerCameraManager?1:FMath::Clamp(FVector::Dist(GetWorld()->GetFirstPlayerController()->PlayerCameraManager->GetCameraLocation(),GetActorLocation())/450,1.8f,6.f);
+    FlashLeft=Far>1?.07f:.032f;   // Somebody else's is first drawn a frame late, and has to be noticed.
+    FlashFrame=GFrameCounter;   // Always drawn at least once, even on a slow frame.
     FlashLight->SetWorldLocation(MuzzlePoint(bOwn));FlashLight->SetIntensity(bOwn?1300:2600);   // Close to your own sleeves.
-    const float Size=FMath::FRandRange(.13f,.2f)*(Gun->Weapon()->Grip==EOperatorGrip::Rifle?1:.8f),Roll=FMath::FRandRange(0.f,360.f);
+    const float Size=FMath::FRandRange(.13f,.2f)*(Gun->Weapon()->Grip==EOperatorGrip::Rifle?1:.8f)*Far,Roll=FMath::FRandRange(0.f,360.f);
     for(int32 I=0;I<4;++I){
         const bool Mine=I<2;if(Mine!=bOwn)continue;
         auto* C=FlashCards[I].Get();
@@ -545,7 +556,10 @@ float AOperatorCharacter::TakeDamage(float Amount,const FDamageEvent& Event,ACon
     return Before-Health;
 }
 void AOperatorCharacter::MulticastHurt_Implementation(FVector_NetQuantizeNormal Way,FName Bone,bool bKilled){
-    HurtAt=GetWorld()->GetTimeSeconds();HurtFrom=FVector(Way);
+    HurtAt=GetWorld()->GetTimeSeconds();
+    if(auto* Old=Hurts.FindByPredicate([&](const FHurt& H){return FVector::DotProduct(H.Way.GetSafeNormal2D(),FVector(Way).GetSafeNormal2D())>.94f;}))*Old={FVector(Way),HurtAt};
+    else{if(Hurts.Num()>3)Hurts.RemoveAt(0);Hurts.Add({FVector(Way),HurtAt});}
+    if(bKilled&&IsLocallyControlled()&&IsPlayerControlled()){KillerYaw=(-FVector(Way)).Rotation().Yaw;AimYawAtDeath=GetControlRotation().Yaw;bKillerKnown=true;}
     const bool Behind=FVector::DotProduct(FVector(Way),GetActorForwardVector())>0;
     Flinch=Flinches.IsValidIndex(3)?Flinches[Behind?3:FMath::RandRange(0,2)].Get():nullptr;
     if(IsLocallyControlled()&&IsPlayerControlled())Audio->Hurt();
@@ -581,5 +595,5 @@ void AOperatorCharacter::Revive(const FTransform& At){
     if(HasAuthority()){SetActorTransform(At,false,nullptr,ETeleportType::ResetPhysics);Health=100;bHauling=bUnarmed=bLight=bQuick=false;Gun->Refill();ForceNetUpdate();}
     GetCharacterMovement()->SetMovementMode(MOVE_Walking);
     Arms->SetVisibility(true,true);OnWeaponChanged();for(auto& C:FlashCards)C->SetVisibility(false);
-    bFell=bFeetKnown=false;FallSpeed=LandPenalty=StepSmooth=0;HurtAt=-10;DazzlePower=0;NadeAim=-1;NadePin=0;bNadeGo=bThrowQueued=false;Past.Reset();Shake=0;
+    bFell=bFeetKnown=false;FallSpeed=LandPenalty=StepSmooth=0;HurtAt=-10;Hurts.Reset();bKillerKnown=false;DazzlePower=0;NadeAim=-1;NadePin=0;bNadeGo=bThrowQueued=false;Past.Reset();Shake=0;
 }

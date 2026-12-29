@@ -96,16 +96,17 @@ void UOperatorFx::Move(TArray<FBit>& Bits,UInstancedStaticMeshComponent* Mesh,co
 void UOperatorFx::Tick(float Dt){
     Super::Tick(Dt);
     if(!Host)return;
+    const auto* PC=UGameplayStatics::GetPlayerController(this,0);
+    const FVector Eye=PC&&PC->PlayerCameraManager?PC->PlayerCameraManager->GetCameraLocation():FVector::ZeroVector;
     for(int32 I=0;I<StreakCount;++I){
         auto& S=Streaks[I];auto* C=StreakMeshes[I].Get();
         if(S.Left<=0){if(C->IsVisible())C->SetVisibility(false);continue;}
         const float Length=FMath::Min(StreakLength,S.Left);
-        C->SetWorldTransform(FTransform(FRotationMatrix::MakeFromZ(S.Way).ToQuat(),S.At+S.Way*Length*.5f,FVector(.011,.011,Length/100)));
+        const float Thick=FMath::Clamp(FVector::Dist(Eye,S.At)/100*.0024f,.011f,.10f);   // Never thinner than a pixel or two, so far shots can be traced back.
+        C->SetWorldTransform(FTransform(FRotationMatrix::MakeFromZ(S.Way).ToQuat(),S.At+S.Way*Length*.5f,FVector(Thick,Thick,Length/100)));
         C->SetVisibility(true);
         const float Go=StreakSpeed*Dt;S.At+=S.Way*Go;S.Left-=Go;
     }
-    const auto* PC=UGameplayStatics::GetPlayerController(this,0);
-    const FVector Eye=PC&&PC->PlayerCameraManager?PC->PlayerCameraManager->GetCameraLocation():FVector::ZeroVector;
     for(int32 I=0;I<PuffCount;++I){
         auto& P=Puffs[I];auto* C=PuffMeshes[I].Get();
         if(P.Age>=PuffLife){if(C->IsVisible())C->SetVisibility(false);continue;}
