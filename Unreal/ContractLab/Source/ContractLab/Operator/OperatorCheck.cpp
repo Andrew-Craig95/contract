@@ -141,7 +141,7 @@ void AOperatorController::RunCheck(float Dt){
     auto* C=Cast<AOperatorCharacter>(GetPawn());auto* Range=GetWorld()->GetAuthGameMode<AOperatorRange>();
     if(!C)return;
     // Someone may be using this computer. Real mouse and key input must not reach the test.
-    C->DisableInput(this);bShowMouseCursor=true;
+    if(!Hopping)C->DisableInput(this);bShowMouseCursor=true;
     auto Next=[&](float Wait){++CheckStep;CheckAt=Now+Wait;};
     auto Face=[&](const FVector& At){SetControlRotation((At-C->Eye()).Rotation());};
     auto Stand=[&](FVector At,float Yaw){C->TeleportTo(At,FRotator(0,Yaw,0),false,true);C->GetCharacterMovement()->Velocity=FVector::ZeroVector;SetControlRotation(FRotator(0,Yaw,0));};
@@ -187,6 +187,38 @@ void AOperatorController::RunCheck(float Dt){
         default:UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK client done pass=%d fail=%d"),CheckPass,CheckFail);CheckStep=-2;ConsoleCommand(TEXT("quit"));
         }
         return;
+    }
+    if(CheckStep==22&&Hopping){
+        // Running jumps with the real key: 0 held down, 1 pressed again just before landing, 2 again far too early, 3 turning in the air.
+        static int32 Try=0,Ups=0,Sent=0;static float Start=0,Up=0,Down=0,From=0,Far=0,Wait=0,LastZ=0,Across=0,Top=0;static bool Held=false;
+        const auto Key=[&](EInputEvent E){InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::SpaceBar,E,E==IE_Released?0.f:1.f));Held=E!=IE_Released;};
+        auto* M=C->GetCharacterMovement();const FVector V=C->GetVelocity(),At=C->GetActorLocation();
+        if(Start<=0){C->EnableInput(this);Stand(FVector(-2400,-900,95),0);Start=Now;Ups=Sent=0;Up=Down=Far=Wait=Across=Top=LastZ=0;return;}
+        const bool Turning=Try==3&&Up>0&&Down<=0;
+        if(Turning)SetControlRotation(FRotator(0,FMath::Min(1.f,(Now-Up)/.5f)*60,0));
+        C->AddMovementInput(Turning?FRotationMatrix(FRotator(0,GetControlRotation().Yaw,0)).GetUnitAxis(EAxis::Y):FVector::ForwardVector,1);
+        if(!Sent&&Now-Start>1.2f&&M->IsMovingOnGround()){Key(IE_Pressed);Sent=1;if(Try!=0)Key(IE_Released);}
+        else if(Held)Key(IE_Repeat);
+        if(V.Z>300&&LastZ<=100){++Ups;if(Ups==1){Up=Now;From=At.X;}else if(Ups==2)Wait=Now-Down;}
+        LastZ=V.Z;
+        if(Up>0&&Down<=0){
+            Across=FMath::Max(Across,float(V.Y));Top=FMath::Max(Top,float(V.Size2D()));
+            if(Now-Up>.05f&&M->IsMovingOnGround()){Down=Now;Far=At.X-From;}
+            else if(M->IsFalling()&&V.Z<0){
+                const float Left=(C->GetActorLocation().Z-C->GetSimpleCollisionHalfHeight())/-V.Z;   // Close enough this near the floor.
+                if((Try==1&&Left<.055f&&Sent<4)||(Try==2&&Sent==1)){Key(IE_Pressed);Key(IE_Released);++Sent;}
+            }
+        }
+        if(Now-Start<2.9f)return;
+        if(Held)Key(IE_Released);
+        if(Try==0){
+            Expect(Ups==1,FString::Printf(TEXT("holding the jump key jumps once (%d)"),Ups));
+            Expect(FMath::Abs(Far-287)<20,FString::Printf(TEXT("running jump %.0f cm long, %.0f ms in the air"),Far,(Down-Up)*1000));
+        }else if(Try==1)Expect(Ups==2&&Sent>2&&Wait<.05f,FString::Printf(TEXT("%d presses just before landing give one more jump, %.0f ms after the ground (%d jumps)"),Sent-1,Wait*1000,Ups));
+        else if(Try==2)Expect(Ups==1&&Sent==2,TEXT("a press at the top of a jump is forgotten"));
+        else Expect(Across>60&&Top<650,FString::Printf(TEXT("turning in the air moves sideways at %.0f cm/s, top speed %.0f"),Across,Top));
+        Start=0;if(++Try<4)return;
+        Hopping=false;C->DisableInput(this);Stand(FVector(D->GetActorLocation().X-900,D->GetActorLocation().Y,95),0);Next(.8f);return;
     }
     // Continuous input for the movement steps.
     if(CheckStep==5||CheckStep==6)C->AddMovementInput(FVector::ForwardVector,1);
@@ -249,7 +281,7 @@ void AOperatorController::RunCheck(float Dt){
     case 21:Expect(C->GetActorLocation().Z-CheckValue>70,FString::Printf(TEXT("jump height %.0f cm"),C->GetActorLocation().Z-CheckValue));Shoot(TEXT("11-airborne"));Next(.29f);break;
     case 22:
         Expect(FMath::Abs(C->GetActorLocation().Z-CheckValue)<4,TEXT("back on the ground after the shorter jump"));
-        D->Revive(D->GetActorTransform());Stand(FVector(D->GetActorLocation().X-900,D->GetActorLocation().Y,95),0);Next(.8f);break;
+        D->Revive(D->GetActorTransform());Hopping=true;break;
     case 23:{Face(D->GetMesh()->GetBoneLocation(TEXT("spine_03")));CheckMark=D->Health;C->Gun->Press();C->Gun->Release();
         Expect(D->Health<CheckMark&&D->IsAlive(),FString::Printf(TEXT("chest hit leaves %.1f"),D->Health));Next(.12f);break;}
     case 24:Shoot(TEXT("12-hit-dummy"));Next(.8f);break;

@@ -83,6 +83,7 @@ private:
     // Scripted check, enabled with -OperatorCheck=<folder>. See Tools/CheckOperator.ps1.
     int32 CheckStep=-1,CheckPass=0,CheckFail=0;
     float CheckAt=0,CheckValue=0,CheckMark=0;
+    bool Hopping=false;
     FString CheckFolder;
     void RunCheck(float Dt);
     void Expect(bool bOk,const FString& What);
