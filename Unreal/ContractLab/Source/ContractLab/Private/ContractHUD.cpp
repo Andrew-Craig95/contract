@@ -525,7 +525,9 @@ void AContractHUD::DrawSettings(float W,float H){
     Button(TEXT("Darker"),TEXT("-"),302,457,38);
     T(FString::Printf(TEXT("%+.2f"),PC->ExposureEV),380,465,1.05f,SettingsIce);
     Button(TEXT("Brighter"),TEXT("+"),514,457,38);
-    T(TEXT("Select FULLSCREEN for lower resolutions without a window."),24,498,.9f,SettingsMuted);
+    Button(TEXT("FastRender"),PC->bFastRender?TEXT("FAST   80% + FXAA"):TEXT("QUALITY"),24,491,196);
+    Button(TEXT("VSync"),Video&&Video->IsVSyncEnabled()?TEXT("VSYNC ON"):TEXT("VSYNC OFF"),228,491,147);
+    Button(TEXT("FrameStats"),PC->bFrameStats?TEXT("STATS ON"):TEXT("STATS OFF"),383,491,169);
     R(24,525,528,1,SettingsEdge);Button(TEXT("Reset"),TEXT("DEFAULTS"),24,540,138);
     if(!GetWorld()->GetMapName().Contains(TEXT("Contract_Menu")))Button(TEXT("Leave"),TEXT("MAIN MENU"),192,540,148);
     Button(TEXT("Close"),TEXT("DONE"),360,540,192);

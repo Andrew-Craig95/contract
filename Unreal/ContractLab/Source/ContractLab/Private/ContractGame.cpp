@@ -13,6 +13,8 @@
 #include "ContractGrenade.h"
 #include "Engine/PointLight.h"
 #include "GameFramework/GameUserSettings.h"
+#include "HAL/IConsoleManager.h"
+#include "HAL/PlatformTime.h"
 #include "Engine/Engine.h"
 #include "Components/PointLightComponent.h"
 #include "Components/DirectionalLightComponent.h"
@@ -102,12 +104,15 @@ void AContractController::BeginPlay(){
             GConfig->GetFloat(Section,TEXT("CrosshairGap"),CrosshairGap,GGameUserSettingsIni);
             GConfig->GetBool(Section,TEXT("InvertY"),bInvertY,GGameUserSettingsIni);
             GConfig->GetBool(Section,TEXT("DynamicCrosshair"),bDynamicCrosshair,GGameUserSettingsIni);
+            GConfig->GetBool(Section,TEXT("FastRender"),bFastRender,GGameUserSettingsIni);
+            GConfig->GetBool(Section,TEXT("FrameStats"),bFrameStats,GGameUserSettingsIni);
         }
         Sensitivity=FMath::Clamp(Sensitivity,.02f,1.5f);Fov=FMath::Clamp(Fov,80.f,120.f);
         Volume=FMath::Clamp(Volume,0.f,1.f);CrosshairSize=FMath::Clamp(CrosshairSize,3.f,16.f);CrosshairGap=FMath::Clamp(CrosshairGap,2.f,18.f);
         SetInputMode(FInputModeGameOnly());
         bShowMouseCursor=false;
         const FString Map=GetWorld()->GetMapName();
+        ApplyRenderProfile();
         if(Map.Contains(TEXT("Contract_Menu")))ShowFrontEnd();
         else if(!Map.Contains(TEXT("Operator_")))SoftenOldLight();
     }
@@ -209,6 +214,36 @@ void AContractController::ApplyExposure(UCameraComponent* Camera) const{
     Post.BloomIntensity=.025f;
     Camera->PostProcessBlendWeight=1.f;
 }
+void AContractController::ApplyRenderProfile(){
+    if(!IsLocalController()||GetNetMode()==NM_DedicatedServer)return;
+    // Rendering variables live across map travel. Snapshot once on entry, never
+    // snapshot the fast values again when a new controller takes possession.
+    struct FOverride { const TCHAR* Name; float Fast; float Before=0; bool Active=false; };
+    static FOverride Options[]={
+        {TEXT("r.AntiAliasingMethod"),1}, // FXAA instead of temporal super resolution
+        {TEXT("r.ScreenPercentage"),80},
+        {TEXT("r.MotionBlurQuality"),0},
+        {TEXT("r.DepthOfFieldQuality"),0},
+        {TEXT("r.SSR.Quality"),0},
+        {TEXT("r.AmbientOcclusionLevels"),0},
+        {TEXT("r.BloomQuality"),1}
+    };
+    auto& Manager=IConsoleManager::Get();
+    for(auto& Option:Options){
+        if(!bFastRender&&!Option.Active)continue;
+        auto* Var=Manager.FindConsoleVariable(Option.Name);
+        if(!Var)continue;
+        if(!Option.Active)Option.Before=Var->GetFloat();
+        Var->Set(bFastRender?Option.Fast:Option.Before,ECVF_SetByCode);
+        Option.Active=bFastRender;
+    }
+    if(GetWorld()->GetMapName().Contains(TEXT("Operator_"))){
+        if(!bFastRender){
+            if(auto* AA=Manager.FindConsoleVariable(TEXT("r.AntiAliasingMethod")))AA->Set(4,ECVF_SetByCode);
+        }
+        if(auto* Sharp=Manager.FindConsoleVariable(TEXT("r.Tonemapper.Sharpen")))Sharp->Set(.4f,ECVF_SetByCode);
+    }
+}
 void AContractController::CycleFPSLimit(){
     if(!IsLocalController()||!GEngine)return;auto* Settings=GEngine->GetGameUserSettings();if(!Settings)return;
     const float Current=Settings->GetFrameRateLimit();const float Next=Current<1?144.f:Current<150?240.f:Current<250?360.f:0.f;
@@ -224,11 +259,34 @@ void AContractController::SaveSettings(){
     GConfig->SetFloat(S,TEXT("CrosshairGap"),CrosshairGap,GGameUserSettingsIni);
     GConfig->SetBool(S,TEXT("InvertY"),bInvertY,GGameUserSettingsIni);
     GConfig->SetBool(S,TEXT("DynamicCrosshair"),bDynamicCrosshair,GGameUserSettingsIni);
+    GConfig->SetBool(S,TEXT("FastRender"),bFastRender,GGameUserSettingsIni);
+    GConfig->SetBool(S,TEXT("FrameStats"),bFrameStats,GGameUserSettingsIni);
     GConfig->Flush(false,GGameUserSettingsIni);
 }
 void AContractController::AdjustSetting(FName Name){
     if(!bSettingsOpen)return;
     if(Name==TEXT("Close")){ToggleSettings();return;}if(Name==TEXT("Fullscreen")){ToggleFullscreen();return;}if(Name==TEXT("FPSLimit")){CycleFPSLimit();return;}if(Name==TEXT("Leave")){SaveSettings();ReturnToMenu();return;}
+    if(Name==TEXT("FastRender")){
+        bFastRender=!bFastRender;
+        ApplyRenderProfile();
+        SaveSettings();
+        return;
+    }
+    if(Name==TEXT("FrameStats")){
+        bFrameStats=!bFrameStats;
+        FrameSampleStart=0;
+        FrameReadout.Reset();
+        SaveSettings();
+        return;
+    }
+    if(Name==TEXT("VSync")){
+        if(auto* Video=GEngine?GEngine->GetGameUserSettings():nullptr){
+            Video->SetVSyncEnabled(!Video->IsVSyncEnabled());
+            Video->ApplyNonResolutionSettings();
+            Video->SaveSettings();
+        }
+        return;
+    }
     if(Name==TEXT("DisplayMode")){
         auto* Video=GEngine?GEngine->GetGameUserSettings():nullptr;
         if(!Video)return;
@@ -248,7 +306,8 @@ void AContractController::AdjustSetting(FName Name){
     else if(Name==TEXT("SizeLess"))CrosshairSize-=1;else if(Name==TEXT("SizeMore"))CrosshairSize+=1;
     else if(Name==TEXT("GapLess"))CrosshairGap-=1;else if(Name==TEXT("GapMore"))CrosshairGap+=1;
     else if(Name==TEXT("Invert"))bInvertY=!bInvertY;else if(Name==TEXT("Dynamic"))bDynamicCrosshair=!bDynamicCrosshair;
-    else if(Name==TEXT("Reset")){ExposureEV=-1.25f;Sensitivity=.18f;Fov=103;Volume=1;CrosshairSize=8;CrosshairGap=5;bInvertY=false;bDynamicCrosshair=true;}
+    else if(Name==TEXT("Reset")){ExposureEV=-1.25f;Sensitivity=.18f;Fov=103;Volume=1;CrosshairSize=8;CrosshairGap=5;bInvertY=false;bDynamicCrosshair=true;
+        bFastRender=bFrameStats=false;ApplyRenderProfile();FrameSampleStart=0;FrameReadout.Reset();}
     Sensitivity=FMath::Clamp(Sensitivity,.02f,1.5f);Fov=FMath::Clamp(Fov,80.f,120.f);Volume=FMath::Clamp(Volume,0.f,1.f);
     CrosshairSize=FMath::Clamp(CrosshairSize,3.f,16.f);CrosshairGap=FMath::Clamp(CrosshairGap,2.f,18.f);
     SaveSettings();
@@ -291,6 +350,18 @@ FString AContractController::SpectatingName() const{
 }
 void AContractController::PlayerTick(float Dt){
     Super::PlayerTick(Dt);if(!IsLocalController())return;
+    if(bFrameStats){
+        // Wall time, not simulation delta, monitor refresh, or network tick rate.
+        const double Now=FPlatformTime::Seconds(),Elapsed=Now-FrameSampleStart;
+        if(FrameSampleStart==0||Elapsed>=.5){
+            if(FrameSampleStart>0&&GFrameCounter>FrameSampleIndex){
+                const double FPS=double(GFrameCounter-FrameSampleIndex)/Elapsed;
+                FrameReadout=FString::Printf(TEXT("%.0f FPS   %.2f ms"),FPS,1000./FPS);
+            }
+            FrameSampleStart=Now;
+            FrameSampleIndex=GFrameCounter;
+        }
+    }
     RefreshCursorMode();
     auto* P=Cast<AContractCharacter>(GetPawn());
     if(P&&P->IsAlive()&&P->HitsTaken==0&&P->bFrozen&&Incoming.total>0)Incoming={};

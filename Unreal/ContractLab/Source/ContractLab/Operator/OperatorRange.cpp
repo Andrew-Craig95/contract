@@ -101,8 +101,6 @@ void AOperatorRange::Tick(float Dt){
 }
 
 void AOperatorController::SetupInputComponent(){
-    // Keeps moving people sharp. The project default leaves a trail behind them.
-    for(const TCHAR* Line:{TEXT("r.AntiAliasingMethod 4"),TEXT("r.Tonemapper.Sharpen 0.4")})ConsoleCommand(Line);
     Super::SetupInputComponent();
 #if !UE_BUILD_SHIPPING
     if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("OperatorStartTrial"))){

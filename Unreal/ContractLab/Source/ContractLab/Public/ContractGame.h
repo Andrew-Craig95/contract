@@ -106,6 +106,11 @@ public:
     void ToggleSettings();
     void ToggleFullscreen();
     void CycleFPSLimit();
+    void ApplyRenderProfile();
+    bool bFastRender=false,bFrameStats=false;
+    double FrameSampleStart=0;
+    uint64 FrameSampleIndex=0;
+    FString FrameReadout;
     void AdjustSetting(FName Name);
     void SaveSettings();
     void SelectOrgNone();void SelectOrgMerc();void SelectOrgIntel();void SelectOrgBlackout();void ActivateOrg();

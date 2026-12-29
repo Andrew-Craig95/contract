@@ -44,6 +44,10 @@ void AOperatorHUD::DrawHUD(){
     AHUD::DrawHUD();
     if(!Canvas||!PC||Canvas->ClipY<100)return;
     const FPen Pen(Canvas);const auto* GS=GetWorld()->GetGameState<AOperatorState>();
+    if(PC->bFrameStats&&!PC->FrameReadout.IsEmpty()){
+        Pen.Box(Pen.W-221,8,213,28,FPen::Plate(.82f));
+        Pen.Text(PC->FrameReadout,Pen.W-18,10,19,FPen::Ink(),1.f);
+    }
     // While spectating, the readouts belong to whoever is being watched.
     const auto* C=Cast<AOperatorCharacter>(PC->GetViewTarget());
     if(!C&&!GS)C=Cast<AOperatorCharacter>(PC->GetPawn());
