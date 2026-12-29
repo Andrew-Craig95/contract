@@ -23,8 +23,8 @@ function Start-Game($Name,$To,$Extra){
     $P=Start-Process -FilePath $Exe -PassThru -ArgumentList (@("`"$Project`"",$To,'-game','-unattended','-nosplash','-NoVerifyGC','-nullrhi','-nosound',"-OperatorStampPeriod=$(if($StampPeriod){$StampPeriod}else{240})",'-OperatorTraceShots','-OperatorHits',"-abslog=`"$Out\$Name.log`"")+$Extra)
     $script:Running+=$P;$P
 }
-$Rules=@($(if($AimSync){'-OperatorAimSync'}),$(if($PoseRewind){'-OperatorPoseRewind'}),$(if($Pose16){'-OperatorPose16'}) | Where-Object {$_})
-$Worse=@($(if($Jitter){"-PktLagVariance=$Jitter"}),$(if($Loss){"-PktLoss=$Loss"}) | Where-Object {$_})
+$Rules=@(if($AimSync){'-OperatorAimSync'};if($PoseRewind){'-OperatorPoseRewind'};if($Pose16){'-OperatorPose16'})   # Not a list of $(if): one that is empty swallows the rest.
+$Worse=@(if($Jitter){"-PktLagVariance=$Jitter"};if($Loss){"-PktLoss=$Loss"})
 try{
     $Port=7795
     foreach($L in $Lag){$null=Start-Game "server-$L" '/Game/Operator/Maps/Operator_Range' (@('-server',"-port=$($Port+$Lag.IndexOf($L))")+$Rules+$(if($L){"-PktLag=$([int]($L/2))"}))}
