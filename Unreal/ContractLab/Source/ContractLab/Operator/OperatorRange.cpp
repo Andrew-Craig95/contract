@@ -11,6 +11,8 @@
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerInput.h"
 #include "GameFramework/PlayerState.h"
@@ -34,6 +36,10 @@ AOperatorRange::AOperatorRange(){
 }
 void AOperatorRange::StartPlay(){
     Super::StartPlay();
+#if !UE_BUILD_SHIPPING
+    if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("OperatorStartTrial")))
+        StartTrial.Begin(FMath::RandRange(0,5));
+#endif
     TArray<ATargetPoint*> Points;
     for(TActorIterator<ATargetPoint> It(GetWorld());It;++It)if(It->ActorHasTag(TEXT("Dummy")))Points.Add(*It);
     // The last tag is the order, so check scripts always meet the same dummy.
@@ -56,6 +62,10 @@ void AOperatorRange::ResetAll(){
 }
 void AOperatorRange::Tick(float Dt){
     Super::Tick(Dt);
+#if !UE_BUILD_SHIPPING
+    if(StartTrial.enabled && GetNetMode()==NM_Standalone)
+        UpdateTrial(Cast<AOperatorController>(GetWorld()->GetFirstPlayerController()));
+#endif
     const float Now=GetWorld()->GetTimeSeconds();
     const APawn* Player=nullptr;
     for(auto It=GetWorld()->GetPlayerControllerIterator();It;++It){
@@ -94,6 +104,21 @@ void AOperatorController::SetupInputComponent(){
     // Keeps moving people sharp. The project default leaves a trail behind them.
     for(const TCHAR* Line:{TEXT("r.AntiAliasingMethod 4"),TEXT("r.Tonemapper.Sharpen 0.4")})ConsoleCommand(Line);
     Super::SetupInputComponent();
+#if !UE_BUILD_SHIPPING
+    if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("OperatorStartTrial"))){
+        auto BindTrial=[this](FKey Button,ContractStartTrial::Action Action){
+            FInputKeyBinding Binding(FInputChord(Button),IE_Pressed);
+            Binding.bConsumeInput=false;
+            Binding.KeyDelegate.GetDelegateForManualSet().BindLambda([this,Action](){
+                if(auto* Range=GetWorld()->GetAuthGameMode<AOperatorRange>())Range->TrialKey(this,Action);
+            });
+            InputComponent->KeyBindings.Add(Binding);
+        };
+        BindTrial(EKeys::K,ContractStartTrial::Action::Switch);
+        BindTrial(EKeys::L,ContractStartTrial::Action::Prefer);
+        BindTrial(EKeys::N,ContractStartTrial::Action::Tie);
+    }
+#endif
     InputComponent->BindAction(TEXT("PracticeDamage"),IE_Pressed,this,&AOperatorController::ToggleShooter);
     InputComponent->BindAction(TEXT("PracticeReset"),IE_Pressed,this,&AOperatorController::ResetRange);
     InputComponent->BindAction(TEXT("PracticeRunway"),IE_Pressed,this,&AOperatorController::ToggleHelp);

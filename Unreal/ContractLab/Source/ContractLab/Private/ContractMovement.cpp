@@ -81,6 +81,13 @@ void UContractMovement::CalcVelocity(float Dt,float Friction,bool bFluid,float B
     ContractMotor::Tuning T;
     T.groundAccel=GroundAccel; T.friction=GroundStopFriction; T.airAccel=StrafeAccel;
     T.airProjection=AirProjectionCap; T.maxHop=HopLimit;
+#if !UE_BUILD_SHIPPING
+    if(bTrialFastStart && GetNetMode()==NM_Standalone && CharacterOwner->IsPlayerControlled()){
+        T.groundAccel=TrialLaunch.Select(GroundAccel,ContractStartTrial::Candidate,
+            {float(Velocity.X),float(Velocity.Y)},{float(A.X),float(A.Y)},Speed,
+            Grounded && !bWalkRequested && !IsCrouching() && LandingWindow<=0);
+    }else TrialLaunch.active=false;
+#endif
     // Explicit substeps make frame-rate comparisons meaningful, even on a slow frame.
     for(float Left=FMath::Min(Dt,0.125f); Left>0.000001f;) {
         const float Step=FMath::Min(Left,1.f/128.f);

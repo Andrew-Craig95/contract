@@ -3,6 +3,7 @@
 #include "ContractGame.h"
 #include "ContractHUD.h"
 #include "GameFramework/GameModeBase.h"
+#include "ContractStartTrial.h"
 #include "OperatorRange.generated.h"
 
 class AOperatorCharacter;
@@ -120,6 +121,12 @@ public:
     AOperatorRange();
     virtual void StartPlay() override;
     virtual void Tick(float Dt) override;
+#if !UE_BUILD_SHIPPING
+    ContractStartTrial::Session StartTrial;
+    void TrialKey(AOperatorController* PC,ContractStartTrial::Action Action);
+    void UpdateTrial(AOperatorController* PC);
+    void DrawTrial(const FOperatorPen& Pen) const;
+#endif
     bool bShooterActive=false;
     void ResetAll();
     AOperatorCharacter* Dummy(int32 I) const{return Dummies.IsValidIndex(I)?Dummies[I].Body.Get():nullptr;}
