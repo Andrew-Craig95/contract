@@ -114,6 +114,8 @@ private:
     bool IsOwn() const;
     void TryFire();
     void ApplyRecoil(float Dt);
+    /** Half the cone a round leaves in, degrees. */
+    float AngleNow(float ShotHeat,bool bAimed) const;
     FVector Aimed(const FVector& Aim,uint16 Id,float ShotHeat,bool bAimed) const;
     bool Trace(const FVector& From,const FVector& Way,FHitResult& Hit) const;
     /** The same trace, against everyone as this player saw them when they fired. Server only. */
@@ -131,5 +133,5 @@ private:
     UFUNCTION(Server,Reliable) void ServerReload();
     UFUNCTION(Server,Reliable) void ServerSwap(uint8 To);
     UFUNCTION(NetMulticast,Unreliable) void MulticastShot(const FOperatorShot& Shot);
-    UFUNCTION(Client,Unreliable) void ClientConfirm(bool bHead,bool bKill);
+    UFUNCTION(Client,Unreliable) void ClientConfirm(uint16 Id,bool bHead,bool bKill);
 };

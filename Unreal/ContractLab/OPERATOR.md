@@ -238,7 +238,15 @@ Set the level's game mode to `OperatorRange`. Tag floors and walls `Step_metal`,
 
 ## Hits over the internet
 
-The server rewinds component transforms by up to 200 ms. It still traces the current skeletal pose. The impact returns to the original shot ray. Launch both peers with `-OperatorTraceShots` and match `OPERATOR_SHOT` rows by shooter and ID. `OPERATOR_POSE` logs stance and head error in centimetres. Repeat with `-OperatorNoRewind` using the same cover, stance, turn and latency. Grenades are simulated forward.
+The server rewinds component transforms by up to 200 ms. It still traces the current skeletal pose. The impact returns to the original shot ray. Launch both peers with `-OperatorTraceShots` (`-Trace` on `CheckOperator.ps1` and `CheckMatch.ps1`) and match `OPERATOR_SHOT` rows by `player` and `id`. `OPERATOR_POSE` logs stance and head error in centimetres. Repeat with `-OperatorNoRewind` using the same cover, stance, turn and latency. Grenades are simulated forward.
+
+`OPERATOR_SHOT v=2` has one line per event. The owner writes `predicted` and `confirmed`, the server `server`, `present` (the same round against
+today's poses) and `rejected` with a `reason`, for people only. `Tools/Analytics` reads them.
+
+- Numbers for `player` and `target`: people 256 and up, bots 1 to 10 by team and seat, so a bot's number changes when sides swap. Range dummies are
+  numbered the same way. -1 is a miss or scenery, -2 the sentry gun.
+- `speed` is horizontal, cm/s. `spread` is half the cone in degrees. `recoil` is the heat before the round, which picks the step of the kick pattern.
+- `time` is each machine's own clock. IDs wrap at 65535. `confirmed` can get lost on the way, so `damage` on the `server` line decides what hit.
 
 ## Checks
 

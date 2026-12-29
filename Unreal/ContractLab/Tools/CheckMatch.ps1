@@ -5,9 +5,10 @@
 # -Tour Look photographs both teams against the walls of the map and logs where they stand in each picture (Tools/MeasureLook.ps1 reads that), then checks
 # that nobody carries what they didn't pay for and that being hit shows where it came from.
 # -Tour Gifts with -Job, -Setup and -Defend picks contracts and tries what they bring.
+# -Trace logs every shot on both sides, for Tools/Analytics.
 # -Package <folder> plays a packaged build instead of the editor's copy. That one can't be a dedicated server, so it plays alone.
 [CmdletBinding()]
-param([string]$EngineRoot,[switch]$NoNetwork,[switch]$Photos,[string]$Tour,[int]$Job=-1,[int]$Setup=-1,[switch]$Defend,[int]$Half=-1,[string]$Package,[ValidateSet('Customs','Cala','Arena')][string]$Level='Customs',[int]$Lag=40,[int]$TimeoutSeconds=140)
+param([string]$EngineRoot,[switch]$NoNetwork,[switch]$Photos,[switch]$Trace,[string]$Tour,[int]$Job=-1,[int]$Setup=-1,[switch]$Defend,[int]$Half=-1,[string]$Package,[ValidateSet('Customs','Cala','Arena')][string]$Level='Customs',[int]$Lag=40,[int]$TimeoutSeconds=140)
 $ErrorActionPreference='Stop'
 $Root=Split-Path -Parent $PSScriptRoot;$Project=Join-Path $Root 'ContractLab.uproject'
 if(!$EngineRoot){
@@ -24,6 +25,7 @@ if($Package){
 $Out=Join-Path $Root "Saved\MatchCheck\$(Get-Date -Format 'yyyyMMdd-HHmmss')$(if($Job -ge 0){"-job$Job-$Setup"})$(if($Tour){"-$Tour"})$(if($Half -ge 0){"-half$Half"})";New-Item -ItemType Directory -Force $Out | Out-Null
 $Map="/Game/Operator/Maps/Operator_${Level}?Bots=3?Time=25?Plan=13";$Port=7792
 $Common=@("`"$Project`"",'-game','-unattended','-nosplash','-NoVerifyGC')
+if($Trace){$Common+='-OperatorTraceShots'}
 function Start-Game($Name,$Extra){Start-Process -FilePath $Exe -ArgumentList ($(if(!$Package){$Common[0]}),$Extra[0]+$(if($Package){$Common[2..9]}else{$Common[1..9]})+$Extra[1..20]+"-abslog=`"$Out\$Name.log`"" | Where-Object {$_}) -PassThru}
 $Running=@()
 try{

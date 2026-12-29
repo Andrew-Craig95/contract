@@ -17,6 +17,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/DamageType.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
 #include "Misc/CommandLine.h"
 #include "Net/UnrealNetwork.h"
 #include "TimerManager.h"
@@ -26,9 +27,30 @@ bool TraceShots(){
     static const bool Enabled=FParse::Param(FCommandLine::Get(),TEXT("OperatorTraceShots"));
     return Enabled;
 }
-void ShotLog(const TCHAR* Side,const AOperatorCharacter* Shooter,uint16 Id,const FHitResult& Hit,float Ago){
-    UE_LOG(LogTemp,Display,TEXT("OPERATOR_SHOT %s shooter=%s id=%d rewindMs=%.1f target=%s bone=%s point=%s"),
-        Side,*GetNameSafe(Shooter),int32(Id),Ago*1000,*GetNameSafe(Hit.GetActor()),*Hit.BoneName.ToString(),*Hit.ImpactPoint.ToString());
+// The same number on every machine: people have their player ID (256 and up), bots and range dummies count up from 1 by team and seat.
+// -1 is nobody, or scenery. -2 is something that can be hit but has no number, like the sentry gun.
+int32 TraceId(const AActor* Who){
+    if(const auto* C=Cast<AOperatorCharacter>(Who)){
+        if(const auto* PS=C->GetPlayerState();PS&&PS->GetPlayerId()>0)return PS->GetPlayerId();
+        return C->Team==0||C->Team==1?C->Team*5+C->Seat+1:-2;
+    }
+    return Cast<AOperatorSentry>(Who)?-2:-1;
+}
+/** What the shooter was doing when the round left. Taken before anything the shot itself changes. */
+struct FShotState {float Speed=0,Spread=0,Heat=0;};
+// One line per event. OPERATOR.md describes it, Tools/Analytics reads it.
+void ShotLog(const TCHAR* Event,const AOperatorCharacter* Shooter,uint16 Id,const FString& Rest){
+    UE_LOG(LogTemp,Display,TEXT("OPERATOR_SHOT v=2 event=%s player=%d id=%d time=%.4f%s"),Event,TraceId(Shooter),int32(Id),Shooter->GetWorld()->GetTimeSeconds(),*Rest);
+}
+FString ShotText(const UOperatorWeaponData* W,const FShotState& S){
+    FString Name=GetNameSafe(W);Name.RemoveFromStart(TEXT("DA_"));
+    return FString::Printf(TEXT(" weapon=%s speed=%.1f spread=%.4f recoil=%.2f"),*Name,S.Speed,S.Spread,S.Heat);
+}
+FString HitText(const FHitResult& Hit,bool bHit){
+    if(!bHit)return TEXT(" target=-1");
+    FString Out=FString::Printf(TEXT(" target=%d point=%.1f,%.1f,%.1f"),TraceId(Hit.GetActor()),Hit.ImpactPoint.X,Hit.ImpactPoint.Y,Hit.ImpactPoint.Z);
+    if(!Hit.BoneName.IsNone())Out+=TEXT(" bone=")+Hit.BoneName.ToString();
+    return Out;
 }
 constexpr float Reach=20000.f;
 constexpr float MaxRewind=.2f;     // Slower connections than this have to aim ahead, so that nobody is shot long after reaching cover.
@@ -149,7 +171,7 @@ void UOperatorGun::TryFire(){
     const uint16 Id=Predicted.Request();
     const FVector From=C->Eye(),Way=Aimed(Aim,Id,Heat,SettledScope());
     FHitResult Hit;const bool bHit=Trace(From,Way,Hit);
-    if(TraceShots())ShotLog(TEXT("predicted"),C,Id,Hit,0);
+    if(TraceShots())ShotLog(TEXT("predicted"),C,Id,ShotText(W,{float(C->GetVelocity().Size2D()),AngleNow(Heat,SettledScope()),Heat})+HitText(Hit,bHit));
     ShowShot(bHit?Hit.ImpactPoint:From+Way*Reach,Hit.ImpactNormal,OperatorSurfaceOf(Hit),bHit,true);
     PendingKick+=W->Kick(FMath::FloorToInt(Heat));
     C->KickView(W->ViewKick);
@@ -187,9 +209,12 @@ void UOperatorGun::OnRep_Slot(){if(ShownSlot!=Slot){LastSlot=ShownSlot;ShownSlot
 void UOperatorGun::OnRep_Reloading(){if(bReloading){ReloadAt=Now();NextCue=0;}else NextCue=3;}
 
 // --- Shared ----------------------------------------------------------------------------
-FVector UOperatorGun::Aimed(const FVector& Aim,uint16 Id,float ShotHeat,bool bAimed) const{
+float UOperatorGun::AngleNow(float ShotHeat,bool bAimed) const{
     const auto* C=Me();const auto* W=Weapon();
-    const float Angle=W->Spread(C->Unsteady(),C->GetCharacterMovement()->IsFalling(),C->bIsCrouched,ShotHeat)+(bAimed?0:W->SpreadHip);
+    return W->Spread(C->Unsteady(),C->GetCharacterMovement()->IsFalling(),C->bIsCrouched,ShotHeat)+(bAimed?0:W->SpreadHip);
+}
+FVector UOperatorGun::Aimed(const FVector& Aim,uint16 Id,float ShotHeat,bool bAimed) const{
+    const float Angle=AngleNow(ShotHeat,bAimed);
     const FRandomStream Dice(int32(Id)*7919+Slot*104729+17);
     return Dice.VRandCone(Aim,FMath::DegreesToRadians(Angle));
 }
@@ -260,11 +285,12 @@ void UOperatorGun::ShowShot(const FVector& End,const FVector& Normal,EOperatorSu
 
 // --- Server ----------------------------------------------------------------------------
 void UOperatorGun::ServerFire_Implementation(FVector_NetQuantizeNormal Aim,uint16 Id,uint8 FromSlot){
-    auto Reject=[&](const TCHAR* Why){UE_LOG(LogTemp,Verbose,TEXT("OPERATOR_FIRE rejected id=%d reason=%s"),int32(Id),Why);};
+    auto Reject=[&](const TCHAR* Why){   // Bots ask again every frame, which would bury the rest.
+        if(const auto* Who=Me();TraceShots()&&Who&&Who->IsPlayerControlled())ShotLog(TEXT("rejected"),Who,Id,FString::Printf(TEXT(" reason=%s"),Why));};
     if(!OperatorRules::NextShotId(Acknowledged,Id)){Reject(TEXT("sequence"));return;}
     Acknowledged=Id;   // Refused requests are acknowledged too, so the ammo display recovers.
     auto* C=Me();const auto* W=Weapon();
-    if(!C||!W||FromSlot!=Slot||!C->CanAct()||C->bUnarmed||C->NadeAim>=0||bReloading||(!IsBlade()&&(!Ammo.IsValidIndex(Slot)||Ammo[Slot].Loaded<=0))){Reject(TEXT("state or ammo"));return;}
+    if(!C||!W||FromSlot!=Slot||!C->CanAct()||C->bUnarmed||C->NadeAim>=0||bReloading||(!IsBlade()&&(!Ammo.IsValidIndex(Slot)||Ammo[Slot].Loaded<=0))){Reject(TEXT("state_or_ammo"));return;}
     const float T=Now();
     if(T-SwapAt<W->EquipTime){Reject(TEXT("drawing"));return;}
     // Shots leave the client evenly but arrive unevenly. Time is saved up to a small limit and each
@@ -281,13 +307,11 @@ void UOperatorGun::ServerFire_Implementation(FVector_NetQuantizeNormal Aim,uint1
     ServerCredit-=W->Interval();
     ServerHeat=W->Cool(ServerHeat,T-ServerLast);ServerLast=T;
     if(!IsBlade())--Ammo[Slot].Loaded;
-    const FVector From=C->Eye(),Path=Aimed(Way,Id,ServerHeat,SettledScope()&&W->Zoom>0);ServerHeat+=1;
+    const bool bAimed=SettledScope()&&W->Zoom>0;FShotState State;if(TraceShots())State={float(C->GetVelocity().Size2D()),AngleNow(ServerHeat,bAimed),ServerHeat};
+    const FVector From=C->Eye(),Path=Aimed(Way,Id,ServerHeat,bAimed);ServerHeat+=1;
     FHitResult Hit;const bool bHit=TraceBack(From,Path,Hit);
-    if(TraceShots()){
-        ShotLog(TEXT("server"),C,Id,Hit,Rewind());
-        FHitResult Current;Trace(From,Path,Current);
-        ShotLog(TEXT("present"),C,Id,Current,0);
-    }
+    if(TraceShots()){FHitResult Current;const bool bCurrent=Trace(From,Path,Current);ShotLog(TEXT("present"),C,Id,HitText(Current,bCurrent));}
+    float Dealt=0;bool bKill=false;
     FOperatorShot Shot;Shot.End=bHit?Hit.ImpactPoint:From+Path*Reach;Shot.Normal=Hit.ImpactNormal;
     Shot.Surface=uint8(OperatorSurfaceOf(Hit));Shot.bHit=bHit;
     MulticastShot(Shot);
@@ -297,8 +321,13 @@ void UOperatorGun::ServerFire_Implementation(FVector_NetQuantizeNormal Aim,uint1
         const bool Behind=W->Melee>0&&FVector::DotProduct(Victim->GetActorForwardVector(),Path.GetSafeNormal2D())>.5f;
         const float Amount=Behind?W->BackStab:W->DamageAt(Hit.Distance,Zone);
         const FPointDamageEvent Event(Amount,Hit,Path,UDamageType::StaticClass());
-        if(Victim->TakeDamage(Amount,Event,C->Controller,C)>0)ClientConfirm(Zone>1.f,!Victim->IsAlive());
-    }else if(auto* Post=bHit?Cast<AOperatorSentry>(Hit.GetActor()):nullptr)if(Post->TakeDamage(W->DamageAt(Hit.Distance,1),FDamageEvent(),C->Controller,C)>0)ClientConfirm(false,!Post->Works());
+        Dealt=Victim->TakeDamage(Amount,Event,C->Controller,C);bKill=Dealt>0&&!Victim->IsAlive();
+        if(Dealt>0)ClientConfirm(Id,Zone>1.f,bKill);
+    }else if(auto* Post=bHit?Cast<AOperatorSentry>(Hit.GetActor()):nullptr){
+        Dealt=Post->TakeDamage(W->DamageAt(Hit.Distance,1),FDamageEvent(),C->Controller,C);bKill=Dealt>0&&!Post->Works();
+        if(Dealt>0)ClientConfirm(Id,false,bKill);
+    }
+    if(TraceShots())ShotLog(TEXT("server"),C,Id,ShotText(W,State)+HitText(Hit,bHit)+FString::Printf(TEXT(" rewindMs=%.1f damage=%.1f kill=%d"),Rewind()*1000,Dealt,int32(bKill)));
 }
 bool UOperatorGun::BotShoot(const FVector& Aim,FVector2D& Kick){
     const auto* W=Weapon();if(!W||!GetOwner()->HasAuthority())return false;
@@ -324,7 +353,11 @@ void UOperatorGun::MulticastShot_Implementation(const FOperatorShot& S){
     if(IsOwn())return;   // Already shown when the trigger was pulled.
     ShowShot(S.End,S.Normal,EOperatorSurface(S.Surface),S.bHit,false);
 }
-void UOperatorGun::ClientConfirm_Implementation(bool bHead,bool bKill){if(auto* C=Me();C&&IsOwn())C->OnHitConfirmed(bHead,bKill);}
+void UOperatorGun::ClientConfirm_Implementation(uint16 Id,bool bHead,bool bKill){
+    auto* C=Me();if(!C||!IsOwn())return;
+    if(TraceShots())ShotLog(TEXT("confirmed"),C,Id,FString::Printf(TEXT(" kill=%d"),int32(bKill)));
+    C->OnHitConfirmed(bHead,bKill);
+}
 void UOperatorGun::ServerReload_Implementation(){
     const auto* W=Weapon();
     if(!W||!Me()->CanAct()||Me()->bUnarmed||Me()->NadeAim>=0||EquipAge()<W->EquipTime*.6f||bReloading||!Ammo.IsValidIndex(Slot)||Ammo[Slot].Loaded>=W->Magazine||Ammo[Slot].Spare<=0)return;
