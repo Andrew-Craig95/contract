@@ -13,7 +13,21 @@ The builder uses Python 3.9+ and the same C++17 compiler discovery as the portab
 - **Weapons** reads shop defaults from the armoury generator and C++ header. It uses the generator’s two kick pattern functions and models the spread, damage falloff, armour and kick loop from OperatorWeaponData and OperatorCharacter. No custom editor asset values are read. Time to kill assumes every shot lands at the selected range and maximum cadence. Cumulative kick is not an impact pattern. Damage breakpoints close to a float boundary need engine confirmation.
 - **Shot review** reads one match per import. Select the client and server logs together. Nothing is uploaded or persisted. A new import replaces the last one. The sample is synthetic.
 
-To compare your own trials copy profiles.json and pass --profiles PATH to build.py. Keep the empty Baseline profile. The other entries override ContractMotor::Tuning values for this tool only. A value of -1 in the CSV means the threshold was not reached within one second. No gameplay settings change.
+To compare your own trials copy profiles.json and pass --profiles PATH to build.py. Keep the empty Baseline profile. Other entries override the offline motor values. The optional startAccel override applies only to full-input starts from rest. A value of -1 in the CSV means the threshold was not reached within one second. No gameplay settings change.
+
+## Blind start trial in the solo range
+
+From Unreal/ContractLab, after building the development editor target, launch the range with this flag. Substitute your editor path if needed.
+
+~~~powershell
+& "$env:ProgramFiles\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe" (Resolve-Path .\ContractLab.uproject).Path /Game/Operator/Maps/Operator_Range -game -OperatorStartTrial
+~~~
+
+Keep the same rifle and use a clear stretch of floor. From a full stop, strafe up to at least 80% of run speed, stop fully, then repeat. Use the same target to judge how easy it is to peek and land a first shot. Fill three bars for each side. Press **K** while stopped to swap A and B as often as you like. Press **L** to pick the active side or **N** to record no preference. No vote is accepted until both sides are full. The labels are reassigned between pairs. Each profile leads twice. After four pairs baseline movement returns and the panel reveals your votes. Press K to repeat. Each choice also writes an OPERATOR_START line to the local log.
+
+Launch only uses ground acceleration 6.5 for a straight full-input start from rest until 99% speed. Releasing, turning away, braking, walking, crouching or leaving the ground ends the boost. The comparison is limited to a local player in a standalone, non-shipping range with the flag. The original Faster start simulator profile changes acceleration during braking too. Editing profiles.json changes the offline report only.
+
+For runtime verification, check both result orders and a tie, movement after the fourth pair, a normal launch without the flag, and a listen server with the flag. The panel and tuning should be absent in both control runs. Validate in UE before using the trial to make a tuning decision.
 
 ## Trace agreement
 

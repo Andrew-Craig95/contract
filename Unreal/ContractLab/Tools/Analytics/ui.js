@@ -40,9 +40,9 @@ function chart(series, xmax, ymax, xlabel, ylabel, dot=false) {
     el('plot').innerHTML=html+'</svg>';
 }
 const guns = Object.entries(data.guns).map(([k,v])=>[k,v.name]);
-options('gun',guns,'AK');
-options('other',guns,'M4');
-options('profile',Object.keys(data.profiles).map(k=>[k,k]),'Baseline');
+options('gun',guns,'M4');
+options('other',guns,'AK');
+options('profile',Object.keys(data.profiles).map(k=>[k,k]),data.profiles['Launch only']?'Launch only':'Baseline');
 options('hz',data.rates.map(h=>[h,h+' Hz']),128);
 options('distance',[5,10,15,20,30,40,50,60,80,100].map(d=>[d,d+' m']),20);
 function movement(g, metres) {
@@ -55,27 +55,37 @@ function movement(g, metres) {
         ['Forward travel',fmt(b.travel,1),'cm','Peak before reversal'],
         ['Acceleration',fmt(b.top),'ms','Rest to 99% speed']
     ]);
-    put('plotTitle','Movement penalty');
-    const curve = r => r.samples.map(a=>[a[0],a[2]*100]);
-    const series=[['Brake',curve(b)],['Coast',curve(c)]];
-    if(profile!=='Baseline') series.push(['Baseline brake',curve(data.runs.Baseline[value('gun')][hz].brake)]);
-    chart(series,Math.ceil(Math.max(...series.map(r=>r[1][r[1].length-1][0]))/50)*50,100,'Elapsed · ms','Penalty · %');
-    put('insight','At '+metres+' m, the first sample at or after 200 ms gives a '+fmt(cone(b),1)+
-        ' cm cone radius under braking versus '+fmt(cone(c),1)+' cm coasting. These are spread bounds, not hit rates.');
+    const starting = data.profiles[profile].startAccel > 0;
+    put('plotTitle',starting ? 'Speed from rest' : 'Movement penalty');
+    if(starting) {
+        const speed = r => r.samples.map(a=>[a[0],a[3]]);
+        const base = data.runs.Baseline[value('gun')][hz].brake;
+        chart([['Baseline',speed(base)],[profile,speed(b)]],Math.max(b.samples.at(-1)[0],base.samples.at(-1)[0]),
+            g.run_speed,'Elapsed · ms','Speed · cm/s');
+        put('insight','At '+hz+' Hz the model reaches 99% speed in '+fmt(b.top)+' ms versus '+fmt(base.top)+
+            ' ms on baseline. The solo range uses -OperatorStartTrial for the built-in comparison.');
+    } else {
+        const curve = r => r.samples.map(a=>[a[0],a[2]*100]);
+        const series=[['Brake',curve(b)],['Coast',curve(c)]];
+        if(profile!=='Baseline') series.push(['Baseline brake',curve(data.runs.Baseline[value('gun')][hz].brake)]);
+        chart(series,Math.ceil(Math.max(...series.map(r=>r[1][r[1].length-1][0]))/50)*50,100,'Elapsed · ms','Penalty · %');
+        put('insight','At '+metres+' m, the first sample at or after 200 ms gives a '+fmt(cone(b),1)+
+            ' cm cone radius under braking versus '+fmt(cone(c),1)+' cm coasting. These are spread bounds, not hit rates.');
+    }
     put('tableTitle','By update rate');
-    table('comparison',['Hz','Speed¹','Brake','Coast'],data.rates.map(h=>{
-        const r=selected[h];return [h,fmt(r.brake.threshold),fmt(r.brake.steady),fmt(r.coast.steady)];
+    table('comparison',['Hz','Start','Speed¹','Brake','Coast'],data.rates.map(h=>{
+        const r=selected[h];return [h,fmt(r.brake.top),fmt(r.brake.threshold),fmt(r.brake.steady),fmt(r.coast.steady)];
     }),data.rates.indexOf(hz));
-    put('note','Times in ms. ¹ First braking sample at or below 12% of run speed. Accuracy can recover later.');
+    put('note','Times in ms. Start measures 99% of run speed. ¹ Speed marks the first braking step at or below 12% of run speed.');
     const profiles=Object.keys(data.profiles);
     el('secondary').innerHTML='<h2>Profile comparison</h2><div id="profilesTable"></div><p id="jump"></p>';
-    table('profilesTable',['Trial','Accel','Friction','Brake · ms','Coast · ms','Air path · cm','Landing · cm/s'],
+    table('profilesTable',['Trial','Start · ms','Friction','Brake · ms','Coast · ms','Air path · cm','Landing · cm/s'],
         profiles.map(k=>{
             const p=data.profiles[k],r=data.runs[k][value('gun')][hz];
-            return [k,p.groundAccel,p.friction,fmt(r.brake.steady),fmt(r.coast.steady),fmt(r.jump.arc,1),fmt(r.jump.landing,1)];
+            return [k,fmt(r.brake.top),p.friction,fmt(r.brake.steady),fmt(r.coast.steady),fmt(r.jump.arc,1),fmt(r.jump.landing,1)];
         }),profiles.indexOf(profile));
     put('jump','Flat jump from '+g.run_speed+' cm/s. Apex '+fmt(jump.apex,1)+' cm, straight range '+
-        fmt(jump.straight,1)+' cm. Air path measures curved travel with ideal perpendicular steering. Trials only affect this report.');
+        fmt(jump.straight,1)+' cm. Air path measures curved travel with ideal perpendicular steering. Switching profiles here leaves the game unchanged.');
 }
 function weapons(g, metres) {
     const other=data.guns[value('other')];

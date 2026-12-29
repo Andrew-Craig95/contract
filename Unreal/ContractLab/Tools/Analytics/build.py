@@ -66,7 +66,7 @@ def profiles(path):
     movement = defaults(SRC / "Public/ContractMovement.h")
     base = dict(groundAccel=movement["GroundAccel"], friction=movement["GroundStopFriction"],
                 airAccel=movement["StrafeAccel"], airProjection=movement["AirProjectionCap"],
-                maxHop=movement["HopLimit"])
+                maxHop=movement["HopLimit"], startAccel=0)
     edits = json.loads(path.read_text(encoding="utf8"))
     if not isinstance(edits, dict) or edits.get("Baseline") != {}:
         raise ValueError('Include "Baseline": {} without overrides')

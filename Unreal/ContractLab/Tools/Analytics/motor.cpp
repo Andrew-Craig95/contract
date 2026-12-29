@@ -2,30 +2,36 @@
 #include "../../Source/ContractLab/Public/ContractMoveMath.h"
 #include "../../Source/ContractLab/Public/ContractFeedback.h"
 #include "../../Source/ContractLab/Operator/OperatorRules.h"
+#include "../../Source/ContractLab/Public/ContractStartTrial.h"
 #include <iomanip>
 #include <iostream>
 
 using namespace ContractMotor;
 namespace {
+struct Profile : Tuning { float startAccel=0; };
 struct Sample {
     float stop = -1, steady = -1, travel = 0, top = -1;
 };
 
 // Release opposite input on the first frame that crosses zero, then coast.
 // Track forward excursion separately from velocity to account for overshoot.
-Sample drive(float run, float rate, int hz, const Tuning& tuning, bool reverse) {
+Sample drive(float run, float rate, int hz, const Profile& tuning, bool reverse) {
     Sample result;
     V2 velocity{run,0}, start{};
+    ContractStartTrial::Launch brakeState, startState;
     float shake=1, distance=0;
     const float dt=1.f/hz;
     int next=0;
     std::cout << "[[0," << run << ",1,0]";
     for (int i=1; i<=hz; ++i) {
         const bool back=reverse && velocity.x>0;
+        Tuning braking=tuning, launching=tuning;
+        braking.groundAccel=brakeState.Select(tuning.groundAccel,tuning.startAccel,velocity,{back?-1.f:0.f,0},run,true);
+        launching.groundAccel=startState.Select(tuning.groundAccel,tuning.startAccel,start,{1,0},run,true);
         for (float left=dt; left>1e-6f;) {
             const float h=std::min(left,1.f/128);
-            velocity=Step(velocity,{back?-1.f:0.f,0},back?1.f:0.f,run,true,h,tuning);
-            start=Step(start,{1,0},1,run,true,h,tuning);
+            velocity=Step(velocity,{back?-1.f:0.f,0},back?1.f:0.f,run,true,h,braking);
+            start=Step(start,{1,0},1,run,true,h,launching);
             distance+=velocity.x*h;
             result.travel=std::max(result.travel,distance);
             left-=h;
@@ -47,7 +53,7 @@ Sample drive(float run, float rate, int hz, const Tuning& tuning, bool reverse) 
     return result;
 }
 
-void trial(float run, float rate, int hz, const Tuning& tuning, bool reverse) {
+void trial(float run, float rate, int hz, const Profile& tuning, bool reverse) {
     std::cout << "{\"samples\":";
     auto s=drive(run,rate,hz,tuning,reverse);
     std::cout << ",\"threshold\":" << s.stop << ",\"steady\":" << s.steady
@@ -79,10 +85,10 @@ void jump(float run, int hz, const Tuning& tuning) {
 int main() {
     float run,zoom;
     int hz;
-    Tuning t;
+    Profile t;
     std::cout << std::setprecision(7);
     while (std::cin >> run >> zoom >> hz >> t.groundAccel >> t.friction >> t.airAccel
-                    >> t.airProjection >> t.maxHop) {
+                    >> t.airProjection >> t.maxHop >> t.startAccel) {
         if (hz<30 || hz>1000 || run<=0) return 2;
         const float rate=2.6f+2.f*std::clamp(((zoom>0?530.f:run)-530.f)/60.f,0.f,1.f);
         std::cout << "{\"brake\":";

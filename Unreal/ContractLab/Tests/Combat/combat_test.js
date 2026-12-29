@@ -55,3 +55,25 @@ assert.equal(review([line('present',20,80,'target=3')]).rows.length,0);
 assert.equal(review([line('server',42,10,'target=9')]).rows[0].state,'Unknown');
 assert.equal(review([line('confirmed',44,13)]).rows.length,0);
 console.log('COMBAT: weapon defaults, recoil loop, damage, v2 joins, ID reuse and incomplete logs passed');
+
+// Exercise the actual offline page logic without a browser dependency.
+const controls = {};
+const documentStub = {
+    getElementById(id) {
+        return controls[id] ??= {replaceChildren() {}, setAttribute() {}};
+    }
+};
+new Function('document', 'Option', script)(documentStub, function() {});
+assert.equal(controls.plotTitle.textContent, 'Speed from rest');
+assert.match(controls.insight.textContent, /227 ms versus 328 ms/);
+for (const profile of Object.keys(data.profiles)) {
+    controls.profile.value = profile;
+    for (const hz of data.rates) {
+        controls.hz.value = hz;
+        controls.model.onchange();
+        assert.match(controls.plot.innerHTML, /<polyline/);
+        assert.doesNotMatch(controls.plot.innerHTML, /NaN|undefined/);
+    }
+}
+controls.weapons.onclick();
+assert.equal(controls.plotTitle.textContent, 'Vertical recoil demand');
