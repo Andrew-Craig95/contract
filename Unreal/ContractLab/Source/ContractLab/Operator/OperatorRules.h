@@ -52,13 +52,19 @@ constexpr float StampGap(float Later,float Earlier,float Period) {
     return Gap>Period*.5f ? Gap-Period : Gap<-Period*.5f ? Gap+Period : Gap;
 }
 constexpr float StampWait=.05f;   // How long a shot waits for a move that has not arrived.
-constexpr float StampAge=.1f;     // An older move than this cannot be claimed.
+constexpr float StampAge=.25f;    // An older move than this cannot be claimed. Long enough for a shot that was lost and sent again.
 constexpr bool StampMissing(float Shot,float Newest,float Waited,float Period) {
     return StampGap(Shot,Newest,Period)>.0001f && Waited<StampWait;
 }
-constexpr bool StampAllowed(float Shot,float Newest,float LastShot,float Period) {
-    return StampGap(Newest,Shot,Period)<=StampAge && (LastShot<0 || StampGap(Shot,LastShot,Period)>=0);
+// The nearest stamp to the claimed one that the server accepts: not ahead of the moves that came, not too old, not before the last shot.
+constexpr float StampWithin(float Shot,float Newest,float LastShot,float Period) {
+    float Use=Shot;
+    if(!(StampGap(Newest,Shot,Period)<=StampAge)) Use=Newest>=StampAge?Newest-StampAge:Newest-StampAge+Period;
+    if(LastShot>=0 && StampGap(Use,LastShot,Period)<0) Use=LastShot;
+    return StampGap(Use,Newest,Period)>0 ? Newest : Use;
 }
+// Stamps start over, so after a long pause the gap between two of them says nothing. Then the clock has to do.
+constexpr bool StampsCompare(float Pause,float Period) { return Pause<Period*.25f; }
 constexpr bool BeforeFuse(double Finish,double Expiry) {
     return Expiry<=0 || Finish<Expiry; // The explosion wins an exact tie.
 }

@@ -115,8 +115,9 @@ private:
     float LastStamp=-1;   // Of the last shot, on either end.
     struct FHeldShot{FVector Aim;uint16 Id;uint8 Slot;float Stamp,At;};TOptional<FHeldShot> Waiting;   // Got here before its move.
     void JudgeHeld();
-    void Judge(const FVector& Aim,uint16 Id,uint8 FromSlot,const FOperatorMark* Mark,float Stamp,float Waited,const TCHAR* How);
-    float StampPause(float Stamp) const;
+    void Judge(const FVector& Aim,uint16 Id,uint8 FromSlot,const FOperatorMark* Mark,float Stamp,float Late,const TCHAR* How);
+    /** Time since the last shot by the stamps of both, which the two ends agree on. By the clock if either is missing. */
+    float StampPause(float Stamp,float ByClock) const;
     ContractFeedback::Magazine Predicted;
     ContractFeedback::Recovery Settle;
     bool bTrigger=false;
@@ -142,7 +143,7 @@ private:
     bool TraceBack(const FVector& From,const FVector& Way,FHitResult& Hit,float Ago,bool bPose) const;
     /** How long ago a player's screen is, seconds. */
     float Rewind() const;
-    void CompareRewinds(uint16 Id,const FVector& From,const FVector& Way,const FVector& Path,float ShotHeat,float Angle,float Ago,float Waited,const TCHAR* How,bool bAimed,const FHitResult& Used,bool bUsed) const;
+    void CompareRewinds(uint16 Id,const FVector& From,const FVector& Way,const FVector& Path,float ShotHeat,float Angle,float Ago,float Late,const TCHAR* How,bool bAimed,const FHitResult& Used,bool bUsed) const;
     void ShowShot(const FVector& End,const FVector& Normal,EOperatorSurface Surface,bool bHit,bool bOwn);
     void BeginSwap();
     void CommitReload();

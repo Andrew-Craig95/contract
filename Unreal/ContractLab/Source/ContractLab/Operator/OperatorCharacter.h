@@ -11,7 +11,7 @@ class UCameraComponent;
 class UOperatorAudio;
 class UOperatorGun;
 /** Where the server had someone, and how steady, at the end of one of their moves. */
-struct FOperatorMark {float Stamp=0,Shake=0,Speed=0;FVector Eye=FVector::ZeroVector;bool bAir=false,bCrouched=false;};
+struct FOperatorMark {float Stamp=0,At=0,Shake=0,Speed=0;FVector Eye=FVector::ZeroVector;bool bAir=false,bCrouched=false;};
 class UOperatorWeaponData;
 class UPointLightComponent;
 class USkeletalMeshComponent;

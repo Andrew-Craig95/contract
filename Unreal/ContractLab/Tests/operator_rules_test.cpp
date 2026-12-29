@@ -8,9 +8,16 @@ int main(){
         assert(StampGap(1.f,239.f,P)==2.f&&StampGap(239.f,1.f,P)==-2.f&&StampGap(5,3,P)==2);
         assert(!StampMissing(10,10,0,P)&&!StampMissing(9.9f,10,0,P)&&StampMissing(10.01f,10,0,P));
         assert(!StampMissing(10.01f,10,StampWait,P));          // It never waits for long.
-        assert(StampAllowed(9.95f,10,-1,P)&&StampAllowed(239.99f,.02f,239.9f,P));
-        assert(!StampAllowed(9.8f,10,-1,P));                   // Too old to claim.
-        assert(!StampAllowed(9.95f,10,9.97f,P));               // Not before the last shot.
+        auto Near=[](float A,float B){return A-B<.001f&&B-A<.001f;};
+        assert(StampWithin(9.8f,10,-1,P)==9.8f&&StampWithin(239.99f,.02f,239.9f,P)==239.99f);   // Lost and sent again.
+        assert(Near(StampWithin(9.5f,10,-1,P),9.75f));         // Too old to claim: as old as allowed, not the newest.
+        assert(Near(StampWithin(239.5f,.05f,-1,P),239.8f));
+        assert(StampWithin(9.95f,10,9.97f,P)==9.97f);          // Not before the last shot.
+        assert(StampWithin(9.5f,10,9.9f,P)==9.9f);
+        assert(StampWithin(10.1f,10,9.9f,P)==10);              // Not ahead of the moves that came.
+        // Two shots that were both held up keep the pause between them.
+        const float A=StampWithin(9.8f,10,9.7f,P),B=StampWithin(9.9f,10,A,P);assert(Near(StampGap(B,A,P),.1f));
+        assert(StampsCompare(2,P)&&!StampsCompare(130,P)&&!StampsCompare(239,P));   // Half a period looks like going back, a whole one like no time.
     }
     using namespace OperatorRules;
     for(int size=1;size<=5;size++){

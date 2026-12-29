@@ -402,7 +402,7 @@ void UOperatorMovement::MoveAutonomous(float Stamp,float Dt,uint8 Flags,const FV
     const uint64 Began=FPlatformTime::Cycles64();
     auto& Marks=C->Marks;
     while(Marks.Num()&&(Marks.Num()>=64||FMath::Abs(OperatorRules::StampGap(Stamp,Marks[0].Stamp,MinTimeBetweenTimeStampResets))>.3f))Marks.RemoveAt(0,1,EAllowShrinking::No);
-    Marks.Add({Stamp,C->ShakeByMoves,float(Velocity.Size2D()),C->Eye(),IsFalling(),bool(C->bIsCrouched)});
+    Marks.Add({Stamp,float(GetWorld()->GetTimeSeconds()),C->ShakeByMoves,float(Velocity.Size2D()),C->Eye(),IsFalling(),bool(C->bIsCrouched)});
     C->MarkCost.Cycles+=FPlatformTime::Cycles64()-Began;++C->MarkCost.Times;
     C->Gun->MoveArrived();
 }

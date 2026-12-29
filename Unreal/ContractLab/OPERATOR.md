@@ -273,9 +273,10 @@ and just beside it, at 0, 60 and 100 ms of added round trip. The server judges e
 - Without it the server settles the aim once per server frame and uses whatever move it has when the shot arrives. The two ends then disagree
   about the cone in the middle of a counter-strafe.
 - With it, both ends settle the aim inside the steps of the motor. The client sends a move it was holding back, then the shot with the stamp of that move.
-- The stamp only picks one of the server's own records: aim, eye, crouch and air. It cannot be older than 0.1 s or than the last shot, and the
-  server waits at most 0.05 s for a move that is missing. Otherwise the newest record is used (`sync=refused`).
-- `sync` is `exact`, `near` (the move was lost, the closest one is used), `refused`, `none` or `off`. `waitMs` is how long the shot was held.
+- The stamp only picks one of the server's own records: aim, eye, crouch and air. It cannot be older than 0.25 s or than the last shot. A claim
+  outside that gets the nearest record inside it (`sync=limited`). The server waits at most 0.05 s for a move that is missing.
+- A shot that was lost and sent again looks back further at the others by as much as it is late, but never past the usual 200 ms.
+- `sync` is `exact`, `near` (the move was lost, the closest one is used), `limited`, `none` or `off`. `lateMs` is how late the shot was judged.
 - `Tools\CompareHits.ps1 -AimSync -Pose16` tries both. `-Fps`, `-Jitter`, `-Loss` and `-StampPeriod` make it harder.
 
 ## Checks

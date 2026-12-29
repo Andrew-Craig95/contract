@@ -43,7 +43,7 @@ $Rows=foreach($L in $Lag){
     foreach($R in Read-Rows $C 'OPERATOR_SHOT'){
         if($R.event -ne 'predicted' -or !$Aim[$R.time]){continue}
         $A=$Aim[$R.time];$V=$Server[$R.id]
-        $One=[ordered]@{lag=$L;kind=$A.kind;aim=$A.aim;after=$A.after;id=$R.id;saw="$(if([int]$R.target -gt 0){"$($R.target)/$($R.bone)"}else{'-1/-'})";judged=[bool]$V;spreadClient=[double]$R.spread;speed=$R.speed;rewindMs=$V.rewindMs;spreadServer=$V.spread;spreadByMoves=$V.byMoves;spreadByClock=$V.byClock;heatClient=$R.recoil;heatServer=$V.heat;sync=$V.sync;waitMs=$V.waitMs;markUs=$V.markUs;stepUs=$V.stepUs;poseUs=$V.poseUs;used=$Used[$R.id]}
+        $One=[ordered]@{lag=$L;kind=$A.kind;aim=$A.aim;after=$A.after;id=$R.id;saw="$(if([int]$R.target -gt 0){"$($R.target)/$($R.bone)"}else{'-1/-'})";judged=[bool]$V;spreadClient=[double]$R.spread;speed=$R.speed;rewindMs=$V.rewindMs;spreadServer=$V.spread;spreadByMoves=$V.byMoves;spreadByClock=$V.byClock;heatClient=$R.recoil;heatServer=$V.heat;sync=$V.sync;lateMs=$V.lateMs;markUs=$V.markUs;stepUs=$V.stepUs;poseUs=$V.poseUs;used=$Used[$R.id]}
         foreach($K in 'body','pose','pose-32','pose-16','pose+16','pose+32'){$One[$K]="$($V.$K)" -replace '^-2/','-1/'}
         [pscustomobject]$One
     }
@@ -71,8 +71,8 @@ foreach($L in $Lag){
         $Wrong=@($Set | Where-Object {($_.used -split '/')[0] -ne ($_.saw -split '/')[0]}).Count
         Write-Host ("  {0}: {1} shots, cone off by more than 0.02 deg {2}, worst {3:N3} | target wrong {4}" -f $Name,$Set.Count,@($D | Where-Object {$_ -gt .02}).Count,$D[-1],$Wrong)
     }
-    $All=@($Got+$Brake);$Wait=@($All | ForEach-Object {[double]$_.waitMs} | Sort-Object)
-    if($All.Count){Write-Host "  moves found: $(($All | Group-Object sync | ForEach-Object {"$($_.Name) $($_.Count)"}) -join ', ') | held $(@($Wait | Where-Object {$_ -gt 0}).Count), longest $($Wait[-1]) ms | server time in us: $($All[-1].markUs) a move, $($All[-1].stepUs) a step, $($All[-1].poseUs) a saved pose | $((Read-Rows $("$Out\client-$L.log") 'OPERATOR_COST').heldMovesSent) held moves sent early"}
+    $All=@($Got+$Brake);$Wait=@($All | ForEach-Object {[double]$_.lateMs} | Sort-Object)
+    if($All.Count){Write-Host "  moves found: $(($All | Group-Object sync | ForEach-Object {"$($_.Name) $($_.Count)"}) -join ', ') | late $(@($Wait | Where-Object {$_ -gt 0}).Count), longest $($Wait[-1]) ms | server time in us: $($All[-1].markUs) a move, $($All[-1].stepUs) a step, $($All[-1].poseUs) a saved pose | $((Read-Rows $("$Out\client-$L.log") 'OPERATOR_COST').heldMovesSent) held moves sent early"}
 }
 Write-Host "Results: $Out"
 if($Bad){Write-Host "FAILED: too few shots in $Bad run(s)";exit 1}
