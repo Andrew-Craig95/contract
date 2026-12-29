@@ -28,6 +28,8 @@ class CONTRACTLAB_API UOperatorAnim : public UAnimInstance {
     GENERATED_BODY()
 public:
     FOperatorPose Pose;
+    /** Where the left wrist should be on a long gun in first person, and the height of its handguard's underside. False without a fitted hold. */
+    static bool SupportHold(const UOperatorWeaponData& W,FTransform& Wrist,float& Under);
 protected:
     virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
 };

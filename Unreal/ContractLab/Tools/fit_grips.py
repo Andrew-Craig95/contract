@@ -62,7 +62,10 @@ def gun(name):
         for l in open(file) if file.exists() else ():
             if l[:2]=="v ":v.append([float(x) for x in l.split()[1:]])
             elif l[0]=="f":f.append([int(x.split("/")[0])+base for x in l.split()[1:]])
-    V=np.array(v)*[1,-1,1];T=V[np.array(f)];c=T.reshape(-1,3)
+    V=np.array(v)*[1,-1,1];T=V[np.array(f)]
+    return sample(T)
+def sample(T):
+    """Points and normals spread evenly over the triangles."""
     N=np.cross(T[:,1]-T[:,0],T[:,2]-T[:,0]);A=np.linalg.norm(N,axis=1);N/=A[:,None]+1e-12;N=-N   # Mirrored, so the winding is too.
     near=(T.max(1)>LOW).all(1)&(T.min(1)<LOW+SIZE*STEP).all(1);T,N,A=T[near],N[near],A[near];k=np.repeat(np.arange(len(T)),np.maximum(1,(A/2*14).astype(int)));r=np.random.default_rng(1).random((len(k),2));q=np.sqrt(r[:,:1]);u=r[:,1:]
     return (1-q)*T[k,0]+q*(1-u)*T[k,1]+q*u*T[k,2],N[k],T

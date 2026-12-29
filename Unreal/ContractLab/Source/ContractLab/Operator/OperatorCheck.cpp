@@ -4,6 +4,7 @@
 #if !UE_BUILD_SHIPPING
 #include "OperatorArmory.h"
 #include "OperatorAudio.h"
+#include "OperatorAnim.h"
 #include "OperatorCharacter.h"
 #include "OperatorFit.h"
 #include "OperatorGrenade.h"
@@ -234,25 +235,34 @@ void AOperatorController::RunCheck(float Dt){
         }
         Next(1.2f);break;
     case 1:{
-        // Check the final skeleton after both IK passes, not just the requested transform. On guns from the shop: the range's own rifle has no fitted hold.
-        using namespace OperatorArmory;static int32 Turn=0;static uint8 Own[2];
-        if(Turn==0){Own[0]=C->Gun->CarriedAt(0);Own[1]=C->Gun->CarriedAt(1);C->Gun->Give(M4,Glock);++Turn;CheckAt=Now+1.2f;break;}
-        if(Turn==3){Shoot(TEXT("01-rifle-idle"));Next(.4f);break;}
+        // Check the final skeleton after both IK passes, not just the requested transform. Every long gun with a fore-end, the range's own first. The UMP and MP5 have no fitted wrist to compare with.
+        using namespace OperatorArmory;static int32 Turn=0;static uint8 Own[2];static const uint8 Long[]={RangeRifle,M4,Ak,G36c,Fal,M249,Scout,Ump,Mp5};constexpr int32 Count=UE_ARRAY_COUNT(Long);
+        if(Turn==0){Own[0]=C->Gun->CarriedAt(0);Own[1]=C->Gun->CarriedAt(1);C->Gun->Give(Long[0],Glock);++Turn;CheckAt=Now+1.2f;break;}
+        if(Turn>Count){Shoot(TEXT("01-rifle-idle"));Next(.4f);break;}
         const auto* Rifle=C->Gun->Weapon();
         const FTransform Holder=C->ArmsGun->GetComponentTransform();
+        const double Bore=Rifle->MuzzleAt.IsZero()?Holder.InverseTransformPosition(C->ArmsGun->GetSocketLocation(TEXT("Muzzle"))).Z:Rifle->MuzzleAt.Z;
         auto Joint=[&](const TCHAR* Bone){
             return Holder.InverseTransformPosition(C->Arms->GetBoneLocation(FName(Bone)))-Rifle->Seat;
         };
         if(Rifle){
+            FTransform Meant;float Under=0;const bool Fitted=UOperatorAnim::SupportHold(*Rifle,Meant,Under);   // Handguards differ in depth, so the knuckles are measured from the underside.
             const FVector Wrist=Joint(TEXT("hand_l")),Knuckle=Joint(TEXT("middle_01_l"));
             const FVector Across=Joint(TEXT("index_01_l"))-Joint(TEXT("pinky_01_l"));
             const FVector Palm=(Across^(Knuckle-Wrist)).GetSafeNormal();
-            const double Below=Rifle->MuzzleAt.Z-Knuckle.Z;
-            const double Thumb=Joint(TEXT("thumb_03_l")).Z-Rifle->MuzzleAt.Z;
-            Expect(Wrist.X>Knuckle.X&&Wrist.Y<Knuckle.Y&&Across.Y>0&&Palm.Z>.5&&Below>1&&Below<8&&Thumb<2.5,
-                FString::Printf(TEXT("%s: support hand under the gun, palm up %.2f, index ahead %.1f cm, below bore %.1f cm, thumb %.1f cm above it"),*Rifle->DisplayName.ToString(),Palm.Z,Across.Y,Below,Thumb));
+            const double Below=(Fitted?Under:Bore)-Knuckle.Z;
+            const double Thumb=Joint(TEXT("thumb_03_l")).Z-Bore;
+            Expect(Wrist.X>Knuckle.X&&Wrist.Y<Knuckle.Y&&Across.Y>0&&Palm.Z>.5&&Below>1&&Below<(Fitted?4:8)&&Thumb<2.5,
+                FString::Printf(TEXT("%s: support hand under the gun, palm up %.2f, index ahead %.1f cm, knuckles %.1f cm below the %s, thumb %.1f cm above the bore"),*Rifle->DisplayName.ToString(),Palm.Z,Across.Y,Below,Fitted?TEXT("handguard"):TEXT("bore"),Thumb));
         }
-        if(Turn==1)C->Gun->Give(Ak,Glock);else C->Gun->Give(Own[0],Own[1]);
+        FTransform Meant;float Under=0;
+        if(Rifle&&UOperatorAnim::SupportHold(*Rifle,Meant,Under)){   // What was asked for against what both IK passes left on screen.
+            const FTransform Is=C->Arms->GetSocketTransform(TEXT("hand_l")).GetRelativeTransform(FTransform(Rifle->Seat)*Holder);
+            const FVector Palm=((Joint(TEXT("index_01_l"))-Joint(TEXT("pinky_01_l")))^(Joint(TEXT("middle_01_l"))-Joint(TEXT("hand_l")))).GetSafeNormal();
+            const double Off=FMath::RadiansToDegrees(Is.GetRotation().AngularDistance(Meant.GetRotation())),Away=FVector::Dist(Is.GetLocation(),Meant.GetLocation());
+            Expect(Off<2&&Away<.5,FString::Printf(TEXT("%s: palm up %.2f meant, %.2f on screen, wrist %.1f deg and %.2f cm off"),*Rifle->DisplayName.ToString(),(Meant.GetRotation()*Is.GetRotation().Inverse()).RotateVector(Palm).Z,Palm.Z,Off,Away));
+        }
+        if(Turn<Count)C->Gun->Give(Long[Turn],Glock);else C->Gun->Give(Own[0],Own[1]);
         ++Turn;CheckAt=Now+1.2f;break;
     }
     case 2:C->Gun->Press();Shoot(TEXT("02-rifle-firing"));Next(.018f);break;

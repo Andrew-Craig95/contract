@@ -14,7 +14,7 @@ constexpr float JogReference=560.f;
 float Ease(float X){X=FMath::Clamp(X,0.f,1.f);return X*X*(3-2*X);}
 
 /** How the left hand holds a long gun in first person, by weapon asset. Tools/fit_support.py closes it on the model. */
-struct FSupportHold{const TCHAR* Gun;float Wrist[7];float Fingers[15][4];};
+struct FSupportHold{const TCHAR* Gun;float Under;float Wrist[7];float Fingers[15][4];};
 static const FSupportHold SupportHolds[]={
 #include "OperatorSupport.inl"
 };
@@ -22,6 +22,8 @@ static const FSupportHold* SupportOf(const UOperatorWeaponData& W){
     static const TArray<FName> Names=[]{TArray<FName> N;for(const auto& H:SupportHolds)N.Add(H.Gun);return N;}();
     const int32 I=Names.Find(W.GetFName());return I==INDEX_NONE?nullptr:&SupportHolds[I];
 }
+
+static FTransform WristOf(const FSupportHold& Hold){const float* H=Hold.Wrist;return FTransform(FQuat(H[3],H[4],H[5],H[6]).GetNormalized(),FVector(H[0],H[1],H[2]));}
 
 struct FOperatorAnimProxy : FAnimInstanceProxy {
     FOperatorPose In;
@@ -87,7 +89,7 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
     }
     /** Close the fingers of one hand the way they were fitted to this gun. */
     static void Close(FCompactPose& P,const UOperatorWeaponData& W,bool Right,float Weight,const FSupportHold* Hold=nullptr){
-        if(W.Fingers.Num()!=30||Weight<.01f)return;
+        if((W.Fingers.Num()!=30&&(!Hold||Right))||Weight<.01f)return;
         static const TCHAR* Names[]={TEXT("thumb"),TEXT("index"),TEXT("middle"),TEXT("ring"),TEXT("pinky")};
         for(int32 F=0;F<5;++F)for(int32 K=0;K<3;++K){
             const auto I=Find(P,*FString::Printf(TEXT("%s_0%d_%s"),Names[F],K+1,Right?TEXT("r"):TEXT("l")));if(I.GetInt()==INDEX_NONE)continue;
@@ -102,7 +104,7 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
     FTransform ForeEnd(const FCompactPose& P,FCompactPoseBoneIndex Wrist) const{
         const auto& W=*In.Weapon;
         if(const auto* Hold=In.bFirstPerson?SupportOf(W):nullptr){
-            const float* H=Hold->Wrist;return FTransform(FQuat(H[3],H[4],H[5],H[6]).GetNormalized(),FVector(H[0],H[1],H[2]));
+            return WristOf(*Hold);
         }
         // A gun that has not been through the fitter yet.
         const FVector Fit=W.LeftHand.GetLocation();
@@ -161,7 +163,7 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
         const auto U=Find(P,TEXT("upperarm_l")),L=Find(P,TEXT("lowerarm_l")),H=Find(P,TEXT("hand_l"));
         if(U.GetInt()==INDEX_NONE||L.GetInt()==INDEX_NONE||H.GetInt()==INDEX_NONE)return;
         FTransform Upper=Component(P,U),Lower=Component(P,L),Hand=Component(P,H);
-        const FTransform Home=Fitted?ForeEnd(Touch.Pose,H):Component(Touch.Pose,H).GetRelativeTransform(GunIn(Touch.Pose));
+        const FTransform Home=Fitted||(In.bFirstPerson&&SupportOf(W))?ForeEnd(Touch.Pose,H):Component(Touch.Pose,H).GetRelativeTransform(GunIn(Touch.Pose));
         const FTransform Contact=(Works?Reach(P,Home):Home)*GunIn(P);
         FTransform Goal;Goal.Blend(Hand,Contact,Weight);
         const FVector Elbow=Lower.GetLocation();
@@ -322,4 +324,5 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
     }
 };
 }
+bool UOperatorAnim::SupportHold(const UOperatorWeaponData& W,FTransform& Wrist,float& Under){const auto* Hold=SupportOf(W);if(Hold){Wrist=WristOf(*Hold);Under=Hold->Under;}return Hold!=nullptr;}
 FAnimInstanceProxy* UOperatorAnim::CreateAnimInstanceProxy(){return new FOperatorAnimProxy(this);}
