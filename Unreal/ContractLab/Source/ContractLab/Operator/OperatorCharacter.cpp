@@ -196,7 +196,7 @@ void AOperatorCharacter::OnRep_Team(){
 }
 void AOperatorCharacter::OnWeaponChanged(){
     const auto* W=Gun->Weapon();if(!W)return;
-    const bool Nade=NadeAim>=0;for(int32 I=0;I<2;++I){if(Nade)AOperatorGrenade::Shape(InHand[I],uint8(NadeAim));InHand[I]->SetVisibility(Nade,true);InHand[I]->SetRelativeLocation(FVector(0,2.f,1.f));}
+    const bool Nade=NadeAim>=0;for(int32 I=0;I<2;++I){if(Nade)AOperatorGrenade::Shape(InHand[I],uint8(NadeAim));InHand[I]->SetVisibility(Nade,true);InHand[I]->SetHiddenInGame(I?BodyGun->bHiddenInGame:Arms->bHiddenInGame,true);InHand[I]->SetRelativeLocation(FVector(0,2.f,1.f));}
     if(W->Melee>0||Nade)Arms->HideBoneByName(TEXT("upperarm_l"),PBO_None);else Arms->UnHideBoneByName(TEXT("upperarm_l"));   // One hand is enough.
     for(int32 I=0;I<2;++I){
         auto* M=I?BodyGun.Get():ArmsGun.Get();M->SetSkeletalMesh(W->Mesh);if(W->Skin)M->SetMaterial(0,W->Skin);else M->EmptyOverrideMaterials();
@@ -518,7 +518,10 @@ void AOperatorCharacter::CalcCamera(float Dt,FMinimalViewInfo& Out){
 }
 void AOperatorCharacter::Pose(float Dt){
     const auto* W=Gun->Weapon();if(!W)return;const bool Nade=NadeAim>=0;if(Nade)if(const auto* Hold=OperatorArmory::Gun(OperatorArmory::Glock))W=Hold;   // Held like a pistol, in one hand.
-    Arms->SetHiddenInGame(bUnarmed||ScopeBlend>.6f,true);BodyGun->SetHiddenInGame(bUnarmed,true);
+    // Passing this on to what is attached rebuilds every part in the scene, also when nothing changes. Only when it does, then.
+    const bool NoArms=bUnarmed||ScopeBlend>.6f;
+    if(Arms->bHiddenInGame!=NoArms)Arms->SetHiddenInGame(NoArms,true);
+    if(BodyGun->bHiddenInGame!=bUnarmed)BodyGun->SetHiddenInGame(bUnarmed,true);
     const FVector Local=GetActorRotation().UnrotateVector(GetVelocity());
     const FVector2D Eased=FMath::Vector2DInterpTo(FVector2D(PoseSpeed),FVector2D(Local.X,Local.Y),Dt,13);
     PoseSpeed=FVector2f(Eased);
