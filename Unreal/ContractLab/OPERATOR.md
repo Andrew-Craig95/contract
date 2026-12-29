@@ -279,6 +279,13 @@ and just beside it, at 0, 60 and 100 ms of added round trip. The server judges e
 - `sync` is `exact`, `near` (the move was lost, the closest one is used), `limited`, `none` or `off`. `lateMs` is how late the shot was judged.
 - `Tools\CompareHits.ps1 -AimSync -Pose16` tries both. `-Fps`, `-Jitter`, `-Loss` and `-StampPeriod` make it harder.
 
+## Blind start trial
+
+`-OperatorStartTrial` on the range, alone, compares the normal start with one that speeds up harder (ground acceleration 6.5 instead of 5.5, only
+on full input from rest). From a stop, run up and stop three times on side A, press **K** and do the same on B. **L** picks the side that is
+on, **N** says no preference. After four pairs the results show and the normal start is back; **K** begins again. Without the switch, in a
+match, or with anyone connected, it isn't there. `Tools\CheckTrial.ps1` plays all of it by script.
+
 ## Checks
 
 `Tools\CheckOperator.ps1` drives the range, measures the results and saves screenshots under
