@@ -94,7 +94,8 @@ SetActorScale3D(FVector(.58f));
     }
     if(bPlanted&&Now>=DingAt){
         const auto* GS=GetWorld()->GetGameState<AOperatorState>();
-        DingAt=Now+FMath::Clamp((GS?float(GS->FuseEnds-GS->GetServerWorldTimeSeconds()):10)/22,.2f,1.f);
+        const double End=GS&&Site<2&&GS->SignalUntil[Site]>0?GS->SignalUntil[Site]:GS?GS->FuseEnds:0.;
+        DingAt=Now+FMath::Clamp((GS?float(End-GS->GetServerWorldTimeSeconds()):10)/22,.2f,1.f);
         if(GS)GS->Sound(AOperatorState::Beep,Feet);
     }
 }

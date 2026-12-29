@@ -96,7 +96,13 @@ namespace OperatorContracts {
     /** An offer in one byte: three bits job, two bits person, and bit 5 set when goal 0 is at site B. */
     inline uint8 Offer(int32 Person,int32 Job,bool bSwap){return uint8(Job|Person<<3|(bSwap?32:0));}
     inline int32 Person(uint8 O){return O>>3&3;}
-    inline const FOperatorJob& Job(int32 Side,uint8 O){const auto& J=Broker(Side,Person(O)).Jobs;return J[FMath::Min<int32>(O&7,J.Num()-1)];}
+    // Reserved Fuse job 5. Keep it outside the random pool during the playtest.
+    constexpr uint8 FalseFlag=13;
+    inline bool IsFalseFlag(uint8 O){return (O&31)==FalseFlag;}
+    CONTRACTLAB_API const FOperatorJob& FalseFlagJob();
+    inline const FOperatorJob& Job(int32 Side,uint8 O){
+        if(!Side&&IsFalseFlag(O))return FalseFlagJob();
+        const auto& J=Broker(Side,Person(O)).Jobs;return J[FMath::Min<int32>(O&7,J.Num()-1)];}
     /** Which of the two goals is at this site. */
     inline int32 GoalIndex(uint8 O,int32 Site){return (O>>5&1)^(Site&1);}
     inline const FOperatorGoal& GoalAt(int32 Side,uint8 O,int32 Site){return Job(Side,O).Goals[GoalIndex(O,Site)];}

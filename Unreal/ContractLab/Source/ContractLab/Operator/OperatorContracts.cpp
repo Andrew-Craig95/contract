@@ -12,6 +12,13 @@ namespace H=OperatorHold;
 // Layout numbers, in the order of Layouts() below.
 enum {Open,Tower,Catwalk,Keyhole,Bunker,Maze,Crossfire,Stage,Stacks,Trench};
 
+const FOperatorJob& FalseFlagJob(){
+    static const FOperatorJob JobData{TEXT("False Flag"),{
+        {Plant,TEXT("3.5s to plant. Guard for 45s."),17000,Fuse},
+        {Plant,TEXT("7s to plant. Guard for 45s."),26000,Fuse,0,false,0,7}}};
+    return JobData;
+}
+
 static const TArray<FOperatorBroker>& Attack(){
     auto Take=[](const TCHAR* Brief,int32 Pay,float Lift,bool bNear,uint8 Flags=0){return FOperatorGoal{Carry,Brief,Pay,Lift,Flags,bNear};};
     auto Bomb=[](const TCHAR* Brief,int32 Pay,float Arm=3.5f){return FOperatorGoal{Plant,Brief,Pay,Fuse,0,false,0,Arm};};

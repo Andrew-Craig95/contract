@@ -62,6 +62,58 @@ void AOperatorMatch::EdgeCheck(){
     };
     auto Arm=[&](int32 Where){Bomb->At=Grid.Snap(Site(Where));Bomb->bPlanted=true;Bomb->Site=uint8(Where);S->FuseSite=int8(Where);S->FuseEnds=Now+60;};
 
+    // Tools/CheckMatch.ps1 -Tour Edge -Job 13. Exercise the actual hand queue,
+    // including releasing E on the frame the two-second inspection completes.
+    if(Kind==OC::FalseFlag&&Step==2){
+        Check(TEXT("two distinct carriers"),Decoy&&Bomb->Carrier&&Decoy->Carrier&&Bomb->Carrier!=Decoy->Carrier);
+        EachPlayer([&](AOperatorPlayer& P){
+            Check(TEXT("only attackers get the device identity"),P.Team==S->Attack?
+                P.Plan.DecoyDevice==Decoy:P.Plan.DecoyDevice==nullptr);
+        });
+        if(!Bad){
+            Again();
+            auto* Runner=Side[0][0];auto* Partner=Side[0][1];auto* Guard=Side[1][0];
+            Bomb->Carrier=Runner;Decoy->Carrier=Partner;
+            Put(Runner,Grid.Snap(Site(0)));
+            LetGo(Runner);
+            Check(TEXT("fallen carrier leaves real bomb"),!Bomb->Carrier&&Decoy->Carrier==Partner);
+            Put(Runner,Grid.Snap(Site(1)));
+            Put(Partner,Bomb->At);
+            TickGoal(.1f);
+            Check(TEXT("decoy carrier recovers real bomb without holding both"),Bomb->Carrier==Partner&&!Decoy->Carrier);
+            Bomb->Carrier=Runner;Decoy->Carrier=Partner;
+            auto Work=[&](AOperatorCharacter* Who,double Held){
+                Who->SetUsing(true);
+                auto* H=Hands.Find(Who);
+                if(H)H->Since=Now-(Held<0?H->Duration:Held);
+                const bool Started=H!=nullptr;
+                Who->SetUsing(false);
+                return Started;
+            };
+            auto PlantAt=[&](AOperatorCharacter* Who,int32 I){
+                for(float R:{85.f,160.f,240.f})if(Beside(Who,Site(I),R,EOperatorUse::PlantBomb))return Work(Who,-1);
+                return false;
+            };
+            Check(TEXT("fake produces an alarm without a live fuse"),PlantAt(Partner,0)&&
+                Decoy->bPlanted&&S->SignalUntil[0]>Now&&RealFuse()==0&&Alarm(false)==0);
+            Put(Runner,Decoy->Where());
+            Check(TEXT("one device per site"),CanUse(Runner)!=EOperatorUse::PlantBomb);
+            Check(TEXT("real plant at B behind the fake"),PlantAt(Runner,1)&&Bomb->bPlanted&&RealFuse()>Now);
+            Check(TEXT("two public signals and no public answer"),S->SignalUntil[0]>Now&&S->SignalUntil[1]>Now&&S->FuseEnds==0&&S->FuseSite<0);
+            if(Beside(Guard,Decoy->Where(),75,EOperatorUse::Defuse)){
+                Check(TEXT("early release keeps the decoy"),Work(Guard,1.90)&&Decoy->bPlanted);
+                const double Deadline=RealFuse();
+                Check(TEXT("two seconds clears only the decoy"),Work(Guard,2.)&&!Decoy->bPlanted&&
+                    S->SignalUntil[0]==0&&Alarm(false)==1&&IsLive()&&RealFuse()==Deadline);
+            }else Check(TEXT("reach the decoy"),false);
+            if(Beside(Guard,Bomb->Where(),75,EOperatorUse::Defuse)){
+                Check(TEXT("inspection does not shorten a real defuse"),Work(Guard,2.)&&Bomb->bPlanted&&IsLive());
+                Check(TEXT("full defuse wins for defence"),Work(Guard,-1)&&S->Winner==1-S->Attack&&S->FuseSite==1);
+            }else Check(TEXT("reach the bomb"),false);
+        }
+        Step=99;
+    }
+
     // --- The bomb against the hands ---
     enum EEvent{None,Release,Death,Switch,Reload,Grenade,Drop,Leave,Run};
     enum EEnd{Defused,Blown,Cut_,Goes_on};

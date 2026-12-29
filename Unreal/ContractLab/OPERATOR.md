@@ -9,6 +9,23 @@ practice maps and `AContractCharacter` are unchanged.
 First-time setup, or after pulling: `powershell -ExecutionPolicy Bypass -File Tools\SetupOperator.ps1`
 It copies the mannequin and guns from your own UE 5.9 install, so those files stay out of Git.
 
+## False Flag playtest
+
+Double-click **PlayFalseFlag.cmd** in this folder for a development match on Customs. It uses SetupOperator and launches with bots. For other maps or multiplayer, add **-OperatorFalseFlag** to the host's Development launch. Use the same revision on every machine and at least two seats per side. This forces the trial every round. Launch normally to restore the existing vote pool.
+
+**Attack.** Two teammates carry identical devices. Your team sees the decoy and the real bomb. Hold E on either site to plant. Use opposite sites, since the first completed plant occupies its site. An early fake can draw a rotation, but a defender who checks it quickly knows where to look next. A late fake can draw someone off a retake. You can also skip the fake. Walk over a dropped device to recover it. If you already carry the decoy, picking up the real bomb leaves the decoy behind.
+
+**Defence.** Both alarms look and sound alike. Hold E for two uninterrupted seconds to clear a decoy. If the progress bar keeps moving, keep holding. Those two seconds count towards the normal five seconds with a kit or ten without. Defusing the real bomb wins immediately. A decoy left alone expires harmlessly. Only the real bomb can explode, earn the objective payment or keep the round alive after the attackers die. A real plant already in progress can earn the usual last push.
+
+The easy site pays $17,000 and takes 3.5 seconds to plant. The hard site pays $26,000 and takes seven. The fuse is 45 seconds before upgrades. Both devices inherit the same site, gear and perk timing rules. The defender gets the same progress bar until the two-second check resolves. A tie with the real fuse goes to the explosion.
+
+### Verification for the Windows build
+
+- Run the portable tests and build Development. Run Tools\CheckMatch.ps1 -Tour Edge -Job 13 -Setup 0 for the two-carrier, recovery, alarm, interrupted inspection and defuse checks. Job 13 fixes the easy site at A for the test. The playtest switch draws it each round.
+- For a bot run use Tools\SimulateMatch.ps1 -Games 1 -Rounds 6 -Extra '-OperatorFalseFlag'. Confirm that both carriers plant on opposite sites and bots react to either signal.
+- Connect an attacking and defending client. Check both plant orders, two simultaneous plants, carrier disconnects and a side swap. Inspect the defender's owner-only Plan and HUD. DecoyDevice must be null. While the round is live, FuseSite stays -1 and FuseEnds stays zero. Only SignalUntil carries the two public deadlines. Verify the attacker's marker and prompt follow a recovered device.
+- Confirm that a fake alone cannot extend the clock. Defuse the fake and win on the real fuse, then defuse the real bomb first. Verify the payout and history use the real site. Re-run a normal match and VerifyLocal without the switch before packaging.
+
 ## Where things live
 
 | Part | File in `Source/ContractLab/Operator` |

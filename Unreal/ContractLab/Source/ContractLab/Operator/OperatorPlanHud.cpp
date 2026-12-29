@@ -79,13 +79,32 @@ void AOperatorHUD::DrawPlanning(const FPen& Pen,AOperatorController* PC,const AO
     };
     Pen.Box(X0,Y-92,All,78,FPen::Plate(.86f));Pen.Box(X0,Y-92,All,4,Tint);
     Pen.Text(Side?TEXT("DEFEND"):TEXT("ATTACK"),X0+20,Y-90,64,Tint);
-    const FString How=Side?TEXT("Vote for one contract. It shapes both sites"):TEXT("Vote for one contract. Finish either job");
+    const bool Trial=!Side&&OC::IsFalseFlag(Ours.Offers[OC::Person(OC::FalseFlag)]);
+    const FString How=Trial?TEXT("False Flag   /   Split the defence"):Side?TEXT("Vote for one contract. It shapes both sites"):TEXT("Vote for one contract. Finish either job");
     Pen.Text(How,X0+Pen.Measure(TEXT("DEFEND"),64)+44,Y-80,30,FPen::Ink());
-    Pen.Text((GS->Round==ContractMatch::RoundsPerHalf+1?FString(TEXT("Sides have swapped and the money starts over.  ")):FString())+TEXT("Vote with a click or 1 to 4. The most votes wins. That contact isn't on offer next round."),X0+Pen.Measure(TEXT("DEFEND"),64)+44,Y-47,24,FPen::Soft(),0,false);
+    if(Trial)Pen.Text(TEXT("Practice round. One real bomb, one decoy. Choose a site for each."),X0+Pen.Measure(TEXT("DEFEND"),64)+44,Y-47,23,FPen::Soft(),0,false);
+    else Pen.Text((GS->Round==ContractMatch::RoundsPerHalf+1?FString(TEXT("Sides have swapped and the money starts over.  ")):FString())+TEXT("Vote with a click or 1 to 4. The most votes wins. That contact isn't on offer next round."),X0+Pen.Measure(TEXT("DEFEND"),64)+44,Y-47,24,FPen::Soft(),0,false);
     Pen.Text(TEXT("TEAM BANK"),X0+All-20,Y-86,18,FPen::Soft(),1);Pen.Text(Money(Ours.Bank),X0+All-20,Y-70,46,Cash,1);
     Pen.Text(TEXT("EACH OF YOU CAN SPEND"),X0+All-200,Y-86,18,FPen::Soft(),1);Pen.Text(Money(FMath::Max(0,Ours.Bank)/GS->SeatsPerTeam),X0+All-200,Y-70,46,FPen::Ink(),1);
     for(int32 I=0;I<4;++I){
         const float X=X0+I*(Wide+Gap);const auto& Who=OC::Broker(Side,I);const bool On=Ours.Offers[I]!=OC::None,Mine=Ours.Mine==I;
+        if(Trial&&!On){
+            const TCHAR* Title=I==0?TEXT("Split up"):I==2?TEXT("Sell the fake"):TEXT("Protect the bomb");
+            const TCHAR* Body=I==0?TEXT("Two attackers carry devices. Your team can see which one is real. Choose opposite sites."):
+                I==2?TEXT("Hold E to plant. Both sites sound the same. A convincing fake can pull defenders away from the real plant."):
+                TEXT("Only the real bomb can win. The decoy cannot extend the round or save a wiped team.");
+            const TCHAR* Tip=I==0?TEXT("Walk over a dropped device to recover it. The bomb takes priority."):
+                I==2?TEXT("Defenders can clear the decoy in two seconds. Time your push."):
+                TEXT("The payout comes from the real site. A team wipe alone pays less.");
+            Pen.Box(X,Y,Wide,High,FPen::Plate(.85f));
+            Pen.Box(X,Y,Wide,4,I==2?FPen::Alert():Tint);
+            Pen.Text(I==0?TEXT("01   ROLES"):I==2?TEXT("02   DECEPTION"):TEXT("03   PAYOUT"),X+20,Y+22,21,FPen::Soft());
+            Pen.Text(Title,X+20,Y+65,32,FPen::Ink());
+            Lines(Pen,Body,X+20,Y+120,Wide-40,24,FPen::Ink());
+            Pen.Box(X+20,Y+277,Wide-40,1,Fade(FPen::Soft(),.4f));
+            Lines(Pen,Tip,X+20,Y+295,Wide-40,22,FPen::Alert());
+            continue;
+        }
         Pen.Box(X,Y,Wide,High,FPen::Plate(On?.86f:.6f));if(Mine)Pen.Frame(X,Y,Wide,High,Tint,4);if(On)Zone(X,Y,Wide,High,300+I);
         Pen.Box(X+16,Y+16,40,40,On?(Mine?Tint:FLinearColor(1,1,1,.16f)):FLinearColor(1,1,1,.05f));Pen.Text(FString::FromInt(I+1),X+36,Y+15,38,On?FPen::Ink():Fade(FPen::Soft(),.5f),.5f);
         Pen.Text(Who.Name,X+70,Y+10,32,On?FPen::Ink():Fade(FPen::Soft(),.7f));Pen.Text(Who.Trade,X+70,Y+38,23,Fade(FPen::Soft(),On?1.f:.6f),0,false);
@@ -102,7 +121,7 @@ void AOperatorHUD::DrawPlanning(const FPen& Pen,AOperatorController* PC,const AO
         Pen.Box(X+10,Y+342,Wide-20,52,Fade(FPen::Alert(),.13f));Pen.Box(X+10,Y+342,4,52,FPen::Alert());
         if(OC::Extras()){Pen.Text(FString(TEXT("FREE  "))+Who.Gift.Name,X+22,Y+343,24,FPen::Alert());Pen.Text(Who.Gift.Brief,X+22,Y+367,22,FPen::Ink(),0,false);}
         else{Pen.Text(FString(TEXT("SELLS  "))+Who.Perk.Name,X+22,Y+343,24,FPen::Alert());Pen.Text(Money(Who.Perk.Price),X+Wide-20,Y+343,24,Cash,1);Pen.Text(Who.Perk.Brief,X+22,Y+369,Pen.Measure(Who.Perk.Brief,21,false)>Wide-40?17:21,FPen::Ink(),0,false);}
-        Pen.Text(Side?Money(OC::GoalAt(1,O,0).Pay)+TEXT("  if you stop them"):FString(TEXT("Finish either one")),X+18,Y+High-42,Side?28:24,Side?Cash:FPen::Soft());
+        Pen.Text(Side?Money(OC::GoalAt(1,O,0).Pay)+TEXT("  if you stop them"):FString(Trial?TEXT("Real bomb only"):TEXT("Finish either one")),X+18,Y+High-42,Side?28:24,Side?Cash:FPen::Soft());
         const int32 Votes=Ours.Votes[I];if(Votes)Pen.Text(FString::Printf(TEXT("%d VOTE%s"),Votes,Votes>1?TEXT("S"):TEXT("")),X+Wide-18,Y+High-43,28,Tint,1);
     }
     Pen.Box(X0,Y+High+12,All,30,FPen::Plate(.9f));Pen.Text(TEXT("OPTIONAL EXTRAS"),X0+14,Y+High+13,25,FPen::Alert());
@@ -205,6 +224,14 @@ void AOperatorHUD::DrawContract(const FPen& Pen,const AOperatorController* PC,co
             Pen.Text(Side?FString(Second?TEXT("weak"):TEXT("strong")):Money(G.Pay),X+36+W,Y+4,21,Side?Mood:Cash);Y+=30;
         }
         if(OC::Extras()){const auto& Gift=OC::Broker(Side,OC::Person(Ours.Job)).Gift;Pen.Text(Gift.Name,X,Y,22,FPen::Alert());Y+=27;}
+        if(!Side&&Ours.DecoyDevice){
+            const bool CarryFake=PC->GetPawn()&&Ours.DecoyDevice->Carrier==PC->GetPawn();
+            Pen.Text(CarryFake?TEXT("DECOY   Draw a rotation"):TEXT("Only the real bomb wins"),X,Y,21,FPen::Alert());Y+=27;
+        }
+        if(Side&&(GS->SignalUntil[0]>0||GS->SignalUntil[1]>0)){
+            Pen.Text(TEXT("Hold E for 2s to rule out a fake"),X,Y,20,FPen::Alert());Y+=25;
+            Pen.Text(TEXT("Keep holding to defuse"),X,Y,20,FPen::Ink());Y+=25;
+        }
         if(Ours.Seen!=OC::None){Pen.Text(FString(TEXT("They have "))+OC::Job(1-Side,Ours.Seen).Name+(OC::Extras()?TEXT(", ")+FString(OC::Broker(1-Side,OC::Person(Ours.Seen)).Gift.Name).ToLower():FString()),X,Y,22,FPen::Warn());Y+=27;}
         if(Ours.ClauseState==1||Ours.ClauseState==2){
             const auto& B=OC::Clauses(Side)[Ours.Clauses[Ours.Clause&1]];const bool Done=Ours.ClauseState==2,Soon=Ours.ClauseFrom>Time;const float Ends=Soon?Ours.ClauseFrom:Ours.ClauseTo;
@@ -272,6 +299,10 @@ void AOperatorHUD::DrawPrompt(const FPen& Pen,const AOperatorCharacter* C){
         return;
     }
     FString Word=Words[int32(C->Prompt)];if(C->Prompt==EOperatorUse::Defuse)Word+=C->bKit?TEXT(" with your kit"):TEXT(" without a kit");
+    if(C->Prompt==EOperatorUse::PlantBomb){
+        if(const auto* PS=PlayerOwner->GetPlayerState<AOperatorPlayer>();PS&&PS->Plan.DecoyDevice)
+            Word=PS->Plan.DecoyDevice->Carrier==C?TEXT("plant the decoy"):TEXT("plant the real bomb");
+    }
     if(C->Prompt==EOperatorUse::TakeGun){   // Say which one.
         const AOperatorItem* Best=nullptr;for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)if(It->Kind==AOperatorItem::Gun&&(!Best||FVector::DistSquared(It->Where(),C->GetActorLocation())<FVector::DistSquared(Best->Where(),C->GetActorLocation())))Best=*It;
         if(Best)Word=TEXT("take the ")+OperatorArmory::NameOf(Best->Site);
@@ -312,7 +343,11 @@ void AOperatorHUD::DrawGoalMarks(const FPen& Pen,const AOperatorController* PC,c
         if(It->Carrier&&It->Carrier==Mine)continue;
         if(It->Kind==AOperatorItem::Trophy&&(It->bHome?GS->Loose<0&&Asks(EOperatorWork::Carry,It->Site):true))Mark(It->Where()+FVector(0,0,It->Carrier?230:It->bHome?175:95),!It->bHome?(It->Carrier?TEXT("TROPHY"):TEXT("WALK OVER IT TO CARRY IT")):OC::GoalAt(0,Ours.Job,It->Site).Flags&OperatorHold::Vip&&Ours.Vip!=Mine?TEXT("VIP LIFTS THIS"):FVector::Dist2D(It->Where(),From)<1300?TEXT("HOLD E TO LIFT"):It->Site?TEXT("TROPHY  B"):TEXT("TROPHY  A"),Gold);
         if(It->Kind==AOperatorItem::FuseBox&&It->bOpen&&Asks(EOperatorWork::Cut,It->Site)&&FVector::Dist2D(It->Where(),From)<2200)Mark(It->Where()+FVector(0,0,160),TEXT("FUSE BOX"),FPen::Alert());
-        if(It->Kind==AOperatorItem::Bomb&&(Asks(EOperatorWork::Plant,0)||Asks(EOperatorWork::Plant,1))&&(It->bPlanted||(!It->Carrier&&It->At.Z>-500)))Mark(It->Where()+FVector(0,0,70),TEXT("BOMB"),FPen::Warn());
+        if(It->Kind==AOperatorItem::Bomb&&(Asks(EOperatorWork::Plant,0)||Asks(EOperatorWork::Plant,1))){
+            const bool Fake=Ours.DecoyDevice.Get()==*It;
+            if(It->bPlanted||(!It->Carrier&&It->At.Z>-500)||(Ours.DecoyDevice&&It->Carrier))
+                Mark(It->Where()+FVector(0,0,It->Carrier?220:70),Fake?TEXT("DECOY"):Ours.DecoyDevice?TEXT("REAL BOMB"):TEXT("BOMB"),Fake?FPen::Alert():FPen::Warn());
+        }
     }
     if(GS->Loose>=0)Mark(FVector(GS->Exit)+FVector(0,0,120),TEXT("DELIVER"),Cash);
     if(Ours.Vip&&Ours.Vip!=Mine&&Ours.Vip->IsAlive())Mark(Ours.Vip->Eye()+FVector(0,0,62),TEXT("VIP"),FPen::Alert());

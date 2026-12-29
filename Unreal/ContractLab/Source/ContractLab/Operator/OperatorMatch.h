@@ -7,6 +7,7 @@
 #include "ContractMatchRules.h"
 #include "OperatorContracts.h"
 #include "OperatorGrid.h"
+#include "OperatorFalseFlag.h"
 #include "OperatorMatch.generated.h"
 
 class AOperatorBot;
@@ -44,6 +45,8 @@ public:
     UPROPERTY(Replicated) uint8 Taking[2];      // 0 idle, 1 filling, 2 contested, 3 draining.
     UPROPERTY(Replicated) double FuseEnds=0;     // Server time the bomb goes off, 0 without one.
     UPROPERTY(Replicated) int8 FuseSite=-1;
+    // False Flag publishes equal-looking alarms. Neither reveals which one wins.
+    UPROPERTY(Replicated) double SignalUntil[2]={0,0};
     UPROPERTY(Replicated) FVector_NetQuantize Exit;
     UPROPERTY(Replicated) int8 Loose=-1;        // Which trophy is off its plinth.
     UPROPERTY(Replicated) FVector_NetQuantize Tracked; // Where that trophy was at its last ping.
@@ -81,6 +84,7 @@ USTRUCT()
 struct FOperatorPlan {
     GENERATED_BODY()
     UPROPERTY() uint8 Offers[4]={255,255,255,255};  // One per contract person. 255 while they recover.
+    UPROPERTY() TObjectPtr<AOperatorItem> DecoyDevice=nullptr; // Only in the attacking owner's plan.
     UPROPERTY() uint8 Votes[4]={0,0,0,0};
     UPROPERTY() uint8 Mine=255;                     // This player's vote.
     UPROPERTY() uint8 Job=255;                      // The team's contract, once voted.
@@ -265,6 +269,13 @@ private:
     UPROPERTY() TArray<TObjectPtr<AOperatorBot>> Bots;
     UPROPERTY() TObjectPtr<AOperatorItem> Trophies[2];
     UPROPERTY() TObjectPtr<AOperatorItem> Bomb;
+    UPROPERTY() TObjectPtr<AOperatorItem> Decoy;
+    OperatorFalseFlag::Round Signals;
+    double RealFuse() const;
+    void PublishSignals();
+    void ClearDecoy();
+    void AssignDevices(TArray<AOperatorCharacter*> Team);
+    bool DeviceErrand(const AOperatorCharacter* C,FVector& Where,bool& bUse) const;
     UPROPERTY() TArray<TObjectPtr<AOperatorItem>> Caches;   // Stash A, stash B, drop.
     UPROPERTY() TObjectPtr<AOperatorItem> Boxes[6];         // Three a site. Fuse boxes, always there, so that seeing them gives nothing away.
     UPROPERTY() TObjectPtr<AOperatorSentry> Turret;

@@ -22,7 +22,7 @@ const FOperatorPlan* PlanOf(const AOperatorController* PC){const auto* PS=PC->Ge
 bool Attacks(const AOperatorController* PC,const AOperatorState* GS){const auto* PS=PC->GetPlayerState<AOperatorPlayer>();return PS&&PS->Team==GS->Attack;}
 /** Something is under way at this site, and this player has a way of knowing. */
 bool Hot(const AOperatorController* PC,const AOperatorState* GS,int32 I){
-    if(GS->FuseSite==I)return true;
+    if(GS->FuseSite==I||GS->SignalUntil[I]>0)return true;
     const auto* P=PlanOf(PC);if(P&&!Attacks(PC,GS)&&P->Seen==OperatorContracts::None)return false;
     return (GS->Taking[I]==1||GS->Taking[I]==2)&&GS->Capture[I]>0;
 }
@@ -232,6 +232,15 @@ void AOperatorHUD::DrawScore(const FPen& Pen,const AOperatorController* PC,const
         if(Time-P->SweptAt<5)Status(FString::Printf(TEXT("THEY HAVE  A %d   B %d"),P->Swept[0],P->Swept[1]),TEXT("SWEEP"),1-(Time-P->SweptAt)/5,FPen::Alert());
         if(P->Org==OperatorContracts::Vanguard&&P->OrgState==1)Status(TEXT("SIXTH MAN"),FString::Printf(TEXT("%.0f s"),FMath::CeilToFloat(FMath::Max(0.f,P->OrgAt-Time))),1-(P->OrgAt-Time)/6,FPen::Team(Mine));
     }
+    for(int32 I=0;I<2;++I)if(GS->SignalUntil[I]>0){
+        const float LeftOnDevice=FMath::Max(0.f,float(GS->SignalUntil[I]-GS->GetServerWorldTimeSeconds()));
+        const auto* Fake=Mate&&PS?PS->Plan.DecoyDevice.Get():nullptr;
+        const bool KnownFake=Fake&&Fake->bPlanted&&Fake->Site==I;
+        const TCHAR* Order=!Mate?TEXT("HOLD E TO DEFUSE"):KnownFake?TEXT("DECOY"):TEXT("GUARD IT");
+        Status(FString::Printf(TEXT("%s   %s"),I?TEXT("B"):TEXT("A"),Order),
+            FString::Printf(TEXT("%.0f s"),FMath::CeilToFloat(LeftOnDevice)),LeftOnDevice/OperatorContracts::Fuse,
+            KnownFake?FPen::Alert():FPen::Warn());
+    }
     if(GS->FuseSite>=0&&GS->FuseEnds>0){
         const float Fuse=FMath::Max(0.f,float(GS->FuseEnds-GS->GetServerWorldTimeSeconds()));
         Status(FString::Printf(TEXT("BOMB AT %s  %s"),GS->FuseSite?TEXT("B"):TEXT("A"),Mate?TEXT("GUARD IT"):TEXT("DEFUSE IT")),FString::Printf(TEXT("%.0f s"),FMath::CeilToFloat(Fuse)),Fuse/OperatorContracts::Fuse,FPen::Warn());
@@ -250,7 +259,7 @@ void AOperatorHUD::DrawScore(const FPen& Pen,const AOperatorController* PC,const
             Status(G.Work==EOperatorWork::Cut?FString::Printf(TEXT("%s  %s"),Mate?TEXT("BOXES OFF AT"):TEXT("POWER CUT AT"),Where):FString::Printf(TEXT("%s  %s"),Mate?TEXT("DOWN AT"):TEXT("THEY HUNT AT"),Where),FString::Printf(TEXT("%d / %d"),Have,G.Need),float(Have)/G.Need,Mate?FPen::Team(GS->Attack):FPen::Warn());
         }
     }
-    for(int32 I=0;I<2;++I)if(GS->FuseSite<0&&!Counted[I]&&Hot(PC,GS,I))
+    for(int32 I=0;I<2;++I)if(GS->FuseSite<0&&GS->SignalUntil[I]<=0&&!Counted[I]&&Hot(PC,GS,I))
         Status(FString::Printf(TEXT("SITE %s  %s"),I?TEXT("B"):TEXT("A"),GS->Taking[I]==2?TEXT("CONTESTED"):Mate?TEXT("HOLDING"):TEXT("BEING HELD")),FString::Printf(TEXT("%d%%"),int32(GS->Capture[I])),GS->Capture[I]/100.f,SiteInk(PC,GS,I));
 }
 
@@ -391,7 +400,7 @@ void AOperatorHUD::DrawMessages(const FPen& Pen,const AOperatorController* PC,co
             const auto& J=OperatorContracts::Job(Mine==GS->Attack?0:1,P->Job);Big=FString(J.Name).ToUpper();
             Small=FString::Printf(TEXT("A is %s, B is %s"),*FString(Tag(PC,GS,0)).ToLower(),*FString(Tag(PC,GS,1)).ToLower());
             if(P->Vip&&P->Vip==PC->GetPawn())Small+=TEXT(".  You are the VIP");
-            for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)if(It->Kind==AOperatorItem::Bomb&&It->Carrier&&It->Carrier==PC->GetPawn())Small+=TEXT(".  You carry the bomb");
+            for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)if(It->Kind==AOperatorItem::Bomb&&It->Carrier&&It->Carrier==PC->GetPawn())Small+=P->DecoyDevice.Get()==*It?TEXT(".  You carry the DECOY"):TEXT(".  You carry the bomb");
         }
         if(GS->Round==ContractMatch::RoundsPerHalf+1)Small=TEXT("Sides swapped.  ")+Small;else if(GS->bOvertime)Small=TEXT("Overtime.  ")+Small;
         break;

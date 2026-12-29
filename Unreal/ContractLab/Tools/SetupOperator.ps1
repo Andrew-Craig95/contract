@@ -2,7 +2,7 @@
 # materials, weapon data and the map. Safe to repeat; tuned assets are kept.
 [CmdletBinding()]
 param([string]$EngineRoot,[switch]$SkipBuild,[string]$Rebuild='',
-      [ValidateSet('Customs','Range')][string]$Launch,[ValidateRange(1,3)][int]$Bots=2)
+      [ValidateSet('Customs','Range')][string]$Launch,[ValidateRange(1,3)][int]$Bots=2,[switch]$FalseFlag)
 $ErrorActionPreference='Stop'
 $Root=Split-Path -Parent $PSScriptRoot;$Project=Join-Path $Root 'ContractLab.uproject'
 if(!$EngineRoot){
@@ -37,6 +37,7 @@ if($Launch){
     $Map="/Game/Operator/Maps/Operator_$Launch"
     if($Launch -eq 'Customs'){$Map+="?Bots=$Bots"}
     $ArgsLine='"'+$Project+'" '+$Map+' -game -fullscreen -nosplash'
+    if($FalseFlag -and $Launch -eq 'Customs'){$ArgsLine+=' -OperatorFalseFlag'}
     if($Launch -eq 'Range' -and $env:OPERATOR_RANGE_ARGS){$ArgsLine+=' '+$env:OPERATOR_RANGE_ARGS}
     Start-Process -FilePath $Editor -ArgumentList $ArgsLine
 }

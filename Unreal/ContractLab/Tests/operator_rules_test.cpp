@@ -3,7 +3,64 @@
 #include <iostream>
 #include <initializer_list>
 
+#include "../Source/ContractLab/Operator/OperatorFalseFlag.h"
+
+static void CheckFalseFlag(){
+    using namespace OperatorFalseFlag;
+    for(int live:{0,1})for(double fuse:{40.,45.})for(double duration:{5.,10.}){
+        const int fake=1-live;
+        Round r;
+        assert(!r.CanPlant(false,-1)&&!r.CanPlant(true,2));
+        assert(!r.KeepsRound(false)&&r.KeepsRound(true));
+        assert(r.Plant(true,fake,10,fuse));
+        assert(!r.KeepsRound(false)&&r.Fuse()==0);
+        assert(!r.CanPlant(true,live)&&!r.CanPlant(false,fake));
+        assert(r.Due(10+fuse)==Effect::ClearDecoy);
+        assert(r.Due(10+fuse-.001)==Effect::None);
+        assert(FirstAlarm(r.Until[0],r.Until[1])==fake);
+        assert(r.Plant(false,live,15,fuse));
+        assert(r.KeepsRound(false)&&r.Fuse()==15+fuse);
+        assert(r.Complete(true,20,duration)==22);
+        assert(r.Complete(false,20,duration)==20+duration);
+        assert(r.InspectSite(fake,22)==Effect::ClearDecoy);
+        assert(r.InspectSite(fake,10+fuse)==Effect::None);
+        assert(r.Due(10+fuse)==Effect::ClearDecoy);
+        r.ClearDecoy();
+        assert(r.Until[fake]==0&&r.Fuse()==15+fuse&&!r.CanPlant(true,fake));
+        assert(r.InspectSite(fake,23)==Effect::None);
+        assert(FirstAlarm(r.Until[0],r.Until[1])==live);
+        assert(r.InspectSite(live,15+fuse-.001)==Effect::Defused);
+        assert(r.InspectSite(live,15+fuse)==Effect::Explode);
+        assert(r.Due(15+fuse+.01)==Effect::Explode);
+        assert(OperatorRules::PaidSite(true,-1,r.Real)==live);
+        assert(OperatorRules::PaidSite(false,-1,r.Real)==-1);
+
+        // Same public timelines when the roles are reversed.
+        Round a,b;
+        assert(a.Plant(true,fake,5,fuse)&&a.Plant(false,live,10,fuse));
+        assert(b.Plant(false,fake,5,fuse)&&b.Plant(true,live,10,fuse));
+        for(int i:{0,1})assert(a.Until[i]==b.Until[i]);
+        assert(FirstAlarm(a.Until[0],a.Until[1])==FirstAlarm(b.Until[0],b.Until[1]));
+        assert(b.Due(5+fuse)==Effect::Explode);
+        assert(b.InspectSite(live,5+fuse)==Effect::Explode);
+        Round equal;
+        assert(equal.Plant(false,live,10,fuse)&&equal.Plant(true,fake,10,fuse));
+        assert(equal.Due(10+fuse)==Effect::Explode);
+        assert(FirstAlarm(equal.Until[0],equal.Until[1])==0);
+        Round cleared;
+        assert(cleared.Plant(true,fake,5,fuse));
+        cleared.ClearDecoy();
+        assert(FirstAlarm(cleared.Until[0],cleared.Until[1])==-1);
+        assert(cleared.CanPlant(false,fake)&&!cleared.CanPlant(true,fake));
+        assert(cleared.Plant(false,fake,10,fuse));
+        cleared={};
+        assert(cleared.CanPlant(true,fake)&&cleared.Fuse()==0);
+    }
+    std::cout<<"FALSE FLAG: 8 site, kit and fuse combinations passed\n";
+}
+
 int main(){
+    CheckFalseFlag();
     {   // Shots are matched to the server's own record of a move, also when the stamps start over.
         using namespace OperatorRules;const float P=240;
         assert(StampGap(1.f,239.f,P)==2.f&&StampGap(239.f,1.f,P)==-2.f&&StampGap(5,3,P)==2);
