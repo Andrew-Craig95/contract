@@ -22,6 +22,7 @@ public:
     UOperatorMovement();
     virtual float LoadoutSpeed() const override;
     virtual float GetMaxSpeed() const override;
+    virtual void OnMovementUpdated(float Dt,const FVector& From,const FVector& Was) override;
 };
 
 /**
@@ -89,9 +90,16 @@ public:
 
     /** Where the body was at a moment up to a third of a second ago. Server only, for shots that took time to arrive. */
     FTransform BodyAt(float When) const;
+    /** Where one of the mesh's physics bodies was, pose and all. False if nobody remembers. */
+    bool BoneAt(float When,int32 Body,FTransform& Out) const;
+    float Settle(float From,float Dt) const;   // How far the aim comes to rest in that time.
+    float ShakeByMoves=0;   // For the traces: the same, counted move by move as they arrive.
     /** One line per frame for people, with -OperatorTraceMovement. */
     void TraceMove(float Dt);
     FVector TracedVelocity=FVector::ZeroVector;
+    /** Saves the pose as the frame ends, which is what others are sent. Past is written before anyone moves, so it is a frame old. */
+    void KeepPose(UWorld* World,ELevelTick Kind,float Dt);
+    struct FPose{float At;TArray<FTransform,TInlineAllocator<24>> Bones;};TArray<FPose> Poses;   // One for each of the mesh's physics bodies, in the world.
     void LogPoseAt(float When,const FTransform& Then,FName Bone,const FVector& Impact) const;
 
     bool IsAlive() const{return Health>0;}

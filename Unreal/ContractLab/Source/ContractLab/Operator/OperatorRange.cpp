@@ -6,13 +6,26 @@
 #include "OperatorWeaponData.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerInput.h"
 #include "GameFramework/PlayerState.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
+/** The targets of the hit test: one stands, one strafes, one keeps ducking, one strafes past a wall. The rest wait indoors. */
+namespace OperatorHits{
+bool Wanted(){static const bool On=FParse::Param(FCommandLine::Get(),TEXT("OperatorHits"));return On;}
+static const FVector Homes[]={{0,-450,92},{0,0,92},{0,450,92},{0,-900,92},{-2300,1550,92},{-1700,1550,92}};
+void Cover(UWorld* World){   // Built alike on both ends.
+    auto* Wall=World->SpawnActor<AStaticMeshActor>(FVector(-150,-820,115),FRotator::ZeroRotator);auto* M=Wall->GetStaticMeshComponent();
+    M->SetMobility(EComponentMobility::Movable);M->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")));Wall->SetActorScale3D(FVector(.2,1.1,2.3));
+}
+}
 AOperatorRange::AOperatorRange(){
     PrimaryActorTick.bCanEverTick=true;
     DefaultPawnClass=AOperatorCharacter::StaticClass();
@@ -27,13 +40,15 @@ void AOperatorRange::StartPlay(){
     Points.Sort([](const ATargetPoint& A,const ATargetPoint& B){return A.Tags.Last().ToString()<B.Tags.Last().ToString();});
     for(const auto* Point:Points){
         FActorSpawnParameters P;P.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-        FDummy D;D.Home=Point->GetActorTransform();
+        FDummy D;D.Home=Point->GetActorTransform();if(OperatorHits::Wanted())D.Home.SetLocation(OperatorHits::Homes[FMath::Min(Dummies.Num(),5)]);
         D.Body=GetWorld()->SpawnActor<AOperatorCharacter>(AOperatorCharacter::StaticClass(),D.Home,P);
         D.Strafe=Point->ActorHasTag(TEXT("Strafe"))?1:0;
         if(D.Body.IsValid())D.Body->SetTeam(1,Dummies.Num());   // Practise on what you meet in a match.
         D.bCrouch=Point->ActorHasTag(TEXT("Crouch"));D.bShooter=Point->ActorHasTag(TEXT("Shooter"));
+        if(OperatorHits::Wanted()){D.Strafe=Dummies.Num()==1||Dummies.Num()==3;D.bCrouch=D.bShooter=false;if(D.Body.IsValid())D.Body->SetCanBeDamaged(false);}
         Dummies.Add(D);
     }
+    if(OperatorHits::Wanted())OperatorHits::Cover(GetWorld());
     UE_LOG(LogTemp,Display,TEXT("OPERATOR range dummies=%d"),Dummies.Num());
 }
 void AOperatorRange::ResetAll(){
@@ -47,10 +62,12 @@ void AOperatorRange::Tick(float Dt){
         auto* PC=It->Get();auto* C=PC?Cast<AOperatorCharacter>(PC->GetPawn()):nullptr;if(!C)continue;
         if(C->Team<0)C->SetTeam(0,0);
         if(!Player)Player=C;
+        if(OperatorHits::Wanted()&&C->Gun->Loaded()<5)C->Gun->Refill();
         if(C->IsAlive()){Down.Remove(PC);continue;}
         float& Since=Down.FindOrAdd(PC,Now);
         if(Now-Since>2.5f){AActor* Start=FindPlayerStart(PC);C->Revive(Start?Start->GetActorTransform():C->GetActorTransform());Down.Remove(PC);}
     }
+    if(OperatorHits::Wanted()&&Dummies.Num()>2)Dummies[2].bCrouch=FMath::Fmod(Now,1.5f)<.75f;
     for(auto& D:Dummies){
         auto* B=D.Body.Get();if(!B)continue;
         if(!B->IsAlive()){
@@ -148,7 +165,7 @@ void AOperatorController::PlayerTick(float Dt){
     Super::PlayerTick(Dt);
     if(IsLocalController()){if(GetWorld()->GetGameState<AOperatorState>())Watch();ShopTick();}
 #if !UE_BUILD_SHIPPING
-    if(IsLocalController()){RunCheck(Dt);Tour();Album();OrgTour();LootTour();GiftTour();KitTour();RuleTour();LookTour();MoveTour();GuestTour();MidTour();}
+    if(IsLocalController()){RunCheck(Dt);Tour();Album();OrgTour();LootTour();GiftTour();KitTour();RuleTour();LookTour();MoveTour();HitTour();GuestTour();MidTour();}
 #endif
 }
 

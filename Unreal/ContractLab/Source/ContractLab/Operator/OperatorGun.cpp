@@ -115,6 +115,8 @@ float UOperatorGun::SpreadNow() const{
     const auto* W=Weapon();const auto* C=Me();if(!W||!C)return 0;
     return W->Spread(C->Unsteady(),C->GetCharacterMovement()->IsFalling(),C->bIsCrouched,W->Cool(Heat,Now()-LastShot))+(SettledScope()?0:W->SpreadHip);
 }
+bool UOperatorGun::PoseRewind(){static const bool On=FParse::Param(FCommandLine::Get(),TEXT("OperatorPoseRewind"));return On;}
+bool UOperatorGun::KeepsPoses(){return PoseRewind()||TraceShots();}
 int32 UOperatorGun::TraceId(const AActor* Who){return NumberOf(Who);}
 FString UOperatorGun::TraceName() const{return WeaponName(Weapon());}
 float UOperatorGun::TraceSpread() const{   // The server keeps its own count of the heat for people elsewhere.
@@ -215,9 +217,10 @@ void UOperatorGun::OnRep_Slot(){if(ShownSlot!=Slot){LastSlot=ShownSlot;ShownSlot
 void UOperatorGun::OnRep_Reloading(){if(bReloading){ReloadAt=Now();NextCue=0;}else NextCue=3;}
 
 // --- Shared ----------------------------------------------------------------------------
-float UOperatorGun::AngleNow(float ShotHeat,bool bAimed) const{
+float UOperatorGun::AngleNow(float ShotHeat,bool bAimed) const{return AngleAt(Me()->Unsteady(),ShotHeat,bAimed);}
+float UOperatorGun::AngleAt(float Shake,float ShotHeat,bool bAimed) const{
     const auto* C=Me();const auto* W=Weapon();
-    return W->Spread(C->Unsteady(),C->GetCharacterMovement()->IsFalling(),C->bIsCrouched,ShotHeat)+(bAimed?0:W->SpreadHip);
+    return W->Spread(Shake,C->GetCharacterMovement()->IsFalling(),C->bIsCrouched,ShotHeat)+(bAimed?0:W->SpreadHip);
 }
 FVector UOperatorGun::Aimed(const FVector& Aim,uint16 Id,float ShotHeat,bool bAimed) const{
     const float Angle=AngleNow(ShotHeat,bAimed);
@@ -235,8 +238,8 @@ float UOperatorGun::Rewind() const{
     static const bool Off=FParse::Param(FCommandLine::Get(),TEXT("OperatorNoRewind"));
     return Net&&!Off?FMath::Clamp(float(Net->AvgLag),0.f,MaxRewind):0;
 }
-bool UOperatorGun::TraceBack(const FVector& From,const FVector& Way,FHitResult& Hit) const{
-    const float Ago=Rewind();if(Ago<.008f)return Trace(From,Way,Hit);
+bool UOperatorGun::TraceBack(const FVector& From,const FVector& Way,FHitResult& Hit,float Ago,bool bPose) const{
+    if(Ago<.008f)return Trace(From,Way,Hit);
     // Nobody is moved. The bullet is carried over into each body's own frame instead: where it passed the body then, it passes now.
     FCollisionQueryParams World(SCENE_QUERY_STAT(OperatorShot),true,GetOwner());const FCollisionQueryParams One(SCENE_QUERY_STAT(OperatorShot),true);
     const FVector To=From+Way*(IsBlade()?Weapon()->Melee:Reach);const float When=Now()-Ago;
@@ -244,6 +247,18 @@ bool UOperatorGun::TraceBack(const FVector& From,const FVector& Way,FHitResult& 
     for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(*It!=Me()&&It->IsAlive()){Others.Add(*It);World.AddIgnoredActor(*It);}
     bool bHit=GetWorld()->LineTraceSingleByChannel(Hit,From,To,ECC_Visibility,World);float Best=bHit?Hit.Distance:TNumericLimits<float>::Max();
     for(const auto* O:Others){
+        if(bPose){   // One part at a time, so that a head that has ducked since is still where it was.
+            for(int32 I=0;I<O->GetMesh()->Bodies.Num();++I)if(const auto* Part=O->GetMesh()->Bodies[I]){
+                FTransform Was;if(!O->BoneAt(When,I,Was))continue;
+                Was.RemoveScaling();const FTransform Is=Part->GetUnrealWorldTransform();FHitResult Body;
+                if(!Part->LineTrace(Body,Is.TransformPositionNoScale(Was.InverseTransformPositionNoScale(From)),Is.TransformPositionNoScale(Was.InverseTransformPositionNoScale(To)),false,false)||Body.Distance>=Best)continue;
+                Best=Body.Distance;Hit=Body;bHit=true;
+                Hit.BoneName=O->GetMesh()->GetBoneName(Part->InstanceBoneIndex);Hit.Component=O->GetMesh();Hit.HitObjectHandle=FActorInstanceHandle(const_cast<AOperatorCharacter*>(O));
+                Hit.TraceStart=From;Hit.TraceEnd=To;Hit.ImpactPoint=Hit.Location=From+Way*Best;
+                Hit.Normal=Hit.ImpactNormal=Was.TransformVectorNoScale(Is.InverseTransformVectorNoScale(Body.ImpactNormal));
+            }
+            continue;
+        }
         const FTransform Then=O->BodyAt(When),Here=O->GetMesh()->GetComponentTransform();FHitResult Body;
         if(O->GetMesh()->LineTraceComponent(Body,Here.TransformPosition(Then.InverseTransformPosition(From)),Here.TransformPosition(Then.InverseTransformPosition(To)),One)){
             // The component trace returned coordinates in today's pose. Restore the original shot ray.
@@ -255,8 +270,6 @@ bool UOperatorGun::TraceBack(const FVector& From,const FVector& Way,FHitResult& 
             if(Body.Distance<Best){Best=Body.Distance;Hit=Body;bHit=true;}
         }
     }
-    if(bHit&&TraceShots())if(const auto* Victim=Cast<AOperatorCharacter>(Hit.GetActor()))
-        Victim->LogPoseAt(When,Victim->BodyAt(When),Hit.BoneName,Hit.ImpactPoint);
     return bHit&&(!IsBlade()||Cast<AOperatorCharacter>(Hit.GetActor()))?true:IsBlade()?Trace(From,Way,Hit):bHit;
 }
 void UOperatorGun::ShowShot(const FVector& End,const FVector& Normal,EOperatorSurface Surface,bool bHit,bool bOwn){
@@ -315,7 +328,8 @@ void UOperatorGun::ServerFire_Implementation(FVector_NetQuantizeNormal Aim,uint1
     if(!IsBlade())--Ammo[Slot].Loaded;
     const bool bAimed=SettledScope()&&W->Zoom>0;FShotState State;if(TraceShots())State={float(C->GetVelocity().Size2D()),AngleNow(ServerHeat,bAimed),ServerHeat};
     const FVector From=C->Eye(),Path=Aimed(Way,Id,ServerHeat,bAimed);ServerHeat+=1;
-    FHitResult Hit;const bool bHit=TraceBack(From,Path,Hit);
+    FHitResult Hit;const bool bHit=TraceBack(From,Path,Hit,Rewind(),PoseRewind());
+    if(TraceShots())CompareRewinds(Id,From,Way,Path,bAimed,Hit,bHit);
     if(TraceShots()){FHitResult Current;const bool bCurrent=Trace(From,Path,Current);ShotLog(TEXT("present"),C,Id,HitText(Current,bCurrent));}
     float Dealt=0;bool bKill=false;
     FOperatorShot Shot;Shot.End=bHit?Hit.ImpactPoint:From+Path*Reach;Shot.Normal=Hit.ImpactNormal;
@@ -334,6 +348,17 @@ void UOperatorGun::ServerFire_Implementation(FVector_NetQuantizeNormal Aim,uint1
         if(Dealt>0)ClientConfirm(Id,false,bKill);
     }
     if(TraceShots())ShotLog(TEXT("server"),C,Id,ShotText(W,State)+HitText(Hit,bHit)+FString::Printf(TEXT(" rewindMs=%.1f damage=%.1f kill=%d"),Rewind()*1000,Dealt,int32(bKill)));
+}
+void UOperatorGun::CompareRewinds(uint16 Id,const FVector& From,const FVector& Way,const FVector& Path,bool bAimed,const FHitResult& Used,bool bUsed) const{
+    const auto* C=Me();const float Ago=Rewind();if(!C->IsPlayerControlled())return;
+    if(bUsed&&Ago>=.008f)if(const auto* Victim=Cast<AOperatorCharacter>(Used.GetActor()))Victim->LogPoseAt(Now()-Ago,Victim->BodyAt(Now()-Ago),Used.BoneName,Used.ImpactPoint);
+    auto Met=[&](float Back,bool bPose){FHitResult H;const bool b=TraceBack(From,Path,H,Back,bPose);const int32 Who=b?NumberOf(H.GetActor()):-1;return FString::Printf(TEXT("%d/%s"),Who,Who>0?*H.BoneName.ToString():TEXT("-"));};
+    // The same shot under each rule. The later columns ask the old pose a little later and earlier.
+    FString Out=TEXT(" body=")+Met(Ago,false)+TEXT(" pose=")+Met(Ago,true);
+    for(const int32 Ms:{-32,-16,16,32})Out+=FString::Printf(TEXT(" pose%+d=%s"),Ms,*Met(FMath::Max(.008f,Ago+Ms*.001f),true));
+    // ServerHeat already counts this round, so it is taken off again. byMoves is the cone if the aim settled with the moves and not with the server's frames.
+    UE_LOG(LogTemp,Display,TEXT("OPERATOR_COMPARE v=1 player=%d id=%d time=%.4f rewindMs=%.1f used=%s spread=%.4f byMoves=%.4f%s"),NumberOf(C),int32(Id),Now(),Ago*1000,PoseRewind()?TEXT("pose"):TEXT("body"),
+        AngleAt(C->Unsteady(),ServerHeat-1,bAimed),AngleAt(C->ShakeByMoves,ServerHeat-1,bAimed),*Out);
 }
 bool UOperatorGun::BotShoot(const FVector& Aim,FVector2D& Kick){
     const auto* W=Weapon();if(!W||!GetOwner()->HasAuthority())return false;

@@ -144,6 +144,7 @@ void AOperatorCharacter::BeginPlay(){
     for(const TCHAR* N:{TEXT("Front_Lgt_01"),TEXT("Front_Lgt_02"),TEXT("Front_Med_01"),TEXT("Back_Med_01")})
         Flinches.Add(LoadObject<UAnimSequence>(nullptr,*FString::Printf(TEXT("/Game/Characters/Mannequins/Anims/Rifle/HitReact/MM_HitReact_%s.MM_HitReact_%s"),N,N)));
     Super::BeginPlay();
+    if(UOperatorGun::KeepsPoses())FWorldDelegates::OnWorldPostActorTick.AddUObject(this,&AOperatorCharacter::KeepPose);
     if(auto* Fx=GetWorld()->GetSubsystem<UOperatorFx>())Fx->Ready();
     if(HasAuthority()&&!GetWorld()->GetAuthGameMode<AOperatorMatch>())for(int32 K=0;K<4;++K)Nades[K]=OperatorArmory::Nade(K).Most;
     OnWeaponChanged();
@@ -358,6 +359,31 @@ FTransform AOperatorCharacter::BodyAt(float When) const{
     }
     return Past.Num()?Past[0].Body:GetMesh()->GetComponentTransform();
 }
+bool AOperatorCharacter::BoneAt(float When,int32 Body,FTransform& Out) const{
+    int32 I=Poses.Num()-1;while(I>0&&Poses[I].At>When)--I;
+    if(I<0||!Poses[I].Bones.IsValidIndex(Body))return false;
+    Out=Poses[I].Bones[Body];
+    if(Poses.IsValidIndex(I+1)&&Poses[I+1].Bones.IsValidIndex(Body))Out.Blend(Poses[I].Bones[Body],Poses[I+1].Bones[Body],FMath::Clamp((When-Poses[I].At)/FMath::Max(Poses[I+1].At-Poses[I].At,.0001f),0.f,1.f));
+    return true;
+}
+void AOperatorCharacter::KeepPose(UWorld* World,ELevelTick,float){
+    if(World!=GetWorld()||!HasAuthority())return;
+    if(!IsAlive()){Poses.Reset();return;}
+    const float T=World->GetTimeSeconds();while(Poses.Num()&&Poses[0].At<T-.35f)Poses.RemoveAt(0,1,EAllowShrinking::No);
+    FPose One;One.At=T;const auto& Bones=GetMesh()->GetComponentSpaceTransforms();const FTransform Body=GetMesh()->GetComponentTransform();
+    for(const FBodyInstance* X:GetMesh()->Bodies)One.Bones.Add(X&&Bones.IsValidIndex(X->InstanceBoneIndex)?Bones[X->InstanceBoneIndex]*Body:Body);
+    if(Poses.Num()&&Poses.Last().Bones.Num()&&One.Bones.Num()&&FVector::Dist(Poses.Last().Bones[0].GetLocation(),One.Bones[0].GetLocation())>250)Poses.Reset();   // Moved by the game, not on foot.
+    Poses.Add(MoveTemp(One));
+}
+float AOperatorCharacter::Settle(float From,float Dt) const{
+    const auto* W=Gun->Weapon();const float Run=W?W->RunSpeed:550.f,Now=float(GetVelocity().Size2D())/Run;
+    const float Rate=FMath::GetMappedRangeValueClamped(FVector2f(530,590),FVector2f(2.6f,4.6f),W&&W->Zoom>0?530.f:Run);
+    return OperatorRules::RecoverAim(From,Now,Dt,Rate,GetCharacterMovement()->IsMovingOnGround(),ContractFeedback::SteadyFraction);
+}
+void UOperatorMovement::OnMovementUpdated(float Dt,const FVector& From,const FVector& Was){
+    Super::OnMovementUpdated(Dt,From,Was);
+    if(auto* C=Cast<AOperatorCharacter>(CharacterOwner);C&&C->HasAuthority()&&C->Gun)C->ShakeByMoves=C->Settle(C->ShakeByMoves,Dt);
+}
 void AOperatorCharacter::LogPoseAt(float When,const FTransform& Then,FName Bone,const FVector& Impact) const{
     if(Past.IsEmpty())return;
     int32 I=Past.Num()-1;
@@ -398,9 +424,7 @@ void AOperatorCharacter::Tick(float Dt){
     if(!IsAlive()){MoveCamera(Dt);return;}
     if(Move->IsFalling())FallSpeed=FMath::Max(FallSpeed,-float(GetVelocity().Z));
     {   // Stopping is not enough: the aim takes a moment to follow, longer with a heavy gun.
-        const auto* W=Gun->Weapon();const float Run=W?W->RunSpeed:550.f,Now=float(GetVelocity().Size2D())/Run;
-        const float Rate=FMath::GetMappedRangeValueClamped(FVector2f(530,590),FVector2f(2.6f,4.6f),W&&W->Zoom>0?530.f:Run);
-        Shake=OperatorRules::RecoverAim(Shake,Now,Dt,Rate,Move->IsMovingOnGround(),ContractFeedback::SteadyFraction);
+        Shake=Settle(Shake,Dt);
     }
     TraceMove(Dt);
     if(HasAuthority()&&bThrowQueued)ReleaseQueuedThrow();

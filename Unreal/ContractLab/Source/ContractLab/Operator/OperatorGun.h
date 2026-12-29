@@ -63,6 +63,8 @@ public:
     float SpreadNow() const;
     // For the traces: the same number and name on every machine, and the cone as this machine counts it.
     static int32 TraceId(const AActor* Who);
+    static bool PoseRewind();     // -OperatorPoseRewind: judge hits by the old pose. An experiment, off by default.
+    static bool KeepsPoses();
     FString TraceName() const;
     float TraceSpread() const;
     float ReloadAge() const;
@@ -120,12 +122,15 @@ private:
     void ApplyRecoil(float Dt);
     /** Half the cone a round leaves in, degrees. */
     float AngleNow(float ShotHeat,bool bAimed) const;
+    float AngleAt(float Shake,float ShotHeat,bool bAimed) const;
     FVector Aimed(const FVector& Aim,uint16 Id,float ShotHeat,bool bAimed) const;
     bool Trace(const FVector& From,const FVector& Way,FHitResult& Hit) const;
     /** The same trace, against everyone as this player saw them when they fired. Server only. */
-    bool TraceBack(const FVector& From,const FVector& Way,FHitResult& Hit) const;
+    /** What the shot met Ago seconds back. By body, or by every part of it in the pose it had then. */
+    bool TraceBack(const FVector& From,const FVector& Way,FHitResult& Hit,float Ago,bool bPose) const;
     /** How long ago a player's screen is, seconds. */
     float Rewind() const;
+    void CompareRewinds(uint16 Id,const FVector& From,const FVector& Way,const FVector& Path,bool bAimed,const FHitResult& Used,bool bUsed) const;
     void ShowShot(const FVector& End,const FVector& Normal,EOperatorSurface Surface,bool bHit,bool bOwn);
     void BeginSwap();
     void CommitReload();

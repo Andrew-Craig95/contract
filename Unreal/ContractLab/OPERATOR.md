@@ -257,6 +257,16 @@ oneself), `server` or `local`. It is off unless asked for.
 - `shake` is what the aim still has to settle, `penalty` the part of it that widens the cone, `spread` half the whole cone in degrees. `run` is the gun's top speed.
 - `event=phase` rows name what the script does next.
 
+`Tools\CompareHits.ps1` compares two ways to look back at a target when the server judges a shot. A client shoots at what it sees, on target
+and just beside it, at 0, 60 and 100 ms of added round trip. The server judges each shot both ways and writes `OPERATOR_COMPARE v=1` (with
+`-OperatorTraceShots`).
+
+- `body` is what the game uses: the whole body goes back, in the pose it has now. `pose` puts each part where it was, saved as the frame ended.
+  `-OperatorPoseRewind` on the server makes `pose` decide. It is an experiment and off by default.
+- `pose-16` to `pose+32` ask for a pose that many ms nearer to now (minus) or further back (plus).
+- `spread` is the server's cone for the shot. `byMoves` is the cone if the aim settled with each move received, and not with the server's own frames.
+- The targets are range dummies that run flat out and turn at once, and four aims in seven are at an edge or a leg, so expect more errors than in play.
+
 ## Checks
 
 `Tools\CheckOperator.ps1` drives the range, measures the results and saves screenshots under

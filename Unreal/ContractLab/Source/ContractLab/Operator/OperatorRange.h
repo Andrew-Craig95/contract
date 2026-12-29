@@ -71,6 +71,7 @@ private:
     void RuleTour();
     void LookTour();
     void MoveTour();
+    void HitTour();
     void GuestTour();
     void MidTour();
     void ResetRange();

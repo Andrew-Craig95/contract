@@ -3,9 +3,10 @@
 # with extra delay and jitter on everything the client sends (-Lag, in ms).
 # -Trace logs every shot on both sides, for Tools/Analytics.
 # -NoRewind turns lag compensation off, for comparison.
+# -PoseRewind has the host judge hits by the old pose, which is still an experiment.
 # It cannot judge how the game feels or sounds.
 [CmdletBinding()]
-param([string]$EngineRoot,[switch]$NoNetwork,[int]$Lag=40,[switch]$NoRewind,[switch]$Trace,[int]$TimeoutSeconds=150)
+param([string]$EngineRoot,[switch]$NoNetwork,[int]$Lag=40,[switch]$NoRewind,[switch]$PoseRewind,[switch]$Trace,[int]$TimeoutSeconds=150)
 $ErrorActionPreference='Stop'
 $Root=Split-Path -Parent $PSScriptRoot;$Project=Join-Path $Root 'ContractLab.uproject'
 if(!$EngineRoot){
@@ -25,7 +26,7 @@ try{
     $Solo=Start-Game 'solo' @($Map,'-windowed','-ResX=1600','-ResY=900','-ForceRes',"-OperatorCheck=`"$Out`"");$Running+=$Solo
     $Wait=@($Solo)
     if(!$NoNetwork){
-        $Running+=Start-Game 'host' @("$Map`?listen",'-nullrhi','-nosound',"-port=$Port",$(if($NoRewind){"-OperatorNoRewind"}else{"-nosplash"}))
+        $Running+=Start-Game 'host' @("$Map`?listen",'-nullrhi','-nosound',"-port=$Port",$(if($NoRewind){"-OperatorNoRewind"}elseif($PoseRewind){"-OperatorPoseRewind"}else{"-nosplash"}))
         $Until=(Get-Date).AddSeconds(60)
         while((Get-Date) -lt $Until -and !(Select-String -LiteralPath "$Out\host.log" -SimpleMatch 'OPERATOR range dummies' -Quiet -ErrorAction SilentlyContinue)){Start-Sleep -Milliseconds 500}
         $Client=Start-Game 'client' @("127.0.0.1:$Port",'-nullrhi','-nosound',"-PktLag=$Lag",'-PktLagVariance=15',"-OperatorCheck=`"$Out`"");$Running+=$Client;$Wait+=$Client
