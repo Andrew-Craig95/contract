@@ -2,11 +2,12 @@
 # reloads and hits and takes screenshots. A headless host and client run beside it,
 # with extra delay and jitter on everything the client sends (-Lag, in ms).
 # -Trace logs every shot on both sides, for Tools/Analytics.
+# -NewHits switches on the two hit experiments: -OperatorAimSync and -OperatorPose16.
 # -NoRewind turns lag compensation off, for comparison.
 # -PoseRewind has the host judge hits by the old pose, which is still an experiment.
 # It cannot judge how the game feels or sounds.
 [CmdletBinding()]
-param([string]$EngineRoot,[switch]$NoNetwork,[int]$Lag=40,[switch]$NoRewind,[switch]$PoseRewind,[switch]$Trace,[int]$TimeoutSeconds=150)
+param([string]$EngineRoot,[switch]$NoNetwork,[int]$Lag=40,[switch]$NoRewind,[switch]$PoseRewind,[switch]$Trace,[switch]$NewHits,[int]$TimeoutSeconds=150)
 $ErrorActionPreference='Stop'
 $Root=Split-Path -Parent $PSScriptRoot;$Project=Join-Path $Root 'ContractLab.uproject'
 if(!$EngineRoot){
@@ -20,6 +21,7 @@ $Out=Join-Path $Root "Saved\OperatorCheck\$(Get-Date -Format 'yyyyMMdd-HHmmss')"
 $Map='/Game/Operator/Maps/Operator_Range';$Port=7791
 $Common=@("`"$Project`"",'-game','-unattended','-nosplash','-NoVerifyGC')
 if($Trace){$Common+='-OperatorTraceShots'}
+if($NewHits){$Common+='-OperatorAimSync','-OperatorPose16'}
 function Start-Game($Name,$Extra){Start-Process -FilePath $Exe -ArgumentList ($Common[0],$Extra[0]+$Common[1..9]+$Extra[1..20]+"-abslog=`"$Out\$Name.log`"" | ForEach-Object {$_}) -PassThru}
 $Running=@()
 try{

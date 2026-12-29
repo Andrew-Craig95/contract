@@ -3,6 +3,15 @@
 #include <iostream>
 
 int main(){
+    {   // Shots are matched to the server's own record of a move, also when the stamps start over.
+        using namespace OperatorRules;const float P=240;
+        assert(StampGap(1.f,239.f,P)==2.f&&StampGap(239.f,1.f,P)==-2.f&&StampGap(5,3,P)==2);
+        assert(!StampMissing(10,10,0,P)&&!StampMissing(9.9f,10,0,P)&&StampMissing(10.01f,10,0,P));
+        assert(!StampMissing(10.01f,10,StampWait,P));          // It never waits for long.
+        assert(StampAllowed(9.95f,10,-1,P)&&StampAllowed(239.99f,.02f,239.9f,P));
+        assert(!StampAllowed(9.8f,10,-1,P));                   // Too old to claim.
+        assert(!StampAllowed(9.95f,10,9.97f,P));               // Not before the last shot.
+    }
     using namespace OperatorRules;
     for(int size=1;size<=5;size++){
         int teams[2]={};

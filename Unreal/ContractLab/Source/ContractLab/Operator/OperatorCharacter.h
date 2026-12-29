@@ -10,6 +10,8 @@ class UAnimSequence;
 class UCameraComponent;
 class UOperatorAudio;
 class UOperatorGun;
+/** Where the server had someone, and how steady, at the end of one of their moves. */
+struct FOperatorMark {float Stamp=0,Shake=0,Speed=0;FVector Eye=FVector::ZeroVector;bool bAir=false,bCrouched=false;};
 class UOperatorWeaponData;
 class UPointLightComponent;
 class USkeletalMeshComponent;
@@ -22,7 +24,13 @@ public:
     UOperatorMovement();
     virtual float LoadoutSpeed() const override;
     virtual float GetMaxSpeed() const override;
-    virtual void OnMovementUpdated(float Dt,const FVector& From,const FVector& Was) override;
+    virtual void Stepped(float Step) override;
+    virtual float StepState() const override;
+    virtual void SetStepState(float Value) override;
+    /** The stamp of the last move. Sends that move first if it was being held back. Owning client only. */
+    float SendStamp();
+protected:
+    virtual void MoveAutonomous(float Stamp,float Dt,uint8 Flags,const FVector& Accel) override;
 };
 
 /**
@@ -82,7 +90,7 @@ public:
     UFUNCTION(Server,Reliable) void ServerReady(int8 Kind);
     UFUNCTION(Server,Reliable) void ServerThrow(uint8 Kind,FVector_NetQuantizeNormal Aim,bool bShort=false);
     /** How unsteady the aim still is, as a share of running speed. It lags behind the feet when you stop. */
-    float Unsteady() const{return Shake;}
+    float Unsteady() const;
     /** Blinded by a flash, 0 to 1. Server only. */
     void Dazzle(float Power);
     float DazzleAt=-100,DazzlePower=0;
@@ -93,7 +101,11 @@ public:
     /** Where one of the mesh's physics bodies was, pose and all. False if nobody remembers. */
     bool BoneAt(float When,int32 Body,FTransform& Out) const;
     float Settle(float From,float Dt) const;   // How far the aim comes to rest in that time.
-    float ShakeByMoves=0;   // For the traces: the same, counted move by move as they arrive.
+    float ShakeByMoves=0;   // The same, counted inside the steps of each move, so that both ends agree. Used with -OperatorAimSync.
+    float ShakeByClock() const{return Shake;}
+    TArray<FOperatorMark> Marks;   // The last moves of a player elsewhere. Server only.
+    struct FCost{uint64 Cycles=0;int32 Times=0;double Us() const{return Times?FPlatformTime::ToMilliseconds64(Cycles)*1000/Times:0;}};   // For the traces.
+    static inline FCost MarkCost;static inline FCost StepCost;static inline FCost PoseCost;static inline int32 HeldMovesSent=0;
     /** One line per frame for people, with -OperatorTraceMovement. */
     void TraceMove(float Dt);
     FVector TracedVelocity=FVector::ZeroVector;

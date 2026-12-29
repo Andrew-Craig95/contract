@@ -22,5 +22,9 @@ public:
     virtual float GetMaxSpeed() const override;
     virtual void CalcVelocity(float DeltaTime,float Friction,bool bFluid,float BrakingDeceleration) override;
     virtual void UpdateFromCompressedFlags(uint8 Flags) override;
+    /** After each step of the motor, and a number a predicted move has to start from again when it is repeated. */
+    virtual void Stepped(float Step){}
+    virtual float StepState() const{return 0;}
+    virtual void SetStepState(float Value){}
     virtual FNetworkPredictionData_Client* GetPredictionData_Client() const override;
 };

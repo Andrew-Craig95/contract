@@ -14,7 +14,7 @@ namespace OperatorHits{bool Wanted();void Cover(UWorld* World);}
 void AOperatorController::HitTour(){
 #if !UE_BUILD_SHIPPING
     if(!OperatorHits::Wanted()||GetNetMode()!=NM_Client)return;
-    constexpr int32 Still=168,Moving=40;   // Seven aims at each of four targets, six times over. Then the counter-strafes.
+    constexpr int32 Still=112,Moving=60;   // Seven aims at each of four targets, four times over. Then counter-strafes, at the one that stands.
     static int32 Shots=0;static double Next=0,From=0;static float Way=1;static bool bBuilt=false,bCrossed=false,bFired=false,bDone=false;
     auto* C=Cast<AOperatorCharacter>(GetPawn());const double Now=GetWorld()->GetTimeSeconds();
     if(!C||!C->IsAlive()||!C->Gun||!C->Gun->Weapon()||bDone)return;
@@ -34,14 +34,16 @@ void AOperatorController::HitTour(){
         Next=Now+.27;if(Shots==Still)Next=Now+1;return;
     }
     if(Shots<Still+Moving){   // Run, press the other key, and fire a little later each time.
-        if(!From){From=Now;bCrossed=bFired=false;SetControlRotation(FRotator(0,0,0));}
-        const float T=float(Now-From),After=T-.5f,When=((Shots-Still)%20)*.0125f;const float Along=C->GetVelocity().Y*Way;
+        if(!From){From=Now;bCrossed=bFired=false;}
+        for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(UOperatorGun::TraceId(*It)==6)SetControlRotation((It->GetMesh()->GetBoneLocation(TEXT("head"))+FVector(0,0,5)-C->Eye()).Rotation());
+        const float T=float(Now-From),After=T-.38f,When=((Shots-Still)%20)*.0125f;const float Along=C->GetVelocity().Y*Way;
         if(After<0)C->AddMovementInput(FVector::YAxisVector,Way);
         else{if(Along<=0)bCrossed=true;if(!bCrossed)C->AddMovementInput(FVector::YAxisVector,-Way);}
         if(After>=When&&!bFired){bFired=true;Fire(TEXT("brake"),0,After);}
-        if(After>.45f){From=0;Way=-Way;}
+        if(After>.3f){From=0;Way=-Way;}
         return;
     }
+    UE_LOG(LogTemp,Display,TEXT("OPERATOR_COST v=1 shots=%d heldMovesSent=%d"),Shots,AOperatorCharacter::HeldMovesSent);
     bDone=true;UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK done pass=%d fail=0"),Shots);Next=Now+1;
     FTimerHandle H;GetWorld()->GetTimerManager().SetTimer(H,FTimerDelegate::CreateWeakLambda(this,[this]{ConsoleCommand(TEXT("quit"));}),1,false);
 #endif

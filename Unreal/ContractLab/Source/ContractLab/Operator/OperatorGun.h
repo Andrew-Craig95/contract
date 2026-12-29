@@ -5,6 +5,7 @@
 #include "ContractFeedback.h"
 #include "OperatorSurface.h"
 #include "OperatorGun.generated.h"
+struct FOperatorMark;
 
 class AOperatorCharacter;
 class UOperatorWeaponData;
@@ -65,6 +66,11 @@ public:
     static int32 TraceId(const AActor* Who);
     static bool PoseRewind();     // -OperatorPoseRewind: judge hits by the old pose. An experiment, off by default.
     static bool KeepsPoses();
+    static float PoseNewer();      // -OperatorPose16: the same, one server frame nearer to now.
+    /** The host's -OperatorAimSync, off by default: a shot is judged with the aim its own move ended with. */
+    bool SyncsAim() const{return bAimSync;}
+    static bool KeepsMarks();
+    void MoveArrived();
     FString TraceName() const;
     float TraceSpread() const;
     float ReloadAge() const;
@@ -105,6 +111,12 @@ private:
     UPROPERTY(ReplicatedUsing=OnRep_Reloading) bool bReloading=false;
     UPROPERTY(Replicated) uint16 Acknowledged=0;
 
+    UPROPERTY(Replicated) bool bAimSync=false;
+    float LastStamp=-1;   // Of the last shot, on either end.
+    struct FHeldShot{FVector Aim;uint16 Id;uint8 Slot;float Stamp,At;};TOptional<FHeldShot> Waiting;   // Got here before its move.
+    void JudgeHeld();
+    void Judge(const FVector& Aim,uint16 Id,uint8 FromSlot,const FOperatorMark* Mark,float Stamp,float Waited,const TCHAR* How);
+    float StampPause(float Stamp) const;
     ContractFeedback::Magazine Predicted;
     ContractFeedback::Recovery Settle;
     bool bTrigger=false;
@@ -122,15 +134,15 @@ private:
     void ApplyRecoil(float Dt);
     /** Half the cone a round leaves in, degrees. */
     float AngleNow(float ShotHeat,bool bAimed) const;
-    float AngleAt(float Shake,float ShotHeat,bool bAimed) const;
-    FVector Aimed(const FVector& Aim,uint16 Id,float ShotHeat,bool bAimed) const;
+    float AngleAt(float Shake,bool bAir,bool bCrouched,float ShotHeat,bool bAimed) const;
+    FVector Aimed(const FVector& Aim,uint16 Id,float Angle) const;
     bool Trace(const FVector& From,const FVector& Way,FHitResult& Hit) const;
     /** The same trace, against everyone as this player saw them when they fired. Server only. */
     /** What the shot met Ago seconds back. By body, or by every part of it in the pose it had then. */
     bool TraceBack(const FVector& From,const FVector& Way,FHitResult& Hit,float Ago,bool bPose) const;
     /** How long ago a player's screen is, seconds. */
     float Rewind() const;
-    void CompareRewinds(uint16 Id,const FVector& From,const FVector& Way,const FVector& Path,bool bAimed,const FHitResult& Used,bool bUsed) const;
+    void CompareRewinds(uint16 Id,const FVector& From,const FVector& Way,const FVector& Path,float ShotHeat,float Angle,float Ago,float Waited,const TCHAR* How,bool bAimed,const FHitResult& Used,bool bUsed) const;
     void ShowShot(const FVector& End,const FVector& Normal,EOperatorSurface Surface,bool bHit,bool bOwn);
     void BeginSwap();
     void CommitReload();
@@ -139,6 +151,7 @@ private:
     UFUNCTION() void OnRep_Slot();
     UFUNCTION() void OnRep_Reloading();
     UFUNCTION(Server,Reliable) void ServerFire(FVector_NetQuantizeNormal Aim,uint16 Id,uint8 FromSlot);
+    UFUNCTION(Server,Reliable) void ServerFireAt(FVector_NetQuantizeNormal Aim,uint16 Id,uint8 FromSlot,float Stamp);
     UFUNCTION(Server,Reliable) void ServerReload();
     UFUNCTION(Server,Reliable) void ServerSwap(uint8 To);
     UFUNCTION(NetMulticast,Unreliable) void MulticastShot(const FOperatorShot& Shot);

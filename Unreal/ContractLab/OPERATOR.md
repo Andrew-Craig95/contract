@@ -263,9 +263,20 @@ and just beside it, at 0, 60 and 100 ms of added round trip. The server judges e
 
 - `body` is what the game uses: the whole body goes back, in the pose it has now. `pose` puts each part where it was, saved as the frame ended.
   `-OperatorPoseRewind` on the server makes `pose` decide. It is an experiment and off by default.
+  `-OperatorPose16` does the same with `pose-16`.
 - `pose-16` to `pose+32` ask for a pose that many ms nearer to now (minus) or further back (plus).
-- `spread` is the server's cone for the shot. `byMoves` is the cone if the aim settled with each move received, and not with the server's own frames.
+- `spread` is the cone the server used. `byClock` is what the present rule gives, `byMoves` the newest count by moves.
 - The targets are range dummies that run flat out and turn at once, and four aims in seven are at an edge or a leg, so expect more errors than in play.
+
+`-OperatorAimSync` on the host judges a shot with the aim its own move ended with. It is off by default, and clients follow the host.
+
+- Without it the server settles the aim once per server frame and uses whatever move it has when the shot arrives. The two ends then disagree
+  about the cone in the middle of a counter-strafe.
+- With it, both ends settle the aim inside the steps of the motor. The client sends a move it was holding back, then the shot with the stamp of that move.
+- The stamp only picks one of the server's own records: aim, eye, crouch and air. It cannot be older than 0.1 s or than the last shot, and the
+  server waits at most 0.05 s for a move that is missing. Otherwise the newest record is used (`sync=refused`).
+- `sync` is `exact`, `near` (the move was lost, the closest one is used), `refused`, `none` or `off`. `waitMs` is how long the shot was held.
+- `Tools\CompareHits.ps1 -AimSync -Pose16` tries both. `-Fps`, `-Jitter`, `-Loss` and `-StampPeriod` make it harder.
 
 ## Checks
 

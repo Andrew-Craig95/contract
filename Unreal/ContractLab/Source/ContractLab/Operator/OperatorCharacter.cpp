@@ -41,6 +41,9 @@ UOperatorMovement::UOperatorMovement(){
     SetCrouchedHalfHeight(HalfCrouched);
     MaxWalkSpeedCrouched=185.f;
     MaxStepHeight=38.f;
+#if !UE_BUILD_SHIPPING
+    if(float Every=0;FParse::Value(FCommandLine::Get(),TEXT("OperatorStampPeriod="),Every))MinTimeBetweenTimeStampResets=Every;   // To see the stamps start over without waiting four minutes. Both ends need it.
+#endif
     bRunPhysicsWithNoController=true;   // Range dummies have no controller.
 }
 float UOperatorMovement::LoadoutSpeed() const{
@@ -369,21 +372,41 @@ bool AOperatorCharacter::BoneAt(float When,int32 Body,FTransform& Out) const{
 void AOperatorCharacter::KeepPose(UWorld* World,ELevelTick,float){
     if(World!=GetWorld()||!HasAuthority())return;
     if(!IsAlive()){Poses.Reset();return;}
+    const uint64 Began=FPlatformTime::Cycles64();
     const float T=World->GetTimeSeconds();while(Poses.Num()&&Poses[0].At<T-.35f)Poses.RemoveAt(0,1,EAllowShrinking::No);
     FPose One;One.At=T;const auto& Bones=GetMesh()->GetComponentSpaceTransforms();const FTransform Body=GetMesh()->GetComponentTransform();
     for(const FBodyInstance* X:GetMesh()->Bodies)One.Bones.Add(X&&Bones.IsValidIndex(X->InstanceBoneIndex)?Bones[X->InstanceBoneIndex]*Body:Body);
     if(Poses.Num()&&Poses.Last().Bones.Num()&&One.Bones.Num()&&FVector::Dist(Poses.Last().Bones[0].GetLocation(),One.Bones[0].GetLocation())>250)Poses.Reset();   // Moved by the game, not on foot.
-    Poses.Add(MoveTemp(One));
+    Poses.Add(MoveTemp(One));PoseCost.Cycles+=FPlatformTime::Cycles64()-Began;++PoseCost.Times;
 }
 float AOperatorCharacter::Settle(float From,float Dt) const{
     const auto* W=Gun->Weapon();const float Run=W?W->RunSpeed:550.f,Now=float(GetVelocity().Size2D())/Run;
     const float Rate=FMath::GetMappedRangeValueClamped(FVector2f(530,590),FVector2f(2.6f,4.6f),W&&W->Zoom>0?530.f:Run);
     return OperatorRules::RecoverAim(From,Now,Dt,Rate,GetCharacterMovement()->IsMovingOnGround(),ContractFeedback::SteadyFraction);
 }
-void UOperatorMovement::OnMovementUpdated(float Dt,const FVector& From,const FVector& Was){
-    Super::OnMovementUpdated(Dt,From,Was);
-    if(auto* C=Cast<AOperatorCharacter>(CharacterOwner);C&&C->HasAuthority()&&C->Gun)C->ShakeByMoves=C->Settle(C->ShakeByMoves,Dt);
+void UOperatorMovement::Stepped(float Step){
+    if(auto* C=Cast<AOperatorCharacter>(CharacterOwner);C&&C->Gun){
+        const uint64 Began=FPlatformTime::Cycles64();C->ShakeByMoves=C->Settle(C->ShakeByMoves,Step);
+        C->StepCost.Cycles+=FPlatformTime::Cycles64()-Began;++C->StepCost.Times;
+    }
 }
+float UOperatorMovement::StepState() const{const auto* C=Cast<AOperatorCharacter>(CharacterOwner);return C?C->ShakeByMoves:0;}
+void UOperatorMovement::SetStepState(float Value){if(auto* C=Cast<AOperatorCharacter>(CharacterOwner))C->ShakeByMoves=Value;}
+float UOperatorMovement::SendStamp(){
+    const auto* D=GetPredictionData_Client_Character();if(D&&D->PendingMove.IsValid())++AOperatorCharacter::HeldMovesSent;
+    FlushServerMoves();return D?D->CurrentTimeStamp:-1;
+}
+void UOperatorMovement::MoveAutonomous(float Stamp,float Dt,uint8 Flags,const FVector& Accel){
+    Super::MoveAutonomous(Stamp,Dt,Flags,Accel);
+    auto* C=Cast<AOperatorCharacter>(CharacterOwner);if(!C||!C->HasAuthority()||!C->Gun||!UOperatorGun::KeepsMarks())return;
+    const uint64 Began=FPlatformTime::Cycles64();
+    auto& Marks=C->Marks;
+    while(Marks.Num()&&(Marks.Num()>=64||FMath::Abs(OperatorRules::StampGap(Stamp,Marks[0].Stamp,MinTimeBetweenTimeStampResets))>.3f))Marks.RemoveAt(0,1,EAllowShrinking::No);
+    Marks.Add({Stamp,C->ShakeByMoves,float(Velocity.Size2D()),C->Eye(),IsFalling(),bool(C->bIsCrouched)});
+    C->MarkCost.Cycles+=FPlatformTime::Cycles64()-Began;++C->MarkCost.Times;
+    C->Gun->MoveArrived();
+}
+float AOperatorCharacter::Unsteady() const{return Gun->SyncsAim()&&GetLocalRole()!=ROLE_SimulatedProxy?ShakeByMoves:Shake;}
 void AOperatorCharacter::LogPoseAt(float When,const FTransform& Then,FName Bone,const FVector& Impact) const{
     if(Past.IsEmpty())return;
     int32 I=Past.Num()-1;
@@ -406,7 +429,7 @@ void AOperatorCharacter::TraceMove(float Dt){
     const FVector V=GetVelocity(),A=(V-TracedVelocity)/Dt,Wish=Move->GetCurrentAcceleration()/FMath::Max(1.f,Move->GetMaxAcceleration()),P=GetActorLocation();TracedVelocity=V;
     UE_LOG(LogTemp,Display,TEXT("OPERATOR_MOVE v=1 side=%s player=%d time=%.4f dt=%.5f%s pos=%.1f,%.1f,%.1f yaw=%.1f input=%.2f,%.2f vel=%.1f,%.1f speed=%.1f accel=%.0f,%.0f grounded=%d crouch=%d walk=%d weapon=%s run=%.0f shake=%.4f penalty=%.4f spread=%.4f"),
         Side,UOperatorGun::TraceId(this),GetWorld()->GetTimeSeconds(),Dt,*Stamp,P.X,P.Y,P.Z,GetControlRotation().Yaw,Wish.X,Wish.Y,V.X,V.Y,V.Size2D(),A.X,A.Y,
-        int32(Move->IsMovingOnGround()),int32(bIsCrouched),int32(Move->bWalkRequested),*Gun->TraceName(),Move->LoadoutSpeed(),Shake,ContractFeedback::MotionPenalty(Shake),Gun->TraceSpread());
+        int32(Move->IsMovingOnGround()),int32(bIsCrouched),int32(Move->bWalkRequested),*Gun->TraceName(),Move->LoadoutSpeed(),Unsteady(),ContractFeedback::MotionPenalty(Unsteady()),Gun->TraceSpread());
 }
 void AOperatorCharacter::Tick(float Dt){
     Super::Tick(Dt);
@@ -632,5 +655,5 @@ void AOperatorCharacter::Revive(const FTransform& At){
     if(HasAuthority()){SetActorTransform(At,false,nullptr,ETeleportType::ResetPhysics);Health=100;bHauling=bUnarmed=bLight=bQuick=false;Gun->Refill();ForceNetUpdate();}
     GetCharacterMovement()->SetMovementMode(MOVE_Walking);
     Arms->SetVisibility(true,true);OnWeaponChanged();for(auto& C:FlashCards)C->SetVisibility(false);
-    bFell=bFeetKnown=false;FallSpeed=LandPenalty=StepSmooth=0;HurtAt=-10;Hurts.Reset();bKillerKnown=false;DazzlePower=0;NadeAim=-1;NadePin=0;bNadeGo=bThrowQueued=false;Past.Reset();Shake=0;
+    bFell=bFeetKnown=false;FallSpeed=LandPenalty=StepSmooth=0;HurtAt=-10;Hurts.Reset();bKillerKnown=false;DazzlePower=0;NadeAim=-1;NadePin=0;bNadeGo=bThrowQueued=false;Past.Reset();Shake=ShakeByMoves=0;Marks.Reset();
 }

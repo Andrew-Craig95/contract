@@ -66,7 +66,7 @@ void UOperatorGun::BeginPlay(){
     // Only the scripted check wants the plain pair, because it knows their numbers.
     if(GetOwner()->HasAuthority()&&Carried[0]==OperatorArmory::RangeRifle&&!FString(FCommandLine::Get()).Contains(TEXT("-OperatorCheck="))){Carried[0]=OperatorArmory::M4;Carried[1]=OperatorArmory::Glock;}
     Unpack();
-    if(GetOwner()->HasAuthority())Refill();
+    if(GetOwner()->HasAuthority()){Refill();bAimSync=KeepsMarks();}
     BeginSwap();
 }
 void UOperatorGun::Unpack(){Weapons.Reset();for(const uint8 I:Carried)Weapons.Add(I==OperatorArmory::None?nullptr:OperatorArmory::Gun(I));if(auto* Blade=OperatorArmory::Gun(OperatorArmory::Knife))Weapons.Add(Blade);}
@@ -87,14 +87,14 @@ void UOperatorGun::Scope(bool bOn){
     bScoped=Allowed;
     if(!GetOwner()->HasAuthority())ServerScope(Allowed,Slot);
 }
-void UOperatorGun::ServerScope_Implementation(bool bOn,uint8 FromSlot){
+void UOperatorGun::ServerScope_Implementation(bool bOn,uint8 FromSlot){JudgeHeld();
     if(FromSlot==Slot)Scope(bOn);
 }
 // The camera zooms at nine units per second. Accuracy follows the transition.
 bool UOperatorGun::SettledScope() const{return bScoped&&Now()-ScopeAt>=1.f/9.f;}
 void UOperatorGun::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-    DOREPLIFETIME(UOperatorGun,Carried);DOREPLIFETIME(UOperatorGun,Slot);DOREPLIFETIME(UOperatorGun,bReloading);
+    DOREPLIFETIME(UOperatorGun,Carried);DOREPLIFETIME(UOperatorGun,Slot);DOREPLIFETIME(UOperatorGun,bReloading);DOREPLIFETIME(UOperatorGun,bAimSync);
     DOREPLIFETIME_CONDITION(UOperatorGun,Ammo,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(UOperatorGun,Acknowledged,COND_OwnerOnly);
 }
@@ -115,7 +115,9 @@ float UOperatorGun::SpreadNow() const{
     const auto* W=Weapon();const auto* C=Me();if(!W||!C)return 0;
     return W->Spread(C->Unsteady(),C->GetCharacterMovement()->IsFalling(),C->bIsCrouched,W->Cool(Heat,Now()-LastShot))+(SettledScope()?0:W->SpreadHip);
 }
-bool UOperatorGun::PoseRewind(){static const bool On=FParse::Param(FCommandLine::Get(),TEXT("OperatorPoseRewind"));return On;}
+bool UOperatorGun::PoseRewind(){static const bool On=FParse::Param(FCommandLine::Get(),TEXT("OperatorPoseRewind"))||PoseNewer()>0;return On;}
+float UOperatorGun::PoseNewer(){static const float By=FParse::Param(FCommandLine::Get(),TEXT("OperatorPose16"))?.016f:0;return By;}
+bool UOperatorGun::KeepsMarks(){static const bool On=FParse::Param(FCommandLine::Get(),TEXT("OperatorAimSync"));return On;}
 bool UOperatorGun::KeepsPoses(){return PoseRewind()||TraceShots();}
 int32 UOperatorGun::TraceId(const AActor* Who){return NumberOf(Who);}
 FString UOperatorGun::TraceName() const{return WeaponName(Weapon());}
@@ -151,6 +153,7 @@ void UOperatorGun::Press(){
 }
 void UOperatorGun::TickComponent(float Dt,ELevelTick Type,FActorComponentTickFunction* Fn){
     Super::TickComponent(Dt,Type,Fn);
+    if(Waiting)MoveArrived();   // Or it has waited long enough.
     const auto* W=Weapon();if(!W)return;
     if(IsOwn()){
         if(QueuedUntil>=Now()||(bTrigger&&W->bAutomatic))TryFire();
@@ -171,19 +174,21 @@ void UOperatorGun::TryFire(){
     if(!C||!W||!C->CanAct()||C->bUnarmed||!C->InputAllowed()||C->NadeAim>=0||bReloading||EquipAge()<W->EquipTime||Loaded()<=0)return;
     const float T=Now();if(T<NextShot)return;
     const bool Chain=T-LastShot<W->Interval()*1.5f;
-    Heat=W->Cool(Heat,T-LastShot);
+    float Stamp=-1;   // Also sends a move that was held back, so that it gets there before the shot.
+    if(SyncsAim()&&C->GetLocalRole()==ROLE_AutonomousProxy)Stamp=CastChecked<UOperatorMovement>(C->GetCharacterMovement())->SendStamp();
+    Heat=W->Cool(Heat,Stamp>=0&&LastStamp>=0?StampPause(Stamp):T-LastShot);LastStamp=Stamp;
     NextShot=ContractWeapon::NextShot(T,NextShot,W->Interval(),W->bAutomatic&&Chain);
     LastShot=T;QueuedUntil=-1;
     const FVector Aim=C->GetControlRotation().Vector();
     const uint16 Id=Predicted.Request();
-    const FVector From=C->Eye(),Way=Aimed(Aim,Id,Heat,SettledScope());
+    const FVector From=C->Eye(),Way=Aimed(Aim,Id,AngleNow(Heat,SettledScope()));
     FHitResult Hit;const bool bHit=Trace(From,Way,Hit);
     if(TraceShots())ShotLog(TEXT("predicted"),C,Id,ShotText(W,{float(C->GetVelocity().Size2D()),AngleNow(Heat,SettledScope()),Heat})+HitText(Hit,bHit));
     ShowShot(bHit?Hit.ImpactPoint:From+Way*Reach,Hit.ImpactNormal,OperatorSurfaceOf(Hit),bHit,true);
     PendingKick+=W->Kick(FMath::FloorToInt(Heat));
     C->KickView(W->ViewKick);
     Heat+=1;
-    ServerFire(FVector_NetQuantizeNormal(Aim),Id,Slot);
+    if(Stamp>=0)ServerFireAt(FVector_NetQuantizeNormal(Aim),Id,Slot,Stamp);else ServerFire(FVector_NetQuantizeNormal(Aim),Id,Slot);
 }
 void UOperatorGun::ApplyRecoil(float Dt){
     auto* C=Me();const auto* W=Weapon();
@@ -209,20 +214,18 @@ void UOperatorGun::Swap(int32 To){
     bTrigger=false;QueuedUntil=-1;ServerSwap(To);
 }
 void UOperatorGun::BeginSwap(){
-    bScoped=false;SwapAt=Now();SeenShotAt=-10;Heat=ServerHeat=0;NextCue=3;Predicted.Equip();PendingKick=FVector2D::ZeroVector;
+    bScoped=false;SwapAt=Now();SeenShotAt=-10;Heat=ServerHeat=0;LastStamp=-1;NextCue=3;Predicted.Equip();PendingKick=FVector2D::ZeroVector;
     if(auto* C=Me())C->OnWeaponChanged();
 }
 void UOperatorGun::OnRep_Slot(){if(ShownSlot!=Slot){LastSlot=ShownSlot;ShownSlot=Slot;}BeginSwap();if(auto* C=Me();C&&C->HasActorBegunPlay())C->Audio->Swap(IsOwn());}
 void UOperatorGun::OnRep_Reloading(){if(bReloading){ReloadAt=Now();NextCue=0;}else NextCue=3;}
 
 // --- Shared ----------------------------------------------------------------------------
-float UOperatorGun::AngleNow(float ShotHeat,bool bAimed) const{return AngleAt(Me()->Unsteady(),ShotHeat,bAimed);}
-float UOperatorGun::AngleAt(float Shake,float ShotHeat,bool bAimed) const{
-    const auto* C=Me();const auto* W=Weapon();
-    return W->Spread(Shake,C->GetCharacterMovement()->IsFalling(),C->bIsCrouched,ShotHeat)+(bAimed?0:W->SpreadHip);
+float UOperatorGun::AngleNow(float ShotHeat,bool bAimed) const{const auto* C=Me();return AngleAt(C->Unsteady(),C->GetCharacterMovement()->IsFalling(),C->bIsCrouched,ShotHeat,bAimed);}
+float UOperatorGun::AngleAt(float Shake,bool bAir,bool bCrouched,float ShotHeat,bool bAimed) const{
+    const auto* W=Weapon();return W->Spread(Shake,bAir,bCrouched,ShotHeat)+(bAimed?0:W->SpreadHip);
 }
-FVector UOperatorGun::Aimed(const FVector& Aim,uint16 Id,float ShotHeat,bool bAimed) const{
-    const float Angle=AngleNow(ShotHeat,bAimed);
+FVector UOperatorGun::Aimed(const FVector& Aim,uint16 Id,float Angle) const{
     const FRandomStream Dice(int32(Id)*7919+Slot*104729+17);
     return Dice.VRandCone(Aim,FMath::DegreesToRadians(Angle));
 }
@@ -302,7 +305,34 @@ void UOperatorGun::ShowShot(const FVector& End,const FVector& Normal,EOperatorSu
 }
 
 // --- Server ----------------------------------------------------------------------------
-void UOperatorGun::ServerFire_Implementation(FVector_NetQuantizeNormal Aim,uint16 Id,uint8 FromSlot){
+void UOperatorGun::ServerFire_Implementation(FVector_NetQuantizeNormal Aim,uint16 Id,uint8 FromSlot){JudgeHeld();Judge(FVector(Aim),Id,FromSlot,nullptr,-1,0,TEXT("off"));}
+float UOperatorGun::StampPause(float Stamp) const{return FMath::Max(0.f,OperatorRules::StampGap(Stamp,LastStamp,Me()->GetCharacterMovement()->MinTimeBetweenTimeStampResets));}
+void UOperatorGun::ServerFireAt_Implementation(FVector_NetQuantizeNormal Aim,uint16 Id,uint8 FromSlot,float Stamp){
+    JudgeHeld();   // Shots stay in order.
+    if(!bAimSync||!FMath::IsFinite(Stamp)||Stamp<0||Me()->Marks.IsEmpty()){Judge(FVector(Aim),Id,FromSlot,nullptr,-1,0,TEXT("none"));return;}
+    Waiting=FHeldShot{FVector(Aim),Id,FromSlot,Stamp,Now()};MoveArrived();
+}
+void UOperatorGun::MoveArrived(){
+    if(!Waiting)return;
+    if(Me()->Marks.Num()&&OperatorRules::StampMissing(Waiting->Stamp,Me()->Marks.Last().Stamp,Now()-Waiting->At,Me()->GetCharacterMovement()->MinTimeBetweenTimeStampResets))return;
+    JudgeHeld();
+}
+void UOperatorGun::JudgeHeld(){
+    if(!Waiting)return;
+    const FHeldShot Shot=*Waiting;Waiting.Reset();const auto& Marks=Me()->Marks;
+    if(Marks.IsEmpty()){Judge(Shot.Aim,Shot.Id,Shot.Slot,nullptr,-1,Now()-Shot.At,TEXT("none"));return;}
+    // Everything used is the server's own record. The player only says which of their recent moves it was.
+    const float Period=Me()->GetCharacterMovement()->MinTimeBetweenTimeStampResets;
+    const FOperatorMark* Mark=&Marks.Last();const TCHAR* How=TEXT("refused");float Stamp=Mark->Stamp;
+    if(OperatorRules::StampAllowed(Shot.Stamp,Mark->Stamp,LastStamp,Period)){
+        for(const auto& One:Marks)if(FMath::Abs(OperatorRules::StampGap(One.Stamp,Shot.Stamp,Period))<FMath::Abs(OperatorRules::StampGap(Mark->Stamp,Shot.Stamp,Period)))Mark=&One;
+        const float Off=OperatorRules::StampGap(Shot.Stamp,Mark->Stamp,Period);
+        How=FMath::Abs(Off)<.0005f?TEXT("exact"):TEXT("near");
+        if(OperatorRules::StampGap(Shot.Stamp,Marks.Last().Stamp,Period)<=0)Stamp=Shot.Stamp;   // Never ahead of the moves that came.
+    }
+    const FOperatorMark Copy=*Mark;Judge(Shot.Aim,Shot.Id,Shot.Slot,&Copy,Stamp,Now()-Shot.At,How);
+}
+void UOperatorGun::Judge(const FVector& Aim,uint16 Id,uint8 FromSlot,const FOperatorMark* Mark,float Stamp,float Waited,const TCHAR* How){
     auto Reject=[&](const TCHAR* Why){   // Bots ask again every frame, which would bury the rest.
         if(const auto* Who=Me();TraceShots()&&Who&&Who->IsPlayerControlled())ShotLog(TEXT("rejected"),Who,Id,FString::Printf(TEXT(" reason=%s"),Why));};
     if(!OperatorRules::NextShotId(Acknowledged,Id)){Reject(TEXT("sequence"));return;}
@@ -315,7 +345,7 @@ void UOperatorGun::ServerFire_Implementation(FVector_NetQuantizeNormal Aim,uint1
     // shot spends one interval, so the average rate holds while a late packet doesn't cost a round.
     ServerCredit=FMath::Min(ServerCredit+T-ServerCreditAt,W->Interval()+ArrivalSlack);ServerCreditAt=T;
     if(ServerCredit<W->Interval()-.004f){Reject(TEXT("cadence"));return;}
-    const FVector Way=FVector(Aim).GetSafeNormal();
+    const FVector Way=Aim.GetSafeNormal();
     // Networked view updates can trail a flick. Reject invalid and backwards requests.
     if(!C->Controller||Way.ContainsNaN()||!Way.IsNormalized()||
         (C->IsPlayerControlled()&&FVector::DotProduct(C->GetControlRotation().Vector(),Way)<0)){
@@ -323,12 +353,13 @@ void UOperatorGun::ServerFire_Implementation(FVector_NetQuantizeNormal Aim,uint1
     }
     C->SetUsing(false);
     ServerCredit-=W->Interval();
-    ServerHeat=W->Cool(ServerHeat,T-ServerLast);ServerLast=T;
+    ServerHeat=W->Cool(ServerHeat,Stamp>=0&&LastStamp>=0?StampPause(Stamp):T-ServerLast);ServerLast=T;if(!IsOwn())LastStamp=Stamp;
     if(!IsBlade())--Ammo[Slot].Loaded;
-    const bool bAimed=SettledScope()&&W->Zoom>0;FShotState State;if(TraceShots())State={float(C->GetVelocity().Size2D()),AngleNow(ServerHeat,bAimed),ServerHeat};
-    const FVector From=C->Eye(),Path=Aimed(Way,Id,ServerHeat,bAimed);ServerHeat+=1;
-    FHitResult Hit;const bool bHit=TraceBack(From,Path,Hit,Rewind(),PoseRewind());
-    if(TraceShots())CompareRewinds(Id,From,Way,Path,bAimed,Hit,bHit);
+    const bool bAimed=SettledScope()&&W->Zoom>0;const float Angle=Mark?AngleAt(Mark->Shake,Mark->bAir,Mark->bCrouched,ServerHeat,bAimed):AngleNow(ServerHeat,bAimed),ShotHeat=ServerHeat;
+    const FShotState State={Mark?Mark->Speed:float(C->GetVelocity().Size2D()),Angle,ShotHeat};
+    const FVector From=Mark?Mark->Eye:C->Eye(),Path=Aimed(Way,Id,Angle);ServerHeat+=1;const float Ago=Rewind()>0?Rewind()+Waited:0;
+    FHitResult Hit;const bool bHit=TraceBack(From,Path,Hit,PoseRewind()&&Ago>=.008f?FMath::Max(.008f,Ago-PoseNewer()):Ago,PoseRewind());
+    if(TraceShots())CompareRewinds(Id,From,Way,Path,ShotHeat,Angle,Ago,Waited,How,bAimed,Hit,bHit);
     if(TraceShots()){FHitResult Current;const bool bCurrent=Trace(From,Path,Current);ShotLog(TEXT("present"),C,Id,HitText(Current,bCurrent));}
     float Dealt=0;bool bKill=false;
     FOperatorShot Shot;Shot.End=bHit?Hit.ImpactPoint:From+Path*Reach;Shot.Normal=Hit.ImpactNormal;
@@ -348,16 +379,17 @@ void UOperatorGun::ServerFire_Implementation(FVector_NetQuantizeNormal Aim,uint1
     }
     if(TraceShots())ShotLog(TEXT("server"),C,Id,ShotText(W,State)+HitText(Hit,bHit)+FString::Printf(TEXT(" rewindMs=%.1f damage=%.1f kill=%d"),Rewind()*1000,Dealt,int32(bKill)));
 }
-void UOperatorGun::CompareRewinds(uint16 Id,const FVector& From,const FVector& Way,const FVector& Path,bool bAimed,const FHitResult& Used,bool bUsed) const{
-    const auto* C=Me();const float Ago=Rewind();if(!C->IsPlayerControlled())return;
+void UOperatorGun::CompareRewinds(uint16 Id,const FVector& From,const FVector& Way,const FVector& Path,float ShotHeat,float Angle,float Ago,float Waited,const TCHAR* How,bool bAimed,const FHitResult& Used,bool bUsed) const{
+    const auto* C=Me();if(!C->IsPlayerControlled())return;
     if(bUsed&&Ago>=.008f)if(const auto* Victim=Cast<AOperatorCharacter>(Used.GetActor()))Victim->LogPoseAt(Now()-Ago,Victim->BodyAt(Now()-Ago),Used.BoneName,Used.ImpactPoint);
     auto Met=[&](float Back,bool bPose){FHitResult H;const bool b=TraceBack(From,Path,H,Back,bPose);const int32 Who=b?NumberOf(H.GetActor()):-1;return FString::Printf(TEXT("%d/%s"),Who,Who>0?*H.BoneName.ToString():TEXT("-"));};
     // The same shot under each rule. The later columns ask the old pose a little later and earlier.
     FString Out=TEXT(" body=")+Met(Ago,false)+TEXT(" pose=")+Met(Ago,true);
     for(const int32 Ms:{-32,-16,16,32})Out+=FString::Printf(TEXT(" pose%+d=%s"),Ms,*Met(FMath::Max(.008f,Ago+Ms*.001f),true));
-    // ServerHeat already counts this round, so it is taken off again. byMoves is the cone if the aim settled with the moves and not with the server's frames.
-    UE_LOG(LogTemp,Display,TEXT("OPERATOR_COMPARE v=1 player=%d id=%d time=%.4f rewindMs=%.1f used=%s spread=%.4f byMoves=%.4f%s"),NumberOf(C),int32(Id),Now(),Ago*1000,PoseRewind()?TEXT("pose"):TEXT("body"),
-        AngleAt(C->Unsteady(),ServerHeat-1,bAimed),AngleAt(C->ShakeByMoves,ServerHeat-1,bAimed),*Out);
+    // spread is the cone that was used, byClock what the present rule gives. byMoves is the cone if the aim settled with the moves and not with the server's frames.
+    UE_LOG(LogTemp,Display,TEXT("OPERATOR_COMPARE v=1 player=%d id=%d time=%.4f rewindMs=%.1f used=%s spread=%.4f byClock=%.4f byMoves=%.4f sync=%s waitMs=%.1f heat=%.3f markUs=%.3f stepUs=%.3f poseUs=%.3f%s"),NumberOf(C),int32(Id),Now(),Ago*1000,!PoseRewind()?TEXT("body"):PoseNewer()>0?TEXT("pose-16"):TEXT("pose"),
+        Angle,AngleAt(C->ShakeByClock(),C->GetCharacterMovement()->IsFalling(),C->bIsCrouched,ShotHeat,bAimed),AngleAt(C->ShakeByMoves,C->GetCharacterMovement()->IsFalling(),C->bIsCrouched,ShotHeat,bAimed),
+        How,Waited*1000,ShotHeat,C->MarkCost.Us(),C->StepCost.Us(),C->PoseCost.Us(),*Out);
 }
 bool UOperatorGun::BotShoot(const FVector& Aim,FVector2D& Kick){
     const auto* W=Weapon();if(!W||!GetOwner()->HasAuthority())return false;
@@ -389,6 +421,7 @@ void UOperatorGun::ClientConfirm_Implementation(uint16 Id,bool bHead,bool bKill)
     C->OnHitConfirmed(bHead,bKill);
 }
 void UOperatorGun::ServerReload_Implementation(){
+    JudgeHeld();
     const auto* W=Weapon();
     if(!W||!Me()->CanAct()||Me()->bUnarmed||Me()->NadeAim>=0||EquipAge()<W->EquipTime*.6f||bReloading||!Ammo.IsValidIndex(Slot)||Ammo[Slot].Loaded>=W->Magazine||Ammo[Slot].Spare<=0)return;
     bScoped=false;Me()->SetUsing(false);bReloading=true;OnRep_Reloading();
@@ -400,6 +433,7 @@ void UOperatorGun::CommitReload(){
     GetWorld()->GetTimerManager().SetTimer(Loading,FTimerDelegate::CreateWeakLambda(this,[this]{bReloading=false;OnRep_Reloading();}),W->ReloadTime*(1-W->ReloadCommit),false);
 }
 void UOperatorGun::ServerSwap_Implementation(uint8 To){
+    JudgeHeld();
     if(!Weapons.IsValidIndex(To)||!Weapons[To]||To==Slot||!Me()->CanAct()||Me()->bUnarmed||Me()->NadeAim>=0)return;
     GetWorld()->GetTimerManager().ClearTimer(Loading);bReloading=false;NextCue=3;
     Me()->SetUsing(false);Slot=To;OnRep_Slot();

@@ -7,8 +7,8 @@ class FContractSavedMove : public FSavedMove_Character {
 public:
     using Super=FSavedMove_Character;
     bool bSavedWalk=false;
-    float SavedLanding=0.f;
-    virtual void Clear() override { Super::Clear(); bSavedWalk=false;SavedLanding=0.f; }
+    float SavedLanding=0.f,SavedState=0.f;
+    virtual void Clear() override { Super::Clear(); bSavedWalk=false;SavedLanding=SavedState=0.f; }
     virtual uint8 GetCompressedFlags() const override {
         return Super::GetCompressedFlags() | (bSavedWalk?FLAG_Custom_0:0);
     }
@@ -20,12 +20,17 @@ public:
     virtual void SetMoveFor(ACharacter* C,float Delta,const FVector& Accel,FNetworkPredictionData_Client_Character& Data) override {
         Super::SetMoveFor(C,Delta,Accel,Data);
         const auto* Motor=CastChecked<UContractMovement>(C->GetCharacterMovement());
-        bSavedWalk=Motor->bWalkRequested;SavedLanding=Motor->LandingWindow;
+        bSavedWalk=Motor->bWalkRequested;SavedLanding=Motor->LandingWindow;SavedState=Motor->StepState();
     }
     virtual void PrepMoveFor(ACharacter* C) override {
         Super::PrepMoveFor(C);
         auto* Motor=CastChecked<UContractMovement>(C->GetCharacterMovement());
-        Motor->bWalkRequested=bSavedWalk;Motor->LandingWindow=SavedLanding;
+        Motor->bWalkRequested=bSavedWalk;Motor->LandingWindow=SavedLanding;Motor->SetStepState(SavedState);
+    }
+    virtual void CombineWith(const FSavedMove_Character* Old,ACharacter* C,APlayerController* PC,const FVector& From) override {
+        Super::CombineWith(Old,C,PC,From);   // Both are walked again from where the first began.
+        SavedState=static_cast<const FContractSavedMove*>(Old)->SavedState;
+        CastChecked<UContractMovement>(C->GetCharacterMovement())->SetStepState(SavedState);
     }
 };
 class FContractPrediction : public FNetworkPredictionData_Client_Character {
@@ -83,6 +88,7 @@ void UContractMovement::CalcVelocity(float Dt,float Friction,bool bFluid,float B
         const auto Next=ContractMotor::Step({float(Velocity.X),float(Velocity.Y)},
             {float(A.X),float(A.Y)},Fraction,Speed,Grounded,Step,T,bWalkRequested||IsCrouching()?0.f:Grace);
         Velocity.X=Next.x; Velocity.Y=Next.y;
+        Stepped(Step);
         Left-=Step;
     }
 }

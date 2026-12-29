@@ -45,6 +45,20 @@ constexpr float RecoverAim(float Shake,float Speed,float Dt,float Rate,bool Grou
     const float Remaining=Shake-Dt*(Grounded&&Speed<=Threshold?12.f:Rate);
     return Remaining>Speed?Remaining:Speed;
 }
+// A shot names the move it was fired from. The server only ever uses its own record of that move.
+// Stamps start over after Period seconds.
+constexpr float StampGap(float Later,float Earlier,float Period) {
+    const float Gap=Later-Earlier;
+    return Gap>Period*.5f ? Gap-Period : Gap<-Period*.5f ? Gap+Period : Gap;
+}
+constexpr float StampWait=.05f;   // How long a shot waits for a move that has not arrived.
+constexpr float StampAge=.1f;     // An older move than this cannot be claimed.
+constexpr bool StampMissing(float Shot,float Newest,float Waited,float Period) {
+    return StampGap(Shot,Newest,Period)>.0001f && Waited<StampWait;
+}
+constexpr bool StampAllowed(float Shot,float Newest,float LastShot,float Period) {
+    return StampGap(Newest,Shot,Period)<=StampAge && (LastShot<0 || StampGap(Shot,LastShot,Period)>=0);
+}
 constexpr bool BeforeFuse(double Finish,double Expiry) {
     return Expiry<=0 || Finish<Expiry; // The explosion wins an exact tie.
 }
