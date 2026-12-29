@@ -1,6 +1,7 @@
 #include "../Source/ContractLab/Public/ContractMoveMath.h"
 #include "../Source/ContractLab/Public/ContractFeedback.h"
 #include "../Source/ContractLab/Operator/OperatorRules.h"
+#include "../Source/ContractLab/Operator/OperatorJump.h"
 #include <cassert>
 #include <cmath>
 #include <iostream>
@@ -36,7 +37,40 @@ Result measure(Rifle gun,int hz,bool brake,bool trial) {
     }
     return result;
 }
+static void CheckJump(){
+    using namespace OperatorJump;
+    const float duration=2*Impulse/OperatorJump::Gravity;
+    const float height=Impulse*Impulse/(2*OperatorJump::Gravity);
+    assert(duration>.51f && duration<.53f && height>96.f && height<97.f);
+    assert(Impulse*.29f-.5f*OperatorJump::Gravity*.29f*.29f>70); // Range check.
+    for(int hz:{60,64,128,240,360}){
+        const float dt=1.f/hz;
+        Input key;
+        auto press=[&](float t,bool ground,bool down,bool allowed=true){
+            return key.Update(t,allowed,ground,down,BufferSeconds);
+        };
+        assert(press(0,true,true));
+        assert(!press(dt,true,true));             // A second wheel tick.
+        assert(!press(duration-.09f,false,true));
+        assert(!press(duration-.04f,false,true));
+        assert(press(duration+dt,true,false));    // The later press wins.
+        assert(!press(duration+2*dt,true,false));
+        assert(!press(1,false,true) && !press(1.09f,true,false));
+        assert(!press(2,false,true) && !press(2.01f,false,false,false));
+        assert(!press(2.02f,true,false));         // Blocked input cancels the queue.
+        Tuning air;
+        air.airProjection=AirProjection;
+        V2 v{550,0};
+        for(int i=0;i<hz/4;++i)v=Step(v,{0,1},1,550,false,dt,air);
+        assert(v.x==550 && std::abs(v.y-AirProjection)<.001f);
+        assert(Length(v)<550*AirCap);
+        assert(Step(v,{},0,550,false,dt,air).y==v.y);
+    }
+    std::cout<<"Operator jump: "<<duration*1000<<" ms, "<<height<<" cm, 60-360 Hz input and air control passed\n";
+}
+
 int main(){
+    CheckJump();
     const Rifle rifles[]={{"AK",540,.14f,3.4f},{"M4",550,.10f,3.f},{"FAL",530,.06f,4.2f}};
     for(auto gun:rifles)for(int hz:{60,64,128,144,240,360}){
         auto old=measure(gun,hz,true,false),a=measure(gun,hz,true,true),b=measure(gun,hz,false,true);

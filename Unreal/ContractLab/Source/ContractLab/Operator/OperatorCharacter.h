@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "ContractMovement.h"
+#include "OperatorJump.h"
 #include "GameFramework/Character.h"
 #include "OperatorView.h"
 #include "OperatorContracts.h"
@@ -65,7 +66,7 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Body") float CrouchedEye=118.f;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Body",meta=(Units="s")) float CrouchTime=.16f;
     /** A jump pressed this long before landing still happens. */
-    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Body",meta=(Units="s")) float JumpBuffer=.035f;
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Body",meta=(Units="s")) float JumpBuffer=OperatorJump::BufferSeconds;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Body",meta=(Units="deg")) float GunFov=62.f;
 
     UPROPERTY(ReplicatedUsing=OnRep_Health,BlueprintReadOnly) float Health=100.f;
@@ -177,7 +178,8 @@ private:
     FRandomStream ViewDice{71};
     FVector2f PoseSpeed=FVector2f::ZeroVector;
     float EyeOffset=0,CrouchBlend=0,AirBlend=0,Gait=0,FlashLeft=0,FallSpeed=0,FeetZ=0,StepSmooth=0;
-    float JumpUntil=-1,NextJump=0,Shake=0,NadeAt=-10;
+    OperatorJump::Input JumpInput;
+    float Shake=0,NadeAt=-10;
     bool bNadeGo=false,bThrowQueued=false,bQueuedShort=false;
     FVector QueuedAim=FVector::ZeroVector;
     void ReleaseQueuedThrow();

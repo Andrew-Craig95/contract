@@ -41,6 +41,9 @@ UOperatorMovement::UOperatorMovement(){
     SetCrouchedHalfHeight(HalfCrouched);
     MaxWalkSpeedCrouched=185.f;
     MaxStepHeight=38.f;
+    JumpZVelocity=OperatorJump::Impulse;
+    GravityScale=OperatorJump::Gravity/980.f;
+    AirProjectionCap=OperatorJump::AirProjection;
 #if !UE_BUILD_SHIPPING
     if(float Every=0;FParse::Value(FCommandLine::Get(),TEXT("OperatorStampPeriod="),Every))MinTimeBetweenTimeStampResets=Every;   // To see the stamps start over without waiting four minutes. Both ends need it.
 #endif
@@ -298,9 +301,9 @@ void AOperatorCharacter::Look(float V){const auto* PC=Cast<AContractController>(
 void AOperatorCharacter::JumpPressed(){
     // One press or wheel notch is one jump. Holding the key never repeats it.
     const float Now=GetWorld()->GetTimeSeconds();
-    if(!CanAct()||!InputAllowed()||IsBurdened()||Now<NextJump)return;
-    NextJump=Now+ContractMotor::JumpRetry;
-    if(GetCharacterMovement()->IsMovingOnGround())Jump();else JumpUntil=Now+JumpBuffer;
+    const auto* Move=GetCharacterMovement();
+    const bool Allowed=CanAct()&&InputAllowed()&&!IsBurdened()&&(Move->IsMovingOnGround()||Move->IsFalling());
+    if(JumpInput.Update(Now,Allowed,Move->IsMovingOnGround(),true,JumpBuffer))Jump();
 }
 void AOperatorCharacter::WalkOn(){DoWalk(true);}
 void AOperatorCharacter::WalkOff(){DoWalk(false);}
@@ -344,7 +347,6 @@ void AOperatorCharacter::Landed(const FHitResult& Hit){
     auto* Move=CastChecked<UOperatorMovement>(GetCharacterMovement());
     Move->LandingWindow=ContractMotor::LandingGrace;
     if(FallSpeed>900)LandPenalty=FMath::GetMappedRangeValueClamped(FVector2f(900,1500),FVector2f(.12f,.45f),FallSpeed);
-    if(JumpUntil>=GetWorld()->GetTimeSeconds()&&CanAct()){JumpUntil=-1;Jump();}
     if(FallSpeed>280){
         const bool Own=IsLocallyControlled()&&IsPlayerControlled();
         if(GetNetMode()!=NM_DedicatedServer)Audio->Land(OperatorSurfaceOf(Hit),GetActorLocation()-FVector(0,0,GetCapsuleComponent()->GetScaledCapsuleHalfHeight()),FMath::Clamp(FallSpeed/1200,0.f,1.f),Own);
@@ -443,9 +445,16 @@ void AOperatorCharacter::Tick(float Dt){
     if(FlashLeft<=0&&GFrameCounter>FlashFrame+1&&FlashLight->Intensity>0){FlashLight->SetIntensity(0);for(auto& C:FlashCards)C->SetVisibility(false);}
     auto* Move=GetCharacterMovement();
     if(bPressedJump&&Move->IsFalling())StopJumping();
+    // Landed runs while still falling. Wait for walking so Jump() goes into the
+    // next predicted move, with the same compressed flag as a fresh press.
+    if(JumpInput.Until>=0){
+        const float Now=GetWorld()->GetTimeSeconds();
+        const bool Allowed=Now<=JumpInput.Until&&CanAct()&&InputAllowed()&&!IsBurdened()&&IsLocallyControlled();
+        if(JumpInput.Update(Now,Allowed,Move->IsMovingOnGround(),false,JumpBuffer))Jump();
+    }
     LandPenalty=FMath::Max(0.f,LandPenalty-Dt*1.1f);
     if(!IsAlive()){MoveCamera(Dt);return;}
-    if(Move->IsFalling())FallSpeed=FMath::Max(FallSpeed,-float(GetVelocity().Z));
+    if(Move->IsFalling())FallSpeed=FMath::Max(FallSpeed,-float(GetVelocity().Z)/OperatorJump::Rate);
     {   // Stopping is not enough: the aim takes a moment to follow, longer with a heavy gun.
         Shake=Settle(Shake,Dt);
     }
@@ -655,5 +664,6 @@ void AOperatorCharacter::Revive(const FTransform& At){
     if(HasAuthority()){SetActorTransform(At,false,nullptr,ETeleportType::ResetPhysics);Health=100;bHauling=bUnarmed=bLight=bQuick=false;Gun->Refill();ForceNetUpdate();}
     GetCharacterMovement()->SetMovementMode(MOVE_Walking);
     Arms->SetVisibility(true,true);OnWeaponChanged();for(auto& C:FlashCards)C->SetVisibility(false);
+    StopJumping();JumpInput={};
     bFell=bFeetKnown=false;FallSpeed=LandPenalty=StepSmooth=0;HurtAt=-10;Hurts.Reset();bKillerKnown=false;DazzlePower=0;NadeAim=-1;NadePin=0;bNadeGo=bThrowQueued=false;Past.Reset();Shake=ShakeByMoves=0;Marks.Reset();
 }
