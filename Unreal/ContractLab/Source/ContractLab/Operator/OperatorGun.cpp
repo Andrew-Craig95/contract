@@ -29,7 +29,7 @@ bool TraceShots(){
 }
 // The same number on every machine: people have their player ID (256 and up), bots and range dummies count up from 1 by team and seat.
 // -1 is nobody, or scenery. -2 is something that can be hit but has no number, like the sentry gun.
-int32 TraceId(const AActor* Who){
+int32 NumberOf(const AActor* Who){
     if(const auto* C=Cast<AOperatorCharacter>(Who)){
         if(const auto* PS=C->GetPlayerState();PS&&PS->GetPlayerId()>0)return PS->GetPlayerId();
         return C->Team==0||C->Team==1?C->Team*5+C->Seat+1:-2;
@@ -40,15 +40,15 @@ int32 TraceId(const AActor* Who){
 struct FShotState {float Speed=0,Spread=0,Heat=0;};
 // One line per event. OPERATOR.md describes it, Tools/Analytics reads it.
 void ShotLog(const TCHAR* Event,const AOperatorCharacter* Shooter,uint16 Id,const FString& Rest){
-    UE_LOG(LogTemp,Display,TEXT("OPERATOR_SHOT v=2 event=%s player=%d id=%d time=%.4f%s"),Event,TraceId(Shooter),int32(Id),Shooter->GetWorld()->GetTimeSeconds(),*Rest);
+    UE_LOG(LogTemp,Display,TEXT("OPERATOR_SHOT v=2 event=%s player=%d id=%d time=%.4f%s"),Event,NumberOf(Shooter),int32(Id),Shooter->GetWorld()->GetTimeSeconds(),*Rest);
 }
+FString WeaponName(const UOperatorWeaponData* W){FString Name=GetNameSafe(W);Name.RemoveFromStart(TEXT("DA_"));return Name;}
 FString ShotText(const UOperatorWeaponData* W,const FShotState& S){
-    FString Name=GetNameSafe(W);Name.RemoveFromStart(TEXT("DA_"));
-    return FString::Printf(TEXT(" weapon=%s speed=%.1f spread=%.4f recoil=%.2f"),*Name,S.Speed,S.Spread,S.Heat);
+    return FString::Printf(TEXT(" weapon=%s speed=%.1f spread=%.4f recoil=%.2f"),*WeaponName(W),S.Speed,S.Spread,S.Heat);
 }
 FString HitText(const FHitResult& Hit,bool bHit){
     if(!bHit)return TEXT(" target=-1");
-    FString Out=FString::Printf(TEXT(" target=%d point=%.1f,%.1f,%.1f"),TraceId(Hit.GetActor()),Hit.ImpactPoint.X,Hit.ImpactPoint.Y,Hit.ImpactPoint.Z);
+    FString Out=FString::Printf(TEXT(" target=%d point=%.1f,%.1f,%.1f"),NumberOf(Hit.GetActor()),Hit.ImpactPoint.X,Hit.ImpactPoint.Y,Hit.ImpactPoint.Z);
     if(!Hit.BoneName.IsNone())Out+=TEXT(" bone=")+Hit.BoneName.ToString();
     return Out;
 }
@@ -114,6 +114,12 @@ float UOperatorGun::ShotAge() const{return Now()-SeenShotAt;}
 float UOperatorGun::SpreadNow() const{
     const auto* W=Weapon();const auto* C=Me();if(!W||!C)return 0;
     return W->Spread(C->Unsteady(),C->GetCharacterMovement()->IsFalling(),C->bIsCrouched,W->Cool(Heat,Now()-LastShot))+(SettledScope()?0:W->SpreadHip);
+}
+int32 UOperatorGun::TraceId(const AActor* Who){return NumberOf(Who);}
+FString UOperatorGun::TraceName() const{return WeaponName(Weapon());}
+float UOperatorGun::TraceSpread() const{   // The server keeps its own count of the heat for people elsewhere.
+    const auto* W=Weapon();if(!W||!Me())return 0;
+    return GetOwner()->HasAuthority()&&!IsOwn()?AngleNow(W->Cool(ServerHeat,Now()-ServerLast),SettledScope()&&W->Zoom>0):SpreadNow();
 }
 void UOperatorGun::Refill(){
     GetWorld()->GetTimerManager().ClearTimer(Loading);bReloading=false;

@@ -61,6 +61,10 @@ public:
     bool IsEmpty() const{return Ammo.IsValidIndex(Slot)&&Loaded()<=0;}
     bool IsReloading() const{return bReloading;}
     float SpreadNow() const;
+    // For the traces: the same number and name on every machine, and the cone as this machine counts it.
+    static int32 TraceId(const AActor* Who);
+    FString TraceName() const;
+    float TraceSpread() const;
     float ReloadAge() const;
     float EquipAge() const;
     float ShotAge() const;

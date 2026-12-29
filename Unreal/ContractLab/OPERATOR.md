@@ -248,6 +248,15 @@ today's poses) and `rejected` with a `reason`, for people only. `Tools/Analytics
 - `speed` is horizontal, cm/s. `spread` is half the cone in degrees. `recoil` is the heat before the round, which picks the step of the kick pattern.
 - `time` is each machine's own clock. IDs wrap at 65535. `confirmed` can get lost on the way, so `damage` on the `server` line decides what hit.
 
+`-OperatorTraceMovement` writes `OPERATOR_MOVE v=1` once a frame for every person: `side` is `client` (only
+oneself), `server` or `local`. It is off unless asked for.
+`Tools\TraceMovement.ps1` plays the same starts, stops, turns and jumps offline at three frame rates and online, and leaves the logs in `Saved/MoveTrace`.
+
+- `move` is the client's stamp on the move, known to both ends: match `client` and `server` rows on it, not on `time`. The server repeats a stamp while it waits.
+- `input`, `vel` and `accel` are world X and Y. `input` is the wish, 0 to 1. `accel` is the measured change of `vel` over `dt`, cm/s2. Units are cm and seconds.
+- `shake` is what the aim still has to settle, `penalty` the part of it that widens the cone, `spread` half the whole cone in degrees. `run` is the gun's top speed.
+- `event=phase` rows name what the script does next.
+
 ## Checks
 
 `Tools\CheckOperator.ps1` drives the range, measures the results and saves screenshots under

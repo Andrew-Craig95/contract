@@ -89,6 +89,9 @@ public:
 
     /** Where the body was at a moment up to a third of a second ago. Server only, for shots that took time to arrive. */
     FTransform BodyAt(float When) const;
+    /** One line per frame for people, with -OperatorTraceMovement. */
+    void TraceMove(float Dt);
+    FVector TracedVelocity=FVector::ZeroVector;
     void LogPoseAt(float When,const FTransform& Then,FName Bone,const FVector& Impact) const;
 
     bool IsAlive() const{return Health>0;}

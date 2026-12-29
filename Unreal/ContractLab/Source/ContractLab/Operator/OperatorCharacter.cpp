@@ -370,6 +370,18 @@ void AOperatorCharacter::LogPoseAt(float When,const FTransform& Then,FName Bone,
     UE_LOG(LogTemp,Display,TEXT("OPERATOR_POSE target=%s bone=%s impact=%s crouch=%d/%d headErrorCm=%.2f"),
         *GetName(),*Bone.ToString(),*Impact.ToString(),int32(A.Crouched),int32(bIsCrouched),FVector::Dist(Proxy,HeadThen));
 }
+void AOperatorCharacter::TraceMove(float Dt){
+    static const bool Wanted=FParse::Param(FCommandLine::Get(),TEXT("OperatorTraceMovement"));
+    if(!Wanted||!IsPlayerControlled()||Dt<=0||(GetNetMode()==NM_Client&&!IsLocallyControlled()))return;
+    auto* Move=CastChecked<UOperatorMovement>(GetCharacterMovement());
+    const TCHAR* Side=TEXT("local");FString Stamp;   // The time the client gave the move. Both ends know it, so it lines the two logs up.
+    if(GetNetMode()==NM_Client){Side=TEXT("client");if(const auto* D=Move->GetPredictionData_Client_Character())Stamp=FString::Printf(TEXT(" move=%.4f"),D->CurrentTimeStamp);}
+    else if(!IsLocallyControlled()){Side=TEXT("server");if(const auto* D=Move->GetPredictionData_Server_Character())Stamp=FString::Printf(TEXT(" move=%.4f"),D->CurrentClientTimeStamp);}
+    const FVector V=GetVelocity(),A=(V-TracedVelocity)/Dt,Wish=Move->GetCurrentAcceleration()/FMath::Max(1.f,Move->GetMaxAcceleration()),P=GetActorLocation();TracedVelocity=V;
+    UE_LOG(LogTemp,Display,TEXT("OPERATOR_MOVE v=1 side=%s player=%d time=%.4f dt=%.5f%s pos=%.1f,%.1f,%.1f yaw=%.1f input=%.2f,%.2f vel=%.1f,%.1f speed=%.1f accel=%.0f,%.0f grounded=%d crouch=%d walk=%d weapon=%s run=%.0f shake=%.4f penalty=%.4f spread=%.4f"),
+        Side,UOperatorGun::TraceId(this),GetWorld()->GetTimeSeconds(),Dt,*Stamp,P.X,P.Y,P.Z,GetControlRotation().Yaw,Wish.X,Wish.Y,V.X,V.Y,V.Size2D(),A.X,A.Y,
+        int32(Move->IsMovingOnGround()),int32(bIsCrouched),int32(Move->bWalkRequested),*Gun->TraceName(),Move->LoadoutSpeed(),Shake,ContractFeedback::MotionPenalty(Shake),Gun->TraceSpread());
+}
 void AOperatorCharacter::Tick(float Dt){
     Super::Tick(Dt);
     if(HasAuthority()&&GetNetMode()!=NM_Standalone){
@@ -390,6 +402,7 @@ void AOperatorCharacter::Tick(float Dt){
         const float Rate=FMath::GetMappedRangeValueClamped(FVector2f(530,590),FVector2f(2.6f,4.6f),W&&W->Zoom>0?530.f:Run);
         Shake=OperatorRules::RecoverAim(Shake,Now,Dt,Rate,Move->IsMovingOnGround(),ContractFeedback::SteadyFraction);
     }
+    TraceMove(Dt);
     if(HasAuthority()&&bThrowQueued)ReleaseQueuedThrow();
     if(NadeAim>=0&&IsLocallyControlled()&&IsPlayerControlled()){
         if(!CanAct()||bUnarmed||!InputAllowed()){NadePin=0;bNadeGo=false;if(!CanAct()||bUnarmed)PutNadeAway();}

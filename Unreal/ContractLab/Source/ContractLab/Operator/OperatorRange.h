@@ -70,6 +70,7 @@ private:
     void KitTour();
     void RuleTour();
     void LookTour();
+    void MoveTour();
     void GuestTour();
     void MidTour();
     void ResetRange();
