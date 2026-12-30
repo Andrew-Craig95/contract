@@ -25,6 +25,8 @@ public:
     UFUNCTION(Server,Reliable) void ServerBuy(uint8 Service);
     UFUNCTION(Server,Reliable) void ServerShop(uint8 Item);
     UFUNCTION(Server,Reliable) void ServerGive(uint8 Seat);
+    UFUNCTION(Server,Reliable) void ServerBuyCall(uint8 Choice,int32 ForRound);
+    int32 BuyGuideKit=0; // Local comparison only, no shared money moves.
     UFUNCTION(Server,Reliable) void ServerPool(class AOperatorItem* Gun);
     TArray<TWeakObjectPtr<class AOperatorItem>> PoolShown;
     UFUNCTION(Server,Reliable) void ServerReady();

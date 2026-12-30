@@ -7,6 +7,9 @@
 #include "OperatorMatch.h"
 #include "OperatorRules.h"
 #include "OperatorShopRules.h"
+#include "OperatorBuyGuide.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "OperatorGrenade.h"
 #include "OperatorPen.h"
 #include "OperatorRange.h"
@@ -60,7 +63,33 @@ void AOperatorMatch::Respond(AOperatorPlayer* Who,int32 Id){
     else if(Key==30||Key==31)TakePerk(Who,Key==31);
     if(R.Id==Id)ClearRequest(T);
 }
+void AOperatorController::ServerBuyCall_Implementation(uint8 Choice,int32 ForRound){
+    if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())
+        M->SetBuyCall(GetPlayerState<AOperatorPlayer>(),Choice,ForRound);
+}
+void AOperatorMatch::SetBuyCall(AOperatorPlayer* Who,uint8 Choice,int32 ForRound){
+    const auto* S=State();
+    if(!Who||!S||!Who->Plan.bBuyGuide||Who->Team<0||Who->Team>1||
+       !S->bLocked||S->Phase!=EOperatorPhase::Ready||!Who->GetPawn()||
+       !OperatorBuyGuide::Valid(Choice,ForRound,S->Round)||Who->Plan.BuyCall==Choice)return;
+    Who->Plan.BuyCall=Choice;
+    RefreshBuyCalls(Who->Team);
+}
+void AOperatorMatch::RefreshBuyCalls(int32 Team){
+    uint8 Counts[4]={};
+    EachPlayer([&](AOperatorPlayer& P){
+        if(P.Team==Team&&P.Plan.BuyCall>=1&&P.Plan.BuyCall<=4)++Counts[P.Plan.BuyCall-1];
+    });
+    EachPlayer([&](AOperatorPlayer& P){
+        if(P.Team!=Team)return;
+        for(int32 I=0;I<4;++I)P.Plan.BuyCounts[I]=Counts[I];
+        P.ForceNetUpdate();
+    });
+}
 void AOperatorMatch::OpenShop(){
+    // MakeOffers resets the entire owner-only plan on each new round.
+    if(SimRounds==0&&FParse::Param(FCommandLine::Get(),TEXT("OperatorBuyGuide")))
+        EachPlayer([](AOperatorPlayer& P){P.Plan.bBuyGuide=true;});
     // The bank is split evenly. What a team can't cover, it owes, and nobody has anything to spend.
     for(int32 T=0;T<2;++T)for(int32& P:Purse[T])P=FMath::Max(0,Bank[T])/Size;
     for(APlayerState* P:State()->PlayerArray)if(auto* O=Cast<AOperatorPlayer>(P)){for(int32 I=0;I<2;++I)O->Paid[I]=0;for(uint8& N:O->NadeNew)N=0;O->bKitNew=false;}
@@ -258,6 +287,17 @@ void AOperatorController::ShopClick(){
     if(const auto* GS=GetWorld()->GetGameState<AOperatorState>();GS&&GS->bBriefing){if(!bSettingsOpen)ServerReady();return;}
     float X=0,Y=0;if((!bShopOpen&&!IsPlanning())||!GetMousePosition(X,Y))return;
     for(const auto& Z:ShopZones)if(Z.Key.IsInsideOrOn(FVector2D(X,Y))){
+        if(Z.Value>=OperatorBuyGuide::ZoneBase){
+            const auto* S=GetWorld()->GetGameState<AOperatorState>();
+            const auto* PS=GetPlayerState<AOperatorPlayer>();
+            if(!S||!PS||!PS->Plan.bBuyGuide||!bShopOpen||!CanShop())return;
+            if(Z.Value==OperatorBuyGuide::NextKit)BuyGuideKit=(BuyGuideKit+1)%3;
+            else if(Z.Value<OperatorBuyGuide::NextKit){
+                const uint8 Pick=uint8(Z.Value-OperatorBuyGuide::ZoneBase);
+                ServerBuyCall(PS->Plan.BuyCall==Pick?0:Pick,S->Round);
+            }
+            return;
+        }
         if(Z.Value>=500){if(PoolShown.IsValidIndex(Z.Value-500)&&PoolShown[Z.Value-500].IsValid())ServerPool(PoolShown[Z.Value-500].Get());}else if(Z.Value==400)ServerReady();else if(Z.Value>=300)PlanKey(Z.Value);else if(Z.Value<100)ServerShop(uint8(Z.Value));else if(Z.Value<200)ServerGive(uint8(Z.Value-100));else if(Z.Value>200)ServerPerk(Z.Value==202);else {bShopOpen=false;ServerReady();}
         return;
     }
@@ -480,6 +520,14 @@ void AOperatorHUD::DrawShop(const FOperatorPen& Pen,AOperatorController* PC,cons
             Pen.Text(Shop::NameOf(Item),X+10,PY+11,23,FPen::Ink());Pen.Text(TEXT("FREE"),X+142,PY+12,21,Cash,1);
         }
     }
+    namespace Guide=OperatorBuyGuide;
+    const uint8 Kits[]={Shop::Ak,Shop::M4,Shop::G36c};
+    const uint8 TargetGun=Kits[PC->BuyGuideKit%3];
+    const int32 GunPrice=Known->bBuyGuide?AOperatorMatch::PriceFor(C,TargetGun):0;
+    const int32 ArmourDue=AOperatorMatch::PriceFor(C,Shop::FullArmour);
+    const bool HasPrimary=C->Gun->Held(0)!=Shop::None;
+    // Do not rely on a trade-in, or on an ally returning anything, to fund a gift.
+    const int32 Keep=ArmourDue+(HasPrimary?0:GunPrice);
     const float MY=Y0+44+5*(High+6)+4,MW=(All-190-4*Gap)/4;int32 N=0;
     for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It){
         if(It->Team!=PS->Team||*It==C||!Known->Purse.IsValidIndex(It->Seat)||Known->Purse[It->Seat]<0||N>3)continue;
@@ -488,14 +536,103 @@ void AOperatorHUD::DrawShop(const FOperatorPen& Pen,AOperatorController* PC,cons
         const auto* W=Shop::Gun(It->Gun->Held(0)!=Shop::None?It->Gun->Held(0):It->Gun->Held(1));Pen.Text(Money(Known->Purse[It->Seat]),X+12,MY+27,19,Cash);
         if(W)Pen.Text(W->DisplayName.ToString(),X+MW-96,MY+27,18,FPen::Soft(),1);
         const int32 Gift=Can?FMath::Min(Wallet,Shop::GiveStep):0;
+        const bool Funds=Known->bBuyGuide&&GunPrice>0&&Known->Banned!=TargetGun&&
+            It->Gun->Held(0)==Shop::None&&Guide::Helps(Wallet,Keep,Known->Purse[It->Seat],
+                GunPrice+AOperatorMatch::PriceFor(*It,Shop::FullArmour),Gift);
         if(On&&Can){
             Preview=Current.Transfer(Gift);
             Title=TEXT("Give ")+Money(Gift);
-            Hint=TEXT("The transfer stays in the team bank.");
+            Hint=Funds?TEXT("Covers their ")+Shop::NameOf(TargetGun)+TEXT(" and armour. They choose what to buy."):
+                FString(TEXT("The transfer stays in the team bank."));
         }
-        const FString GiveLabel=TEXT("GIVE ")+Money(Gift);
+        const FString GiveLabel=(Funds?TEXT("FUND "):TEXT("GIVE "))+Money(Gift);
+        if(Funds)Pen.Frame(X+MW-88,MY+10,78,32,Cash,2);
         Pen.Box(X+MW-88,MY+10,78,32,Can?FLinearColor(1,1,1,On?.3f:.15f):FLinearColor(1,1,1,.05f));Pen.Text(GiveLabel,X+MW-49,MY+14,Fit(GiveLabel,19,72),Can?FPen::Ink():Fade(FPen::Soft(),.6f),.5f);
     }
     const bool On=Zone(X0+All-190,MY,190,52,200);Pen.Box(X0+All-190,MY,190,52,Fade(Tint,On?1.f:.75f));Pen.Text(PS->bReady?TEXT("WAITING"):TEXT("READY   Space"),X0+All-95,MY+9,28,FPen::Ink(),.5f);
     DrawBudget();
+    if(!Known->bBuyGuide)return;
+
+    // The last 94 units replace the match vitals only while the guide is open.
+    const float Top=MY+62,Left=X0+14,GoalX=X0+476,InfoX=X0+710,InfoW=All-726;
+    const auto Accent=FPen::Tone(PS->Team);
+    Pen.Box(X0,Top,All,94,FPen::Plate(.97f));
+    Pen.Box(X0,Top,4,94,Accent);
+    Pen.Text(TEXT("TEAM CALL"),Left,Top+7,20,Accent);
+    Pen.Text(TEXT("Click to share   /   Again to clear"),Left+440,Top+8,18,FPen::Soft(),1,false);
+    const TCHAR* Labels[]={TEXT("FULL"),TEXT("FORCE"),TEXT("LIGHT"),TEXT("ECO")};
+    int32 Focus=Known->BuyCall;
+    for(int32 I=0;I<4;++I){
+        const float X=Left+I*112;
+        const bool Chosen=Known->BuyCall==I+1,Hot=Zone(X,Top+35,104,46,Guide::ZoneBase+1+I);
+        if(Hot)Focus=I+1;
+        Pen.Box(X,Top+35,104,46,Chosen?Fade(Tint,.55f):Fade(FPen::Ink(),Hot?.21f:.09f));
+        if(Chosen)Pen.Box(X,Top+78,104,3,Accent);
+        Pen.Text(Labels[I],X+9,Top+44,22,FPen::Ink());
+        Pen.Text(FString::FromInt(Known->BuyCounts[I]),X+94,Top+44,22,Chosen?FPen::Ink():Accent,1);
+    }
+    const bool Cycle=Zone(GoalX,Top+8,212,73,Guide::NextKit);
+    Pen.Box(GoalX,Top+8,212,73,Fade(Accent,Cycle?.22f:.09f));
+    Pen.Text(TEXT("NEXT BUY   /   CHANGE"),GoalX+12,Top+14,18,Accent);
+    const int32 KitPrice=GunPrice+Shop::VestPrice+Shop::HelmetPrice;
+    const FString KitLabel=Shop::NameOf(TargetGun)+TEXT(" + armour   ")+Money(KitPrice);
+    Pen.Text(KitLabel,GoalX+12,Top+41,Fit(KitLabel,24,188),FPen::Ink());
+
+    const int32 Seats=GS->SeatsPerTeam;
+    int32 Available=Preview.Bank-Current.Bank;
+    for(int32 I=0;I<Seats;++I){
+        if(!Known->Purse.IsValidIndex(I)||Known->Purse[I]<0){Available=-1;break;}
+        Available+=Known->Purse[I];
+    }
+    const bool Ends=OperatorRules::LastRoundOnLoss(GS->Round,PS->Team?GS->Orange:GS->Blue,
+        PS->Team?GS->Blue:GS->Orange,ContractMatch::MaxRounds,ContractMatch::WinScore);
+    const auto Plan=Guide::Project(Preview,Available,Seats,GS->LossRow[PS->Team&1],GunPrice?KitPrice:0,
+        GS->Round==ContractMatch::RoundsPerHalf,Ends,GS->Round>=ContractMatch::MaxRounds);
+    const bool Changed=Preview.Bank!=Current.Bank||Preview.DebtOnLoss!=Current.DebtOnLoss||Preview.Wallet!=Wallet;
+    FString Line,Detail;
+    auto Colour=FPen::Ink();
+    using Status=Guide::Status;
+    switch(Plan.status){
+    case Status::Finished:
+        Line=TEXT("A loss ends the match");Detail=TEXT("No next-round reserve needed on a loss.");break;
+    case Status::Halftime:
+        Line=TEXT("Halftime resets cash and gear");Detail=TEXT("Spend for this round. Nothing carries over.");break;
+    case Status::Overtime:
+        Line=TEXT("Overtime floor covers this set");Detail=TEXT("Before next round's services and perks.");break;
+    case Status::Capped:
+        Line=TEXT("The bank cap and credit block this set");Detail=TEXT("Try a cheaper target.");Colour=FPen::Warn();break;
+    case Status::Short:
+        Line=TEXT("Team short by ")+Money(Plan.missing)+TEXT(" after a loss");
+        Detail=Preview.DebtOnLoss?TEXT("Includes ")+Money(Preview.DebtOnLoss)+TEXT(" in credit. Check refunds or a cheaper target."):
+            FString(TEXT("Check refunds or choose a cheaper target."));
+        Colour=FPen::Warn();break;
+    case Status::Ready:
+        Line=TEXT("Team can spend ")+Money(Plan.room)+TEXT(" more");
+        Colour=Plan.room?Cash:FPen::Alert();
+        if(Focus==Guide::Full)Detail=TEXT("Full   /   Keep a primary, complete armour, then add utility.");
+        else if(Focus==Guide::Force)Detail=TEXT("Force   /   Spend to win now. Exceeding the limit risks the next buy.");
+        else if(Focus==Guide::Eco)Detail=TEXT("Eco   /   Keep your gear and save your cash.");
+        else{
+            Detail=TEXT("Your share ")+Money(Plan.personal);
+            const int32 PistolCost=AOperatorMatch::PriceFor(C,Shop::P250);
+            if(!Changed&&!HasPrimary&&C->Gun->Held(1)==Shop::Free(PS->Team==GS->Attack)&&
+               Known->Banned!=Shop::P250&&PistolCost>0&&Plan.personal>=PistolCost)
+                Detail+=TEXT("   /   P250 fits. Coordinate smoke and flashes.");
+            else Detail+=TEXT("   /   Share with teammates before buying extras.");
+        }
+        break;
+    default:
+        Line=TEXT("Waiting for shop balances");Detail=TEXT("No money is reserved automatically.");break;
+    }
+    if(Plan.status==Status::Short&&Preview.DebtOnLoss){
+        const int32 GapAfterTwo=Guide::RecoveryGap(Preview,KitPrice,Seats,GS->LossRow[PS->Team&1],
+            GS->Round,PS->Team?GS->Blue:GS->Orange,ContractMatch::RoundsPerHalf,ContractMatch::WinScore);
+        if(GapAfterTwo>0)Detail=TEXT("Credit costs ")+Money(Preview.DebtOnLoss)+TEXT(". Even saving next round leaves ")+
+            Money(GapAfterTwo)+TEXT(" short after two losses.");
+    }
+    const FString Basis=Changed?TEXT("PREVIEW   /   AFTER LOSS   /   BEFORE NEW EXTRAS"):
+        TEXT("AFTER LOSS   /   BEFORE NEW EXTRAS");
+    Pen.Text(Basis,InfoX,Top+5,Fit(Basis,17,InfoW),FPen::Soft());
+    Pen.Text(Line,InfoX,Top+25,Fit(Line,29,InfoW),Colour);
+    Pen.Text(Detail,InfoX,Top+60,Fit(Detail,20,InfoW,false),FPen::Ink(),0,false);
 }

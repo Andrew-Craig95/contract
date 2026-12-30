@@ -1,13 +1,17 @@
 # The shop, from a client connected to a dedicated server with 40 ms of added delay. It buys, swaps, hands back, takes from the team
 # pool and takes a perk on credit. It then loses three rounds and compares each wallet with what the shop had predicted. Pictures of every step.
 [CmdletBinding()]
-param([string]$EngineRoot,[ValidateSet('Customs','Cala','Arena')][string]$Map='Customs',[ValidateSet(1080,1440)][int]$Height=1080,[int]$Lag=40,[int]$TimeoutSeconds=200)
+param([string]$EngineRoot,[ValidateSet('Customs','Cala','Arena')][string]$Map='Customs',[ValidateSet(1080,1440)][int]$Height=1080,[int]$Lag=40,[int]$TimeoutSeconds=200,[switch]$BuyGuide)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'OperatorCommon.ps1')
 $Root=Split-Path -Parent $PSScriptRoot;$Exe=Join-Path (Find-Engine $EngineRoot) 'Engine\Binaries\Win64\UnrealEditor.exe'
 $Out=Join-Path $Root "Saved\ShopCheck\$(Get-Date -Format 'yyyyMMdd-HHmmss')-$Height";New-Item -ItemType Directory -Force "$Out\shots" | Out-Null
 $Running=[Collections.ArrayList]@();$End=(Get-Date).AddSeconds($TimeoutSeconds)
-function Start-Game($Name,$Extra){[void]$Running.Add((Start-Process $Exe -PassThru -WindowStyle $(if($Name -eq 'host'){'Hidden'}else{'Normal'}) -ArgumentList (@("`"$Root\ContractLab.uproject`"")+$Extra+@('-unattended','-nosplash','-nosound','-NoVerifyGC',"`"-abslog=$Out\$Name.log`""))))}
+function Start-Game($Name,$Extra){
+    if($BuyGuide){
+        if($Name -eq 'host'){$Extra+=@('-OperatorBuyGuide')}else{$Extra+=@('-OperatorCheckGuide')}
+    }
+    [void]$Running.Add((Start-Process $Exe -PassThru -WindowStyle $(if($Name -eq 'host'){'Hidden'}else{'Normal'}) -ArgumentList (@("`"$Root\ContractLab.uproject`"")+$Extra+@('-unattended','-nosplash','-nosound','-NoVerifyGC',"`"-abslog=$Out\$Name.log`""))))}
 function Wait-Log($Name,$Pattern){while((Get-Date) -lt $End -and !($Running | Where-Object HasExited)){if(Select-String -LiteralPath "$Out\$Name.log" -Pattern $Pattern -Quiet -ErrorAction SilentlyContinue){return $true};Start-Sleep -Milliseconds 400};return $false}
 try{
     Start-Game 'host' @("/Game/Operator/Maps/Operator_${Map}?Bots=1?Time=100?Plan=60",'-server','-nullrhi','-OperatorJob=8','-OperatorSetup=0','-OperatorShopHost','-port=7821')

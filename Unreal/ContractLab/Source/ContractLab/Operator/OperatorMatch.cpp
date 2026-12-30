@@ -284,6 +284,7 @@ void AOperatorMatch::Depart(AController* Leaving){
     const int32 Team=PS->Team;
     PS->PendingTeam=-1;PS->Team=-2;
     if(Team<0)return; // PawnLeavingGame can precede Logout.
+    if(PS->Plan.bBuyGuide&&PS->Plan.BuyCall)RefreshBuyCalls(Team);
     ClearRequest(Team);
     const bool Waited=Returning[Team].Get()==Leaving;
     if(Waited){

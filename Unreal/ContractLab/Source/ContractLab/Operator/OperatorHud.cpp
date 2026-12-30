@@ -64,7 +64,7 @@ void AOperatorHUD::DrawHUD(){
     const auto* Me=PC->GetPlayerState<AOperatorPlayer>();const bool Choosing=GS&&GS->Phase==EOperatorPhase::Ready&&!GS->bLocked&&!PC->bScoreboard&&Me&&Me->Team>=0;
     if(Choosing||Buying)Pen.Box(0,0,Pen.W,Pen.H,FLinearColor(.004f,.008f,.013f,.72f));   // The world steps back while there is something to read.
     if(GS){if(!Choosing){if(!Buying&&!PC->bScoreboard){DrawWorldMarks(Pen,PC,GS);DrawGoalMarks(Pen,PC,GS);}}PaintRings(PC,GS);}
-    if(C){if(!Choosing&&!Buying)DrawAim(Pen,PC,C);if(!Choosing)DrawVitals(Pen,PC,C,!Buying);DrawPrompt(Pen,C);}
+    if(C){if(!Choosing&&!Buying)DrawAim(Pen,PC,C);if(!Choosing&&!(Buying&&GS&&Me&&Me->Plan.bBuyGuide))DrawVitals(Pen,PC,C,!Buying);DrawPrompt(Pen,C);}
 #if !UE_BUILD_SHIPPING
     if(const auto* Range=GetWorld()->GetAuthGameMode<AOperatorRange>();PC->bCombat&&C&&C==PC->GetPawn()&&C->IsAlive()&&!Choosing&&!Buying&&!PC->bScoreboard&&!(Range&&Range->StartTrial.enabled&&!Range->StartTrial.Done()))DrawCombat(Pen,PC,C);   // Its numbers would give a blind trial away.
 #endif

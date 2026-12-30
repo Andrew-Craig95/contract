@@ -95,6 +95,10 @@ struct FOperatorPlan {
     UPROPERTY() uint8 Job=255;                      // The team's contract, once voted.
     UPROPERTY() uint8 Seen=255;                     // The other team's contract, once known.
     UPROPERTY() uint8 SeenSites=0;                  // Bit per site whose layout is known.
+    // Sent only to the owning player through Plan. Zero clears an advisory call.
+    UPROPERTY() bool bBuyGuide=false;
+    UPROPERTY() uint8 BuyCall=0;
+    UPROPERTY() uint8 BuyCounts[4]={0,0,0,0};
     UPROPERTY() int32 RequestId=0;
     UPROPERTY() FString RequestText;
     UPROPERTY() uint8 Bought=0;                     // Bit per service.
@@ -204,6 +208,7 @@ public:
     /** A gun or armour, from the player's share. Again to undo. */
     bool Purchase(AOperatorPlayer* Who,uint8 Item);
     void GiveMoney(AOperatorPlayer* Who,int32 Seat);
+    void SetBuyCall(AOperatorPlayer* Who,uint8 Choice,int32 ForRound);
     void Ready(AOperatorPlayer* Who);
     /** Takes the contract person's perk, paid now or on credit. */
     bool TakePerk(AOperatorPlayer* Who,bool bLater);
@@ -377,6 +382,7 @@ private:
     bool Settle(int32 Team,bool bLater);
     void SendBotsShopping(int32 Team);
     void OpenShop();
+    void RefreshBuyCalls(int32 Team);
     void ShowMoney();
     void BotShop(AOperatorBot* Bot);
     void Equip(const AOperatorPlayer* Who,AOperatorCharacter* C) const;

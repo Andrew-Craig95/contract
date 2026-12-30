@@ -8,6 +8,7 @@
 #include "OperatorMatch.h"
 #include "OperatorRange.h"
 #include "OperatorShopRules.h"
+#include "OperatorBuyGuide.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Misc/CommandLine.h"
@@ -47,6 +48,7 @@ void AOperatorController::ShopTour(){
 #if !UE_BUILD_SHIPPING
     using namespace OperatorArmory;namespace OC=OperatorContracts;using FBudget=OperatorShopRules::Budget;
     static FString Does;static const bool Wanted=FParse::Value(FCommandLine::Get(),TEXT("OperatorGuest="),Does)&&Does==TEXT("shop");if(!Wanted)return;
+    static const bool GuideCheck=FParse::Param(FCommandLine::Get(),TEXT("OperatorCheckGuide"));
     static const bool Looks=FParse::Value(FCommandLine::Get(),TEXT("OperatorShots="),CheckFolder);
     static int32 Good=0,Bad=0,Visit=0,Act=0,Bank0=0,Expected=-1,Shots=0;static bool Began=false,Locked=false,Told=false,Done=false,Asked=false;static float At=0,LockAt=0;
     const auto* GS=GetWorld()->GetGameState<AOperatorState>();const auto* PS=GetPlayerState<AOperatorPlayer>();const auto* C=Cast<AOperatorCharacter>(GetPawn());
@@ -67,6 +69,11 @@ void AOperatorController::ShopTour(){
     if(Now-LockAt<.6f||(!Asked&&Expected>=0&&Mine.Wallet!=Expected&&Now-LockAt<2.2f))return;
     if(!Asked){
         Asked=true;
+        if(GuideCheck){
+            Check(TEXT("host enabled team calls"),Mine.bBuyGuide);
+            Check(TEXT("new round has no carried calls"),Mine.BuyCall==0&&Mine.BuyCounts[0]==0&&
+                Mine.BuyCounts[1]==0&&Mine.BuyCounts[2]==0&&Mine.BuyCounts[3]==0);
+        }
         if(Expected>=0)Check(FString::Printf(TEXT("round %d: the shop said $%d after a loss, the wallet holds $%d (seen %.1f s after opening)"),GS->Round,Expected,Mine.Wallet,Now-LockAt),Mine.Wallet==Expected);
         Expected=-1;
         if(Visit>=4){Done=true;UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK done pass=%d fail=%d"),Good,Bad);return;}
@@ -81,6 +88,20 @@ void AOperatorController::ShopTour(){
     auto Take=[&](uint8 Item){for(int32 I=0;I<PoolShown.Num();++I)if(PoolShown[I].IsValid()&&PoolShown[I]->Site==Item){ServerPool(PoolShown[I].Get());return;}};
     const int32 FlashCost=Nade(0).Price,Most=Nade(0).Most;
     if(Visit==1){
+        if(GuideCheck){
+            Do(TEXT("light call shared without spending"),[&]{ServerBuyCall(OperatorBuyGuide::Light,GS->Round);},
+               [&]{return Is(None,0,0)&&Mine.BuyCall==OperatorBuyGuide::Light&&Mine.BuyCounts[2]==1;});
+            Look(TEXT("guide-light"),OperatorBuyGuide::ZoneBase+OperatorBuyGuide::Light);
+            Do(TEXT("stale and invalid calls ignored"),[&]{
+                ServerBuyCall(OperatorBuyGuide::Full,GS->Round-1);ServerBuyCall(255,GS->Round);
+            },[&]{return Is(None,0,0)&&Mine.BuyCall==OperatorBuyGuide::Light&&Mine.BuyCounts[2]==1;},true);
+            Do(TEXT("change call replaces the old one"),[&]{ServerBuyCall(OperatorBuyGuide::Force,GS->Round);},
+               [&]{return Is(None,0,0)&&Mine.BuyCall==OperatorBuyGuide::Force&&Mine.BuyCounts[2]==0&&Mine.BuyCounts[1]==1;});
+            Do(TEXT("clear removes call"),[&]{ServerBuyCall(0,GS->Round);},
+               [&]{return Is(None,0,0)&&Mine.BuyCall==0&&Mine.BuyCounts[1]==0;});
+            Do(TEXT("eco call placed before buying"),[&]{ServerBuyCall(OperatorBuyGuide::Eco,GS->Round);},
+               [&]{return Is(None,0,0)&&Mine.BuyCall==OperatorBuyGuide::Eco&&Mine.BuyCounts[3]==1;});
+        }
         Look(TEXT("buy-ak"),Ak);
         Do(TEXT("AK bought for $2,700"),[&]{ServerShop(Ak);},[&]{return Is(Ak,2700,2700);});
         Look(TEXT("swap-m4-200"),M4);
