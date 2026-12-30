@@ -76,7 +76,20 @@ void AOperatorController::ShopTour(){
         }
         if(Expected>=0)Check(FString::Printf(TEXT("round %d: the shop said $%d after a loss, the wallet holds $%d (seen %.1f s after opening)"),GS->Round,Expected,Mine.Wallet,Now-LockAt),Mine.Wallet==Expected);
         Expected=-1;
-        if(Visit>=4){Done=true;UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK done pass=%d fail=%d"),Good,Bad);return;}
+        if(Visit>=4&&GuideCheck){At=Now;GuideGapForCheck=0;HoverForCheck=202;}
+    }
+    if(Visit>=4){
+        if(GuideCheck){
+            // Fresh $4,000 + $9,000 - $7,500 + $11,000 leaves $16,500 for five $3,700 sets.
+            if(Now-At<1.f||(GuideGapForCheck!=2000&&Now-At<4.f))return;
+            if(!Began){
+                Check(TEXT("credit preview shows a $2,000 two-loss gap without buying"),
+                    GuideGapForCheck==2000&&Mine.Bank==4000&&Mine.Wallet==800&&Mine.Deal==0);
+                if(Looks)Shoot(TEXT("guide-two-loss-credit"));
+                Began=true;At=Now;return;
+            }
+        }
+        HoverForCheck=-1;Done=true;UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK done pass=%d fail=%d"),Good,Bad);return;
     }
     const int32 Purse0=Visit==1?2900:2899;
     if(Act==0){if(Visit<3&&Mine.Wallet!=Purse0){if(Now-LockAt>6){Check(TEXT("the scripted wallet arrived"),false);Done=true;UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK done pass=%d fail=%d"),Good,Bad);}return;}Bank0=Mine.Bank;Act=1;}

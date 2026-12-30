@@ -43,6 +43,7 @@ public:
     bool bShopOpen=false;
     int32 ShopColumn=-1;
     TArray<TPair<FBox2D,int32>> ShopZones;
+    int32 GuideGapForCheck=0; // Two-loss shortfall shown in a scripted credit preview.
     int32 HoverForCheck=-1;   // Scripted checks point at a card without moving anyone's mouse.
     int32 ClickForCheck=-1;   // And click it, for the length of one call.
     bool CanShop() const;

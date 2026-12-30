@@ -129,7 +129,13 @@ void AOperatorHUD::DrawPlanning(const FPen& Pen,AOperatorController* PC,const AO
         }
         Pen.Box(X+10,Y+342,Wide-20,52,Fade(FPen::Alert(),.13f));Pen.Box(X+10,Y+342,4,52,FPen::Alert());
         if(OC::Extras()){Pen.Text(FString(TEXT("FREE  "))+Who.Gift.Name,X+22,Y+343,24,FPen::Alert());Pen.Text(Who.Gift.Brief,X+22,Y+367,22,FPen::Ink(),0,false);}
-        else{Pen.Text(FString(TEXT("SELLS  "))+Who.Perk.Name,X+22,Y+343,24,FPen::Alert());Pen.Text(Money(Who.Perk.Price),X+Wide-20,Y+343,24,Cash,1);Pen.Text(Who.Perk.Brief,X+22,Y+369,Pen.Measure(Who.Perk.Brief,21,false)>Wide-40?17:21,FPen::Ink(),0,false);}
+        else{
+            Pen.Text(FString(TEXT("SELLS  "))+Who.Perk.Name,X+22,Y+343,24,FPen::Alert());
+            Pen.Text(Money(Who.Perk.Price),X+Wide-20,Y+343,24,Cash,1);
+            float BriefSize=21;
+            while(BriefSize>12&&Pen.Measure(Who.Perk.Brief,BriefSize,false)>Wide-44)--BriefSize;
+            Pen.Text(Who.Perk.Brief,X+22,Y+369,BriefSize,FPen::Ink(),0,false);
+        }
         Pen.Text(Side?Money(OC::GoalAt(1,O,0).Pay)+TEXT("  if you stop them"):FString(Trial?TEXT("Real bomb only"):TEXT("Finish either one")),X+18,Y+High-42,Side?28:24,Side?Cash:FPen::Soft());
         const int32 Votes=Ours.Votes[I];if(Votes)Pen.Text(FString::Printf(TEXT("%d VOTE%s"),Votes,Votes>1?TEXT("S"):TEXT("")),X+Wide-18,Y+High-43,28,Tint,1);
     }
@@ -294,8 +300,13 @@ void AOperatorHUD::DrawContract(const FPen& Pen,const AOperatorController* PC,co
     }
     if(!Ours.Deal)return;
     const auto& Perk=OC::Broker(Side,OC::Person(Ours.Job)).Perk;const bool Later=Ours.Deal==2;
-    Pen.Box(X,Y,Wide,Later?72:50,FPen::Plate(.62f));Pen.Box(X,Y,4,Later?72:50,FPen::Alert());Pen.Text(Perk.Name,X+16,Y+3,20,FPen::Alert());Pen.Text(Perk.Brief,X+16,Y+25,16,FPen::Soft(),0,false);
-    if(Later)Pen.Text(FString::Printf(TEXT("Win: %s   Lose: %s"),*Money(Perk.IfWon()),*Money(Perk.IfLost())),X+16,Y+46,18,FPen::Warn());
+    // Keep the perk and its repayment terms inside the left column.
+    const float TextWidth=Wide-32;
+    const float PerkHeight=(Later?72.f:50.f)+(Pen.Measure(Perk.Brief,16,false)>TextWidth?17.f:0.f);
+    Pen.Box(X,Y,Wide,PerkHeight,FPen::Plate(.62f));Pen.Box(X,Y,4,PerkHeight,FPen::Alert());
+    Pen.Text(Perk.Name,X+16,Y+3,20,FPen::Alert());
+    const float Used=Lines(Pen,Perk.Brief,X+16,Y+25,TextWidth,16,FPen::Soft());
+    if(Later)Pen.Text(FString::Printf(TEXT("Win: %s   Lose: %s"),*Money(Perk.IfWon()),*Money(Perk.IfLost())),X+16,Y+30+Used,18,FPen::Warn());
 }
 
 void AOperatorHUD::DrawPrompt(const FPen& Pen,const AOperatorCharacter* C){

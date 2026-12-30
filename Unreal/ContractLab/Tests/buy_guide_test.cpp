@@ -24,6 +24,15 @@ int main(){
     assert(G::Project(initial,9500,0,1,3700,false,false,false).status==G::Status::Waiting);
     assert(G::Project(initial,-1,5,1,3700,false,false,false).status==G::Status::Waiting);
     assert(G::Project({8000,40000,7500},40000,5,1,7000,false,false,false).status==G::Status::Capped);
+    // CheckShop's first post-halftime shop, hovering Pay Later.
+    const Budget fresh{800,4000,0};
+    const auto preview=fresh.Perk(3000,7500,5,0,true);
+    assert(preview.Wallet==800&&preview.Bank==4000);
+    assert(G::Project(preview,4000,5,0,3700,false,false,false).missing==13000);
+    assert(G::RecoveryGap(preview,3700,5,0,7,3,6,7)==2000);
+    assert(G::RecoveryGap(preview,3900,5,0,7,3,6,7)==3000);
+    assert(G::RecoveryGap(preview,3000,5,0,7,3,6,7)==0);
+    assert(G::RecoveryGap(fresh,3700,5,0,7,3,6,7)==0);
     const Budget borrowed{0,0,7500};
     assert(G::RecoveryGap(borrowed,3700,5,0,1,0,6,7)==6000);
     assert(G::RecoveryGap(borrowed,3700,5,0,5,1,6,7)==0);

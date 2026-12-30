@@ -628,9 +628,15 @@ void AOperatorHUD::DrawShop(const FOperatorPen& Pen,AOperatorController* PC,cons
     default:
         Line=TEXT("Waiting for shop balances");Detail=TEXT("No money is reserved automatically.");break;
     }
+#if !UE_BUILD_SHIPPING
+    if(PC->HoverForCheck==202)PC->GuideGapForCheck=0;
+#endif
     if(Outlook.status==Status::Short&&Preview.DebtOnLoss){
         const int32 GapAfterTwo=Guide::RecoveryGap(Preview,KitPrice,Seats,GS->LossRow[PS->Team&1],
             GS->Round,PS->Team?GS->Blue:GS->Orange,ContractMatch::RoundsPerHalf,ContractMatch::WinScore);
+#if !UE_BUILD_SHIPPING
+        if(PC->HoverForCheck==202&&Changed)PC->GuideGapForCheck=GapAfterTwo;
+#endif
         if(GapAfterTwo>0)Detail=TEXT("Credit costs ")+Money(Preview.DebtOnLoss)+TEXT(". Even saving next round leaves ")+
             Money(GapAfterTwo)+TEXT(" short after two losses.");
     }
