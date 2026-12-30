@@ -6,6 +6,7 @@
 #include "OperatorItem.h"
 #include "OperatorMatch.h"
 #include "OperatorRules.h"
+#include "OperatorShopRules.h"
 #include "OperatorGrenade.h"
 #include "OperatorPen.h"
 #include "OperatorRange.h"
@@ -132,35 +133,51 @@ int32 AOperatorMatch::PriceFor(const AOperatorCharacter* C,uint8 Item){
     if(Item>=Shop::Flash)return Shop::Nade(Item-Shop::Flash).Price;
     const int32 Plate=C->Armor<100?Shop::VestPrice:0;return Item==Shop::Vest?Plate:Plate+(C->bHelmet?0:Shop::HelmetPrice);
 }
+namespace BudgetRules=OperatorShopRules;
+static BudgetRules::Quote ShopQuote(const AOperatorPlayer* Who,const AOperatorCharacter* C,uint8 Item,int32 Price,bool Banned){
+    using Action=BudgetRules::Action;
+    if(Item<Shop::Guns){
+        const int32 Slot=Shop::SlotOf(Item);
+        const uint8 Held=Who->HasAuthority()?Who->Own[Slot]:C->Gun->Held(Slot);
+        return BudgetRules::Gun(Price,Who->Paid[Slot],Held==Item,Banned);
+    }
+    if(Item==Shop::Toolkit)return BudgetRules::Stack(Shop::KitPrice,C->bKit,Who->bKitNew,1);
+    if(Item>=Shop::Flash){
+        const int32 K=Item-Shop::Flash;
+        return BudgetRules::Stack(Price,Who->HasAuthority()?Who->Nade[K]:C->Nades[K],Who->NadeNew[K],Shop::Nade(K).Most);
+    }
+    return {Price>0?Action::Buy:Action::Kept,Price};
+}
 bool AOperatorMatch::Purchase(AOperatorPlayer* Who,uint8 Item){
     auto* S=State();auto* C=Who?Cast<AOperatorCharacter>(Who->GetPawn()):nullptr;
     if(!C||Item>=Shop::Items||S->Phase!=EOperatorPhase::Ready||!S->bLocked||Who->Team<0||!C->IsAlive())return false;
     const int32 T=Who->Team;int32& Cash=Purse[T][C->Seat%5];const int32 Price=PriceFor(C,Item);
-    auto Pay=[&](int32 V){Cash-=V;Bank[T]-=V;};
+    const auto Quote=ShopQuote(Who,C,Item,Price,Item==Banned[T]);
+    if(Quote.What==BudgetRules::Action::Banned)Who->ClientNote(TEXT("They paid to keep that one off the market this round"));
+    if(!Quote.Fits(Cash))return false;
+    Cash-=Quote.Cost;Bank[T]-=Quote.Cost;
+    const bool Refund=Quote.What==BudgetRules::Action::Refund;
     if(Item==Shop::Toolkit){
-        if(C->bKit){if(!Who->bKitNew)return false;Pay(-Shop::KitPrice);--Sold[Item];}
-        else{if(Cash<Price)return false;Pay(Price);++Sold[Item];}
-        C->bKit=Who->bKitNew=!C->bKit;C->ForceNetUpdate();ShowMoney();return true;
+        Sold[Item]+=Refund?-1:1;
+        C->bKit=Who->bKitNew=!Refund;C->ForceNetUpdate();
+    }else if(Item>=Shop::Flash){
+        const int32 K=Item-Shop::Flash;
+        uint8 &Has=Who->Nade[K],&New=Who->NadeNew[K];
+        if(Refund){Has-=New;Sold[Item]-=New;New=0;}
+        else{++Has;++New;++Sold[Item];}
+        C->Nades[K]=Has;C->ForceNetUpdate();
+    }else if(Item>=Shop::Guns){
+        C->Armor=100;if(Item==Shop::FullArmour)C->bHelmet=true;++Sold[Item];C->ForceNetUpdate();
+    }else{
+        const int32 I=Shop::SlotOf(Item);
+        if(Refund){Who->Own[I]=Who->Before[I];Who->Paid[I]=0;--Sold[Item];}
+        else{
+            if(!Who->Paid[I])Who->Before[I]=Who->Own[I];else --Sold[Who->Own[I]];
+            Who->Paid[I]=Price;Who->Own[I]=Item;++Sold[Item];
+        }
+        Equip(Who,C);
     }
-    if(Item>=Shop::Flash){   // Up to the limit, then once more hands back what was bought just now.
-        const int32 K=Item-Shop::Flash;uint8 &Has=Who->Nade[K],&New=Who->NadeNew[K];
-        if(Has>=Shop::Nade(K).Most){if(!New)return false;Pay(-Price*New);Has-=New;Sold[Item]-=New;New=0;}
-        else{if(Cash<Price)return false;Pay(Price);++Has;++New;++Sold[Item];}
-        C->Nades[K]=Has;C->ForceNetUpdate();ShowMoney();return true;
-    }
-    if(Item>=Shop::Guns){
-        if(!Price||Cash<Price)return false;
-        Pay(Price);C->Armor=100;if(Item==Shop::FullArmour)C->bHelmet=true;++Sold[Item];C->ForceNetUpdate();ShowMoney();return true;
-    }
-    const int32 I=Shop::SlotOf(Item);
-    if(Who->Own[I]==Item){   // Pressing it again hands it back, if it was bought just now.
-        if(!Who->Paid[I])return false;
-        Pay(-Who->Paid[I]);Who->Own[I]=Who->Before[I];Who->Paid[I]=0;--Sold[Item];Equip(Who,C);ShowMoney();return true;
-    }
-    if(Item==Banned[T]){Who->ClientNote(TEXT("They paid to keep that one off the market this round"));return false;}
-    if(Cash+Who->Paid[I]<Price)return false;
-    if(!Who->Paid[I])Who->Before[I]=Who->Own[I];else --Sold[Who->Own[I]];
-    Pay(Price-Who->Paid[I]);Who->Paid[I]=Price;Who->Own[I]=Item;++Sold[Item];Equip(Who,C);ShowMoney();return true;
+    Who->ForceNetUpdate();ShowMoney();return true;
 }
 void AOperatorMatch::GiveMoney(AOperatorPlayer* Who,int32 Seat){
     auto* S=State();const auto* C=Who?Cast<AOperatorCharacter>(Who->GetPawn()):nullptr;
@@ -256,7 +273,7 @@ bool AOperatorMatch::PutInPool(AOperatorPlayer* Who){
     auto* S=State();auto* C=Who?Cast<AOperatorCharacter>(Who->GetPawn()):nullptr;if(!C||S->Phase!=EOperatorPhase::Ready||S->bBriefing||!C->IsAlive()||Who->Team<0)return false;
     const int32 I=C->Gun->HasMain()?0:1;const uint8 Item=Who->Own[I],Spare=Shop::Free(!SideOf(C->Team));if(Item==Shop::None||(I&&Item==Spare))return false;
     auto* G=Leave(C,I,Feet(C)+C->GetActorForwardVector()*70+C->GetActorRightVector()*FMath::FRandRange(-35.f,35.f));G->Pool=C->Team;G->ForceNetUpdate();
-    Who->Own[I]=I?Spare:uint8(Shop::None);Who->Paid[I]=0;Equip(Who,C);
+    Who->Own[I]=I?Spare:uint8(Shop::None);Who->Paid[I]=0;Equip(Who,C);Who->ForceNetUpdate();
     EachPlayer([&](AOperatorPlayer& P){if(P.Team==C->Team)P.ClientNote(&P==Who?Shop::NameOf(Item)+TEXT(" is in the team pool"):Who->GetPlayerName()+TEXT(" left a free ")+Shop::NameOf(Item)+TEXT(" in the shop"));});
     return true;
 }
@@ -266,7 +283,7 @@ bool AOperatorMatch::TakeFromPool(AOperatorPlayer* Who,AOperatorItem* G){
     const uint8 Item=G->Site;const int32 I=Shop::SlotOf(Item);if(Who->Own[I]==Item)return false;
     // What was in that hand takes its place.
     if(Who->Own[I]!=Shop::None&&!(I&&Who->Own[I]==Shop::Free(!SideOf(C->Team)))){auto* Back=Leave(C,I,FVector(G->At));Back->Pool=C->Team;Back->ForceNetUpdate();}
-    Guns.Remove(G);G->Destroy();Who->Own[I]=Item;Who->Paid[I]=0;Equip(Who,C);
+    Guns.Remove(G);G->Destroy();Who->Own[I]=Item;Who->Paid[I]=0;Equip(Who,C);Who->ForceNetUpdate();
     EachPlayer([&](AOperatorPlayer& P){if(P.Team==C->Team&&&P!=Who)P.ClientNote(Who->GetPlayerName()+TEXT(" took the ")+Shop::NameOf(Item));});return true;
 }
 void AOperatorController::ServerPool_Implementation(AOperatorItem* Gun){if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())M->TakeFromPool(GetPlayerState<AOperatorPlayer>(),Gun);}
@@ -283,32 +300,86 @@ void AOperatorHUD::DrawShop(const FOperatorPen& Pen,AOperatorController* PC,cons
     auto Fade=[](FLinearColor C,float A){C.A*=A;return C;};auto Money=[](int32 V){return (V<0?TEXT("-$"):TEXT("$"))+FText::AsNumber(FMath::Abs(V)).ToString();};
     const auto* C=Cast<AOperatorCharacter>(PC->GetPawn());if(!C)return;
     const auto* PS=PC->GetPlayerState<AOperatorPlayer>();const auto* Known=PS&&GS?&PS->Plan:nullptr;const int32 Wallet=Known?Known->Wallet:99999;
-    const FLinearColor Tint=GS?FPen::Team(PS->Team):FPen::Ink();
+    const FLinearColor Tint=Known?FPen::Team(PS->Team):FPen::Ink();
     const float Gap=10,Wide=206,High=106,All=6*Wide+5*Gap,X0=Pen.W/2-All/2+(GS?92:0),Y0=300;
     FVector2D Mouse(-1,-1);{float MX=0,MY=0;if(PC->GetMousePosition(MX,MY))Mouse=FVector2D(MX,MY)/Pen.S;}
     PC->ShopZones.Reset();
     auto Zone=[&](float X,float Y,float W,float H,int32 Id){PC->ShopZones.Add({FBox2D(FVector2D(X,Y)*Pen.S,FVector2D(X+W,Y+H)*Pen.S),Id});return Mouse.X>=X&&Mouse.X<=X+W&&Mouse.Y>=Y&&Mouse.Y<=Y+H;};
-    Pen.Box(X0,Y0-92,All,78,FPen::Plate(.86f));Pen.Box(X0,Y0-92,All,4,Tint);
-    Pen.Text(TEXT("BUY"),X0+20,Y0-90,64,Tint);
-    Pen.Text(GS?TEXT("Your share of the team bank"):TEXT("Everything is free at the range"),X0+130,Y0-80,30,FPen::Ink());
-    Pen.Text(TEXT("Click, or press a column then a row. Again hands it back. B closes."),X0+130,Y0-47,23,FPen::Soft(),0,false);
-    if(Known){Pen.Text(TEXT("YOU HAVE"),X0+All-20,Y0-86,18,FPen::Soft(),1);Pen.Text(Money(Wallet),X0+All-20,Y0-70,46,Cash,1);
-        Pen.Text(Known->Bank<0?TEXT("TEAM OWES"):TEXT("TEAM BANK"),X0+All-190,Y0-86,18,FPen::Soft(),1);Pen.Text(Money(FMath::Abs(Known->Bank)),X0+All-190,Y0-70,46,Known->Bank<0?FPen::Warn():FPen::Ink(),1);
-        // What a loss would leave, so nobody spends the next round by accident.
-        const int32 Owed=Known->Deal==2&&Known->Job!=OC::None?OC::Broker(PS->Team==GS->Attack?0:1,OC::Person(Known->Job)).Perk.IfLost():0;
-        const int32 Next=OperatorRules::AfterLoss(Known->Bank,GS->LossRow[PS->Team&1],Owed,GS->SeatsPerTeam,
-            GS->Round==ContractMatch::RoundsPerHalf,GS->Round>=ContractMatch::MaxRounds);
+    using EQuoteAction=BudgetRules::Action;
+    const int32 Owed=Known&&Known->Deal==2&&Known->Job!=OC::None?OC::Broker(PS->Team==GS->Attack?0:1,OC::Person(Known->Job)).Perk.IfLost():0;
+    const BudgetRules::Budget Current{Wallet,Known?Known->Bank:0,Owed};
+    auto Preview=Current;
+    FString Title=Known?TEXT("Your share of the team bank"):TEXT("Free guns at the range");
+    FString Hint=TEXT("Hover for details   /   Column then row   /   B closes");
+    auto Fit=[&](const FString& V,float Size,float Width,bool Bold=true){
+        const float Measured=Pen.Measure(V,Size,Bold);
+        return Measured>Width?Size*Width/Measured:Size;
+    };
+    // Draw once the hovered card, transfer or perk is known. No local spending.
+    auto DrawBudget=[&](){
+        Pen.Box(X0,Y0-92,All,78,FPen::Plate(.9f));Pen.Box(X0,Y0-92,All,4,Tint);
+        Pen.Text(TEXT("BUY"),X0+16,Y0-82,50,Tint);
+        Pen.Text(Title,X0+130,Y0-83,Fit(Title,30,402),FPen::Ink());
+        Pen.Text(Hint,X0+130,Y0-47,Fit(Hint,21,402,false),FPen::Soft(),0,false);
+        if(!Known)return;
+        const bool Reset=GS->Round==ContractMatch::RoundsPerHalf;
         const bool Last=OperatorRules::LastRoundOnLoss(GS->Round,PS->Team?GS->Orange:GS->Blue,PS->Team?GS->Blue:GS->Orange,ContractMatch::MaxRounds,ContractMatch::WinScore);
-        Pen.Text(TEXT("IF YOU LOSE, NEXT ROUND"),X0+All-370,Y0-86,18,FPen::Soft(),1);
-        Pen.Text(Last?FString(TEXT("Match ends")):Money(Next)+TEXT(" each"),X0+All-370,Y0-66,34,FPen::Ink(),1);}
+        auto Next=[&](const BudgetRules::Budget& B){
+            return B.Next(GS->LossRow[PS->Team&1],GS->SeatsPerTeam,Reset,GS->Round>=ContractMatch::MaxRounds);
+        };
+        auto Cell=[&](float Right,const TCHAR* Label,int32 Before,int32 After,bool Ends=false){
+            Pen.Box(Right-228,Y0-79,1,52,FLinearColor(1,1,1,.15f));
+            Pen.Text(Label,Right,Y0-83,18,FPen::Soft(),1);
+            if(Ends){Pen.Text(TEXT("Match ends"),Right,Y0-62,30,FPen::Ink(),1);return;}
+            const auto Colour=After<0||After<Before?FPen::Warn():After>Before?Cash:FPen::Ink();
+            const float Used=Pen.Text(Money(After),Right,Y0-65,Fit(Money(After),36,126),Colour,1);
+            if(Before!=After){
+                const FString From=Money(Before)+TEXT("  to");
+                Pen.Text(From,Right-Used-8,Y0-53,Fit(From,20,208-Used,false),FPen::Soft(),1,false);
+            }
+        };
+        Cell(X0+All-506,Reset?TEXT("HALFTIME / EACH"):TEXT("IF YOU LOSE / EACH"),Next(Current),Next(Preview),Last);
+        Cell(X0+All-262,TEXT("TEAM BANK"),Current.Bank,Preview.Bank);
+        Cell(X0+All-18,TEXT("YOUR WALLET"),Current.Wallet,Preview.Wallet);
+    };
     int32 Over=-1;
     for(int32 K=0;K<Shop::Columns;++K){
         const auto& Col=Shop::Column(K);const float X=X0+K*(Wide+Gap);const bool Picked=PC->ShopColumn==K;
         Pen.Box(X,Y0,Wide,38,Picked?Fade(Tint,.8f):FPen::Plate(.86f));Pen.Text(FString::FromInt(K+1),X+18,Y0+3,28,FPen::Ink(),.5f);Pen.Text(Col.Name,X+38,Y0+3,28,FPen::Ink());
         for(int32 R=0;R<Col.Num;++R){
             const uint8 Item=uint8(Col.First+R);const float Y=Y0+44+R*(High+6);const bool Gear=Item>=Shop::Guns;const auto* W=Gear?nullptr:Shop::Gun(Item);
-            const int32 Price=AOperatorMatch::PriceFor(C,Item);const int32 Kind=Item==Shop::Toolkit?-1:int32(Item)-Shop::Flash,Count=Kind>=0?C->Nades[Kind]:0;const bool Own=Kind>=0?Count>=Shop::Nade(Kind).Most:Gear?!Price:C->Gun->Held(Shop::SlotOf(Item))==Item,Ban=Known&&Known->Banned==Item&&!Own;
-            const bool Can=!Ban&&(Own||Wallet>=Price),On=Zone(X,Y,Wide,High,Item);if(On)Over=Item;
+            const int32 Price=AOperatorMatch::PriceFor(C,Item);const int32 Kind=Item==Shop::Toolkit?-1:int32(Item)-Shop::Flash,Count=Kind>=0?C->Nades[Kind]:0;const bool Own=Kind>=0?Count>=Shop::Nade(Kind).Most:Gear?!Price:C->Gun->Held(Shop::SlotOf(Item))==Item;
+            const auto Quote=Known?ShopQuote(PS,C,Item,Price,Known->Banned==Item):
+                BudgetRules::Quote{Gear?EQuoteAction::Unavailable:EQuoteAction::Buy,0};
+            const bool Can=Quote.Fits(Wallet),On=Zone(X,Y,Wide,High,Item);
+            const FString Name=Shop::NameOf(Item);
+            FString Tag;
+            if(!Known)Tag=Gear?TEXT(""):Own?TEXT("YOURS"):TEXT("FREE");
+            else if(Quote.What==EQuoteAction::Banned)Tag=TEXT("BANNED");
+            else if(Quote.What==EQuoteAction::Kept)Tag=TEXT("YOURS");
+            else if(!Quote.Available())Tag=TEXT("N/A");
+            else Tag=Quote.Cost<0?TEXT("+")+Money(-Quote.Cost):Money(Quote.Cost);
+            if(On)Over=Item;
+            if(On&&Known){
+                Title=Name;
+                if(!Quote.Available()){
+                    Hint=Quote.What==EQuoteAction::Kept?TEXT("Already equipped. No refund available."):
+                         Quote.What==EQuoteAction::Banned?TEXT("Banned for this round."):TEXT("Unavailable");
+                }else{
+                    if(Can)Preview=Current.Purchase(Quote.Cost);
+                    if(Quote.What==EQuoteAction::Swap){
+                        Title=TEXT("Swap to ")+Name;
+                        Hint=TEXT("Price ")+Money(Price)+TEXT("   /   Trade-in ")+Money(Price-Quote.Cost);
+                    }else if(Quote.What==EQuoteAction::Refund){
+                        Title=TEXT("Return ")+Name;
+                        Hint=TEXT("Refund ")+Money(-Quote.Cost)+TEXT(" for gear bought this round");
+                    }else{
+                        Title=TEXT("Buy ")+Name;
+                        Hint=TEXT("Cost ")+Money(Quote.Cost);
+                    }
+                    if(!Can)Hint+=TEXT("   /   Short ")+Money(Quote.Cost-Wallet);
+                }
+            }
             Pen.Box(X,Y,Wide,High,Can?FLinearColor(.055f,.072f,.088f,.96f):FLinearColor(.022f,.029f,.036f,.96f));if(On&&Can)Pen.Box(X,Y,Wide,High,FLinearColor(1,1,1,.09f));if(Own)Pen.Frame(X,Y,Wide,High,Cash,3);
             const FLinearColor Ink=Can?FPen::Ink():Fade(FPen::Soft(),.8f);
             if(W&&W->Icon){
@@ -325,8 +396,8 @@ void AOperatorHUD::DrawShop(const FOperatorPen& Pen,AOperatorController* PC,cons
                 if(Item==Shop::FullArmour){const float HX=CX-62;Quad({HX-20,CY+8},{HX-13,CY-14},{HX+13,CY-14},{HX+20,CY+8});Pen.Box(HX-20,CY+8,9,14,Ink);Pen.Box(HX+11,CY+8,9,14,Ink);}
             }
             Pen.Text(FString::FromInt(R+1),X+10,Y+74,22,Fade(FPen::Soft(),.8f));
-            Pen.Text(Shop::NameOf(Item),X+12,Y+5,Gear?25:28,Ink);
-            Pen.Text(Ban?FString(TEXT("BANNED")):Own?FString(TEXT("YOURS")):GS?Money(Price):FString(),X+Wide-12,Y+7,25,Ban||!Can?FPen::Warn():Cash,1);
+            const float Used=Pen.Text(Tag,X+Wide-12,Y+7,Fit(Tag,24,85),Can||Own?Cash:FPen::Warn(),1);
+            Pen.Text(Name,X+12,Y+5,Fit(Name,Gear?25:28,Wide-32-Used),Ink);
         }
     }
     // What the one under the mouse is for.
@@ -340,7 +411,7 @@ void AOperatorHUD::DrawShop(const FOperatorPen& Pen,AOperatorController* PC,cons
             {TEXT("ROUNDS"),FString::Printf(TEXT("%d, with %d spare"),W->Magazine,W->Reserve)},{TEXT("RUN SPEED"),FString::Printf(TEXT("%.1f m/s"),W->RunSpeed/100)}};
         for(int32 I=0;I<5;++I){Pen.Text(Facts[I].Key,DX+16,DY+80+I*26,20,FPen::Soft());Pen.Text(Facts[I].Value,DX+150,DY+77+I*26,24,FPen::Ink());}
     }else if(Over==Shop::Toolkit){
-        const bool Defends=GS&&PS->Team!=GS->Attack;Pen.Text(TEXT("Kit"),DX+16,DY+8,34,FPen::Ink());Pen.Text(TEXT("Helps with every objective, on both sides"),DX+16,DY+45,23,FPen::Alert(),0,false);
+        const bool Defends=Known&&PS->Team!=GS->Attack;Pen.Text(TEXT("Kit"),DX+16,DY+8,34,FPen::Ink());Pen.Text(TEXT("Helps with every objective, on both sides"),DX+16,DY+45,23,FPen::Alert(),0,false);
         static const TCHAR* Say[2][3]={{TEXT("Plant, lift, cut and read much faster. Holds fill 25% faster"),TEXT("Carry a trophy with less weight on you"),TEXT("Hit list: shows you the defenders on that site")},{TEXT("Defuse, fix fuse boxes and take intel twice as fast"),TEXT("Take back a held site twice as fast, reach trophies further"),TEXT("Hit list: the first of you to fall with one doesn't count")}};
         for(int32 I=0;I<3;++I)Pen.Text(Say[Defends][I],DX+16,DY+80+I*26,21,FPen::Ink(),0,false);
         Pen.Text(TEXT("Dropped when you fall. Anyone can take it."),DX+16,DY+170,21,FPen::Soft(),0,false);
@@ -353,7 +424,7 @@ void AOperatorHUD::DrawShop(const FOperatorPen& Pen,AOperatorController* PC,cons
         if(Over!=Shop::Vest)Pen.Text(TEXT("other big rounds still kill"),DX+16,DY+70,23,FPen::Alert(),0,false);
         Pen.Text(TEXT("Wears down with every hit. Yours to keep while you live."),DX+16,DY+104,22,FPen::Soft(),0,false);
     }
-    if(!Known)return;
+    if(!Known){DrawBudget();return;}
     // The contract person's offer, above the shop.
     if(Known->Job!=OC::None){
         const int32 Side=PS->Team==GS->Attack?0:1;const auto& Man=OC::Broker(Side,OC::Person(Known->Job));const auto& Perk=Man.Perk;const float PY=Y0-190,PH=88;
@@ -365,6 +436,11 @@ void AOperatorHUD::DrawShop(const FOperatorPen& Pen,AOperatorController* PC,cons
         if(Known->Deal){Pen.Text(Known->Deal==1?TEXT("PAID"):TEXT("ON CREDIT"),X0+All-20,PY+10,34,Cash,1);if(Known->Deal==2)Pen.Text(Later,X0+All-20,PY+50,22,FPen::Warn(),1);}
         else for(int32 I=0;I<2;++I){
             const float BW=I?330:220,BX=X0+All-10-(I?330:560);const bool Can=I?Known->bCredit:Funded,Hot=Zone(BX,PY+10,BW,PH-20,201+I)&&Can;
+            if(Hot){
+                Preview=Current.Perk(Perk.Price,Perk.IfLost(),GS->SeatsPerTeam,C->Seat,I!=0);
+                Title=I?TEXT("Pay later if approved"):TEXT("Pay now if approved");
+                Hint=I?TEXT("Team pays ")+Money(Perk.IfLost())+TEXT(" on a loss"):TEXT("Your share ")+Money(Wallet-Preview.Wallet);
+            }
             Pen.Box(BX,PY+10,BW,PH-20,FLinearColor(1,1,1,Can?(Hot?.3f:.15f):.05f));const FLinearColor Ink=Can?FPen::Ink():Fade(FPen::Soft(),.6f);
             Pen.Text(I?TEXT("8  PAY LATER"):TEXT("7  PAY NOW"),BX+14,PY+15,28,Ink);
             Pen.Text(I?(Can?Later:FString(TEXT("No credit this round"))):(Funded?Money(Perk.Price)+TEXT(" shared"):FString(TEXT("Need all shares"))),BX+14,PY+48,21,Can?(I?FPen::Warn():Cash):Ink);
@@ -390,7 +466,15 @@ void AOperatorHUD::DrawShop(const FOperatorPen& Pen,AOperatorController* PC,cons
         Pen.Box(X,MY,MW,52,FPen::Plate(.82f));Pen.Text(It->GetPlayerState()?It->GetPlayerState()->GetPlayerName().Left(10):FString(),X+12,MY+4,22,FPen::Ink());
         const auto* W=Shop::Gun(It->Gun->Held(0)!=Shop::None?It->Gun->Held(0):It->Gun->Held(1));Pen.Text(Money(Known->Purse[It->Seat]),X+12,MY+27,19,Cash);
         if(W)Pen.Text(W->DisplayName.ToString(),X+MW-96,MY+27,18,FPen::Soft(),1);
-        Pen.Box(X+MW-88,MY+10,78,32,Can?FLinearColor(1,1,1,On?.3f:.15f):FLinearColor(1,1,1,.05f));Pen.Text(TEXT("GIVE $500"),X+MW-49,MY+14,19,Can?FPen::Ink():Fade(FPen::Soft(),.6f),.5f);
+        const int32 Gift=Can?FMath::Min(Wallet,Shop::GiveStep):0;
+        if(On&&Can){
+            Preview=Current.Transfer(Gift);
+            Title=TEXT("Give ")+Money(Gift);
+            Hint=TEXT("The transfer stays in the team bank.");
+        }
+        const FString GiveLabel=TEXT("GIVE ")+Money(Gift);
+        Pen.Box(X+MW-88,MY+10,78,32,Can?FLinearColor(1,1,1,On?.3f:.15f):FLinearColor(1,1,1,.05f));Pen.Text(GiveLabel,X+MW-49,MY+14,Fit(GiveLabel,19,72),Can?FPen::Ink():Fade(FPen::Soft(),.6f),.5f);
     }
     const bool On=Zone(X0+All-190,MY,190,52,200);Pen.Box(X0+All-190,MY,190,52,Fade(Tint,On?1.f:.75f));Pen.Text(PS->bReady?TEXT("WAITING"):TEXT("READY   Space"),X0+All-95,MY+9,28,FPen::Ink(),.5f);
+    DrawBudget();
 }

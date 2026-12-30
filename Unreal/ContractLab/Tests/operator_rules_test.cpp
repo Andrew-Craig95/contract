@@ -7,6 +7,59 @@
 
 #include "../Source/ContractLab/Operator/OperatorDoubleCross.h"
 
+#include "../Source/ContractLab/Operator/OperatorShopRules.h"
+
+static void CheckShop(){
+    namespace S=OperatorShopRules;
+    using A=S::Action;
+    const auto upgrade=S::Gun(2900,2700,false,false);
+    assert(upgrade.What==A::Swap && upgrade.Cost==200 && upgrade.Fits(200) && !upgrade.Fits(199));
+    assert(S::Gun(2700,2900,false,false).Cost==-200);
+    assert(S::Gun(2700,2700,false,false).Fits(0));
+    assert(S::Gun(2900,0,false,false).What==A::Buy);
+    assert(!S::Gun(2900,0,false,false).Fits(200));
+    assert(!S::Gun(2900,0,true,false).Available());  // pool or carried over
+    assert(!S::Gun(2900,2700,false,true).Available());
+    assert(S::Gun(2900,2700,true,true).Cost==-2700);  // original receipt, even under embargo
+    assert(!S::Gun(0,2700,false,false).Available());
+    assert(S::Stack(200,1,0,2).Cost==200);
+    assert(S::Stack(200,2,1,2).Cost==-200);
+    assert(S::Stack(200,2,2,2).Cost==-400);
+    assert(S::Stack(400,1,1,1).Cost==-400 && !S::Stack(400,1,0,1).Available());
+    for(int price:{200,300,1750,2700,2900,5000})for(int paid:{0,300,2700,5000}){
+        const auto offer=S::Gun(price,paid,false,false);
+        for(int cash=0;cash<=6000;cash+=25){
+            assert(offer.Fits(cash)==(cash+paid>=price));
+            if(!offer.Fits(cash))continue;
+            const S::Budget initial{cash,10000,4000};
+            auto after=initial.Purchase(offer.Cost);
+            assert(after.Wallet>=0 && after.Bank-initial.Bank==after.Wallet-cash);
+            auto returned=after.Purchase(S::Gun(price,price,true,false).Cost);
+            assert(returned.Bank==10000+paid && returned.Wallet==cash+paid && returned.DebtOnLoss==4000);
+        }
+    }
+    for(int seats=1;seats<=5;++seats){
+        int total=0;
+        for(int seat=0;seat<seats;++seat){
+            const S::Budget b{3000,15000,0};
+            const auto now=b.Perk(2501,6252,seats,seat,false);
+            total+=b.Wallet-now.Wallet;
+            assert(now.Bank==12499 && now.Next(0,seats,false,false)==21499/seats);
+            const auto later=b.Perk(2501,6252,seats,seat,true);
+            assert(later.Wallet==3000 && later.Bank==15000);
+            assert(later.Next(0,seats,false,false)==17748/seats);
+            const auto gift=later.Transfer(300);
+            assert(gift.Wallet==2700 && gift.Bank==15000 && gift.DebtOnLoss==6252);
+            assert(gift.Next(2,seats,true,false)==4000/seats);
+            assert(gift.Purchase(2700).Next(0,seats,false,true)==20000/seats);
+        }
+        assert(total==2501);
+    }
+    const S::Budget capped{8000,40000,7500};
+    assert(capped.Purchase(5000).Next(0,5,false,false)==6500);
+    assert(capped.Purchase(5000).Next(1,5,false,false)==6500);
+}
+
 static void CheckDoubleCross(){
     namespace DC=OperatorDoubleCross;
     for(int site:{-1,0,1,2}){
@@ -91,6 +144,7 @@ static void CheckFalseFlag(){
 }
 
 int main(){
+    CheckShop();
     // Opening route selection must ignore the previous round and briefing.
     for(float go:{6.f,24.f,48.f,62.f}){
         assert(!OperatorRules::MayPush(false,115.f,go,false));

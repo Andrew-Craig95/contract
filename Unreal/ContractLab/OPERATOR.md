@@ -182,8 +182,9 @@ if the team pulls it off. The other team hears about one only once it's done. Th
 
 With two or more humans on a side, services, Org bookings, changes, cancellations and perks need a second player. Check the quoted remaining bank and wallets. The proposer can cancel with `Y`. Another player presses `Y` to approve. The quote expires after six seconds or when wallets or phases change. The clause is free and does not need approval.
 
-What is left is split across the configured seats and the buy screen opens. Click, or press a column and then a row. Pressing a gun again hands
-it back. `GIVE $500` passes money to a teammate, `B` closes and reopens the screen, and Space or READY closes the shop and shortens the wait once everyone has confirmed. Survivors keep their gear and the dead lose it. A vest covers the body and arms, a helmet the head, and
+What is left is split across the configured seats and the buy screen opens. Click, or press a column and then a row. Gun cards show what you actually pay after trading in a purchase from the same slot. A plus sign means money back. Select the gun again to return it. Carried and pooled guns have no refund value. At the grenade limit, selecting the grenade returns only those bought this round.
+
+Hover over a purchase, perk or transfer to compare your wallet, the bank and each player's estimated share after a loss. Perks assume approval. A transfer leaves the bank unchanged until someone spends the money. `GIVE` passes up to $500 to a teammate, `B` closes and reopens the screen, and Space or READY closes the shop and shortens the wait once everyone has confirmed. Survivors keep their gear and the dead lose it. A vest covers the body and arms, a helmet the head, and
 nothing covers the legs. Each gun has its own strength against armour.
 
 `G` drops your gun. Before the round it goes into the team pool on the buy screen, free for anyone on the team; whatever is not

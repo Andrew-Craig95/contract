@@ -68,9 +68,9 @@ void AOperatorController::Tour(){
     case 2:{   // Buying: a vest for part of the share, a gun, and the gun back.
         static int32 Part=0,Banked=0,Had=0;static float At=0;auto* Me=Cast<AOperatorCharacter>(GetPawn());const auto& Mine=GetPlayerState<AOperatorPlayer>()->Plan;
         if(Part==0&&GS->bLocked&&GS->Phase==EOperatorPhase::Ready&&!Mine.Purse.IsEmpty()&&Me){Banked=Mine.Bank;Had=Mine.Wallet;int32 Sum=0;for(int32 P:Mine.Purse)Sum+=P;Check(TEXT("a fifth each"),Had==(4000-OperatorContracts::Service(OperatorContracts::Jammer).Price)/5&&FMath::Abs(Sum-Banked)<5);Check(TEXT("buy screen opens"),bShopOpen);ServerShop(OperatorArmory::P250);Part=1;At=Now+1;}
-        else if(Part==1&&(Now>At+2||(Now>At&&Me->Gun->Held(1)==OperatorArmory::P250&&Mine.Wallet==Had-300))){UE_LOG(LogTemp,Display,TEXT("OPERATOR_BUY held=%d wallet=%d had=%d waited=%.2f"),Me->Gun->Held(1),Mine.Wallet,Had,Now-At+1);Check(TEXT("gun bought"),Me->Gun->Held(1)==OperatorArmory::P250&&Mine.Wallet==Had-300);Shoot(TEXT("01b-buying"));Part=2;At=Now+.3f;}
+        else if(Part==1&&(Now>At+2||(Now>At&&Me->Gun->Held(1)==OperatorArmory::P250&&Mine.Wallet==Had-300&&GetPlayerState<AOperatorPlayer>()->Paid[1]==300))){UE_LOG(LogTemp,Display,TEXT("OPERATOR_BUY held=%d wallet=%d had=%d waited=%.2f"),Me->Gun->Held(1),Mine.Wallet,Had,Now-At+1);Check(TEXT("gun bought"),Me->Gun->Held(1)==OperatorArmory::P250&&Mine.Wallet==Had-300&&GetPlayerState<AOperatorPlayer>()->Paid[1]==300);Shoot(TEXT("01b-buying"));Part=2;At=Now+.3f;}
         else if(Part==2&&Now>At){ServerShop(OperatorArmory::P250);ServerShop(OperatorArmory::Ak);Part=3;At=Now+1;}
-        else if(Part==3&&Now>At){Check(TEXT("cursor shown while buying"),bShowMouseCursor);Check(TEXT("gun handed back"),Me->Gun->Held(1)==OperatorArmory::Glock&&Mine.Wallet==Had);Check(TEXT("can't overspend"),Me->Gun->Held(0)==OperatorArmory::None);ServerGive(uint8((Me->Seat+1)%5));Part=4;At=Now+1;}
+        else if(Part==3&&Now>At){Check(TEXT("cursor shown while buying"),bShowMouseCursor);Check(TEXT("gun handed back"),Me->Gun->Held(1)==OperatorArmory::Glock&&Mine.Wallet==Had&&GetPlayerState<AOperatorPlayer>()->Paid[1]==0);Check(TEXT("can't overspend"),Me->Gun->Held(0)==OperatorArmory::None);ServerGive(uint8((Me->Seat+1)%5));Part=4;At=Now+1;}
         else if(Part==4&&Now>At){Check(TEXT("money given"),Mine.Wallet==FMath::Max(0,Had-500));ServerPerk(false);ServerPerk(true);Part=5;}
         if(GS->Phase==EOperatorPhase::Live){const auto& P=GetPlayerState<AOperatorPlayer>()->Plan;
         Check(TEXT("bought from the bank"),Banked<=4000-OperatorContracts::Service(OperatorContracts::Jammer).Price&&P.Bought==4);
@@ -208,7 +208,7 @@ void AOperatorController::GiftTour(){
         if(Me->Gun->Held(1)!=OperatorArmory::P250){Go(0);++Step;break;}
         Me->ServerDrop();Check(TEXT("a gun dropped at spawn joins the pool"),PS->Own[1]!=OperatorArmory::P250);Go(.4f);break;}
     case 5:Check(TEXT("the pool shows it"),PoolShown.Num()==1);Shoot(TEXT("41b-pool"));Step=50;At=Now+.4f;break;
-    case 50:if(PoolShown.Num())ServerPool(PoolShown[0].Get());Check(TEXT("and gives it back"),PS->Own[1]==OperatorArmory::P250);Step=6;At=Now+.3f;break;
+    case 50:if(PoolShown.Num())ServerPool(PoolShown[0].Get());Check(TEXT("and gives it back"),PS->Own[1]==OperatorArmory::P250&&PS->Paid[1]==0);Step=6;At=Now+.3f;break;
     case 6:if(GS->Phase!=EOperatorPhase::Live)break;Freeze();
         if(!Side){
             if(Person==OC::QuickFeet)Check(TEXT("the team runs faster"),Me->bQuick&&Me->GetCharacterMovement()->GetMaxSpeed()>Me->Gun->Weapon()->RunSpeed*1.05f);

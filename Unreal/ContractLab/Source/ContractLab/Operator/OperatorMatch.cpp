@@ -77,6 +77,9 @@ void AOperatorPlayer::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(AOperatorPlayer,PendingTeam);DOREPLIFETIME(AOperatorPlayer,Team);DOREPLIFETIME(AOperatorPlayer,bReady);DOREPLIFETIME(AOperatorPlayer,Kills);DOREPLIFETIME(AOperatorPlayer,Deaths);DOREPLIFETIME(AOperatorPlayer,Assists);DOREPLIFETIME(AOperatorPlayer,HeadKills);DOREPLIFETIME(AOperatorPlayer,Damage);
     DOREPLIFETIME_CONDITION(AOperatorPlayer,Plan,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AOperatorPlayer,bKitNew,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AOperatorPlayer,NadeNew,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AOperatorPlayer,Paid,COND_OwnerOnly);
 }
 void AOperatorPlayer::ClientDown_Implementation(const FString& By,int8 ByTeam,uint8 With,bool bHead,int32 Left,int32 Dealt,int32 Took){End={By,ByTeam,With,bHead,Left,Dealt,Took,GetWorld()->GetTimeSeconds()};}
 void AOperatorPlayer::ClientNote_Implementation(const FString& Text){Note=Text;NoteAt=GetWorld()->GetTimeSeconds();}
