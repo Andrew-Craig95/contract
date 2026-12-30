@@ -204,7 +204,9 @@ void AOperatorMatch::LockOrgs(int32 T,bool bHuman){
         if(Bank[T]>13000&&FMath::FRand()<.5f){
             const bool Rich=Bank[T]>20000;const float Roll=FMath::FRand();
             O.What=Roll<.55f?OC::Vanguard:Roll<.8f||SideOf(T)?OC::Grid:OC::Spectre;O.Kit=O.What==OC::Vanguard?uint8(Rich?FMath::RandRange(1,2):FMath::RandRange(0,1)):0;
-            Bank[T]-=OC::Org(O.What).Price[O.Kit];
+            const int32 Price=OC::Org(O.What).Price[O.Kit];
+            if(AllowBotExpense(T,Price,TEXT("org")))Bank[T]-=Price;
+            else O={};
         }
     }
     if(O.What!=OC::None)++OrgUse[O.What][0];

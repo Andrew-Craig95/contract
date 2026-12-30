@@ -5,6 +5,17 @@
 #include "OperatorBuyPlan.h"
 #include "OperatorCharacter.h"
 
+int32 AOperatorMatch::BotReserve(int32 Team) const{
+    return OperatorBuyPlan::Reserve(bReserveTrial,State()->Round,Losses[Team],LastTargetEach[Team]);
+}
+
+bool AOperatorMatch::AllowBotExpense(int32 Team,int32 Price,const TCHAR* Kind) const{
+    if(!bReserveTrial||OperatorBuyPlan::CanPlan(Bank[Team],Price,BotReserve(Team)))return true;
+    UE_LOG(LogTemp,Display,TEXT("OPERATOR_RESERVE_SKIP round=%d team=%d kind=%s bank=%d price=%d"),
+        State()->Round,Team,Kind,Bank[Team],Price);
+    return false;
+}
+
 bool AOperatorMatch::TryBotBudget(int32 Team){
     namespace BP=OperatorBuyPlan;
     namespace Shop=OperatorArmory;
@@ -13,8 +24,11 @@ bool AOperatorMatch::TryBotBudget(int32 Team){
     BP::Input In;
     In.round=S->Round;In.rounds=SimRounds;
     In.us=Team?S->Orange:S->Blue;In.them=Team?S->Blue:S->Orange;
-    In.bank=Bank[Team];In.losses=Losses[Team];In.previous=bRestedLast[Team];
-    bRestedLast[Team]=false;
+    In.bank=Bank[Team];In.losses=Losses[Team];In.previous=LastTargetEach[Team]>0;
+    if(bReserveTrial){
+        UE_LOG(LogTemp,Display,TEXT("OPERATOR_RESERVE round=%d team=%d floor=%d"),In.round,Team,BotReserve(Team));
+    }
+    LastTargetEach[Team]=0;
     const int32 Side=SideOf(Team);
     if(Deal[Team]==2)In.debt=OperatorContracts::Broker(Side,OperatorContracts::Person(Job[Side])).Perk.IfLost();
 
@@ -44,7 +58,7 @@ bool AOperatorMatch::TryBotBudget(int32 Team){
     }
     for(const auto* Player:Players)if(!Player)return false;
     const auto Plan=BP::Choose(In);
-    bRestedLast[Team]=Plan.Protected();
+    LastTargetEach[Team]=Plan.target;
     if(!Plan.Protected()){
         UE_LOG(LogTemp,Display,TEXT("OPERATOR_BUDGET round=%d team=%d mode=%s bank=%d debt=%d"),
             In.round,Team,Plan.mode==BP::Mode::Full?TEXT("full"):TEXT("force"),In.bank,In.debt);

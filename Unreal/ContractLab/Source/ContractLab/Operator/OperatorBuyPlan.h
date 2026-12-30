@@ -25,6 +25,16 @@ struct Plan {
     bool Protected() const {return mode==Mode::Light||mode==Mode::Eco;}
 };
 
+// Only the shop immediately after a protected loss gets a cash floor.
+// Carried guns do not reduce it. The experiment tests the original cash promise.
+constexpr int Reserve(bool enabled,int round,int losses,int lastTargetEach){
+    if(!enabled||losses<=0||round<=2||round==7||round==8||round>12)return 0;
+    return Seats*lastTargetEach;
+}
+constexpr bool CanPlan(int bank,int price,int reserve){
+    return reserve==0||bank-price>=reserve;
+}
+
 inline Plan Choose(const Input& in){
     Plan p;
     bool full=true;

@@ -314,7 +314,10 @@ private:
     bool Authorize(AOperatorPlayer* Who,int32 Key,const FString& Label,int32 Cost);
     void ClearRequest(int32 Team);
     int32 ShopShare[2]={};
-    bool bBudgetTrial=false,bRestedLast[2]={};
+    bool bBudgetTrial=false,bReserveTrial=false;
+    int32 LastTargetEach[2]={};
+    int32 BotReserve(int32 Team) const;
+    bool AllowBotExpense(int32 Team,int32 Price,const TCHAR* Kind) const;
     bool TryBotBudget(int32 Team);
     // Optional rows for economy studies, with -OperatorEconomy on the server. Only reads the match. See OperatorEconomyLog.cpp.
     struct FEconomy{int32 Start[2]={},Open[2]={},Purse[2][5]={},Spent[2][5][3]={},Held[2]={},Clause[2]={},Pay[2]={},Owed[2]={},Before[2]={};float FirstDown[2]={-1,-1},FirstSite=-1;};

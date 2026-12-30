@@ -116,6 +116,10 @@ void AOperatorMatch::InitGame(const FString& Map,const FString& Options,FString&
         bSimOldClock=FParse::Param(FCommandLine::Get(),TEXT("OperatorSimOldClock"));
         bSimFlagLanes=FParse::Param(FCommandLine::Get(),TEXT("OperatorFlagLanes"));
         bBudgetTrial=Size==5&&FParse::Param(FCommandLine::Get(),TEXT("OperatorSimBudget"));
+        bReserveTrial=FParse::Param(FCommandLine::Get(),TEXT("OperatorSimReserve"));
+        if(bReserveTrial&&!bBudgetTrial){
+            Error=TEXT("OperatorSimReserve requires OperatorSimBudget and five bots per team.");return;
+        }
         bSimQuick=FParse::Param(FCommandLine::Get(),TEXT("OperatorSimQuick"));
         bSimGroup=FParse::Param(FCommandLine::Get(),TEXT("OperatorSimGroup"));
         if((bSimQuick&&bSimGroup)||((bSimQuick||bSimGroup)&&(bSimOldClock||bSimFlagLanes))){
@@ -388,7 +392,10 @@ void AOperatorMatch::Lock(){
         // A team of bots spends spare money now and then.
         bool Human=false;EachPlayer([&](AOperatorPlayer& P){Human|=P.Team==Team;});
         uint8& Bought=ServicesBought[Team];
-        if(!Human&&!Bought&&Bank[Team]>18000&&FMath::FRand()<.4f){const int32 I=FMath::RandRange(0,OC::Services-1);Bank[Team]-=OC::Service(I).Price;Bought=1<<I;}
+        if(!Human&&!Bought&&Bank[Team]>18000&&FMath::FRand()<.4f){
+            const int32 I=FMath::RandRange(0,OC::Services-1),Price=OC::Service(I).Price;
+            if(AllowBotExpense(Team,Price,TEXT("service"))){Bank[Team]-=Price;Bought=1<<I;}
+        }
         LockOrgs(Team,Human);
         if(Bought&(1<<OC::Embargo)){Banned[1-Team]=BanOffer[Team];EachPlayer([&](AOperatorPlayer& P){if(P.Team!=Team)P.Plan.Banned=BanOffer[Team];});}
         bRacket[1-Side]=(Bought&(1<<OC::Racket))!=0;
@@ -501,7 +508,7 @@ void AOperatorMatch::StartRound(){
         if(auto* C=It->Get())if(const auto* PS=C->GetPlayerState<AOperatorPlayer>();PS&&PS->Team>=0)Teams[PS->Team].Add(C);
     // A new half starts even, as does the whole match. Overtime guarantees a full buy.
     const bool Fresh=S->Round==1||S->Round==ContractMatch::MaxRounds/2+1;
-    if(Fresh)for(int32 T=0;T<2;++T){Bank[T]=4000;Losses[T]=0;S->LossRow[T]=0;}
+    if(Fresh)for(int32 T=0;T<2;++T){Bank[T]=4000;Losses[T]=0;S->LossRow[T]=0;LastTargetEach[T]=0;}
     if(S->bOvertime)for(int32& B:Bank)B=FMath::Max(B,20000);
     for(int32 T=0;T<2;++T){
         TArray<FTransform> Places=Starts[T==S->Attack?0:1];for(int32 I=Places.Num()-1;I>0;--I)Places.Swap(I,FMath::RandRange(0,I));

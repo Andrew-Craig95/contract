@@ -24,6 +24,23 @@ Use `python Tools/economy_rows.py` with the control and trial server log files s
 - Compare `protected_losses` against `still_funded_after_planning` and `lost_then_won`. A service, Org or immediate perk in the following round can consume cash that was available at settlement. Compare actual seat equipment too. Funding a buy is different from making it.
 - Report by map, side and contract. Compare streaks, total half sweeps, repeat wins, team spending and both immediate and next-round wins. Keep all rounds in the outcome comparison. The rule selects different situations, so directly comparing only rounds marked held can mislead. A dozen matches is a smoke test. Repeat with more independent seeds before changing defaults.
 
+## Protecting the next shop during planning
+
+For a third arm, add `-OperatorSimReserve` to `-OperatorEconomy -OperatorSimBudget` in the same five-seat simulation. Example from Unreal/ContractLab for one game, using a separate output directory per run.
+
+```powershell
+.\Tools\SimulateMatch.ps1 -Games 1 -Rounds 12 -Seed 81 -Map Arena -Extra '-OperatorEconomy -OperatorSimBudget -OperatorSimReserve'
+python Tools/check_buy_plans.py --reserve path/to/reserve-logs
+```
+
+After a lost Light or Eco round, bots preserve the original five-seat cash target through the next planning phase. They still roll for a service, Org and up-front perk, in order. Each can spend the surplus. A rejected purchase has no effect, reroll or automatic loan. The target expires at the shop and does not dictate what the bots equip. A win or half reset clears protection. No human purchases, payouts or weapon prices change.
+
+The checker requires a reserve row for both teams every round with `--reserve`. It verifies each floor against the preceding decision and result, checks rejected purchases against the cash at that step and rejects any shortfall before shopping. Compare `reserved` with `protected_losses`, `still_funded_after_planning` and the number of rifles equipped out of five times `reserved`. A game with zero protected losses does not exercise the change.
+
+On the 24 in-match protected losses in the data branch at 1512070, replaying the recorded expenses kept the target 9 times with the old plan, 18 with an Org check alone and 24 with all three checks. The last replay skipped 3 services, 9 Orgs and 4 perks. It holds later choices fixed. Live bots can change their choices when their remaining cash changes.
+
+Repeat Arena, Customs and Cala at effective seeds 8101, 8201, 8301 and 8401, level 2. Use four separate one-game calls per map with -Seed 81, 82, 83 and 84. The script multiplies the input by 100 and adds the game index. Check the seed in each log. Compare with the original budget trial first. Exclude rounds after either team reached seven wins from match results. Inspect actual gear, costs of skipped extras, wins in both rounds of complete eligible pairs and half sweeps. Compare all matches as well, since different tactics change which teams qualify. Repeat with fresh seeds before tuning the economy.
+
 ## Weapon audit
 
 Run `python Tools/weapon_audit.py` to regenerate the full CSV from build_operator.py. The following figures assume 100 HP, fresh torso armour, uninterrupted hits from the first shot and maximum fire rate. Helmet range refers to the damage threshold for one head hit. All means the full damage curve, subject to weapon trace distance. Cone radius is the outer spread bound, not average error. The Scout uses its settled scope here.

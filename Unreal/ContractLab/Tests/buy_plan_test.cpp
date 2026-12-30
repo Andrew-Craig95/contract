@@ -9,7 +9,32 @@ static BP::Input example(int bank=9500){
     for(auto& s:i.player)s={bank/5,3000,{300,300,200,700}};
     return i;
 }
+static void checkReserve(){
+    assert(!BP::Reserve(false,3,2,3700));
+    assert(!BP::Reserve(true,3,0,3700)); // won the protected round
+    assert(!BP::Reserve(true,4,3,0)); // spent the reserve last round
+    for(int r:{1,2,7,8,13})assert(!BP::Reserve(true,r,2,3700));
+    for(int r:{3,4,5,6,9,10,11,12}){
+        for(int target:{3000,3700}){
+            const int floor=BP::Reserve(true,r,2,target);
+            assert(floor==5*target);
+            for(int surplus=0;surplus<=10000;surplus+=50){
+                for(int service:{0,2500,3000,4000})for(int org:{0,2500,3000,4500,7500})for(int perk:{0,2000,3000}){
+                    int bank=floor+surplus;
+                    for(int price:{service,org,perk}){
+                        assert(BP::CanPlan(bank,price,0));
+                        const bool allowed=BP::CanPlan(bank,price,floor);
+                        assert(allowed==(price<=bank-floor));
+                        if(allowed)bank-=price;
+                    }
+                    assert(bank/5>=target);
+                }
+            }
+        }
+    }
+}
 int main(){
+    checkReserve();
     auto i=example();
     auto p=BP::Choose(i);
     assert(p.mode==BP::Mode::Light&&p.target==3700&&p.spent==2000&&p.limit==2000);

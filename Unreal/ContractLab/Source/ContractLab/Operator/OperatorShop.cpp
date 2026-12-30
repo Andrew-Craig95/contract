@@ -71,7 +71,9 @@ void AOperatorMatch::OpenShop(){
         Deal[T]=0;bBotsShop[T]=true;bool Human=false;EachPlayer([&](AOperatorPlayer& P){if(P.Team==T){Human=true;P.Plan.Deal=0;P.Plan.Collected=0;P.Plan.bCredit=HasCredit(T);}});
         if(Human)continue;
         const auto& Perk=OC::Broker(SideOf(T),OC::Person(Job[SideOf(T)])).Perk;
-        if(Bank[T]>=Perk.Price+13000&&FMath::FRand()<.45f)Settle(T,false);else if(Bank[T]<13000&&FMath::FRand()<.3f)Settle(T,true);
+        if(Bank[T]>=Perk.Price+13000&&FMath::FRand()<.45f){
+            if(AllowBotExpense(T,Perk.Price,TEXT("perk")))Settle(T,false);
+        }else if(Bank[T]<13000&&FMath::FRand()<.3f)Settle(T,true);
         SendBotsShopping(T);
     }
     BotsShopAt=GetWorld()->GetTimeSeconds()+FMath::Min(5.f,LockTime*.4f);
