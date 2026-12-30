@@ -44,6 +44,7 @@ public:
     int32 ShopColumn=-1;
     TArray<TPair<FBox2D,int32>> ShopZones;
     int32 HoverForCheck=-1;   // Scripted checks point at a card without moving anyone's mouse.
+    int32 ClickForCheck=-1;   // And click it, for the length of one call.
     bool CanShop() const;
     /** Something on screen can be clicked. */
     bool WantsCursor() const;
@@ -80,6 +81,7 @@ private:
     void TrialTour();
     void GuestTour();
     void ShopTour();
+    void GuideTour();
     void MidTour();
     void ResetRange();
     void ToggleHelp(){bHelp=!bHelp;bGuide=!bGuide;}

@@ -285,7 +285,11 @@ void AOperatorController::ShopKey(int32 N){
 void AOperatorController::ShopClick(){
     if(bGuide){bGuide=false;return;}
     if(const auto* GS=GetWorld()->GetGameState<AOperatorState>();GS&&GS->bBriefing){if(!bSettingsOpen)ServerReady();return;}
-    float X=0,Y=0;if((!bShopOpen&&!IsPlanning())||!GetMousePosition(X,Y))return;
+    float X=0,Y=0;bool Mouse=GetMousePosition(X,Y);
+#if !UE_BUILD_SHIPPING
+    if(ClickForCheck>=0){Mouse=false;for(const auto& Z:ShopZones)if(Z.Value==ClickForCheck){const FVector2D At=Z.Key.GetCenter();X=float(At.X);Y=float(At.Y);Mouse=true;break;}}
+#endif
+    if((!bShopOpen&&!IsPlanning())||!Mouse)return;
     for(const auto& Z:ShopZones)if(Z.Key.IsInsideOrOn(FVector2D(X,Y))){
         if(Z.Value>=OperatorBuyGuide::ZoneBase){
             const auto* S=GetWorld()->GetGameState<AOperatorState>();
