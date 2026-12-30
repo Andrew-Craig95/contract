@@ -541,7 +541,7 @@ void AOperatorMatch::OnDown(AOperatorCharacter* Who,AController* By,bool bHead){
 void AOperatorMatch::LetGo(AOperatorCharacter* Who){
     auto* S=State();
     // Whatever they carried stays where they fell.
-    for(AOperatorItem* I:{Trophies[0].Get(),Trophies[1].Get(),Bomb.Get(),Decoy.Get()})if(I&&I->Carrier==Who){const FVector At=Grid.Snap(I->Where());I->Carrier=nullptr;I->At=At;I->ForceNetUpdate();}
+    for(AOperatorItem* I:{Trophies[0].Get(),Trophies[1].Get(),Bomb.Get(),Decoy.Get()})if(I&&I->Carrier==Who){const FVector At=Grid.Snap(I->Where());I->Carrier=nullptr;I->At=At;I->ForceNetUpdate();DeviceLog(TEXT("dropped"),I);}
     if(const int32 Slot=Who->Gun->HasMain()?0:1;S->Phase==EOperatorPhase::Live&&!Who->bUnarmed&&(!Slot||Who->Gun->Held(1)!=OperatorArmory::Free(!SideOf(Who->Team))))Leave(Who,Slot,Feet(Who)+Who->GetActorRightVector()*85);
     for(auto& G:Guns)if(G&&G->Keeper==Who)G->Keeper=nullptr;   // Anyone's now.
     if(Who->bKit){
@@ -666,7 +666,7 @@ void AOperatorMatch::Use(AOperatorCharacter* C,EOperatorUse What,AOperatorItem* 
             PublishSignals();
         }else{S->FuseSite=int8(I);S->FuseEnds=Finish+Duration;}
         TargetItem->Carrier=nullptr;TargetItem->At=Grid.Snap(Me);TargetItem->bPlanted=true;TargetItem->Site=uint8(I);
-        TargetItem->ForceNetUpdate();S->MulticastSound(AOperatorState::Alert,Me);Reveal(1);
+        TargetItem->ForceNetUpdate();S->MulticastSound(AOperatorState::Alert,Me);Reveal(1);DeviceLog(TEXT("planted"),TargetItem);
         int32 Count[2];Alive(Count);UE_LOG(LogTemp,Display,TEXT("OPERATOR_PLANT at=%.1f fuse=%.0f attackers=%d defenders=%d"),LiveFor(),Finish+Duration-S->GetServerWorldTimeSeconds(),Count[S->Attack],Count[1-S->Attack]);break;}
     case EOperatorUse::Defuse:
         if(Decoy){
@@ -894,7 +894,7 @@ void AOperatorMatch::TickGoal(float Step){
                     Decoy->ForceNetUpdate();
                     if(auto* P=It->GetPlayerState<AOperatorPlayer>())P->ClientNote(TEXT("Real bomb recovered. You left the decoy here."));
                 }
-                I->Carrier=*It;if(Trophy)It->bHauling=true;I->ForceNetUpdate();break;
+                I->Carrier=*It;if(Trophy)It->bHauling=true;I->ForceNetUpdate();DeviceLog(TEXT("taken"),I);break;
             }
             if(!Trophy)continue;
             I->bHome=true;I->At=Site(I->Site);S->Loose=-1;S->MulticastSound(AOperatorState::Defused,I->At);

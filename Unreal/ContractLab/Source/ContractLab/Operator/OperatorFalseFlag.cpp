@@ -16,6 +16,16 @@ void AOperatorMatch::PublishSignals(){
     S->ForceNetUpdate();
 }
 
+/** For simulations and checks: which device it was. Server only, and left out of shipping builds. */
+void AOperatorMatch::DeviceLog(const TCHAR* What,const AOperatorItem* Device) const{
+#if !UE_BUILD_SHIPPING
+    if(!Decoy||(Device!=Decoy.Get()&&Device!=Bomb.Get()))return;
+    int32 Count[2];Alive(Count);
+    UE_LOG(LogTemp,Verbose,TEXT("OPERATOR_DEVICE %s %s at=%.1f site=%d attackers=%d defenders=%d"),What,Device==Decoy.Get()?TEXT("fake"):TEXT("real"),
+        LiveFor(),Device->bPlanted?int32(Device->Site):-1,Count[State()->Attack],Count[1-State()->Attack]);
+#endif
+}
+
 void AOperatorMatch::AssignDevices(TArray<AOperatorCharacter*> Team){
     // Never let spawn order, actor names or who is human encode the answer.
     if(FMath::RandBool())Swap(Bomb,Decoy);
@@ -47,6 +57,7 @@ void AOperatorMatch::AssignDevices(TArray<AOperatorCharacter*> Team){
 void AOperatorMatch::ClearDecoy(){
     const int32 SiteIndex=Signals.Fake;
     if(SiteIndex<0)return;
+    DeviceLog(State()->GetServerWorldTimeSeconds()<Signals.Until[SiteIndex]?TEXT("cleared"):TEXT("expired"),Decoy.Get());
     Signals.ClearDecoy();
     Decoy->bPlanted=false;
     Decoy->At=FVector(0,0,-2000);

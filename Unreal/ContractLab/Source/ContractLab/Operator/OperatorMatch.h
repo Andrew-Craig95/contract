@@ -275,6 +275,7 @@ private:
     OperatorFalseFlag::Round Signals;
     double RealFuse() const;
     void PublishSignals();
+    void DeviceLog(const TCHAR* What,const AOperatorItem* Device) const;
     void ClearDecoy();
     void AssignDevices(TArray<AOperatorCharacter*> Team);
     bool DeviceErrand(const AOperatorCharacter* C,FVector& Where,bool& bUse) const;

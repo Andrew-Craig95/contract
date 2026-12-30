@@ -22,6 +22,7 @@ The easy site pays $17,000 and takes 3.5 seconds to plant. The hard site pays $2
 ### Verification for the Windows build
 
 - Run the portable tests and build Development. Run Tools\CheckMatch.ps1 -Tour Edge -Job 13 -Setup 0 for the two-carrier, recovery, alarm, interrupted inspection and defuse checks. Job 13 fixes the easy site at A for the test. The playtest switch draws it each round.
+- Run Tools\CheckFlag.ps1 for an attacker and a defender on a dedicated server. It plays both plant orders, logs what reaches each machine, checks that the defender can't tell them apart, and saves pictures of both screens.
 - For a bot run use Tools\SimulateMatch.ps1 -Games 1 -Rounds 6 -Extra '-OperatorFalseFlag'. Confirm that both carriers plant on opposite sites and bots react to either signal.
 - Connect an attacking and defending client. Check both plant orders, two simultaneous plants, carrier disconnects and a side swap. Inspect the defender's owner-only Plan and HUD. DecoyDevice must be null. While the round is live, FuseSite stays -1 and FuseEnds stays zero. Only SignalUntil carries the two public deadlines. Verify the attacker's marker and prompt follow a recovered device.
 - Confirm that a fake alone cannot extend the clock. Defuse the fake and win on the real fuse, then defuse the real bomb first. Verify the payout and history use the real site. Re-run a normal match and VerifyLocal without the switch before packaging.

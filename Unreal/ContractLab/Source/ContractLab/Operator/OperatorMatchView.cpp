@@ -309,6 +309,17 @@ void AOperatorController::GuestTour(){
         else if(PS->Plan.RequestId!=Answered&&PS->Plan.RequestText.Contains(TEXT("Approve"))){Answered=PS->Plan.RequestId;ServerRespond(Answered);}
     }
     if(GS->Phase!=EOperatorPhase::Live)LiveAt=-1;else if(LiveAt<0)LiveAt=Now;
+    if(Does.Contains(TEXT("flag"))){   // For Tools/CheckFlag.ps1: everything about the two devices that reached this machine, each time it changes.
+        FString Line=FString::Printf(TEXT("attacker=%d phase=%d told=%d fuse=%d,%d signals=%d,%d gone=%d last=%d devices="),PS->Team==GS->Attack,int32(GS->Phase),PS->Plan.DecoyDevice!=nullptr,int32(GS->FuseSite),GS->FuseEnds>0,GS->SignalUntil[0]>0,GS->SignalUntil[1]>0,GS->bDecoyGone,GS->bLastPush);
+        TArray<FString> Each;for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)if(It->Kind==AOperatorItem::Bomb)Each.Add(FString::Printf(TEXT("[carried=%d planted=%d site=%d down=%d home=%d open=%d pool=%d facing=%.0f children=%d]"),
+            It->Carrier!=nullptr,It->bPlanted,It->bPlanted?int32(It->Site):-1,!It->Carrier&&It->At.Z>-500,It->bHome,It->bOpen,int32(It->Pool),It->Facing,It->GetComponents().Num()));
+        Each.Sort();Line+=FString::Join(Each,TEXT(""));   // Sorted, so that only a difference between them shows, not which came first.
+        static FString Last;static int32 Shots=0;static float ShootAt=-1;static bool Working=false;const auto* C=Cast<AOperatorCharacter>(GetPawn());
+        if(Line!=Last){Last=Line;UE_LOG(LogTemp,Display,TEXT("OPERATOR_FLAGVIEW %s"),*Line);ShootAt=Now+1;}
+        const bool Busy=C&&(C->Prompt==EOperatorUse::PlantBomb||C->Prompt==EOperatorUse::Defuse)&&C->PromptPart>=20;
+        if(Looks&&((ShootAt>0&&Now>=ShootAt)||(Busy&&!Working))){ShootAt=-1;Shoot(*FString::Printf(TEXT("%02d-%s-phase%d%s"),Shots++,PS->Team==GS->Attack?TEXT("attack"):TEXT("defend"),int32(GS->Phase),Busy?TEXT("-working"):TEXT("")));}
+        Working=Busy;
+    }
     if(Does.Contains(TEXT("bearer"))&&GS->Phase==EOperatorPhase::Live&&Now-LiveAt>4)   // Only whoever carries the bomb walks out.
         for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)if(It->Kind==AOperatorItem::Bomb&&It->Carrier&&It->Carrier==GetPawn())ConsoleCommand(TEXT("quit"));
     if(Does.Contains(TEXT("vip"))&&GS->Phase==EOperatorPhase::Live&&GS->Round==1&&Now-LiveAt>4&&GetPawn()&&PS->Plan.Vip==GetPawn())ConsoleCommand(TEXT("quit"));   // Or the VIP.
