@@ -140,7 +140,7 @@ void AOperatorMatch::StartBets(){
 void AOperatorMatch::SettleBet(int32 T,bool bWon){
     auto& B=Bets[T];if(B.State!=1)return;const auto& C=Clause(T);
     B.State=bWon?2:3;ShowBet(T);if(!bWon)return;
-    ++BetUse[SideOf(T)][B.Offer[B.Pick]][1];Bank[T]=FMath::Min(40000,Bank[T]+C.Pay);
+    ++BetUse[SideOf(T)][B.Offer[B.Pick]][1];const int32 Was=Bank[T];Bank[T]=FMath::Min(40000,Bank[T]+C.Pay);Economy.Clause[T]+=Bank[T]-Was;
     EachPlayer([&](AOperatorPlayer& P){if(P.Team==T)P.Plan.Bank=Bank[T];});
     Tell(T,FString::Printf(TEXT("%s done.  +$%s"),C.Name,*FText::AsNumber(C.Pay).ToString()));Tell(1-T,FString::Printf(TEXT("They pulled off %s for $%s"),C.Name,*FText::AsNumber(C.Pay).ToString()));State()->MulticastSound(AOperatorState::Money,FVector::ZeroVector);
 }

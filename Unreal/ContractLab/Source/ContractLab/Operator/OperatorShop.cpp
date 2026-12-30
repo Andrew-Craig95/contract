@@ -65,6 +65,7 @@ void AOperatorMatch::OpenShop(){
     for(int32 T=0;T<2;++T)for(int32& P:Purse[T])P=FMath::Max(0,Bank[T])/Size;
     for(APlayerState* P:State()->PlayerArray)if(auto* O=Cast<AOperatorPlayer>(P)){for(int32 I=0;I<2;++I)O->Paid[I]=0;for(uint8& N:O->NadeNew)N=0;O->bKitNew=false;}
     for(int32 T=0;T<2;++T){FString Each;for(int32 I=0;I<Size;++I)Each+=FString::Printf(TEXT(" %d"),Purse[T][I]);UE_LOG(LogTemp,Display,TEXT("OPERATOR_WALLETS round=%d team=%d bank=%d each=%s"),State()->Round,T,Bank[T],*Each);}
+    if(bEconomy)EconomyOpen();
     // Bots wait a moment when there are people on their team, so the perk can come out of the bank first.
     for(int32 T=0;T<2;++T){
         Deal[T]=0;bBotsShop[T]=true;bool Human=false;EachPlayer([&](AOperatorPlayer& P){if(P.Team==T){Human=true;P.Plan.Deal=0;P.Plan.Collected=0;P.Plan.bCredit=HasCredit(T);}});
@@ -155,7 +156,7 @@ bool AOperatorMatch::Purchase(AOperatorPlayer* Who,uint8 Item){
     const auto Quote=ShopQuote(Who,C,Item,Price,Item==Banned[T]);
     if(Quote.What==BudgetRules::Action::Banned)Who->ClientNote(TEXT("They paid to keep that one off the market this round"));
     if(!Quote.Fits(Cash))return false;
-    Cash-=Quote.Cost;Bank[T]-=Quote.Cost;
+    Cash-=Quote.Cost;Bank[T]-=Quote.Cost;if(bEconomy)EconomySpend(T,C->Seat%5,Item,Quote.Cost);
     const bool Refund=Quote.What==BudgetRules::Action::Refund;
     if(Item==Shop::Toolkit){
         Sold[Item]+=Refund?-1:1;
@@ -214,6 +215,7 @@ void AOperatorMatch::BotShop(AOperatorBot* Bot){
         using namespace OperatorArmory;
         // On a thin round a team holds back together, so that the next one is worth something.
         const int32 Even=ShopShare[PS->Team];const bool Save=Even<1700&&Losses[PS->Team]>0&&State()->Round%2==0;
+        if(Save)++Economy.Held[PS->Team];
         const bool Long=FMath::FRand()<.1f;
         if(!Save&&!(Long&&Try({{Scout,1}},700))&&!Try({{Ak,Attacks?6:2},{M4,Attacks?2:6},{Fal,1},{M249,1},{G36c,2},{P90,1}},1000)&&!Try({{G36c,5},{Ak,1},{Ump,2},{Mp5,2},{Mac10,2}},700)&&!Try({{Ump,3},{Mp5,3},{Mac10,3}},700)&&FMath::FRand()<.5f)
             Try({{P250,3},{Deagle,2},{Revolver,1}},Cash()>=1400?700:0);

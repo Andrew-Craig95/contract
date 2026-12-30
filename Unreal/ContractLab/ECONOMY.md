@@ -175,6 +175,10 @@ python Tests/economy_logs_test.py
 python Tools/economy_logs.py path/to/server-logs
 ```
 
+### Purchases and kept gear
+
+Add `-OperatorEconomy` to a server or a bot simulation (`Tools/SimulateMatch.ps1 -Map Customs -Games 4 -Extra '-OperatorEconomy'`) for rows with each seat's spending and gear, what survivors carry into the next round, clause income, and the times of the first sighting, first death and first attacker on a site. Off by default, no names. `python Tools/economy_rows.py path/to/server-logs` stops if any round's money or gear does not add up, then reports. Do not force a contract with `-OperatorJob` when measuring kept gear: bomb rounds almost always end with the losers dead.
+
 ### Model boundaries
 
 - [The lab](Tools/economy_lab.cpp) uses five persistent seats, individual budgets and simultaneous decisions. First to seven in regulation, overtime pairs, six extra rounds maximum. No spending restraint before halftime or if defeat would end the match. The reserve policy protects only one round in a row, and buys normally at $3,000 each or above. Therefore zero consecutive rests under this policy is by construction. It says nothing about how frequently humans save.

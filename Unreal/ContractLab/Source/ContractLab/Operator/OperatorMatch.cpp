@@ -122,6 +122,7 @@ void AOperatorMatch::InitGame(const FString& Map,const FString& Options,FString&
         }
         FMath::RandInit(Seed);FMath::SRandInit(Seed);
     }
+    bEconomy=FParse::Param(FCommandLine::Get(),TEXT("OperatorEconomy"));
     FParse::Value(FCommandLine::Get(),TEXT("OperatorJob="),ForceJob);FParse::Value(FCommandLine::Get(),TEXT("OperatorSetup="),ForceSetup);
     const bool FlagTrial=FParse::Param(FCommandLine::Get(),TEXT("OperatorFalseFlag"));
     const bool CrossTrial=FParse::Param(FCommandLine::Get(),TEXT("OperatorDoubleCross"));
@@ -519,9 +520,11 @@ void AOperatorMatch::StartRound(){
             C->SetControlRotation(Face);if(auto* PC=Cast<APlayerController>(C))PC->ClientSetRotation(Face);
         }
     }
+    if(bEconomy)EconomyStart();
     MakeOffers();S->bBriefing=BriefTime>0;SetPhase(EOperatorPhase::Ready,S->bBriefing?BriefTime:PlanTime);BriefTime=0;
 }
 void AOperatorMatch::GoLive(){
+    if(bEconomy)EconomyClose();
     for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)It->bFrozen=false;
     LiveAt=NextTick=GetWorld()->GetTimeSeconds();PingAt=0;BlastAt=LiveAt+6;DropAt=LiveAt+FMath::FRandRange(18.f,30.f);
     ClearRequest(0);ClearRequest(1);
@@ -584,6 +587,7 @@ void AOperatorMatch::OnDown(AOperatorCharacter* Who,AController* By,bool bHead){
         if(Fell[I]<Goal(I).Need)Tell(S->Attack,FString::Printf(TEXT("%d of %d down at %s"),Fell[I],Goal(I).Need,I?TEXT("B"):TEXT("A")));Reveal(1);}
     if(SideOf(Who->Team))for(int32 I=0;I<2;++I)if(FVector::Dist2D(Who->GetActorLocation(),Sites[I])<1500)LostAt[I]=GetWorld()->GetTimeSeconds();
     if(!Accused.IsEmpty())++SentryKills;
+    if(bEconomy&&S->Phase==EOperatorPhase::Live&&Who->Team>=0&&Economy.FirstDown[Who->Team]<0)Economy.FirstDown[Who->Team]=LiveFor();
     if(S->Phase==EOperatorPhase::Live){if(Lost)++Lost->Deaths;if(Won_&&Won_!=Lost){++Won_->Kills;Won_->HeadKills+=bHead;}
         if(const auto* All=Hits.Find(Who))for(const auto& H:*All)if(H.Key.IsValid()&&H.Key.Get()!=By&&H.Value>=40)if(auto* Help=H.Key->GetPlayerState<AOperatorPlayer>())++Help->Assists;}
     const auto* Doer=By&&Won_!=Lost?Cast<AOperatorCharacter>(By->GetPawn()):nullptr;const uint8 With=Blame!=255?Blame:Doer?Doer->Gun->Held(Doer->Gun->InHand()):OperatorArmory::None;
@@ -1039,6 +1043,7 @@ void AOperatorMatch::EndRound(int32 Winner,const FString& Why,AOperatorState::EW
         int32 Pay;if(T==Winner){Losses[T]=0;Pay=T==S->Attack?(bGoal?Goal(AtSite).Pay:OC::PlainWin):OC::GoalAt(1,Job[1],0).Pay;}
         else Pay=7000+2000*FMath::Min(++Losses[T],OC::LossSteps);
         const auto& Man=OC::Broker(SideOf(T),OC::Person(Job[SideOf(T)]));const int32 Owed=Deal[T]!=2?0:T==Winner?Man.Perk.IfWon():Man.Perk.IfLost();
+        Economy.Before[T]=Bank[T];Economy.Pay[T]=Pay;Economy.Owed[T]=Owed;
         Bank[T]=FMath::Min(40000,Bank[T]+Pay)-Owed;   // Below zero is a debt, and the next pay goes towards it.
         if(Deal[T]){auto& Use=PerkUse[SideOf(T)*4+OC::Person(Job[SideOf(T)])];Use[1]+=T==Winner;Use[3]+=T==Winner&&Deal[T]==2;}
         EachPlayer([&](AOperatorPlayer& P){if(P.Team==T)P.Plan.Collected=Owed;});
@@ -1059,6 +1064,7 @@ void AOperatorMatch::EndRound(int32 Winner,const FString& Why,AOperatorState::EW
     const int32 Extra=S->Round-ContractMatch::MaxRounds;
     const bool Over=SimRounds>0?S->Round>=SimRounds:Extra<0||(Extra==0&&S->Blue!=S->Orange)?ContractMatch::MatchOver(S->Blue,S->Orange,S->Round):
         Extra>0&&Extra%2==0&&(S->Blue!=S->Orange||Extra>=6);
+    if(bEconomy)EconomyEnd(Over);
     if(Over&&SimRounds>0){S->Phase=EOperatorPhase::Over;Report();return;}
     if(Over)S->Winner=int8(ContractMatch::MatchWinner(S->Blue,S->Orange));
     SetPhase(Over?EOperatorPhase::Finished:EOperatorPhase::Over,Over?12:OverTime);
@@ -1066,7 +1072,7 @@ void AOperatorMatch::EndRound(int32 Winner,const FString& Why,AOperatorState::EW
 void AOperatorMatch::Tick(float Dt){
     Super::Tick(Dt);
     auto* S=State();if(!bReady||!S)return;const float Now=GetWorld()->GetTimeSeconds();
-    EdgeCheck();ShopCheck();
+    EdgeCheck();ShopCheck();if(bEconomy)EconomyTick();
     switch(S->Phase){
     case EOperatorPhase::Waiting:{
         int32 Seated=0;EachPlayer([&](AOperatorPlayer&){++Seated;});

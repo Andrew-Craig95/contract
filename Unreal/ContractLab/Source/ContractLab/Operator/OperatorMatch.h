@@ -314,6 +314,16 @@ private:
     bool Authorize(AOperatorPlayer* Who,int32 Key,const FString& Label,int32 Cost);
     void ClearRequest(int32 Team);
     int32 ShopShare[2]={};
+    // Optional rows for economy studies, with -OperatorEconomy on the server. Only reads the match. See OperatorEconomyLog.cpp.
+    struct FEconomy{int32 Start[2]={},Open[2]={},Purse[2][5]={},Spent[2][5][3]={},Held[2]={},Clause[2]={},Pay[2]={},Owed[2]={},Before[2]={};float FirstDown[2]={-1,-1},FirstSite=-1;};
+    FEconomy Economy;bool bEconomy=false;
+    FString GearOf(const AOperatorPlayer* Who) const;
+    void EconomyStart();
+    void EconomyOpen();
+    void EconomySpend(int32 Team,int32 Seat,uint8 Item,int32 Cost);
+    void EconomyClose() const;
+    void EconomyTick();
+    void EconomyEnd(bool bOver) const;
     int32 Bank[2],Losses[2],Purse[2][5]={};     // By team, then seat.
     uint8 Banned[2]={255,255},BanOffer[2]={255,255};
     int32 Sold[24]={},GunKills[24]={};
