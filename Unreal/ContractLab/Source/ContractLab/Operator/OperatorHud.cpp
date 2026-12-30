@@ -1,5 +1,6 @@
 // Everything drawn over the game. Layout is in units of a 1080-high screen.
 #include "OperatorArmory.h"
+#include "OperatorDoubleCross.h"
 #include "OperatorCharacter.h"
 #include "OperatorGrenade.h"
 #include "OperatorGun.h"
@@ -22,13 +23,18 @@ const FOperatorPlan* PlanOf(const AOperatorController* PC){const auto* PS=PC->Ge
 bool Attacks(const AOperatorController* PC,const AOperatorState* GS){const auto* PS=PC->GetPlayerState<AOperatorPlayer>();return PS&&PS->Team==GS->Attack;}
 /** Something is under way at this site, and this player has a way of knowing. */
 bool Hot(const AOperatorController* PC,const AOperatorState* GS,int32 I){
+    if(GS->RelaySite==I&&GS->RelayEnds>0)return true;
     if(GS->FuseSite==I||GS->SignalUntil[I]>0)return true;
     const auto* P=PlanOf(PC);if(P&&!Attacks(PC,GS)&&P->Seen==OperatorContracts::None)return false;
     return (GS->Taking[I]==1||GS->Taking[I]==2)&&GS->Capture[I]>0;
 }
-FLinearColor SiteInk(const AOperatorController* PC,const AOperatorState* GS,int32 I){return !Hot(PC,GS,I)?FPen::Ink():GS->FuseSite!=I&&GS->Taking[I]==2?FPen::Alert():FPen::Team(GS->Attack);}
+FLinearColor SiteInk(const AOperatorController* PC,const AOperatorState* GS,int32 I){return GS->RelaySite==I?FPen::Team(1-GS->Attack):!Hot(PC,GS,I)?FPen::Ink():GS->FuseSite!=I&&GS->Taking[I]==2?FPen::Alert():FPen::Team(GS->Attack);}
 /** What this player's own contract calls the site: easy or hard, strong or weak. */
 const TCHAR* Tag(const AOperatorController* PC,const AOperatorState* GS,int32 I){
+    if(GS->RelaySite==I){
+        if(GS->RelayEnds>0||GS->FuseEnds-GS->GetServerWorldTimeSeconds()>OperatorDoubleCross::Shutdown)return TEXT("RELAY");
+        return TEXT("OFFLINE");
+    }
     const auto* P=PlanOf(PC);if(!P||P->Job==OperatorContracts::None)return TEXT("");
     const bool Second=OperatorContracts::GoalIndex(P->Job,I)==1;return Attacks(PC,GS)?(Second?TEXT("HARD"):TEXT("EASY")):Second?TEXT("WEAK"):TEXT("STRONG");
 }
@@ -243,7 +249,17 @@ void AOperatorHUD::DrawScore(const FPen& Pen,const AOperatorController* PC,const
     }
     if(GS->FuseSite>=0&&GS->FuseEnds>0){
         const float Fuse=FMath::Max(0.f,float(GS->FuseEnds-GS->GetServerWorldTimeSeconds()));
-        Status(FString::Printf(TEXT("BOMB AT %s  %s"),GS->FuseSite?TEXT("B"):TEXT("A"),Mate?TEXT("GUARD IT"):TEXT("DEFUSE IT")),FString::Printf(TEXT("%.0f s"),FMath::CeilToFloat(Fuse)),Fuse/OperatorContracts::Fuse,FPen::Warn());
+        Status(FString::Printf(TEXT("BOMB AT %s  %s"),GS->FuseSite?TEXT("B"):TEXT("A"),Mate?TEXT("GUARD IT"):TEXT("DEFUSE IT")),FString::Printf(TEXT("%.0f s"),FMath::CeilToFloat(Fuse)),Fuse/(GS->RelaySite>=0?OperatorDoubleCross::Fuse:OperatorContracts::Fuse),FPen::Warn());
+        if(GS->RelaySite>=0){
+            const TCHAR* SiteName=GS->RelaySite?TEXT("B"):TEXT("A");
+            if(GS->RelayEnds>0){
+                const float RelayLeft=FMath::Max(0.f,float(GS->RelayEnds-GS->GetServerWorldTimeSeconds()));
+                Status(FString::Printf(TEXT("%s  RELAY %s"),Mate?TEXT("STOP"):TEXT("COVER"),SiteName),
+                    FString::Printf(TEXT("%.0f s"),FMath::CeilToFloat(RelayLeft)),1.f-RelayLeft/OperatorDoubleCross::Shutdown,FPen::Team(1-GS->Attack));
+            }else if(Fuse>OperatorDoubleCross::Shutdown){
+                Status(FString::Printf(TEXT("%s  RELAY %s"),Mate?TEXT("WATCH"):TEXT("HOLD E AT"),SiteName),TEXT("15 s"),-1,FPen::Alert());
+            }
+        }
     }else if(const auto* P=PlanOf(PC);GS->Loose>=0){
         const bool Near=P&&P->Job!=OperatorContracts::None&&Mate&&OperatorContracts::GoalAt(0,P->Job,GS->Loose).bNearExit;
         Status(!Mate?TEXT("THE TROPHY IS STOLEN"):Near?TEXT("TAKE THE TROPHY TO MID"):TEXT("TAKE THE TROPHY TO BASE"),TEXT(""),-1,Mate?FPen::Team(GS->Attack):FPen::Warn());
@@ -279,7 +295,7 @@ void AOperatorHUD::DrawWorldMarks(const FPen& Pen,const AOperatorController* PC,
             const float Yaw=FMath::DegreesToRadians(FRotator::NormalizeAxis((At-From).Rotation().Yaw-PC->PlayerCameraManager->GetCameraRotation().Yaw));
             Q=Mid+FVector2D(FMath::Clamp(FMath::Sin(Yaw)*Pen.W*.5f,-Pen.W/2+80,Pen.W/2-80),FMath::Clamp(-FMath::Cos(Yaw)*330.f,-320.f,320.f));
         }
-        if(const int32 N=GS->Alarms();N&&FMath::Abs(Q.X-Mid.X)<270)Q.Y=FMath::Max(Q.Y,160.+N*58);   // Below the alarms, not behind them.
+        if(const int32 N=GS->RelaySite>=0?2:GS->Alarms();N&&FMath::Abs(Q.X-Mid.X)<270)Q.Y=FMath::Max(Q.Y,160.+N*58);   // Below the alarms, not behind them.
         // Step aside when the player is aiming through it.
         const float A=(Loud?1.f:.85f)*(FVector2D::Distance(Q,Mid)<110?.3f:1.f);
         Pen.Diamond(Q.X,Q.Y,25,Fade(FPen::Plate(.8f),A));Pen.Diamond(Q.X,Q.Y,21,Fade(Loud?Tint:FLinearColor(.16f,.19f,.22f),A*.9f));

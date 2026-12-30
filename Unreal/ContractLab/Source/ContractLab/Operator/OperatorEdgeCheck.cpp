@@ -3,6 +3,7 @@
 // the review of 28 December 2026, played twice with different people; -Half 0 or 1 plays one of the two. -Job 9: a power cut at A against a bomb at B. 11: a bomb at A, a hit list at B. 19: a hit list at A, a VIP at B.
 #include "OperatorArmory.h"
 #include "OperatorBot.h"
+#include "OperatorDoubleCross.h"
 #include "OperatorCharacter.h"
 #include "OperatorGun.h"
 #include "OperatorItem.h"
@@ -54,7 +55,7 @@ void AOperatorMatch::EdgeCheck(){
     // Everything back to how it was, so that each case starts from the same round.
     auto Again=[&]{
         S->Phase=EOperatorPhase::Live;S->Winner=-1;S->Reason.Reset();S->Blue=S->Orange=0;S->History.Reset();S->EndsAt=float(Now)+900;S->bLastPush=false;S->bLocked=true;
-        S->FuseEnds=0;S->FuseSite=-1;Bomb->bPlanted=false;Bomb->Carrier=nullptr;HuntSite=-1;
+        S->FuseEnds=0;S->FuseSite=-1;S->RelaySite=-1;S->RelayEnds=0;Bomb->bPlanted=false;Bomb->Carrier=nullptr;HuntSite=-1;
         if(Decoy){Signals={};PublishSignals();Decoy->bPlanted=false;Decoy->Carrier=nullptr;for(auto* D:{Bomb.Get(),Decoy.Get()}){D->At=FVector(0,0,-2000);D->PickAfter=0;}}
         HuntFinished=0;Hands.Reset();
         if(Turret)Turret->Destroy();Turret=nullptr;bTrap[0]=bTrap[1]=false;
@@ -68,6 +69,71 @@ void AOperatorMatch::EdgeCheck(){
         Hands.Reset();NextTick=GetWorld()->GetTimeSeconds()+5;
     };
     auto Arm=[&](int32 Where){Bomb->At=Grid.Snap(Site(Where));Bomb->bPlanted=true;Bomb->Site=uint8(Where);S->FuseSite=int8(Where);S->FuseEnds=Now+60;};
+
+    // Exercise the real server prompts and completion queue in both directions.
+    if((Kind==OC::DoubleCross||Kind==OC::DoubleCross+32)&&Step==2){
+        auto* Runner=Side[0][0];auto* Guard=Side[1][0];auto* Backup=Side[1][1];
+        auto ReachRing=[&](AOperatorCharacter* Who,int32 I,EOperatorUse Want){
+            for(float R:{85.f,160.f,240.f})if(Beside(Who,Site(I),R,Want))return true;
+            return false;
+        };
+        auto HoldFor=[&](AOperatorCharacter* Who,double Seconds){
+            Who->SetUsing(true);
+            if(auto* H=Hands.Find(Who)){H->Since=Now-Seconds;return true;}
+            return false;
+        };
+        auto Plant=[&](int32 I){
+            Again();Bomb->Carrier=Runner;
+            if(!ReachRing(Runner,I,EOperatorUse::PlantBomb)||!HoldFor(Runner,Goal(I).Arm))return false;
+            Runner->SetUsing(false);
+            return S->FuseSite==I&&S->RelaySite==1-I&&S->RelayEnds==0&&Bomb->bPlanted&&
+                FMath::Abs(S->FuseEnds-Now-OperatorDoubleCross::Fuse)<.01;
+        };
+        Check(TEXT("Double Cross is the offered contract"),Job[0]==Kind&&!Decoy&&S->RelaySite<0);
+        for(int32 I=0;I<2;++I){
+            const int32 Other=1-I;
+            const bool Armed=Plant(I);
+            Check(FString::Printf(TEXT("plant at %d enables the other ring"),I),Armed);
+            if(!Armed)continue;
+            Guard->bKit=I!=0;
+            const bool Ready=ReachRing(Guard,Other,EOperatorUse::RemoteDefuse);
+            Put(Runner,Guard->GetActorLocation()-FVector(0,0,95));
+            Check(TEXT("only defenders can use the relay"),Ready&&CanUse(Runner)!=EOperatorUse::RemoteDefuse);
+            Put(Runner,Starts[0][0].GetLocation()-FVector(0,0,95));
+            bool Ok=Ready&&HoldFor(Guard,7);
+            TickHands();
+            Check(TEXT("public 15 second shutdown with or without kit"),Ok&&FMath::Abs(S->RelayEnds-Now-8)<.01);
+            Guard->SetUsing(false);TickHands();
+            Check(TEXT("release resets the relay"),IsLive()&&!Hands.Contains(Guard)&&S->RelayEnds==0);
+            Ok=HoldFor(Guard,9)&&ReachRing(Backup,Other,EOperatorUse::RemoteDefuse)&&HoldFor(Backup,7);
+            TickHands();
+            Check(TEXT("two shutdowns do not add together"),Ok&&IsLive()&&FMath::Abs(S->RelayEnds-Now-6)<.01);
+            Guard->SetUsing(false);TickHands();
+            Check(TEXT("second defender retains only their own work"),FMath::Abs(S->RelayEnds-Now-8)<.01);
+            Put(Backup,Starts[1][1].GetLocation()-FVector(0,0,95));TickHands();
+            Check(TEXT("leaving the ring cancels"),!Hands.Contains(Backup)&&S->RelayEnds==0);
+            Backup->SetUsing(false);
+            Ok=HoldFor(Guard,15.01);Guard->SetUsing(false);
+            Check(TEXT("completed shutdown settles on release"),Ok&&S->Winner==1-S->Attack&&S->History.Num()==1&&
+                S->RelaySite<0&&S->RelayEnds==0&&S->Reason.StartsWith(TEXT("Remote shutdown")));
+            Ok=Plant(I)&&ReachRing(Guard,Other,EOperatorUse::RemoteDefuse)&&HoldFor(Guard,8)&&
+                Beside(Backup,Bomb->Where(),75,EOperatorUse::Defuse)&&HoldFor(Backup,5.01);
+            SettleWork();
+            Check(TEXT("direct kit wins during remote shutdown"),Ok&&S->Reason==TEXT("Bomb defused")&&S->History.Num()==1);
+            Ok=Plant(I)&&ReachRing(Guard,Other,EOperatorUse::RemoteDefuse);
+            S->FuseEnds=Now+15;
+            Check(TEXT("too late for a fresh remote start"),Ok&&CanUse(Guard)!=EOperatorUse::RemoteDefuse);
+            S->FuseEnds=Now+30;
+            Ok=HoldFor(Guard,8);TickHands();
+            Guard->TakeDamage(500,FDamageEvent(),Runner->GetController(),Runner);
+            TickHands();
+            Check(TEXT("death clears a remote shutdown"),Ok&&!Guard->IsAlive()&&IsLive()&&S->RelayEnds==0);
+            Ok=Plant(I)&&ReachRing(Guard,Other,EOperatorUse::RemoteDefuse)&&HoldFor(Guard,15);
+            S->FuseEnds=Now;SettleWork();TickGoal(.1f);
+            Check(TEXT("fuse wins exact shutdown tie"),Ok&&S->Winner==S->Attack&&S->History.Num()==1);
+        }
+        Step=99;
+    }
 
     // Tools/CheckMatch.ps1 -Tour Edge -Job 13. Exercise the actual hand queue,
     // including releasing E on the frame the two-second inspection completes.

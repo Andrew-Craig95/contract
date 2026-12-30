@@ -45,6 +45,9 @@ public:
     UPROPERTY(Replicated) uint8 Taking[2];      // 0 idle, 1 filling, 2 contested, 3 draining.
     UPROPERTY(Replicated) double FuseEnds=0;     // Server time the bomb goes off, 0 without one.
     UPROPERTY(Replicated) int8 FuseSite=-1;
+    // Only public after a Double Cross plant. No player identity or position.
+    UPROPERTY(Replicated) int8 RelaySite=-1;
+    UPROPERTY(Replicated) double RelayEnds=0;
     // False Flag publishes equal-looking alarms. Neither reveals which one wins.
     UPROPERTY(Replicated) double SignalUntil[2]={0,0};
     UPROPERTY(Replicated) bool bDecoyGone=false;   // Announced to everyone, so whatever is left is real.
@@ -277,6 +280,8 @@ private:
     UPROPERTY() TObjectPtr<AOperatorItem> Decoy;
     OperatorFalseFlag::Round Signals;
     double RealFuse() const;
+    void UpdateRelay();
+    const AOperatorCharacter* RelayBot() const;
     void PublishSignals();
     void DeviceLog(const TCHAR* What,const AOperatorItem* Device) const;
     void ClearDecoy();

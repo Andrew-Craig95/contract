@@ -5,6 +5,37 @@
 
 #include "../Source/ContractLab/Operator/OperatorFalseFlag.h"
 
+#include "../Source/ContractLab/Operator/OperatorDoubleCross.h"
+
+static void CheckDoubleCross(){
+    namespace DC=OperatorDoubleCross;
+    for(int site:{-1,0,1,2}){
+        assert(DC::Relay(false,site)==-1);
+        assert(DC::Relay(true,site)==((site==0||site==1)?1-site:-1));
+    }
+    for(double radius:{250.,330.,400.}){
+        assert(DC::InRing(radius-.01,79.99,radius));
+        assert(!DC::InRing(radius,0,radius));
+        assert(!DC::InRing(0,-80,radius)&&!DC::InRing(0,80,radius));
+    }
+    for(double perk:{0.,5.}){
+        const double fuse=100+DC::Fuse-perk;
+        const double last=fuse-DC::Shutdown;
+        for(int ms=-100;ms<=100;++ms){
+            const double start=last+ms*.001;
+            assert(DC::CanStart(start,fuse)==(ms<0));
+            assert(OperatorRules::BeforeFuse(start+DC::Shutdown,fuse)==(ms<0));
+            assert(DC::Earliest(0,start,fuse)==(ms<0?start+DC::Shutdown:0));
+        }
+        // Concurrent defenders, iteration order, release, no shared progress.
+        const double a=DC::Earliest(0,101,fuse),b=DC::Earliest(0,105,fuse);
+        assert(a==116&&b==120);
+        assert(DC::Earliest(a,105,fuse)==a&&DC::Earliest(b,101,fuse)==a);
+        assert(DC::Earliest(0,105,fuse)==b&&DC::Earliest(a,last,fuse)==a);
+    }
+    std::cout<<"DOUBLE CROSS: sites, height, overlap and 402 fuse boundaries passed\n";
+}
+
 static void CheckFalseFlag(){
     using namespace OperatorFalseFlag;
     for(int live:{0,1})for(double fuse:{40.,45.})for(double duration:{5.,10.}){
@@ -108,6 +139,7 @@ int main(){
         }
         assert(alone==16&&splitAlone==68&&changed==44);
     }
+    CheckDoubleCross();
     CheckFalseFlag();
     {   // Shots are matched to the server's own record of a move, also when the stamps start over.
         using namespace OperatorRules;const float P=240;

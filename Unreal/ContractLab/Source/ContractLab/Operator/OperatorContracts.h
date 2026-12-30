@@ -5,7 +5,7 @@
 
 /** What the use key does right now. */
 UENUM()
-enum class EOperatorUse : uint8 { None, TakeTrophy, PlantBomb, Defuse, OpenStash, OpenDrop, TakeGun, Deny, CutBox, FixBox };
+enum class EOperatorUse : uint8 { None, TakeTrophy, PlantBomb, Defuse, OpenStash, OpenDrop, TakeGun, Deny, CutBox, FixBox, RemoteDefuse };
 
 /**
  * The contract people and what they offer. Everything here is plain data: to add a person, a job
@@ -100,8 +100,13 @@ namespace OperatorContracts {
     constexpr uint8 FalseFlag=13;
     inline bool IsFalseFlag(uint8 O){return (O&31)==FalseFlag;}
     CONTRACTLAB_API const FOperatorJob& FalseFlagJob();
+    // Reserve Fuse job 6 for the opt-in trial. The high site bit flips A and B.
+    constexpr uint8 DoubleCross=14;
+    inline bool IsDoubleCross(uint8 O){return (O&31)==DoubleCross;}
+    CONTRACTLAB_API const FOperatorJob& DoubleCrossJob();
     inline const FOperatorJob& Job(int32 Side,uint8 O){
         if(!Side&&IsFalseFlag(O))return FalseFlagJob();
+        if(!Side&&IsDoubleCross(O))return DoubleCrossJob();
         const auto& J=Broker(Side,Person(O)).Jobs;return J[FMath::Min<int32>(O&7,J.Num()-1)];}
     /** Which of the two goals is at this site. */
     inline int32 GoalIndex(uint8 O,int32 Site){return (O>>5&1)^(Site&1);}

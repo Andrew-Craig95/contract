@@ -1,5 +1,6 @@
 // The contract side of the HUD: choosing one, what it asks for, and where its pieces are.
 #include "OperatorArmory.h"
+#include "OperatorDoubleCross.h"
 #include "OperatorCharacter.h"
 #include "OperatorWeaponData.h"
 #include "OperatorItem.h"
@@ -80,25 +81,33 @@ void AOperatorHUD::DrawPlanning(const FPen& Pen,AOperatorController* PC,const AO
     Pen.Box(X0,Y-92,All,78,FPen::Plate(.86f));Pen.Box(X0,Y-92,All,4,Tint);
     Pen.Text(Side?TEXT("DEFEND"):TEXT("ATTACK"),X0+20,Y-90,64,Tint);
     const bool Trial=!Side&&OC::IsFalseFlag(Ours.Offers[OC::Person(OC::FalseFlag)]);
-    const FString How=Trial?TEXT("False Flag   /   Split the defence"):Side?TEXT("Vote for one contract. It shapes both sites"):TEXT("Vote for one contract. Finish either job");
+    const bool Cross=!Side&&OC::IsDoubleCross(Ours.Offers[OC::Person(OC::DoubleCross)]);
+    const FString How=Cross?TEXT("Double Cross   /   Two ways to defuse"):Trial?TEXT("False Flag   /   Split the defence"):Side?TEXT("Vote for one contract. It shapes both sites"):TEXT("Vote for one contract. Finish either job");
     Pen.Text(How,X0+Pen.Measure(TEXT("DEFEND"),64)+44,Y-80,30,FPen::Ink());
-    if(Trial)Pen.Text(TEXT("Practice round. One real bomb, one decoy. Choose a site for each."),X0+Pen.Measure(TEXT("DEFEND"),64)+44,Y-47,23,FPen::Soft(),0,false);
+    if(Cross)Pen.Text(TEXT("Plant at one site. The other becomes a remote shutdown."),X0+Pen.Measure(TEXT("DEFEND"),64)+44,Y-47,23,FPen::Soft(),0,false);
+    else if(Trial)Pen.Text(TEXT("Practice round. One real bomb, one decoy. Choose a site for each."),X0+Pen.Measure(TEXT("DEFEND"),64)+44,Y-47,23,FPen::Soft(),0,false);
     else Pen.Text((GS->Round==ContractMatch::RoundsPerHalf+1?FString(TEXT("Sides have swapped and the money starts over.  ")):FString())+TEXT("Vote with a click or 1 to 4. The most votes wins. That contact isn't on offer next round."),X0+Pen.Measure(TEXT("DEFEND"),64)+44,Y-47,24,FPen::Soft(),0,false);
     Pen.Text(TEXT("TEAM BANK"),X0+All-20,Y-86,18,FPen::Soft(),1);Pen.Text(Money(Ours.Bank),X0+All-20,Y-70,46,Cash,1);
     Pen.Text(TEXT("EACH OF YOU CAN SPEND"),X0+All-200,Y-86,18,FPen::Soft(),1);Pen.Text(Money(FMath::Max(0,Ours.Bank)/GS->SeatsPerTeam),X0+All-200,Y-70,46,FPen::Ink(),1);
     for(int32 I=0;I<4;++I){
         const float X=X0+I*(Wide+Gap);const auto& Who=OC::Broker(Side,I);const bool On=Ours.Offers[I]!=OC::None,Mine=Ours.Mine==I;
-        if(Trial&&!On){
-            const TCHAR* Title=I==0?TEXT("Split up"):I==2?TEXT("Sell the fake"):TEXT("Protect the bomb");
-            const TCHAR* Body=I==0?TEXT("Two attackers carry devices. Your team can see which one is real. Choose opposite sites."):
+        if((Trial||Cross)&&!On){
+            const TCHAR* Title=Cross?(I==0?TEXT("Choose a site"):I==2?TEXT("Watch the relay"):TEXT("Break the hold")):
+                I==0?TEXT("Split up"):I==2?TEXT("Sell the fake"):TEXT("Protect the bomb");
+            const TCHAR* Body=Cross?(I==0?TEXT("One bomb. Hold E to plant at A or B. The fuse lasts 32 seconds before upgrades."):
+                I==2?TEXT("Defenders can defuse at the bomb or hold E for 15 seconds inside the other ring."):
+                TEXT("Both teams see a remote shutdown start. Interrupt the defender before the timer runs out.")):
+                I==0?TEXT("Two attackers carry devices. Your team can see which one is real. Choose opposite sites."):
                 I==2?TEXT("Hold E to plant. Both sites sound the same. A convincing fake can pull defenders away from the real plant."):
                 TEXT("Only the real bomb can win. The decoy cannot extend the round or save a wiped team.");
-            const TCHAR* Tip=I==0?TEXT("Walk over a dropped device to recover it. The bomb takes priority."):
+            const TCHAR* Tip=Cross?(I==0?TEXT("The harder plant pays more."):
+                I==2?TEXT("A kit helps at the bomb only."):TEXT("A teammate watching the other site can save the round.")):
+                I==0?TEXT("Walk over a dropped device to recover it. The bomb takes priority."):
                 I==2?TEXT("Defenders can clear the decoy in two seconds. Time your push."):
                 TEXT("The payout comes from the real site. A team wipe alone pays less.");
             Pen.Box(X,Y,Wide,High,FPen::Plate(.85f));
             Pen.Box(X,Y,Wide,4,I==2?FPen::Alert():Tint);
-            Pen.Text(I==0?TEXT("01   ROLES"):I==2?TEXT("02   DECEPTION"):TEXT("03   PAYOUT"),X+20,Y+22,21,FPen::Soft());
+            Pen.Text(Cross?(I==0?TEXT("01   PLANT"):I==2?TEXT("02   RELAY"):TEXT("03   INTERRUPT")):I==0?TEXT("01   ROLES"):I==2?TEXT("02   DECEPTION"):TEXT("03   PAYOUT"),X+20,Y+22,21,FPen::Soft());
             Pen.Text(Title,X+20,Y+65,32,FPen::Ink());
             Lines(Pen,Body,X+20,Y+120,Wide-40,24,FPen::Ink());
             Pen.Box(X+20,Y+277,Wide-40,1,Fade(FPen::Soft(),.4f));
@@ -224,6 +233,13 @@ void AOperatorHUD::DrawContract(const FPen& Pen,const AOperatorController* PC,co
             Pen.Text(Side?FString(Second?TEXT("weak"):TEXT("strong")):Money(G.Pay),X+36+W,Y+4,21,Side?Mood:Cash);Y+=30;
         }
         if(OC::Extras()){const auto& Gift=OC::Broker(Side,OC::Person(Ours.Job)).Gift;Pen.Text(Gift.Name,X,Y,22,FPen::Alert());Y+=27;}
+        if(!Side&&OC::IsDoubleCross(Ours.Job)&&GS->RelaySite<0){
+            Pen.Text(TEXT("Watch both rings after planting"),X,Y,20,FPen::Alert());Y+=25;
+        }
+        if(Side&&GS->RelaySite>=0&&(GS->RelayEnds>0||GS->FuseEnds-Time>OperatorDoubleCross::Shutdown)){
+            Pen.Text(TEXT("Remote shutdown takes 15s"),X,Y,20,FPen::Alert());Y+=25;
+            Pen.Text(TEXT("Kits help at the bomb only"),X,Y,20,FPen::Ink());Y+=25;
+        }
         if(!Side&&Ours.DecoyDevice){
             const bool CarryFake=PC->GetPawn()&&Ours.DecoyDevice->Carrier==PC->GetPawn();
             Pen.Text(CarryFake?TEXT("DECOY   Draw a rotation"):TEXT("Only the real bomb wins"),X,Y,21,FPen::Alert());Y+=27;
@@ -283,7 +299,8 @@ void AOperatorHUD::DrawContract(const FPen& Pen,const AOperatorController* PC,co
 }
 
 void AOperatorHUD::DrawPrompt(const FPen& Pen,const AOperatorCharacter* C){
-    static const TCHAR* Words[]={TEXT(""),TEXT("take the trophy"),TEXT("plant the bomb"),TEXT("defuse the bomb"),TEXT("read the terminal"),TEXT("open the drop"),TEXT("pick up the gun"),TEXT("take it from them"),TEXT("switch off the fuse box"),TEXT("switch the fuse box back on")};
+    static const TCHAR* Words[]={TEXT(""),TEXT("take the trophy"),TEXT("plant the bomb"),TEXT("defuse the bomb"),TEXT("read the terminal"),TEXT("open the drop"),TEXT("pick up the gun"),TEXT("take it from them"),TEXT("switch off the fuse box"),TEXT("switch the fuse box back on"),TEXT("shut down remotely (15s)")};
+    static_assert(UE_ARRAY_COUNT(Words)==int32(EOperatorUse::RemoteDefuse)+1);
     if(!C->IsAlive())return;
     if(const auto* GS=GetWorld()->GetGameState<AOperatorState>();GS&&GS->Phase>EOperatorPhase::Live)return;   // Nothing left to do.
     if(C->bHauling){

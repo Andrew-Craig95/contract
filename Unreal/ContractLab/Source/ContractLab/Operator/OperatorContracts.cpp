@@ -1,4 +1,5 @@
 #include "OperatorContracts.h"
+#include "OperatorDoubleCross.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -16,6 +17,13 @@ const FOperatorJob& FalseFlagJob(){
     static const FOperatorJob JobData{TEXT("False Flag"),{
         {Plant,TEXT("3.5s to plant. Guard for 45s."),17000,Fuse},
         {Plant,TEXT("7s to plant. Guard for 45s."),26000,Fuse,0,false,0,7}}};
+    return JobData;
+}
+
+const FOperatorJob& DoubleCrossJob(){
+    static const FOperatorJob JobData{TEXT("Double Cross"),{
+        {Plant,TEXT("Plant in 3.5s. Watch both sites for 32s."),17000,OperatorDoubleCross::Fuse},
+        {Plant,TEXT("Plant in 7s. Watch both sites for 32s."),26000,OperatorDoubleCross::Fuse,0,false,0,7}}};
     return JobData;
 }
 
