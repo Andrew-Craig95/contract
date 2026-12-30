@@ -229,8 +229,8 @@ void AOperatorHUD::DrawContract(const FPen& Pen,const AOperatorController* PC,co
             Pen.Text(CarryFake?TEXT("DECOY   Draw a rotation"):TEXT("Only the real bomb wins"),X,Y,21,FPen::Alert());Y+=27;
         }
         if(Side&&(GS->SignalUntil[0]>0||GS->SignalUntil[1]>0)){
-            Pen.Text(TEXT("Hold E for 2s to rule out a fake"),X,Y,20,FPen::Alert());Y+=25;
-            Pen.Text(TEXT("Keep holding to defuse"),X,Y,20,FPen::Ink());Y+=25;
+            Pen.Text(GS->bDecoyGone?TEXT("The decoy is gone. This one is real"):TEXT("Hold E for 2s to rule out a fake"),X,Y,20,FPen::Alert());Y+=25;
+            Pen.Text(GS->bDecoyGone?TEXT("Hold E to defuse"):TEXT("Keep holding to defuse"),X,Y,20,FPen::Ink());Y+=25;
         }
         if(Ours.Seen!=OC::None){Pen.Text(FString(TEXT("They have "))+OC::Job(1-Side,Ours.Seen).Name+(OC::Extras()?TEXT(", ")+FString(OC::Broker(1-Side,OC::Person(Ours.Seen)).Gift.Name).ToLower():FString()),X,Y,22,FPen::Warn());Y+=27;}
         if(Ours.ClauseState==1||Ours.ClauseState==2){
@@ -325,6 +325,7 @@ void AOperatorHUD::DrawGoalMarks(const FPen& Pen,const AOperatorController* PC,c
             Q=Mid+FVector2D(FMath::Clamp(FMath::Sin(Yaw)*Pen.W*.5f,-Pen.W/2+90,Pen.W/2-90),FMath::Clamp(-FMath::Cos(Yaw)*330.f,-290.f,320.f));
         }
         if(Q.X<400&&Q.Y>290&&Q.Y<580)Q.X=400;   // Clear of the contract panel.
+        if(const int32 N=GS->Alarms();N&&FMath::Abs(Q.X-Mid.X)<270)Q.Y=FMath::Max(Q.Y,160.+N*58);   // Below the alarms, not behind them.
         const float Step=Q.Y>330?-68:68;
         for(int32 N=0;N<4;++N)if(const auto* Under=Placed.FindByPredicate([&](const FVector2D& O){return FMath::Abs(O.X-Q.X)<130&&FMath::Abs(O.Y-Q.Y)<66;}))Q.Y=Under->Y+Step;   // One above the other, never on top.
         Placed.Add(Q);
@@ -344,6 +345,7 @@ void AOperatorHUD::DrawGoalMarks(const FPen& Pen,const AOperatorController* PC,c
         if(It->Kind==AOperatorItem::Trophy&&(It->bHome?GS->Loose<0&&Asks(EOperatorWork::Carry,It->Site):true))Mark(It->Where()+FVector(0,0,It->Carrier?230:It->bHome?175:95),!It->bHome?(It->Carrier?TEXT("TROPHY"):TEXT("WALK OVER IT TO CARRY IT")):OC::GoalAt(0,Ours.Job,It->Site).Flags&OperatorHold::Vip&&Ours.Vip!=Mine?TEXT("VIP LIFTS THIS"):FVector::Dist2D(It->Where(),From)<1300?TEXT("HOLD E TO LIFT"):It->Site?TEXT("TROPHY  B"):TEXT("TROPHY  A"),Gold);
         if(It->Kind==AOperatorItem::FuseBox&&It->bOpen&&Asks(EOperatorWork::Cut,It->Site)&&FVector::Dist2D(It->Where(),From)<2200)Mark(It->Where()+FVector(0,0,160),TEXT("FUSE BOX"),FPen::Alert());
         if(It->Kind==AOperatorItem::Bomb&&(Asks(EOperatorWork::Plant,0)||Asks(EOperatorWork::Plant,1))){
+            if(It->bPlanted&&Ours.DecoyDevice&&FVector::Dist2D(It->Where(),From)>1300)continue;   // The site has a marker, and the alarm says which one it is.
             const bool Fake=Ours.DecoyDevice.Get()==*It;
             if(It->bPlanted||(!It->Carrier&&It->At.Z>-500)||(Ours.DecoyDevice&&It->Carrier))
                 Mark(It->Where()+FVector(0,0,It->Carrier?220:70),Fake?TEXT("DECOY"):Ours.DecoyDevice?TEXT("REAL BOMB"):TEXT("BOMB"),Fake?FPen::Alert():FPen::Warn());

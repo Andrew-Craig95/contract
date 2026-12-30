@@ -279,6 +279,7 @@ void AOperatorHUD::DrawWorldMarks(const FPen& Pen,const AOperatorController* PC,
             const float Yaw=FMath::DegreesToRadians(FRotator::NormalizeAxis((At-From).Rotation().Yaw-PC->PlayerCameraManager->GetCameraRotation().Yaw));
             Q=Mid+FVector2D(FMath::Clamp(FMath::Sin(Yaw)*Pen.W*.5f,-Pen.W/2+80,Pen.W/2-80),FMath::Clamp(-FMath::Cos(Yaw)*330.f,-320.f,320.f));
         }
+        if(const int32 N=GS->Alarms();N&&FMath::Abs(Q.X-Mid.X)<270)Q.Y=FMath::Max(Q.Y,160.+N*58);   // Below the alarms, not behind them.
         // Step aside when the player is aiming through it.
         const float A=(Loud?1.f:.85f)*(FVector2D::Distance(Q,Mid)<110?.3f:1.f);
         Pen.Diamond(Q.X,Q.Y,25,Fade(FPen::Plate(.8f),A));Pen.Diamond(Q.X,Q.Y,21,Fade(Loud?Tint:FLinearColor(.16f,.19f,.22f),A*.9f));

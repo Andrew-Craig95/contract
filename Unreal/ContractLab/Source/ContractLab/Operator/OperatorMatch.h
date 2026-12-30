@@ -47,6 +47,8 @@ public:
     UPROPERTY(Replicated) int8 FuseSite=-1;
     // False Flag publishes equal-looking alarms. Neither reveals which one wins.
     UPROPERTY(Replicated) double SignalUntil[2]={0,0};
+    UPROPERTY(Replicated) bool bDecoyGone=false;   // Announced to everyone, so whatever is left is real.
+    int32 Alarms() const{return (SignalUntil[0]>0)+(SignalUntil[1]>0);}
     UPROPERTY(Replicated) FVector_NetQuantize Exit;
     UPROPERTY(Replicated) int8 Loose=-1;        // Which trophy is off its plinth.
     UPROPERTY(Replicated) FVector_NetQuantize Tracked; // Where that trophy was at its last ping.

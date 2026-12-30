@@ -12,6 +12,7 @@ double AOperatorMatch::RealFuse() const{
 void AOperatorMatch::PublishSignals(){
     auto* S=State();
     for(int32 I=0;I<2;++I)S->SignalUntil[I]=Signals.Until[I];
+    S->bDecoyGone=Signals.Spent;
     S->ForceNetUpdate();
 }
 
