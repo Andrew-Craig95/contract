@@ -128,6 +128,12 @@ void AOperatorMatch::InitGame(const FString& Map,const FString& Options,FString&
             PistolTrial.ToLowerInline();
             PistolSeed=Seed;
         }
+        bCapturePistol=FParse::Param(FCommandLine::Get(),TEXT("OperatorCapturePistol"));
+        const bool Replay=FParse::Value(FCommandLine::Get(),TEXT("OperatorReplayPistol="),PistolOpening);
+        if((bCapturePistol||Replay)&&(PistolTrial.IsEmpty()||Seed<1||Seed>10000000||
+           (Replay&&(bCapturePistol||PistolOpening.IsEmpty())))){
+            Error=TEXT("Use one capture or replay with a six-round pistol trial and seed 1..10000000.");return;
+        }
         bSimQuick=FParse::Param(FCommandLine::Get(),TEXT("OperatorSimQuick"));
         bSimGroup=FParse::Param(FCommandLine::Get(),TEXT("OperatorSimGroup"));
         if((bSimQuick&&bSimGroup)||((bSimQuick||bSimGroup)&&(bSimOldClock||bSimFlagLanes))){
@@ -386,6 +392,7 @@ void AOperatorMatch::Buy(AOperatorPlayer* Who,int32 I){
 }
 void AOperatorMatch::Lock(){
     ClearRequest(0);ClearRequest(1);
+    PistolRandom(4);
     auto* S=State();S->bLocked=true;EachPlayer([](AOperatorPlayer& P){P.bReady=false;});
     for(int32 Side=0;Side<2;++Side){
         const int32 Team=Side?1-S->Attack:S->Attack;int32 Count[4]={},Best=-1;
@@ -466,7 +473,12 @@ void AOperatorMatch::Lock(){
                 OriginalLane=Lane;
                 if(bSimGroup)Lane=OperatorRules::SupportedLane(Lane,Helpers);
             }
-            B->NewRound(Attacking,Target,Lane,Mood*FMath::FRandRange(.6f,1.4f),Level);
+            const float BotPatience=Mood*FMath::FRandRange(.6f,1.4f);
+            B->NewRound(Attacking,Target,Lane,BotPatience,Level);
+            if(!PistolOpening.IsEmpty()&&S->Round==2){
+                UE_LOG(LogTemp,Display,TEXT("OPERATOR_REPLAY_PLAN team=%d bot=%d lane=%d patience=%.6f target=%d org=%d kit=%d clause=%d banned=%d"),
+                    T,N,Lane,BotPatience,Target,Orgs[T].What,Orgs[T].Kit,Bets[T].Offer[Bets[T].Pick],Banned[T]);
+            }
             if(Fake)FakeLane=Lane;
             if(B->HeadingToSite())++Skipped;
             ++N;
@@ -481,7 +493,9 @@ void AOperatorMatch::Lock(){
     S->ForceNetUpdate();
 }
 void AOperatorMatch::StartRound(){
-    auto* S=State();++S->Round;S->Reason.Reset();S->Winner=-1;S->bLastPush=S->bLocked=false;S->FuseEnds=0;S->FuseSite=S->Loose=-1;S->RelaySite=-1;S->RelayEnds=0;
+    auto* S=State();
+    if(!PistolOpening.IsEmpty()&&S->Round==0)S->Round=1; // import before the second vote
+    ++S->Round;S->Reason.Reset();S->Winner=-1;S->bLastPush=S->bLocked=false;S->FuseEnds=0;S->FuseSite=S->Loose=-1;S->RelaySite=-1;S->RelayEnds=0;
     if(Decoy){
         Signals={};PublishSignals();
         for(auto* Device:{Bomb.Get(),Decoy.Get()}){
@@ -509,6 +523,7 @@ void AOperatorMatch::StartRound(){
     UE_LOG(LogTemp,Display,TEXT("OPERATOR_SEATS round=%d people=%d-%d waiting=%d"),S->Round,People[0],People[1],Waiting);}
     FirstContact=-1;HuntSite=-1;HuntFinished=0;
     // Sometimes a rush. Otherwise they look around first, longer where there is more to look at.
+    PistolRandom(0);
     PlannedGo=FMath::FRand()<.2f?FMath::FRandRange(6.f,11.f):FarApart()?FMath::FRandRange(34.f,62.f):FMath::FRandRange(24.f,48.f);
     GoAt=OperatorRules::PushTime(PlannedGo,bSimQuick);
     TArray<AController*> Teams[2];
@@ -519,6 +534,7 @@ void AOperatorMatch::StartRound(){
     if(Fresh)for(int32 T=0;T<2;++T){Bank[T]=4000;Losses[T]=0;S->LossRow[T]=0;LastTargetEach[T]=0;}
     if(S->bOvertime)for(int32& B:Bank)B=FMath::Max(B,20000);
     for(int32 T=0;T<2;++T){
+        PistolRandom(1+T);
         TArray<FTransform> Places=Starts[T==S->Attack?0:1];for(int32 I=Places.Num()-1;I>0;--I)Places.Swap(I,FMath::RandRange(0,I));
         for(int32 I=0;I<Teams[T].Num();++I){
             auto* C=Teams[T][I];const FTransform& At=Places[I%Places.Num()];
@@ -536,11 +552,20 @@ void AOperatorMatch::StartRound(){
             C->SetControlRotation(Face);if(auto* PC=Cast<APlayerController>(C))PC->ClientSetRotation(Face);
         }
     }
+    if(S->Round==2&&(bCapturePistol||!PistolOpening.IsEmpty())){
+        const bool Ok=PistolBoundary();
+        if(!Ok||bCapturePistol){
+            if(!Ok)UE_LOG(LogTemp,Error,TEXT("Invalid pistol opening"));
+            bReady=false;FPlatformMisc::RequestExit(false);return;
+        }
+    }
+    PistolRandom(3);
     if(bEconomy)EconomyStart();
     MakeOffers();S->bBriefing=BriefTime>0;SetPhase(EOperatorPhase::Ready,S->bBriefing?BriefTime:PlanTime);BriefTime=0;
 }
 void AOperatorMatch::GoLive(){
     if(bEconomy)EconomyClose();
+    PistolRandom(7);
     for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)It->bFrozen=false;
     LiveAt=NextTick=GetWorld()->GetTimeSeconds();PingAt=0;BlastAt=LiveAt+6;DropAt=LiveAt+FMath::FRandRange(18.f,30.f);
     ClearRequest(0);ClearRequest(1);

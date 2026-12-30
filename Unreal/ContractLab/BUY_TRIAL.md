@@ -41,6 +41,28 @@ On the 24 in-match protected losses in the data branch at 1512070, replaying the
 
 Repeat Arena, Customs and Cala at effective seeds 8101, 8201, 8301 and 8401, level 2. Use four separate one-game calls per map with -Seed 81, 82, 83 and 84. The script multiplies the input by 100 and adds the game index. Check the seed in each log. Compare with the original budget trial first. Exclude rounds after either team reached seven wins from match results. Inspect actual gear, costs of skipped extras, wins in both rounds of complete eligible pairs and half sweeps. Compare all matches as well, since different tactics change which teams qualify. Repeat with fresh seeds before tuning the economy.
 
+## Replaying the same pistol opening
+
+Use `Tools/replay_pistols.py` for new comparisons. The older independent launches below are still available. In the first 36 games only 5 of 12 groups agreed on the recorded opening fields. In two of those five, the opponent fielded different rifle counts across runs. The two teams used to draw from the same random sequence while shopping.
+
+After compiling the UE 5.9 editor target, run one group from Unreal/ContractLab. The runner defaults to the engine under the user's Epic Games folder. Pass `--engine` with the UE_5.9 directory to override it.
+
+```powershell
+python Tools/replay_pistols.py --maps Arena --seeds 9301 | Set-Content -Encoding UTF8 Saved/pistol-smoke.csv
+if ($LASTEXITCODE -ne 0) { throw 'Check the rejected group before continuing' }
+```
+
+This launches four headless processes sequentially. The first plays one pistol and records the state before the second vote. Each remaining process starts at round two using the same checkpoint and plays through round six. The runner combines the first round with each replay for validation. Raw logs and the numeric checkpoint stay under Saved/PistolReplay. The CSV has one row per policy. Keep ineligible groups in the export and report the eligible count. If no eligible buy occurs, try a fresh seed to exercise the switch.
+
+The checkpoint preserves the result, both banks, the prior job and offers for each side, prior clause offers and all ten seats' guns, armour, helmets, kits and grenades. The result restores score and loss streaks. The prior jobs restore broker cooldowns. Fresh pawns and controllers start each replay. Phase seeds separate spawns, voting, planning, each team's shop and live play. The runner checks the recorded state against the first game's settlement, runs the budget validator and rejects differences across policies in round-two starts, carry, spawn positions, recorded routes, planning purchases, wallets, offered spending plan and opposing shop outcomes. A failed group stops publication of that batch. Recheck the saved logs with the same arguments plus `--check` and the printed batch folder.
+
+These are matched economic openings. Engine scheduling, physics and later combat can still vary. No live match changes or full engine snapshots are involved. Each map and seed is one unit of comparison. Use paired differences in the pistol loser's wins across rounds 2–4, with rounds 2–6, round-three rifles and delayed saves as follow-up measures. For a larger check after the smoke test, run at most two processes concurrently.
+
+```powershell
+python Tools/replay_pistols.py --maps Arena Customs Cala --seeds 9401 9402 9403 9404 --jobs 2 | Set-Content -Encoding UTF8 Saved/pistol-paired.csv
+if ($LASTEXITCODE -ne 0) { throw 'Incomplete paired batch' }
+```
+
 ## Pistol loss comparison
 
 The reserve data at 18904a3 includes 24 pistol losses followed by another round. Of the 17 protected responses, one won immediately and eight won the following round. Of seven forced responses, one won immediately and three won the following round. All six teams that forced and lost made a light buy with zero rifles next. Those forces came from different cash and debt situations. This comparison tests the choice on fresh seeds.

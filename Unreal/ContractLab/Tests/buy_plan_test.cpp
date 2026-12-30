@@ -1,3 +1,4 @@
+#include "../Source/ContractLab/Operator/OperatorPistolOpening.h"
 #include "../Source/ContractLab/Operator/OperatorBuyPlan.h"
 #include <cassert>
 #include <iostream>
@@ -60,7 +61,36 @@ static void checkPistol(){
         assert(OperatorRules::AfterLoss(bank,1,debt,5,false,false)>=save.target);
     }
 }
+static void checkOpening(){
+    using OperatorPistol::Opening;
+    Opening original;
+    original.seed=9301;original.mark=13;
+    for(int t=0;t<2;++t){
+        auto& team=original.teams[t];
+        team.cash=t?40000:-500;
+        for(int i=0;i<4;++i)team.offers[i]=8*i+32+t;
+        team.job=team.offers[2];
+        team.seats[4]={10,3,75,1,1,{2,1,1,1}};
+    }
+    const auto wire=original.Encode();
+    Opening restored;
+    assert(restored.Decode(wire,9301,2));
+    assert(restored.Encode()==wire&&restored.teams[0].cash==-500);
+    assert(!restored.Decode(wire,9302,2)&&!restored.Decode(wire,9301,3));
+    assert(!restored.Decode(wire+".0",9301,2)&&!restored.Decode(wire+".",9301,2));
+    for(size_t i=0;i<wire.size();++i)assert(!restored.Decode(wire.substr(0,i),9301,2));
+    for(int v:{4,15,254,256}){
+        auto bad=original;bad.teams[1].seats[3].primary=v;
+        assert(!restored.Decode(bad.Encode(),9301,2));
+    }
+    auto bad=original;bad.teams[0].seats[0].nades[2]=2;
+    assert(!restored.Decode(bad.Encode(),9301,2));
+    bad=original;bad.teams[0].job=2;
+    assert(!restored.Decode(bad.Encode(),9301,2));
+    assert(restored.Encode()==wire);
+}
 int main(){
+    checkOpening();
     checkPistol();
     checkReserve();
     auto i=example();

@@ -5,7 +5,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"Tools"))
 from check_buy_plans import check
 from weapon_audit import audit, load
-from economy_rows_test import AK, rows
+from economy_rows_test import AK, BARE, rows
 
 
 def example():
@@ -134,6 +134,43 @@ class BuyTools(unittest.TestCase):
         for bad in (copies[:-1], copies+copies[:1]):
             with self.assertRaises(ValueError):
                 group(bad)
+
+    def test_opening_replay(self):
+        from tempfile import TemporaryDirectory
+        from replay_pistols import compare
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            vals = [1, 9101, 2, 0]
+            for bank in (15500, 9500):
+                vals += [bank, 0, 0, 8, 16, 24, 0, 3]+[255, 0, 0, 0, 0, 0, 0, 0, 0]*5
+            state = ".".join(map(str, vals))
+            tag = "OPERATOR_PISTOL_BOUNDARY map=Operator_Arena seed=9101 level=2 state="+state
+            carry = []
+            meta = [tag+" loaded=1", "OPERATOR_ROUTE round=2 job=3 setup=4"]
+            for t in range(2):
+                for i in range(5):
+                    meta.append(f"OPERATOR_REPLAY_SPAWN team={t} seat={i} x={i}")
+                    meta.append(f"OPERATOR_REPLAY_PLAN team={t} bot={i} lane=0")
+                    if t or i:
+                        carry.append(f"OPERATOR_ECO_CARRY round=2 team={t} seat={i} {BARE}")
+            for policy in ("reserve", "force", "eco"):
+                lines = [s.replace("map=Arena", "map=Operator_Arena") for s in pistol_game(policy)]
+                lines = [s.replace("streak=0", "streak=1") if "START round=2 team=1" in s else s for s in lines]
+                cut = next(i for i, line in enumerate(lines) if "round=2 " in line)
+                (folder/"capture.log").write_text("\n".join(lines[:cut]+[tag+" loaded=0"]))
+                (folder/(policy+".log")).write_text("\n".join(meta+lines[cut:cut+2]+carry+lines[cut+2:]))
+            output = compare(folder, "Arena", 9101)
+            self.assertEqual([row["response"] for row in output], ["light", "force", "eco"])
+            log = folder/"force.log"
+            original = log.read_text()
+            for src, dst in (("x=1", "x=3"), ("lane=0", "lane=2"), ("state=1.9101", "state=1.9102"),
+                             ("seat=3 bot=1 open=800 left=100", "seat=3 bot=1 open=800 left=500"),
+                             ("seat=2 bot=1 open=800", "seat=2 bot=1 open=600"),
+                             ("round=2 team=0 seat=1 main=-", "round=2 team=0 seat=1 main=G36C")):
+                self.assertIn(src, original)
+                log.write_text(original.replace(src, dst, 1))
+                with self.assertRaises(ValueError):
+                    compare(folder, "Arena", 9101)
 
     def test_rejection(self):
         lines = example()

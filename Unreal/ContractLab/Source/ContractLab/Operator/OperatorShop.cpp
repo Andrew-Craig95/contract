@@ -68,6 +68,7 @@ void AOperatorMatch::OpenShop(){
     if(bEconomy)EconomyOpen();
     // Bots wait a moment when there are people on their team, so the perk can come out of the bank first.
     for(int32 T=0;T<2;++T){
+        PistolRandom(5+T);
         Deal[T]=0;bBotsShop[T]=true;bool Human=false;EachPlayer([&](AOperatorPlayer& P){if(P.Team==T){Human=true;P.Plan.Deal=0;P.Plan.Collected=0;P.Plan.bCredit=HasCredit(T);}});
         if(Human)continue;
         const auto& Perk=OC::Broker(SideOf(T),OC::Person(Job[SideOf(T)])).Perk;
