@@ -289,12 +289,6 @@ bool AOperatorMatch::TakeFromPool(AOperatorPlayer* Who,AOperatorItem* G){
 void AOperatorController::ServerPool_Implementation(AOperatorItem* Gun){if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())M->TakeFromPool(GetPlayerState<AOperatorPlayer>(),Gun);}
 
 // --- Screen ----------------------------------------------------------------------------
-/** Shots to take someone down up close, worked out the way TakeDamage does it. */
-static int32 ShotsToKill(const UOperatorWeaponData& W,float Zone,bool bArmoured){
-    float Health=100,Plate=bArmoured?100:0;int32 N=0;
-    while(Health>0&&N<30){float D=W.DamageAt(0,Zone);if(Plate>0){const float In=D*W.Pierce;if(Zone<=1)Plate=FMath::FloorToFloat(FMath::Max(0.f,Plate-(D-In)*.6f));D=In;}Health-=D;++N;}
-    return N;
-}
 void AOperatorHUD::DrawShop(const FOperatorPen& Pen,AOperatorController* PC,const AOperatorState* GS){
     using FPen=FOperatorPen;const FLinearColor Cash(.42f,.92f,.52f);
     auto Fade=[](FLinearColor C,float A){C.A*=A;return C;};auto Money=[](int32 V){return (V<0?TEXT("-$"):TEXT("$"))+FText::AsNumber(FMath::Abs(V)).ToString();};
@@ -405,24 +399,43 @@ void AOperatorHUD::DrawShop(const FOperatorPen& Pen,AOperatorController* PC,cons
     Pen.Box(DX,DY,DW,218,FLinearColor(.055f,.072f,.088f,.96f));Pen.Box(DX,DY,DW,3,Tint);
     const uint8 Shown=Over>=0?uint8(Over):C->Gun->Held(C->Gun->IsBlade()?(C->Gun->HasMain()?0:1):C->Gun->InHand());
     if(const auto* W=Over<Shop::Guns?Shop::Gun(Shown):nullptr){
-        Pen.Text(W->DisplayName.ToString(),DX+16,DY+8,34,FPen::Ink());Pen.Text(W->Pitch.ToString(),DX+16,DY+45,23,FPen::Alert(),0,false);
-        auto Shots=[&](float Zone,const TCHAR* Worn){const int32 A=ShotsToKill(*W,Zone,false),B=ShotsToKill(*W,Zone,true);return FString::Printf(TEXT("%d shot%s"),A,A>1?TEXT("s"):TEXT(""))+(B==A?FString(TEXT(", armour or not")):FString::Printf(TEXT(", %d through a %s"),B,Worn));};
-        const TPair<const TCHAR*,FString> Facts[]={{TEXT("KILLS, BODY"),Shots(1,TEXT("vest"))},{TEXT("KILLS, HEAD"),Shots(W->HeadScale,TEXT("helmet"))},{TEXT("FIRES"),FString::Printf(TEXT("%.1f a second%s"),W->RoundsPerMinute/60,W->bAutomatic?TEXT(", automatic"):TEXT(""))},
-            {TEXT("ROUNDS"),FString::Printf(TEXT("%d, with %d spare"),W->Magazine,W->Reserve)},{TEXT("RUN SPEED"),FString::Printf(TEXT("%.1f m/s"),W->RunSpeed/100)}};
-        for(int32 I=0;I<5;++I){Pen.Text(Facts[I].Key,DX+16,DY+80+I*26,20,FPen::Soft());Pen.Text(Facts[I].Value,DX+150,DY+77+I*26,24,FPen::Ink());}
+        const FString WeaponName=W->DisplayName.ToString();
+        Pen.Text(WeaponName,DX+16,DY+6,Fit(WeaponName,31,165),FPen::Ink());
+        Pen.Text(TEXT("HITS TO KILL  /  100 HP"),DX+DW-16,DY+12,20,FPen::Soft(),1);
+        const TCHAR* Rows[]={TEXT("Torso"),TEXT("Torso + vest"),TEXT("Head"),TEXT("Head + helmet")};
+        Pen.Box(DX+8,DY+112,DW-16,1,Fade(Tint,.4f));
+        for(int32 Row=0;Row<4;++Row){
+            Pen.Text(Rows[Row],DX+16,DY+62+Row*25+(Row>=2?3:0),21,FPen::Soft());
+        }
+        for(int32 Column=0;Column<3;++Column){
+            const int32 Metres=10+20*Column;
+            const float Centre=DX+214+Column*78;
+            Pen.Text(FString::Printf(TEXT("%d m"),Metres),Centre,DY+38,20,Tint,.5f);
+            for(int32 Row=0;Row<4;++Row){
+                const bool Head=Row>=2;
+                const float Damage=W->DamageAt(100.f*Metres,Head?W->HeadScale:1.f);
+                const int32 Hits=BudgetRules::HitsToKill(Damage,W->Pierce,Head,Row%2!=0);
+                Pen.Text(Hits?FString::FromInt(Hits):FString(TEXT("-")),Centre,DY+60+Row*25+(Head?3:0),24,Hits==1?Cash:FPen::Ink(),.5f);
+            }
+        }
+        Pen.Box(DX+8,DY+169,DW-16,41,FPen::Plate(.65f));
+        const FString Handling=FString::Printf(TEXT("%.0f RPM  %s    /    %d + %d spare    /    %.2f m/s"),
+            W->RoundsPerMinute,W->bAutomatic?TEXT("auto"):TEXT("semi"),W->Magazine,W->Reserve,W->RunSpeed/100.f);
+        Pen.Text(Handling,DX+DW*.5f,DY+177,Fit(Handling,21,DW-32),FPen::Ink(),.5f);
     }else if(Over==Shop::Toolkit){
-        const bool Defends=Known&&PS->Team!=GS->Attack;Pen.Text(TEXT("Kit"),DX+16,DY+8,34,FPen::Ink());Pen.Text(TEXT("Helps with every objective, on both sides"),DX+16,DY+45,23,FPen::Alert(),0,false);
+        const bool Defends=Known&&PS->Team!=GS->Attack;Pen.Text(TEXT("Kit"),DX+16,DY+8,34,FPen::Ink());Pen.Text(Defends?TEXT("Speeds direct defuses, not the relay"):TEXT("Speeds up planting and site work"),DX+16,DY+45,23,FPen::Alert(),0,false);
         static const TCHAR* Say[2][3]={{TEXT("Plant, lift, cut and read much faster. Holds fill 25% faster"),TEXT("Carry a trophy with less weight on you"),TEXT("Hit list: shows you the defenders on that site")},{TEXT("Defuse, fix fuse boxes and take intel twice as fast"),TEXT("Take back a held site twice as fast, reach trophies further"),TEXT("Hit list: the first of you to fall with one doesn't count")}};
-        for(int32 I=0;I<3;++I)Pen.Text(Say[Defends][I],DX+16,DY+80+I*26,21,FPen::Ink(),0,false);
+        for(int32 I=0;I<3;++I)Pen.Text(Say[Defends][I],DX+16,DY+80+I*26,Fit(Say[Defends][I],21,DW-32,false),FPen::Ink(),0,false);
         Pen.Text(TEXT("Dropped when you fall. Anyone can take it."),DX+16,DY+170,21,FPen::Soft(),0,false);
     }else if(Over>=Shop::Flash){
         const auto& N=Shop::Nade(Over-Shop::Flash);Pen.Text(N.Name,DX+16,DY+8,34,FPen::Ink());Pen.Text(N.Brief,DX+16,DY+45,22,FPen::Alert(),0,false);
         Pen.Text(FString::Printf(TEXT("%s takes it out and shows where it will go."),N.Key),DX+16,DY+84,22,FPen::Ink(),0,false);Pen.Text(TEXT("Left mouse throws it, right mouse lobs it short."),DX+16,DY+110,22,FPen::Soft(),0,false);
     }else if(Over>=Shop::Guns){
         Pen.Text(Over==Shop::Vest?TEXT("Vest"):TEXT("Vest + helmet"),DX+16,DY+8,34,FPen::Ink());
-        Pen.Text(Over==Shop::Vest?TEXT("Body and arm shots do less"):TEXT("Head shots too, though the AK, Deagle and"),DX+16,DY+45,23,FPen::Alert(),0,false);
-        if(Over!=Shop::Vest)Pen.Text(TEXT("other big rounds still kill"),DX+16,DY+70,23,FPen::Alert(),0,false);
-        Pen.Text(TEXT("Wears down with every hit. Yours to keep while you live."),DX+16,DY+104,22,FPen::Soft(),0,false);
+        Pen.Text(Over==Shop::Vest?TEXT("Protects the torso and arms"):TEXT("Protects the torso, arms and head"),DX+16,DY+45,23,FPen::Alert(),0,false);
+        Pen.Text(TEXT("Legs stay exposed. Body hits wear the vest down."),DX+16,DY+86,20,FPen::Ink(),0,false);
+        Pen.Text(TEXT("A broken vest also costs you the helmet."),DX+16,DY+113,20,FPen::Ink(),0,false);
+        Pen.Text(TEXT("Hover over a gun to check armour at each range."),DX+16,DY+156,20,FPen::Soft(),0,false);
     }
     if(!Known){DrawBudget();return;}
     // The contract person's offer, above the shop.

@@ -12,6 +12,18 @@
 static void CheckShop(){
     namespace S=OperatorShopRules;
     using A=S::Action;
+    // 10, 30 and 50 m samples from the weapon curves. No mixed hit zones.
+    assert(S::HitsToKill(37.f*3.7f,.79f,true,true)==1);
+    assert(S::HitsToKill(37.f*(1.f-.2f/6)*3.7f,.79f,true,true)==1);
+    assert(S::HitsToKill(37.f*.9f*3.7f,.79f,true,true)==2);
+    assert(S::HitsToKill(33.f*3.3f,.75f,true,false)==1);
+    assert(S::HitsToKill(33.f*.9f*3.3f,.75f,true,false)==2);
+    assert(S::HitsToKill(33.f,.75f,false,true)==5);
+    assert(S::HitsToKill(60.f,.86f,false,true)==2);
+    assert(S::HitsToKill(60.f*(1.f-.15f*25/65),.86f,false,true)==3);
+    assert(S::HitsToKill(50.f,0.f,false,true)==6);  // vest gone after four
+    assert(S::HitsToKill(50.f,0.f,true,true)==0);   // helmet never wears down from head hits
+    assert(S::HitsToKill(0.f,1.f,true,false)==0);
     const auto upgrade=S::Gun(2900,2700,false,false);
     assert(upgrade.What==A::Swap && upgrade.Cost==200 && upgrade.Fits(200) && !upgrade.Fits(199));
     assert(S::Gun(2700,2900,false,false).Cost==-200);
