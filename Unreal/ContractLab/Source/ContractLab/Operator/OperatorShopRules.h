@@ -30,6 +30,28 @@ constexpr Quote Stack(int price,int held,int bought,int limit) {
     return {Action::Refund,-price*bought};
 }
 
+// Fresh 100 HP target. Match point damage in AOperatorCharacter::TakeDamage,
+// including truncation to whole armour points after each torso hit.
+// Return 0 if no kill within 100 consecutive hits, never a false kill count.
+constexpr int HitsToKill(float damage,float pierce,bool head,bool protectedZone){
+    if(damage<=0.f)return 0;
+    float health=100.f;
+    int plate=protectedZone?100:0;
+    for(int hits=1;hits<=100;++hits){
+        float dealt=damage;
+        if(plate>0){
+            dealt=damage*pierce;
+            if(!head){
+                const float left=plate-(damage-dealt)*.6f;
+                plate=left>0.f?static_cast<int>(left):0;
+            }
+        }
+        health-=dealt;
+        if(health<=0.f)return hits;
+    }
+    return 0;
+}
+
 struct Budget {
     int Wallet;
     int Bank;
