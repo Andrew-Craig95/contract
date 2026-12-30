@@ -1,0 +1,145 @@
+variant,map,seed,round,half,beyond_match,contract,setup,attack_team,winner,attack_won,why,score0_before,score1_before,length,contact,first_down0,first_down1,first_on_site
+reserve,Arena,8101,1,1,0,House Meeting,Dig In,0,0,1,Site A held,0,0,57.9,14.9,21.4,15.6,46.22
+reserve,Arena,8101,2,1,0,Alarm System,Shell Game,0,0,1,Power cut at A,1,0,45.9,5.2,25.85,6.0,33.3
+reserve,Arena,8101,3,1,0,Blown Fuse,Strongroom,0,1,0,Attackers eliminated,2,0,29.5,4.9,13.1,15.82,11.87
+reserve,Arena,8101,4,1,0,Smash and Grab,Long Lines,0,1,0,Time ran out,2,1,115.0,15.9,17.08,28.77,44.1
+reserve,Arena,8101,5,1,0,Blown Fuse,Thick Walls,0,1,0,Attackers eliminated,2,2,35.9,5.9,7.65,7.87,-1.0
+reserve,Arena,8101,6,1,0,Smash and Grab,Shell Game,0,1,0,Time ran out,2,3,115.0,13.9,15.5,25.18,24.07
+reserve,Arena,8101,7,2,0,Collector,Cellar,1,1,1,Trophy delivered,2,4,47.5,14.5,15.23,21.33,37.83
+reserve,Arena,8101,8,2,0,Inside Job,Penthouse,1,1,1,Defenders eliminated,2,5,34.7,5.1,7.88,33.6,24.55
+reserve,Arena,8101,9,2,0,Clear the Floor,Footings,1,1,1,Site B held,2,6,18.9,5.2,7.18,-1.0,12.85
+reserve,Arena,8101,10,2,1,Alarm System,Scaffold,1,1,1,Trophy delivered,2,7,27.7,9.4,13.07,11.92,10.23
+reserve,Arena,8101,11,2,1,Settling Up,Sightlines,1,0,0,Time ran out,2,8,115.0,15.3,35.37,38.23,34.57
+reserve,Arena,8101,12,2,1,Blown Fuse,Freight Yard,1,0,0,Attackers eliminated,3,8,31.3,13.7,16.47,17.13,11.83
+reserve,Arena,8201,1,1,0,Lights Out,Hall of Mirrors,0,1,0,Bomb defused,0,0,74.2,33.2,38.22,35.32,47.85
+reserve,Arena,8201,2,1,0,Clear the Floor,No Man's Land,0,1,0,Attackers eliminated,0,1,21.7,6.7,7.5,12.15,13.9
+reserve,Arena,8201,3,1,0,Smash and Grab,Thick Walls,0,1,0,Time ran out,0,2,115.0,5.9,6.9,8.22,31.48
+reserve,Arena,8201,4,1,0,Clear the Floor,No Man's Land,0,1,0,Time ran out,0,3,115.0,16.1,17.33,21.85,22.08
+reserve,Arena,8201,5,1,0,Alarm System,One Way In,0,0,1,Power cut at B,0,4,53.8,5.9,27.83,34.03,46.77
+reserve,Arena,8201,6,1,0,Noise Complaint,Top Heavy,0,0,1,Site B held,1,4,37.2,11.8,20.63,12.4,10.13
+reserve,Arena,8201,7,2,0,Soft Shoes,Rafters,1,0,0,Attackers eliminated,2,4,43.3,11.0,12.0,22.75,38.7
+reserve,Arena,8201,8,2,0,Lights Out,High Ground,1,0,0,Bomb defused,3,4,32.7,6.9,10.87,8.02,13.93
+reserve,Arena,8201,9,2,0,House Meeting,Sightlines,1,0,0,Attackers eliminated,4,4,46.2,5.4,12.92,7.48,-1.0
+reserve,Arena,8201,10,2,0,Personal Touch,Shell Game,1,1,1,VIP kept safe,5,4,21.9,5.3,9.02,-1.0,12.08
+reserve,Arena,8201,11,2,0,Alarm System,Sightlines,1,1,1,Trophy delivered,5,5,45.7,15.6,23.78,18.03,34.37
+reserve,Arena,8201,12,2,0,Blown Fuse,Footings,1,0,0,Attackers eliminated,5,6,31.7,12.1,24.92,13.57,-1.0
+reserve,Arena,8301,1,1,0,Clear the Floor,Long Lines,0,0,1,Site A held,0,0,36.0,11.5,12.18,16.85,28.55
+reserve,Arena,8301,2,1,0,Discretion,Scaffold,0,0,1,Defenders eliminated,1,0,46.9,5.0,7.52,8.5,20.65
+reserve,Arena,8301,3,1,0,Soft Shoes,Watchtower,0,1,0,Attackers eliminated,2,0,39.8,6.1,7.88,26.6,31.23
+reserve,Arena,8301,4,1,0,Noise Complaint,Top Heavy,0,1,0,Attackers eliminated,2,1,37.0,4.9,9.63,-1.0,-1.0
+reserve,Arena,8301,5,1,0,Soft Shoes,Trapdoor,0,1,0,Attackers eliminated,2,2,43.3,5.0,18.12,16.55,40.32
+reserve,Arena,8301,6,1,0,Clean Up,Penthouse,0,1,0,Attackers eliminated,2,3,40.6,9.8,11.45,29.45,-1.0
+reserve,Arena,8301,7,2,0,Eviction,Thick Walls,1,1,1,Defenders eliminated,2,4,44.1,4.5,9.82,6.68,35.42
+reserve,Arena,8301,8,2,0,Smash and Grab,Hall of Mirrors,1,1,1,Trophy delivered,2,5,62.2,9.8,14.4,11.42,50.18
+reserve,Arena,8301,9,2,0,Collector,Sightlines,1,1,1,VIP kept safe,2,6,68.5,5.4,8.08,11.8,57.95
+reserve,Arena,8301,10,2,1,Not a Sound,Dig In,1,1,1,Defenders eliminated,2,7,43.7,5.6,7.32,7.0,21.87
+reserve,Arena,8301,11,2,1,Alarm System,Penthouse,1,1,1,Trophy delivered,2,8,56.4,5.8,6.72,25.17,26.13
+reserve,Arena,8301,12,2,1,Not a Sound,Dig In,1,1,1,Defenders eliminated,2,9,24.4,8.3,10.43,9.33,11.9
+reserve,Arena,8401,1,1,0,Collector,Rafters,0,0,1,Trophy delivered,0,0,65.5,9.5,-1.0,11.95,38.33
+reserve,Arena,8401,2,1,0,Not a Sound,Labyrinth,0,0,1,Site B held,1,0,44.3,24.8,27.73,28.2,34.25
+reserve,Arena,8401,3,1,0,Soft Shoes,Thick Walls,0,1,0,Attackers eliminated,2,0,25.5,5.3,7.48,7.65,9.45
+reserve,Arena,8401,4,1,0,Lights Out,Labyrinth,0,1,0,Bomb defused,2,1,62.9,26.1,26.52,33.12,39.25
+reserve,Arena,8401,5,1,0,Soft Shoes,Top Heavy,0,1,0,Attackers eliminated,2,2,36.5,15.3,16.67,-1.0,-1.0
+reserve,Arena,8401,6,1,0,Noise Complaint,Trapdoor,0,1,0,Attackers eliminated,2,3,24.6,4.2,7.32,13.37,-1.0
+reserve,Arena,8401,7,2,0,Discretion,One Way In,1,0,0,Attackers eliminated,2,4,42.1,5.3,8.77,12.88,16.83
+reserve,Arena,8401,8,2,0,Clean Up,Scaffold,1,0,0,Attackers eliminated,3,4,25.5,11.4,17.67,15.78,-1.0
+reserve,Arena,8401,9,2,0,Clear the Floor,Strongroom,1,0,0,Attackers eliminated,4,4,16.6,5.6,8.12,8.12,-1.0
+reserve,Arena,8401,10,2,0,Discretion,Overlook,1,0,0,Attackers eliminated,5,4,32.7,7.3,13.23,9.13,29.32
+reserve,Arena,8401,11,2,0,Smash and Grab,Shell Game,1,0,0,Time ran out,6,4,115.1,17.3,18.23,20.32,41.75
+reserve,Arena,8401,12,2,1,Lights Out,Penthouse,1,1,1,Site B blown up,7,4,64.1,12.4,15.43,13.12,46.48
+reserve,Customs,8101,1,1,0,House Meeting,Dig In,0,1,0,Attackers eliminated,0,0,36.4,6.8,26.02,20.57,-1.0
+reserve,Customs,8101,2,1,0,Alarm System,No Man's Land,0,0,1,Defenders eliminated,0,1,67.1,5.3,14.48,8.08,39.45
+reserve,Customs,8101,3,1,0,Noise Complaint,Penthouse,0,0,1,Defenders eliminated,1,1,50.6,6.3,24.28,8.9,44.68
+reserve,Customs,8101,4,1,0,Clean Up,No Man's Land,0,0,1,Site B blown up,2,1,72.4,12.2,13.33,18.47,55.02
+reserve,Customs,8101,5,1,0,Noise Complaint,Scaffold,0,0,1,Site B held,3,1,39.6,8.6,-1.0,14.98,11.4
+reserve,Customs,8101,6,1,0,Soft Shoes,Long Lines,0,1,0,Attackers eliminated,4,1,52.7,5.1,9.38,6.9,35.63
+reserve,Customs,8101,7,2,0,Clean Up,Trapdoor,1,0,0,Bomb defused,4,2,38.4,4.7,17.32,13.52,12.6
+reserve,Customs,8101,8,2,0,Not a Sound,Long Lines,1,0,0,Attackers eliminated,5,2,33.5,7.4,12.2,13.72,21.73
+reserve,Customs,8101,9,2,0,Personal Touch,Penthouse,1,1,1,Defenders eliminated,6,2,53.6,11.3,13.23,44.62,40.55
+reserve,Customs,8101,10,2,0,Clean Up,Sightlines,1,0,0,Time ran out,6,3,115.0,7.1,10.78,42.65,37.45
+reserve,Customs,8101,11,2,1,Soft Shoes,Footings,1,1,1,Trophy delivered,7,3,69.9,5.1,6.5,23.22,43.75
+reserve,Customs,8101,12,2,1,Not a Sound,Labyrinth,1,1,1,Site B held,7,4,75.0,10.3,11.32,44.45,39.48
+reserve,Customs,8201,1,1,0,Blown Fuse,Overlook,0,1,0,Attackers eliminated,0,0,47.4,5.3,17.58,8.7,42.15
+reserve,Customs,8201,2,1,0,Alarm System,Long Lines,0,1,0,Attackers eliminated,0,1,52.9,6.3,8.0,24.52,47.38
+reserve,Customs,8201,3,1,0,Lights Out,Top Heavy,0,1,0,Attackers eliminated,0,2,54.9,5.4,12.43,7.55,35.65
+reserve,Customs,8201,4,1,0,Discretion,One Way In,0,1,0,Attackers eliminated,0,3,40.4,7.0,23.07,23.15,37.65
+reserve,Customs,8201,5,1,0,House Meeting,Hall of Mirrors,0,0,1,Site A held,0,4,25.0,17.9,20.42,18.4,13.05
+reserve,Customs,8201,6,1,0,Collector,Top Heavy,0,0,1,Trophy delivered,1,4,53.7,15.5,31.93,16.85,40.08
+reserve,Customs,8201,7,2,0,Smash and Grab,One Way In,1,1,1,Site A cleared out,2,4,52.1,5.1,8.05,20.43,44.27
+reserve,Customs,8201,8,2,0,Noise Complaint,Crossfire,1,1,1,Defenders eliminated,2,5,28.1,9.1,10.73,-1.0,12.15
+reserve,Customs,8201,9,2,0,Alarm System,Freight Yard,1,0,0,Attackers eliminated,2,6,39.4,18.8,31.62,22.42,27.12
+reserve,Customs,8201,10,2,0,Eviction,Crossfire,1,1,1,Defenders eliminated,3,6,53.2,5.4,12.5,33.28,39.93
+reserve,Customs,8201,11,2,1,Collector,Scaffold,1,1,1,Defenders eliminated,3,7,75.6,22.8,31.82,25.63,52.63
+reserve,Customs,8201,12,2,1,Blown Fuse,Trapdoor,1,1,1,Power cut at B,3,8,47.0,5.3,8.23,6.25,40.37
+reserve,Customs,8301,1,1,0,Clear the Floor,Labyrinth,0,0,1,Site A held,0,0,57.4,6.0,13.3,12.42,33.28
+reserve,Customs,8301,2,1,0,Smash and Grab,Rafters,0,0,1,Site B cleared out,1,0,17.4,4.9,6.57,14.85,15.25
+reserve,Customs,8301,3,1,0,Blown Fuse,Hall of Mirrors,0,0,1,Defenders eliminated,2,0,44.2,5.4,14.83,7.5,36.53
+reserve,Customs,8301,4,1,0,Alarm System,High Ground,0,0,1,Trophy delivered,3,0,56.0,5.2,9.63,19.8,29.33
+reserve,Customs,8301,5,1,0,Eviction,Sleight,0,0,1,Site A cleared out,4,0,31.6,5.7,9.17,7.83,30.47
+reserve,Customs,8301,6,1,0,Collector,Sightlines,0,1,0,Attackers eliminated,5,0,51.9,13.5,15.58,33.4,32.13
+reserve,Customs,8301,7,2,0,Alarm System,Gantry,1,1,1,Trophy delivered,5,1,73.0,6.2,10.57,25.33,59.15
+reserve,Customs,8301,8,2,0,House Meeting,Watchtower,1,1,1,Site B held,5,2,65.4,8.6,12.0,23.33,53.0
+reserve,Customs,8301,9,2,0,Personal Touch,Hall of Mirrors,1,1,1,VIP kept safe,5,3,69.8,5.7,7.7,-1.0,49.43
+reserve,Customs,8301,10,2,0,Inside Job,Cellar,1,0,0,Attackers eliminated,5,4,68.3,5.8,18.03,17.37,13.07
+reserve,Customs,8301,11,2,0,Noise Complaint,High Ground,1,1,1,Site A held,6,4,32.4,6.2,11.8,8.42,25.15
+reserve,Customs,8301,12,2,0,Soft Shoes,Long Lines,1,1,1,Trophy delivered,6,5,52.2,6.1,19.2,47.43,38.78
+reserve,Customs,8401,1,1,0,Personal Touch,Sightlines,0,1,0,Attackers eliminated,0,0,71.2,6.7,25.12,14.83,34.47
+reserve,Customs,8401,2,1,0,Clean Up,Dig In,0,1,0,Time ran out,0,1,115.0,7.3,8.98,12.12,27.32
+reserve,Customs,8401,3,1,0,Settling Up,No Man's Land,0,0,1,VIP kept safe,0,2,65.4,8.7,21.42,17.58,47.95
+reserve,Customs,8401,4,1,0,Blown Fuse,Hall of Mirrors,0,0,1,Defenders eliminated,1,2,77.5,5.3,69.65,7.05,49.7
+reserve,Customs,8401,5,1,0,Not a Sound,Cellar,0,0,1,Defenders eliminated,2,2,40.4,6.3,-1.0,17.43,14.27
+reserve,Customs,8401,6,1,0,Collector,Rafters,0,0,1,Defenders eliminated,3,2,53.3,16.8,33.87,20.02,35.5
+reserve,Customs,8401,7,2,0,Lights Out,Scaffold,1,1,1,Site A blown up,4,2,63.8,6.3,8.62,31.13,22.73
+reserve,Customs,8401,8,2,0,Alarm System,Cellar,1,1,1,Defenders eliminated,4,3,61.7,5.7,7.85,51.6,51.02
+reserve,Customs,8401,9,2,0,Blown Fuse,Rafters,1,1,1,Site B blown up,4,4,38.2,5.6,8.45,10.07,14.62
+reserve,Customs,8401,10,2,0,House Meeting,Overlook,1,0,0,Attackers eliminated,4,5,40.3,14.8,39.15,19.55,-1.0
+reserve,Customs,8401,11,2,0,Blown Fuse,Trapdoor,1,1,1,Power cut at A,5,5,61.9,5.2,7.15,44.83,42.28
+reserve,Customs,8401,12,2,0,Collector,Rafters,1,1,1,Defenders eliminated,5,6,68.0,11.6,13.2,50.93,57.87
+reserve,Cala,8101,1,1,0,Clean Up,No Man's Land,0,1,0,Time ran out,0,0,115.0,7.3,19.43,11.07,55.87
+reserve,Cala,8101,2,1,0,Alarm System,Gantry,0,1,0,Attackers eliminated,0,1,52.8,6.4,17.62,14.82,-1.0
+reserve,Cala,8101,3,1,0,Not a Sound,Rafters,0,0,1,Site A held,0,2,30.7,5.6,10.7,9.0,20.28
+reserve,Cala,8101,4,1,0,Soft Shoes,Dig In,0,0,1,Trophy delivered,1,2,64.2,6.2,10.65,10.6,53.12
+reserve,Cala,8101,5,1,0,Collector,Gantry,0,0,1,VIP kept safe,2,2,67.0,7.4,17.33,19.98,50.58
+reserve,Cala,8101,6,1,0,Clear the Floor,Freight Yard,0,1,0,Attackers eliminated,3,2,37.7,7.4,20.87,14.1,-1.0
+reserve,Cala,8101,7,2,0,Clean Up,High Ground,1,1,1,Defenders eliminated,3,3,53.9,6.9,10.0,11.9,49.97
+reserve,Cala,8101,8,2,0,House Meeting,Rafters,1,1,1,Site B held,3,4,26.0,5.7,11.25,-1.0,16.33
+reserve,Cala,8101,9,2,0,Alarm System,Shell Game,1,1,1,Power cut at A,3,5,58.7,6.8,9.42,9.37,54.33
+reserve,Cala,8101,10,2,0,Discretion,Scaffold,1,1,1,Defenders eliminated,3,6,57.1,11.0,13.35,36.3,-1.0
+reserve,Cala,8101,11,2,1,Noise Complaint,Rafters,1,0,0,Attackers eliminated,3,7,49.4,12.2,18.25,18.28,30.98
+reserve,Cala,8101,12,2,1,Soft Shoes,Strongroom,1,1,1,Site B held,4,7,64.4,14.2,25.08,49.58,55.08
+reserve,Cala,8201,1,1,0,Alarm System,Dig In,0,0,1,Trophy delivered,0,0,28.7,6.2,25.08,8.45,15.65
+reserve,Cala,8201,2,1,0,Clear the Floor,Shell Game,0,0,1,Defenders eliminated,1,0,54.5,8.2,10.5,11.35,30.98
+reserve,Cala,8201,3,1,0,Discretion,One Way In,0,0,1,Defenders eliminated,2,0,46.5,7.3,22.55,9.3,45.38
+reserve,Cala,8201,4,1,0,Clean Up,High Ground,0,0,1,Site B blown up,3,0,74.1,15.7,74.07,16.52,61.08
+reserve,Cala,8201,5,1,0,Discretion,Dig In,0,0,1,VIP kept safe,4,0,62.0,21.1,34.73,23.23,50.38
+reserve,Cala,8201,6,1,0,Alarm System,Top Heavy,0,1,0,Attackers eliminated,5,0,24.7,12.2,14.82,15.27,12.82
+reserve,Cala,8201,7,2,0,Discretion,Labyrinth,1,0,0,Attackers eliminated,5,1,60.5,12.4,33.67,13.82,-1.0
+reserve,Cala,8201,8,2,0,House Meeting,High Ground,1,1,1,Defenders eliminated,6,1,59.1,6.6,9.37,9.93,48.08
+reserve,Cala,8201,9,2,0,Alarm System,Thick Walls,1,1,1,Power cut at B,6,2,34.5,6.0,8.33,13.82,12.63
+reserve,Cala,8201,10,2,0,Discretion,Labyrinth,1,1,1,Defenders eliminated,6,3,70.2,12.6,15.75,47.45,50.18
+reserve,Cala,8201,11,2,0,House Meeting,Gantry,1,0,0,Attackers eliminated,6,4,71.0,5.9,10.32,13.95,57.47
+reserve,Cala,8201,12,2,1,Alarm System,Labyrinth,1,1,1,Power cut at B,7,4,60.9,7.1,16.25,-1.0,53.87
+reserve,Cala,8301,1,1,0,Clear the Floor,Labyrinth,0,1,0,Attackers eliminated,0,0,45.5,6.7,14.35,39.45,-1.0
+reserve,Cala,8301,2,1,0,Discretion,Dig In,0,1,0,Attackers eliminated,0,1,39.2,6.3,11.45,15.32,-1.0
+reserve,Cala,8301,3,1,0,Eviction,Rafters,0,1,0,Attackers eliminated,0,2,34.3,8.0,12.85,16.58,18.63
+reserve,Cala,8301,4,1,0,Discretion,Sleight,0,0,1,VIP kept safe,0,3,30.1,8.3,10.02,17.93,13.42
+reserve,Cala,8301,5,1,0,Clear the Floor,Top Heavy,0,0,1,Defenders eliminated,1,3,51.5,6.9,13.8,10.42,18.22
+reserve,Cala,8301,6,1,0,Smash and Grab,No Man's Land,0,0,1,Site A cleared out,2,3,15.9,5.3,-1.0,8.35,-1.0
+reserve,Cala,8301,7,2,0,Blown Fuse,Overlook,1,0,0,Attackers eliminated,3,3,56.1,5.8,54.87,27.32,-1.0
+reserve,Cala,8301,8,2,0,Soft Shoes,Footings,1,0,0,Attackers eliminated,4,3,44.4,6.2,21.52,10.05,44.22
+reserve,Cala,8301,9,2,0,Eviction,Shell Game,1,0,0,Attackers eliminated,5,3,73.9,19.2,20.78,27.37,25.45
+reserve,Cala,8301,10,2,0,Lights Out,Gantry,1,0,0,Attackers eliminated,6,3,55.8,11.6,13.57,14.0,-1.0
+reserve,Cala,8301,11,2,1,Alarm System,Sleight,1,0,0,Attackers eliminated,7,3,68.6,17.7,22.0,20.37,61.67
+reserve,Cala,8301,12,2,1,Clear the Floor,Rafters,1,0,0,Time ran out,8,3,115.0,10.5,19.2,12.75,44.6
+reserve,Cala,8401,1,1,0,Collector,Trapdoor,0,0,1,Defenders eliminated,0,0,57.0,8.0,18.45,18.65,40.68
+reserve,Cala,8401,2,1,0,Not a Sound,No Man's Land,0,0,1,Site A held,1,0,65.0,6.2,9.82,12.48,55.32
+reserve,Cala,8401,3,1,0,Soft Shoes,Hall of Mirrors,0,1,0,Attackers eliminated,2,0,64.2,7.4,18.83,10.25,20.95
+reserve,Cala,8401,4,1,0,House Meeting,Dig In,0,0,1,Defenders eliminated,2,1,58.0,7.4,20.07,9.95,43.93
+reserve,Cala,8401,5,1,0,Clean Up,Sleight,0,0,1,Site A blown up,3,1,35.6,7.6,27.3,10.48,15.72
+reserve,Cala,8401,6,1,0,Not a Sound,Crossfire,0,1,0,Attackers eliminated,4,1,44.3,11.7,14.02,19.7,33.65
+reserve,Cala,8401,7,2,0,Lights Out,Trapdoor,1,0,0,Attackers eliminated,4,2,36.9,8.2,14.05,17.5,-1.0
+reserve,Cala,8401,8,2,0,Collector,Crossfire,1,0,0,Attackers eliminated,5,2,68.7,7.4,13.42,13.0,50.57
+reserve,Cala,8401,9,2,0,Clean Up,Gantry,1,1,1,Site A blown up,6,2,71.7,8.7,12.05,11.3,59.4
+reserve,Cala,8401,10,2,0,Eviction,Strongroom,1,0,0,Attackers eliminated,6,3,75.3,7.0,8.52,12.22,63.48
+reserve,Cala,8401,11,2,1,Soft Shoes,Overlook,1,1,1,Defenders eliminated,7,3,72.4,11.1,20.65,15.22,-1.0
+reserve,Cala,8401,12,2,1,Collector,Crossfire,1,0,0,Attackers eliminated,7,4,35.0,6.3,20.53,18.18,21.07
