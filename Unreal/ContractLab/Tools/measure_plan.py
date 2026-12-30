@@ -1,5 +1,5 @@
 """Draws a map plan and measures it: run times between places and the longest straight looks. Needs numpy and Pillow, not Unreal.
-Usage: measure_plan.py out.png [customs_plan or cala_match]. Decks and ramps count as open ground."""
+Usage: measure_plan.py out.png [customs_plan, cala_match or arena_plan]. Decks and ramps count as open ground."""
 import heapq,math,sys
 import numpy as np
 from PIL import Image,ImageDraw
@@ -31,8 +31,13 @@ near=dict(T=T,CT=CT,A=A,B=B);far={k:reach(v) for k,v in near.items()}
 s=lambda a,b:far[a][cell(near[b])]/RUN
 for a,b in(("T","A"),("T","B"),("CT","A"),("CT","B"),("A","B"),("T","CT")):print(f"{a}-{b}: straight {math.dist(near[a],near[b])/100:.0f} m, run {s(a,b)*RUN/100:.0f} m, {s(a,b):.1f} s with a rifle")
 # Going between sites without crossing the defenders' yard or mid: what attackers face if they lost both.
-keep=body.copy();body[cell((-2300,0))[0]:,cell((0,-2200))[1]:cell((0,2200))[1]]=True;body[cell((2230,0))[0]:,:]=True
-print(f"attackers A-B round the back: {reach(A)[cell(B)]/RUN:.1f} s");body[:]=keep
+keep=body.copy()
+west,half,east=getattr(P,"BACK_MASK",(-2300,2200,2230))
+body[cell((west,0))[0]:,cell((0,-half))[1]:cell((0,half))[1]]=True
+body[cell((east,0))[0]:,:]=True
+detour=reach(A)[cell(B)]
+print("attackers A-B round the back:",f"{detour/RUN:.1f} s" if detour<1e8 else "no path")
+body[:]=keep
 meet=np.abs(far["T"]-far["CT"])/RUN<.25
 bad=0
 for n,l in P.POINTS.items():

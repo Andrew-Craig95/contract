@@ -9,6 +9,20 @@ practice maps and `AContractCharacter` are unchanged.
 First-time setup, or after pulling: `powershell -ExecutionPolicy Bypass -File Tools\SetupOperator.ps1`
 It copies the mannequin and guns from your own UE 5.9 install, so those files stay out of Git.
 
+## Double Cross playtest
+
+Double-click **PlayDoubleCross.cmd** here for a development match on Customs. For another map or online testing, use **-OperatorDoubleCross** on the Development host only. Build the same revision on every machine. Leave False Flag off. Normal launches keep the regular vote pool. See the [catalogue review and proposed rotation](CONTRACT_POOL.md).
+
+Attackers plant one bomb. The easy plant pays $17,000 and takes 3.5 seconds. The hard one pays $26,000 and takes seven. The fuse lasts 32 seconds, or 27 with Short Fuse. Watch both rings. If the other team's relay bar appears, someone is working on a remote shutdown. Decide whether to leave the bomb to stop them.
+
+Defenders can hold E at the bomb for ten seconds, five with a kit. Or stand still in the other ring and hold E for 15 uninterrupted seconds. Both teams see the relay countdown. Kits have no effect there. Progress is individual and the earliest active finish is public. Let go to cancel. There is no new remote start with 15 seconds or less left. The explosion wins an exact tie.
+
+### Windows checks
+
+Run the portable suite, build Development and run `Tools\CheckMatch.ps1 -Tour Edge -Job 14 -Setup 0 -Level Customs` from PowerShell. Repeat with job 46, setup 32 and on Arena and Cala. Codes 14 and 46 fix the easy site at A and B respectively. The trial switch draws it each round. Compare with job 8 and rerun the False Flag check to catch accidental interactions.
+
+Connect an attacker and defender on a dedicated server. Check for no relay before planting, matching public timers on both machines, interruption by firing, leaving the ring, death and disconnect, and a clean next round after swapping sides. Check that a recovering defender cannot use the previous defender's progress. Capture both screens at 1080p and 1440p. Review the warning, site markers and prompt with a blackout and the scoreboard. Run VerifyLocal before packaging.
+
 ## False Flag playtest
 
 Double-click **PlayFalseFlag.cmd** in this folder for a development match on Customs. It uses SetupOperator and launches with bots. For other maps or multiplayer, add **-OperatorFalseFlag** to the host's Development launch. Use the same revision on every machine and at least two seats per side. This forces the trial every round. Launch normally to restore the existing vote pool.
