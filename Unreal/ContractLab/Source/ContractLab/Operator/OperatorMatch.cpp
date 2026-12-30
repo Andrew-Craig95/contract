@@ -487,7 +487,9 @@ void AOperatorMatch::Alive(int32 (&Count)[2]) const{
     Count[0]=Count[1]=0;
     for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->IsAlive()&&It->Team>=0&&It->Controller)++Count[It->Team];
 }
-bool AOperatorMatch::MayGo(const AOperatorCharacter* C) const{return LiveFor()>=GoAt+(Vip.Get()==C?6:0);}   // The VIP comes in behind the others.
+bool AOperatorMatch::MayGo(const AOperatorCharacter* C) const{
+    return OperatorRules::MayPush(IsLive(),LiveFor(),GoAt,Vip.Get()==C);
+}
 bool AOperatorMatch::IsQuiet(int32 I) const{return Goal(I).Work==EOperatorWork::Hold&&Goal(I).Flags&OperatorHold::Quiet;}
 bool AOperatorMatch::HasRadar(int32 Team) const{
     const auto* S=State();

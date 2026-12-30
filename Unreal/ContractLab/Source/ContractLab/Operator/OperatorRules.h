@@ -2,6 +2,11 @@
 
 // Engine-independent policy used by the authoritative round code and the portable suite.
 namespace OperatorRules {
+// NewRound selects the opening post during planning. The live clock still
+// belongs to the last round until GoLive runs, even on a fast simulation.
+constexpr bool MayPush(bool live,float elapsed,float goAt,bool vip) {
+    return live && elapsed>=goAt+(vip?6.f:0.f);
+}
 // Capacity includes people waiting for the next round, never bot stand-ins.
 constexpr int AssignTeam(int Blue,int Orange,int Size) {
     return Blue>=Size && Orange>=Size ? -1 : (Orange<Blue ? 1 : 0);

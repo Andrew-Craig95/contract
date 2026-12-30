@@ -60,6 +60,15 @@ static void CheckFalseFlag(){
 }
 
 int main(){
+    // Opening route selection must ignore the previous round and briefing.
+    for(float go:{6.f,24.f,48.f,62.f}){
+        assert(!OperatorRules::MayPush(false,115.f,go,false));
+        assert(!OperatorRules::MayPush(false,115.f,go,true));
+        assert(!OperatorRules::MayPush(true,go-.01f,go,false));
+        assert(OperatorRules::MayPush(true,go,go,false));
+        assert(!OperatorRules::MayPush(true,go+5.99f,go,true));
+        assert(OperatorRules::MayPush(true,go+6.f,go,true));
+    }
     CheckFalseFlag();
     {   // Shots are matched to the server's own record of a move, also when the stamps start over.
         using namespace OperatorRules;const float P=240;
