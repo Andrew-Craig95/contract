@@ -1,0 +1,50 @@
+# Buy trial data, 2026-12-30
+
+12 bot-only 5v5 games per variant, 144 rounds each. Not for merging: this branch holds data only.
+
+| Variant | Code | Extra switches |
+|---|---|---|
+| control | 626c4c8 | `-OperatorEconomy` |
+| trial | 3c44a89 | `-OperatorEconomy -OperatorSimBudget` |
+
+Maps Arena, Customs and Cala. Effective seeds 8101, 8201, 8301 and 8401. Bot level 2, 12 rounds, normal contracts, at most two games at once.
+The seeds match but the games diverge as soon as a purchase differs, so compare totals, not round with round.
+Extracted from the server logs. Player names, file paths, clock times and machine details are not included.
+
+Files: `<variant>_rounds.csv` (144 rows), `<variant>_team_rounds.csv` (288), `<variant>_seat_rounds.csv` (1,440).
+
+## Columns that need explaining
+
+**All files**
+- `beyond_match`: 1 if a team already had seven wins when the round began. A real match would have ended.
+- `team`: 0 or 1. Team 0 attacks in rounds 1-6 and team 1 in rounds 7-12. Money, gear and streaks start again in rounds 1 and 7.
+
+**Rounds**
+- Times are seconds from the start of the live round. -1 means it never happened.
+
+**Team rounds**
+- `prior_losses`, `prior_wins`: the run before this round, within the half.
+- `services`, `org`, `perk`: dollars paid in planning. `perk` is 0 when it was taken on credit; see `perk_on_credit`.
+- `shop_cash`: team money for the shop, after all of those.
+- `buy_mode`: the trial's decision (full, force, light, eco). Always `old rule` in the control.
+- `protected`: trial, a light or eco buy. Control, at least one bot skipped its gun under the old save rule (`seats_held` says how many).
+- `budget_limit`, `target_each`, `projected_each`: logged by the trial for protected buys only.
+- `debt`: what the perk on credit costs if this round is lost. Worked out from the settlement (win 3/2 of the price, loss 5/2). It matches every value the trial logged.
+- `short_after_loss`: lost the round before, under $15,000, not everyone can reach a G36C and full armour, and a round where the trial permits saving. Computed the same way for both variants.
+- `save_possible`: the above, and a further loss would still leave $3,000 each. Apart from the ban on saving twice running, this is the trial's own test. It matches all 28 protected buys, and the 5 it adds all followed a protected round.
+- `mains`, `rifles`, `armoured`, `helmets`: seats holding each after shopping. Rifles are G36C, AK-47, M4A1, FAL, M249 and Scout.
+- `kept_*`: what survivors held at the end. `kept_value` is list price, with armour by what is left of it.
+- `has_next`: money and gear carry into another round (never after rounds 6 and 12). `next_in_match`: that round is also inside the normal match.
+- `next_*`: the same team in the following round. Blank when nothing carries.
+- `g36_cash`, `ak_cash`: the bank before the next planning covers five sets at $3,000 or $3,700.
+- `g36_gear`, `ak_gear`: the same, counting kept rifles and armour, and assuming teammates share money freely.
+- `*_after_planning`: the same, using the money left once services, org and perk are paid.
+
+**Seat rounds**
+- `carried_*` before shopping, plain columns after shopping, `kept_*` at the end if the player survived.
+- `cash_before_perk`: the seat's wallet before its share of a perk paid up front.
+- `nades`: flash, smoke, then the other two grenade slots, separated by spaces.
+- `after_protected`: the round after a protected one, within a half.
+- A main can differ from the carried one with no gun spend, because teammates can pick up pooled guns.
+
+Both variants pass `economy_rows.py`. The trial also passes `check_buy_plans.py`.
