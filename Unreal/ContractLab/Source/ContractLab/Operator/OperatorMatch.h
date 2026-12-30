@@ -143,9 +143,11 @@ public:
     UPROPERTY(Replicated) bool bReady=false;
     // Server only. What they own: the main gun and the pistol. Lost on death.
     uint8 Own[2]={255,255},Before[2]={255,255};
-    bool bKitNew=false;                              // Bought this round, so it can be handed back.
-    uint8 Nade[4]={0,0,0,0},NadeNew[4]={0,0,0,0};    // Grenades, and how many of them were bought this round.
-    int32 Paid[2]={0,0};    // For what was bought this round, so it can be handed back.
+    uint8 Nade[4]={0,0,0,0};
+    // Owner-only receipts. Pool swaps clear the receipt for that slot.
+    UPROPERTY(Replicated) bool bKitNew=false;
+    UPROPERTY(Replicated) uint8 NadeNew[4]={0,0,0,0};
+    UPROPERTY(Replicated) int32 Paid[2]={0,0};
     FString Note;
     float NoteAt=-100;
     /** How this player went down, for the card that says so. Left is the other one's health, Dealt and Took what passed between the two. */
