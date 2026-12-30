@@ -1,0 +1,57 @@
+# Five-seat buy trial
+
+Built on the telemetry branch at 626c4c8. The game only enables this experiment in a non-shipping 5v5 bot simulation with both `-OperatorSim=N` and `-OperatorSimBudget`. Human buying, rewards, default bots and weapon tuning are unchanged. The four modes are internal bot decisions. There is no new player menu.
+
+## Running the comparison
+
+Build the UE 5.9 editor target first. Run from Unreal/ContractLab. Retain existing clean controls if available. For a fresh pair on Customs use the following commands separately. Repeat for Arena and Cala and retain each output directory separately.
+
+```powershell
+.\Tools\SimulateMatch.ps1 -Games 2 -Rounds 12 -Seed 41 -Map Customs -Extra '-OperatorEconomy'
+.\Tools\SimulateMatch.ps1 -Games 2 -Rounds 12 -Seed 41 -Map Customs -Extra '-OperatorEconomy -OperatorSimBudget'
+```
+
+Keep the control seeds, map, game index, difficulty and flags matched. The script derives each game's seed from the batch seed and game index. If splitting a batch, check the effective seed. Gameplay can diverge as soon as different purchases consume different random draws.
+
+Use `python Tools/economy_rows.py` with the control and trial server log files separately. Then run `python Tools/check_buy_plans.py path/to/trial-directory` for each trial group. The latter requires both flags, one complete server log per game and the current price list. It checks all team decisions against actual shop spend and loss settlement. It rejects incomplete runs. Use `--rounds N` for shorter simulations.
+
+## Interpretation
+
+- Full means all seats can already cover a G36C and armour or have equivalent carried primary equipment. Force means ordinary weighted shopping without the legacy even-round skip. Neither label guarantees what weapon the bot actually chooses.
+- A team short after a loss gets one protected round at most. The limit protects five $3,700 AK sets after another wipe, or five $3,000 G36C sets if the higher target is impossible. If even those are impossible, bots force. This does not change the next contract, its embargo or the cost of new purchases.
+- Light allocates P250s to starter-only players, then up to one smoke, one flash and affordable vests. It skips held items and banned pistols. Eco spends zero. Neither falls through to unrestricted armour, kit or grenade purchases. The old rule remains the control.
+- No protection in the opener of either half, just before a reset, on the final simulation round, after a completed match or when losing ends the match. In trial logs, held=5 means a team protected its buy. In control logs, held counts only bots that skipped the old gun step.
+- Compare `protected_losses` against `still_funded_after_planning` and `lost_then_won`. A service, Org or immediate perk in the following round can consume cash that was available at settlement. Compare actual seat equipment too. Funding a buy is different from making it.
+- Report by map, side and contract. Compare streaks, total half sweeps, repeat wins, team spending and both immediate and next-round wins. Keep all rounds in the outcome comparison. The rule selects different situations, so directly comparing only rounds marked held can mislead. A dozen matches is a smoke test. Repeat with more independent seeds before changing defaults.
+
+## Weapon audit
+
+Run `python Tools/weapon_audit.py` to regenerate the full CSV from build_operator.py. The following figures assume 100 HP, fresh torso armour, uninterrupted hits from the first shot and maximum fire rate. Helmet range refers to the damage threshold for one head hit. All means the full damage curve, subject to weapon trace distance. Cone radius is the outer spread bound, not average error. The Scout uses its settled scope here.
+
+| Weapon | Price | Vest ms at 10 / 30 / 50 m | Helmet range | First cone cm at 30 m | Fifth cone cm at 30 m |
+|---|---:|---:|---:|---:|---:|
+| Glock | $200 | 1000 / 1429 / 1857 | never | 14.66 | 56.56 |
+| USP | $200 | 811 / 973 / 1459 | never | 5.24 | 47.13 |
+| P250 | $300 | 450 / 750 / 900 | never | 10.47 | 60.75 |
+| Revolver | $600 | 571 / 571 / 571 | all | 6.28 | 153.02 |
+| Deagle | $700 | 522 / 522 / 522 | all | 7.33 | 238.21 |
+| MAC10 | $1,050 | 488 / 837 / 907 | never | 28.8 | 49.75 |
+| UMP | $1,200 | 414 / 621 / 724 | never | 13.61 | 32.46 |
+| MP5 | $1,400 | 400 / 640 / 800 | never | 10.47 | 23.04 |
+| P90 | $2,350 | 341 / 477 / 614 | never | 15.71 | 30.37 |
+| G36C | $2,000 | 343 / 429 / 600 | never | 9.42 | 24.09 |
+| AK | $2,700 | 300 / 300 / 300 | 42.61 | 7.33 | 25.13 |
+| M4 | $2,900 | 364 / 364 / 364 | never | 5.24 | 18.85 |
+| FAL | $3,100 | 207 / 207 / 414 | all | 3.14 | 65.98 |
+| M249 | $4,000 | 237 / 316 / 316 | never | 21.99 | 32.46 |
+| Scout | $1,700 | 1200 / 1200 / 1200 | all | 1.05 | 1.05 |
+
+The CSV also includes run speed, magazine, reload and equip time, full heat reset, accumulated vertical kick over five shots and full-speed hip spread. Kick is the sum of commanded increments. Camera response, recoil control, target motion, cover and input timing can change the outcome. These are recipe calculations, not measured duels or an inspection of cooked assets.
+
+**What to test first**
+
+1. At $1,900 each the UMP with vest exactly fits. It beats the MAC10 on ideal torso time at all three sampled distances, but the MAC10 runs faster and has a tighter moving cone. Test a moving entry and a stationary defence separately. The earlier economy model used a single SMG tier.
+2. Compare the G36C and P90 at similar total team budgets. The G36C saves $350, is essentially tied at 10 m and improves at range. The P90 buys movement accuracy, a larger magazine and speed. Check how often those advantages decide a push.
+3. Compare actual AK and M4 first-hit and burst conversions. The AK loses its helmet one-shot at about 42.6 m. The M4 has a smaller cone, especially during a burst. Test whether that advantage earns the $200 premium.
+4. Test the FAL on held angles and the M249 on multi-target entries. The FAL's two torso hits have demanding follow-up accuracy. The M249's close ideal time comes with poor first-shot spread and a long reload.
+5. Test Revolver and Deagle against helmets. Both pass the damage threshold across the falloff curve. Compare second-shot recovery and practical hit rates before treating either as redundant.
