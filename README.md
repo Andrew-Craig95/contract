@@ -51,3 +51,14 @@ Files: `<variant>_rounds.csv` (144 rows), `<variant>_team_rounds.csv` (288), `<v
 - A main can differ from the carried one with no gun spend, because teammates can pick up pooled guns.
 
 All three variants pass `economy_rows.py`. The trial also passes `check_buy_plans.py`, and the reserve games pass it with `--reserve`.
+
+## Pistol loss comparison
+
+`pistol_results.csv`: 36 further bot-only games, 216 rounds, one row per game from the pistol loser's side. It is the unedited output of `Tools/pistol_results.py`. Code b63be4c, switches `-OperatorEconomy -OperatorSimBudget -OperatorSimReserve -OperatorSimPistol=<policy>`. Six rounds, level 2, normal contracts, effective seeds 9101, 9102, 9201 and 9202 on each map, at most two games at once.
+
+- `policy`: reserve (normal protected plan), force (limit released) or eco (nothing spent in the shop). It only changes round two, and only when `eligible` is 1. The two rows with `eligible` 0 (Customs 9101, reserve and eco) kept their normal forced buy.
+- `attack`: 1 if the pistol loser attacked. `job` and `setup` are the contract ids in round two. `opposing_rifles2` is the pistol winner's rifles.
+- `spent`: the pistol loser's shop spending in round two. `proposed`: what the normal plan would have spent.
+- `delayed_save`: 1 if the team made a light or eco buy in round three.
+- `wins234` and `wins26`: rounds won out of three and out of five.
+- `same_opening_fields`: 1 if the losing team, side, contracts, money, debt and proposed buy match in all three runs. That holds for 5 of the 12 map and seed groups. Round one can play out differently under the same seed.
