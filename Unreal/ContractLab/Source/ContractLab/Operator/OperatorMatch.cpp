@@ -115,6 +115,7 @@ void AOperatorMatch::InitGame(const FString& Map,const FString& Options,FString&
         // of testing the decoy route, using the same executable for all runs.
         bSimOldClock=FParse::Param(FCommandLine::Get(),TEXT("OperatorSimOldClock"));
         bSimFlagLanes=FParse::Param(FCommandLine::Get(),TEXT("OperatorFlagLanes"));
+        bBudgetTrial=Size==5&&FParse::Param(FCommandLine::Get(),TEXT("OperatorSimBudget"));
         bSimQuick=FParse::Param(FCommandLine::Get(),TEXT("OperatorSimQuick"));
         bSimGroup=FParse::Param(FCommandLine::Get(),TEXT("OperatorSimGroup"));
         if((bSimQuick&&bSimGroup)||((bSimQuick||bSimGroup)&&(bSimOldClock||bSimFlagLanes))){

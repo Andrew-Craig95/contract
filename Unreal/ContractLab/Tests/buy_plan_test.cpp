@@ -1,0 +1,57 @@
+#include "../Source/ContractLab/Operator/OperatorBuyPlan.h"
+#include <cassert>
+#include <iostream>
+
+namespace BP=OperatorBuyPlan;
+static BP::Input example(int bank=9500){
+    BP::Input i;
+    i.round=2;i.losses=1;i.bank=bank;
+    for(auto& s:i.player)s={bank/5,3000,{300,300,200,700}};
+    return i;
+}
+int main(){
+    auto i=example();
+    auto p=BP::Choose(i);
+    assert(p.mode==BP::Mode::Light&&p.target==3700&&p.spent==2000&&p.limit==2000);
+    for(auto& a:p.take)assert(a[BP::Pistol]&&!a[BP::Vest]);
+    assert(p.take[2][BP::Smoke]&&p.take[3][BP::Flash]);
+    i.previous=true;assert(!BP::Choose(i).Protected());
+    i=example();i.them=6;assert(!BP::Choose(i).Protected());
+    i=example();i.rounds=2;assert(!BP::Choose(i).Protected());
+    for(int round:{1,6,7,12,13}){
+        i=example();i.round=round;assert(!BP::Choose(i).Protected());
+    }
+    i=example(7500);assert(BP::Choose(i).mode==BP::Mode::Eco);
+    i=example(4500);assert(BP::Choose(i).target==3000);
+    i=example();i.debt=7500;assert(BP::Choose(i).mode==BP::Mode::Force);
+    i=example();for(auto& s:i.player)s.rifleKit=700;
+    assert(BP::Choose(i).mode==BP::Mode::Full);
+    int cases=0,protectedCases=0;
+    for(int bank=0;bank<=40000;bank+=25)for(int losses=0;losses<5;++losses)
+    for(int debt:{0,5000,7500})for(int mask=0;mask<32;++mask){
+        i=example(bank);i.losses=losses;i.debt=debt;
+        for(int n=0;n<5;++n)if(mask&(1<<n)){
+            i.player[n].rifleKit=0;
+            i.player[n].cost[BP::Pistol]=i.player[n].cost[BP::Vest]=0;
+        }
+        ++cases;p=BP::Choose(i);
+        if(!p.Protected())continue;
+        ++protectedCases;
+        assert(losses>0&&p.spent<=p.limit&&p.spent<=bank);
+        int sum=0;
+        for(int n=0;n<5;++n){
+            int cart=0;
+            for(int k=0;k<BP::Count;++k)if(p.take[n][k]){
+                assert(i.player[n].cost[k]>0);
+                cart+=i.player[n].cost[k];
+            }
+            assert(cart==p.bill[n]&&cart<=i.player[n].wallet);
+            sum+=cart;
+        }
+        assert(sum==p.spent);
+        int payment=losses==1?11000:13000;
+        assert((bank-sum+payment-debt)/5>=p.target);
+        assert(p.target==((bank+payment-debt>=18500)?3700:3000));
+    }
+    std::cout<<cases<<" budgets, "<<protectedCases<<" protected plans passed\n";
+}
