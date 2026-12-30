@@ -71,6 +71,69 @@ void AOperatorMatch::EdgeCheck(){
     auto Arm=[&](int32 Where){Bomb->At=Grid.Snap(Site(Where));Bomb->bPlanted=true;Bomb->Site=uint8(Where);S->FuseSite=int8(Where);S->FuseEnds=Now+60;};
 
     // Exercise the real server prompts and completion queue in both directions.
+    // Tools/CheckRelay.ps1: the same in real time, for an attacker and a defender on machines of their own. The defender's
+    // machine presses the keys (GuestTour). This only sets the scene, and says what the server made of it.
+    if((Kind==OC::DoubleCross||Kind==OC::DoubleCross+32)&&Step==2&&Show)Step=50;
+    if(Step>=50&&Step<70){
+        static TWeakObjectPtr<AOperatorCharacter> Me,Foe;static AOperatorCharacter* Pal=nullptr;static int32 Try=0,Leave=0,First=0;static double Since=0,PalSince=0;
+        static const TCHAR* Ways[]={TEXT(""),TEXT("a shot"),TEXT("letting go"),TEXT("walking off"),TEXT("death"),TEXT("")};
+        if(Now<At)return;
+        const int32 I=Kind==OC::DoubleCross?0:1,Other=1-I;
+        auto Go=[&](int32 To,double Wait){Step=To;At=Now+Wait;};
+        auto Turn=[&](AOperatorCharacter* C,const FVector& To){if(auto* PC=Cast<APlayerController>(C->Controller)){const FRotator R=(To-C->Eye()).Rotation();PC->ClientSetRotation(R,true);PC->SetControlRotation(R);}};
+        auto Stand=[&](AOperatorCharacter* C,int32 Where,EOperatorUse Want,bool bFar){for(int32 K=0;K<3;++K){static const float Far[]={85.f,160.f,240.f};if(Beside(C,Site(Where),Far[bFar?2-K:K],Want))return true;}return false;};
+        auto Fail=[&](const TCHAR* What){Check(What,false);Step=99;};
+        const auto* H=Foe.IsValid()?Hands.Find(Foe.Get()):nullptr;if(H&&H->What!=EOperatorUse::RemoteDefuse)H=nullptr;
+        switch(Step){
+        case 50:
+            FParse::Value(FCommandLine::Get(),TEXT("OperatorEdgeHalf="),Leave);
+            for(auto* C:Side[0])if(C->IsPlayerControlled())Me=C;
+            for(auto* C:Side[1])if(C->IsPlayerControlled())Foe=C;else Pal=C;
+            Check(TEXT("a person on each side"),Me.IsValid()&&Foe.IsValid()&&Pal);if(Bad){Step=99;break;}
+            Again();First=S->Attack;S->Round=ContractMatch::RoundsPerHalf;S->EndsAt=float(Now)+300;NextTick=0;Me->SetCanBeDamaged(false);Bomb->Carrier=Me.Get();Go(51,2.5);break;
+        case 51:Check(TEXT("no relay before planting"),S->RelaySite<0&&S->RelayEnds==0);Check(TEXT("a place to plant"),Stand(Me.Get(),I,EOperatorUse::PlantBomb,false));Turn(Me.Get(),Site(I)+FVector(0,0,60));Go(52,.5);break;
+        case 52:Me->SetUsing(true);Go(53,.1);break;
+        case 53:if(!Bomb->bPlanted){if(Now>At+12)Fail(TEXT("planted by hand"));break;}
+            Me->SetUsing(false);Check(FString::Printf(TEXT("fuse %.2f s, relay at the other site and idle"),S->FuseEnds-Now),FMath::Abs(S->FuseEnds-Now-OperatorDoubleCross::Fuse)<.1&&S->RelaySite==Other&&S->RelayEnds==0);
+            for(int32 K=0;K<16;++K){const FVector P=Site(Other)+FRotator(0,K*22.5f+11,0).RotateVector(FVector(650,0,0));if(!Grid.Free(P)||!Grid.Clear(Grid.Snap(P),Grid.Snap(Site(Other))))continue;Put(Me.Get(),Grid.Snap(P));break;}
+            Turn(Me.Get(),Site(Other)+FVector(0,0,60));Go(54,0);break;
+        case 54:++Try;S->FuseEnds=Now+OperatorDoubleCross::Fuse;S->ForceNetUpdate();   // A fresh fuse for each, or they wouldn't fit in one.
+            if(!Foe->IsAlive()){Foe->Revive(Starts[1][0]);Foe->bFrozen=false;}
+            if(Try==3){S->BlackAt=float(Now)-.5f;S->BlackBy=int8(S->Attack);}
+            if(!Stand(Foe.Get(),Other,EOperatorUse::RemoteDefuse,false)){Fail(TEXT("a place to shut it down from"));break;}
+            Turn(Foe.Get(),Site(Other)+FVector(0,0,20));Go(55,.3);break;
+        case 55:if(!H||S->RelayEnds<=0){if(Now>At+10)Fail(*FString::Printf(TEXT("hold %d began"),Try));break;}
+            Since=H->Since;Check(FString::Printf(TEXT("hold %d: 15 s of its own"),Try),FMath::Abs(S->RelayEnds-Since-15)<.001);Go(56,0);break;
+        case 56:
+            if(Try<4){
+                if(S->RelayEnds>0){if(Now>At+8)Fail(*FString::Printf(TEXT("%s stops it"),Ways[Try]));break;}
+                Check(FString::Printf(TEXT("%s stops it, after %.1f s"),Ways[Try],Now-Since),IsLive()&&!H);Go(54,1.5);
+            }else if(Try==4){
+                if(Now<Since+2)break;
+                Foe->TakeDamage(500,FDamageEvent(),Me->GetController(),Me.Get());Go(57,.15);
+            }else{
+                if(Now<Since+3)break;
+                const bool Ok=Stand(Pal,Other,EOperatorUse::RemoteDefuse,true);Pal->SetUsing(true);const auto* P=Hands.Find(Pal);PalSince=P?P->Since:0;UpdateRelay();
+                Check(TEXT("a second hold leaves the first one's countdown alone"),Ok&&P&&FMath::Abs(S->RelayEnds-Since-15)<.001);Go(58,0);
+            }break;
+        case 57:Check(TEXT("death stops it"),!Foe->IsAlive()&&S->RelayEnds==0&&IsLive());Go(54,2);break;
+        case 58:
+            if(!Leave){if(IsLive()){if(Now>Since+17)Fail(TEXT("shut down by hand"));break;}}
+            else{if(Foe.IsValid()&&Foe->Controller){if(Now>At+10)Fail(TEXT("the defender left"));break;}
+                Go(59,.1);break;}
+            Check(FString::Printf(TEXT("shut down by hand after %.2f s: %s"),Now-Since,*S->Reason),FMath::Abs(Now-Since-15)<.1&&S->Winner==1-First&&S->Reason.StartsWith(TEXT("Remote shutdown"))&&S->RelaySite<0&&S->RelayEnds==0);Go(60,0);break;
+        case 59:
+            if(IsLive()&&PalSince>0){Check(FString::Printf(TEXT("they left: the countdown is the other one's own, %.1f s"),S->RelayEnds-Now),FMath::Abs(S->RelayEnds-PalSince-15)<.001);PalSince=-PalSince;}
+            if(IsLive()){if(Now>-PalSince+17)Fail(TEXT("the other one finished"));break;}
+            Check(FString::Printf(TEXT("the other one took a full %.2f s: %s"),Now+PalSince,*S->Reason),FMath::Abs(Now+PalSince-15)<.1&&S->Winner==1-First&&S->RelaySite<0);Go(60,0);break;
+        case 60:
+            if(S->Phase!=EOperatorPhase::Live||S->Round<=ContractMatch::RoundsPerHalf){if(Now>At+60)Fail(TEXT("another round"));break;}
+            Check(TEXT("next round: sides swapped, same contract, nothing left over"),S->Attack==1-First&&OC::IsDoubleCross(Job[0])&&S->RelaySite<0&&S->RelayEnds==0&&S->FuseSite<0&&!Bomb->bPlanted);Go(61,2);break;
+        default:Step=99;
+        }
+        if(Step!=99)return;
+    }
+
     if((Kind==OC::DoubleCross||Kind==OC::DoubleCross+32)&&Step==2){
         auto* Runner=Side[0][0];auto* Guard=Side[1][0];auto* Backup=Side[1][1];
         auto ReachRing=[&](AOperatorCharacter* Who,int32 I,EOperatorUse Want){

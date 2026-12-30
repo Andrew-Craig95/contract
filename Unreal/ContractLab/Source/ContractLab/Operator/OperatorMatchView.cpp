@@ -320,6 +320,33 @@ void AOperatorController::GuestTour(){
         if(Looks&&((ShootAt>0&&Now>=ShootAt)||(Busy&&!Working))){ShootAt=-1;Shoot(*FString::Printf(TEXT("%02d-%s-phase%d%s"),Shots++,PS->Team==GS->Attack?TEXT("attack"):TEXT("defend"),int32(GS->Phase),Busy?TEXT("-working"):TEXT("")));}
         Working=Busy;
     }
+    if(Does.Contains(TEXT("relay"))){   // For Tools/CheckRelay.ps1: what this machine is told, and as a defender the keys that go with each hold.
+        auto* C=Cast<AOperatorCharacter>(GetPawn());const bool Att=PS->Team==GS->Attack;
+        const FString Line=FString::Printf(TEXT("attacker=%d phase=%d fuse=%d,%.3f relay=%d,%.3f"),Att,int32(GS->Phase),int32(GS->FuseSite),GS->FuseEnds,int32(GS->RelaySite),GS->RelayEnds);
+        // The server's clock as this machine has it, against the one clock they share.
+        static FString Last;if(Line!=Last){Last=Line;UE_LOG(LogTemp,Display,TEXT("OPERATOR_RELAYVIEW %s clock=%.3f"),*Line,GS->GetServerWorldTimeSeconds()-FPlatformTime::Seconds());}
+        static int32 Shots=0,Try=0,Runs=0;static float Offered=-1,HeldAt=-1,RunAt=-1;static bool Shot=false,Idle=false,Pressed=false;
+        auto Snap=[&](const TCHAR* What){if(Looks)Shoot(*FString::Printf(TEXT("%02d-%s-%s"),Shots++,Att?TEXT("attack"):TEXT("defend"),What));};
+        if(GS->RelayEnds>0){if(RunAt<0){RunAt=Now;Shot=false;++Runs;}if(Runs==2)bScoreboard=Now-RunAt>1.5f&&Now-RunAt<1.9f;
+            if(!Shot&&Now-RunAt>1.2f){Shot=true;Snap(*FString::Printf(TEXT("hold%d"),Runs));}
+            static bool Dusk=false;if(!Dusk&&GS->Dark()>.95f&&Now-RunAt>.5f){Dusk=true;Snap(TEXT("blackout"));}
+            static bool Board=false;if(Runs==2&&!Board&&Now-RunAt>1.7f){Board=true;Snap(TEXT("scoreboard"));}
+        }else{RunAt=-1;bScoreboard=false;if(GS->RelaySite>=0&&!Idle&&Now-LiveAt>1){static float From=Now;if(Now-From>.8f){Idle=true;Snap(TEXT("idle"));}}}
+        if(!Att&&C){
+            const bool Offer=C->IsAlive()&&C->Prompt==EOperatorUse::RemoteDefuse;
+            if(HeldAt<0){
+                if(!Offer)Offered=-1;else if(Offered<0)Offered=Now;
+                else if(Now-Offered>1.2f){++Try;HeldAt=Now;Pressed=false;C->SetUsing(false);C->SetUsing(true);}
+            }else{
+                const float Held=Now-HeldAt;bool End=!C->IsAlive();
+                if(Try==1&&Held>2){if(!Pressed){Pressed=true;C->Gun->Press();}else{C->Gun->Release();End=Held>2.4f;}}
+                if(Try==2&&Held>2){C->SetUsing(false);End=true;}
+                if(Try==3&&Held>2.5f){C->AddMovementInput((C->GetActorLocation()-FVector(GS->SiteAt[GS->RelaySite>0])).GetSafeNormal2D(),1,true);End=Held>3.5f;}
+                if(Try==5&&Held>5&&Does.Contains(TEXT("quit"))){ConsoleCommand(TEXT("quit"));return;}
+                if(End){HeldAt=Offered=-1;C->SetUsing(false);}
+            }
+        }
+    }
     if(Does.Contains(TEXT("bearer"))&&GS->Phase==EOperatorPhase::Live&&Now-LiveAt>4)   // Only whoever carries the bomb walks out.
         for(TActorIterator<AOperatorItem> It(GetWorld());It;++It)if(It->Kind==AOperatorItem::Bomb&&It->Carrier&&It->Carrier==GetPawn())ConsoleCommand(TEXT("quit"));
     if(Does.Contains(TEXT("vip"))&&GS->Phase==EOperatorPhase::Live&&GS->Round==1&&Now-LiveAt>4&&GetPawn()&&PS->Plan.Vip==GetPawn())ConsoleCommand(TEXT("quit"));   // Or the VIP.
