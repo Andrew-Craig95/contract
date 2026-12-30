@@ -41,6 +41,39 @@ On the 24 in-match protected losses in the data branch at 1512070, replaying the
 
 Repeat Arena, Customs and Cala at effective seeds 8101, 8201, 8301 and 8401, level 2. Use four separate one-game calls per map with -Seed 81, 82, 83 and 84. The script multiplies the input by 100 and adds the game index. Check the seed in each log. Compare with the original budget trial first. Exclude rounds after either team reached seven wins from match results. Inspect actual gear, costs of skipped extras, wins in both rounds of complete eligible pairs and half sweeps. Compare all matches as well, since different tactics change which teams qualify. Repeat with fresh seeds before tuning the economy.
 
+## Pistol loss comparison
+
+The reserve data at 18904a3 includes 24 pistol losses followed by another round. Of the 17 protected responses, one won immediately and eight won the following round. Of seven forced responses, one won immediately and three won the following round. All six teams that forced and lost made a light buy with zero rifles next. Those forces came from different cash and debt situations. This comparison tests the choice on fresh seeds.
+
+Build the same editor target for all three groups. Each game is a fresh six-round half. The only direct change is the pistol loser's round-two shop when the normal plan would be Light or Eco. Full buys and teams unable to protect a buy keep the original decision. Later rounds follow the same rules for everyone, including the option to save in round three after forcing.
+
+- `reserve` keeps the current protected plan, which can spend zero.
+- `force` releases the limit and uses normal weighted shopping. Check actual spend and weapons.
+- `eco` spends zero in the personal shop and keeps the same next-round target. Planning expenses still apply.
+
+Run the following from Unreal/ContractLab on Windows. This first batch is 36 independent game launches, 216 rounds, at most two games at a time. The effective seeds per map and policy are 9101, 9102, 9201 and 9202. Each path returned by SimulateMatch holds a separate pair of logs.
+
+```powershell
+$folders = @()
+foreach ($map in 'Arena','Customs','Cala') {
+    foreach ($seed in 91,92) {
+        foreach ($policy in 'reserve','force','eco') {
+            $flags = "-OperatorEconomy -OperatorSimBudget -OperatorSimReserve -OperatorSimPistol=$policy"
+            $report = .\Tools\SimulateMatch.ps1 -Games 2 -Rounds 6 -Level 2 -Seed $seed -Map $map -Extra $flags
+            if ($report[-1] -match '  logs (.+)$') { $folders += $Matches[1] }
+            else { throw 'Missing simulation output path' }
+            Write-Host $report[-1]
+        }
+    }
+}
+python Tools/pistol_results.py @folders | Set-Content -Encoding UTF8 Saved\pistol-results.csv
+if ($LASTEXITCODE -ne 0) { throw 'Pistol comparison failed' }
+```
+
+The reporter runs the reserve validator per game, checks the actual response and rejects incomplete or duplicate groups. Expect 36 rows. Keep the logs local. Check results across all launches first. `same_opening_fields` checks the losing team, side, contract IDs, available cash, debt, planned spend and target across the three runs. This is a diagnostic subset. Physics and random draws can still diverge and shopping can change what the other team buys.
+
+Use the pistol loser's wins in rounds 2 through 4 (`wins234`) as the main comparison. Inspect immediate wins, delayed saves, rifles on both teams, and wins through round six (`wins26`). A round-two gain that disappears by round four is weak evidence for forcing. Report map and side differences with counts. Repeat on new seeds before changing default play.
+
 ## Weapon audit
 
 Run `python Tools/weapon_audit.py` to regenerate the full CSV from build_operator.py. The following figures assume 100 HP, fresh torso armour, uninterrupted hits from the first shot and maximum fire rate. Helmet range refers to the damage threshold for one head hit. All means the full damage curve, subject to weapon trace distance. Cone radius is the outer spread bound, not average error. The Scout uses its settled scope here.

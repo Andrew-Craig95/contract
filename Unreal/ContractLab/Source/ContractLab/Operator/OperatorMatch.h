@@ -315,6 +315,8 @@ private:
     void ClearRequest(int32 Team);
     int32 ShopShare[2]={};
     bool bBudgetTrial=false,bReserveTrial=false;
+    FString PistolTrial;
+    int32 PistolSeed=0;
     int32 LastTargetEach[2]={};
     int32 BotReserve(int32 Team) const;
     bool AllowBotExpense(int32 Team,int32 Price,const TCHAR* Kind) const;

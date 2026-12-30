@@ -27,6 +27,35 @@ def example():
     return lines
 
 
+def pistol_game(policy):
+    """Six complete rounds. Team 1 loses each round in this fixture."""
+    lines = []
+    start = (4000, 4000)
+    for rnd in range(1, 7):
+        cost = ({"reserve": 400, "force": 1700, "eco": 0}[policy] if rnd == 2 else 700)
+        pay = min(13000, 7000+2000*rnd)
+        end = (min(40000, start[0]-3500+15000), min(40000, start[1]-cost*5+pay))
+        held = rnd == 2 and policy != "force"
+        for line in rows(rnd, start, end=end, **({"carry": AK} if rnd > 1 else {})):
+            if "team=1" in line:
+                line = (line.replace("plate=700", f"plate={cost}").replace("pay=9000", f"pay={pay}")
+                        .replace(f"close={start[1]-3500}", f"close={start[1]-cost*5}")
+                        .replace("held=0", f"held={5 if held else 0}"))
+            lines.append(line)
+        for team, bank in enumerate(start):
+            floor = 18500 if rnd == 3 and team == 1 and policy != "force" else 0
+            lines.append(f"OPERATOR_RESERVE round={rnd} team={team} floor={floor}")
+            mode = "force"
+            if team and held:
+                mode = ("light" if cost else "eco")+f" limit={cost*5} planned={cost*5} spent={cost*5}"
+                mode += f" targetEach=3700 nextEach={end[1]//5} refused=0"
+            lines.append(f"OPERATOR_BUDGET round={rnd} team={team} bank={bank} debt=0 mode={mode}")
+        start = end
+    lines.append(f"OPERATOR_PISTOL_TEST map=Arena seed=9101 level=2 policy={policy} team=1 "
+                 "target=3700 planned=2000 job=3 setup=4")
+    return lines
+
+
 class BuyTools(unittest.TestCase):
     def test_weapons(self):
         data = {r["gun"]: r for r in audit(load())}
@@ -77,6 +106,34 @@ class BuyTools(unittest.TestCase):
                     [x.replace("kind=org", "kind=other") for x in lines]):
             with self.assertRaises(ValueError):
                 check(bad, 3)
+
+    def test_pistol_encodings(self):
+        from tempfile import TemporaryDirectory
+        from pistol_results import read_result
+        with TemporaryDirectory() as folder:
+            log = Path(folder)/"game.log"
+            for enc in ("utf-16", "utf-8", "utf-8-sig"):
+                log.write_text("\n".join(pistol_game("force")), encoding=enc)
+                self.assertEqual(read_result(log)["response"], "force")
+
+    def test_pistol_report(self):
+        from pistol_results import group, result
+        copies = [result(pistol_game(p)) for p in ("reserve", "force", "eco")]
+        self.assertEqual([r["spent"] for r in copies], [2000, 8500, 0])
+        self.assertEqual([r["response"] for r in copies], ["light", "force", "eco"])
+        lines = pistol_game("reserve")
+        tag = lines.pop()
+        for bad in ([], [tag, tag], [tag.replace("reserve", "force")], [tag.replace("team=1", "team=0")]):
+            with self.assertRaises(ValueError):
+                result(lines+bad)
+        self.assertEqual(len(group(copies)), 1)
+        self.assertEqual(copies[0]["same_opening_fields"], 1)
+        copies[1]["bank"] -= 500
+        group(copies)
+        self.assertEqual(copies[0]["same_opening_fields"], 0)
+        for bad in (copies[:-1], copies+copies[:1]):
+            with self.assertRaises(ValueError):
+                group(bad)
 
     def test_rejection(self):
         lines = example()

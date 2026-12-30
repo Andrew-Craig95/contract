@@ -25,6 +25,21 @@ struct Plan {
     bool Protected() const {return mode==Mode::Light||mode==Mode::Eco;}
 };
 
+// One fresh six-round half per simulation. Keep the normal decision for
+// teams that could not save, including those already forced by credit.
+enum class PistolPolicy { Reserve, Force, Eco };
+inline Plan PistolResponse(const Input& in,const Plan& normal,PistolPolicy policy){
+    if(in.round!=2||in.losses!=1||!normal.Protected())return normal;
+    if(policy==PistolPolicy::Force)return Plan{}; // normal weighted shopping
+    if(policy==PistolPolicy::Eco){
+        Plan eco;
+        eco.mode=Mode::Eco;
+        eco.target=normal.target; // same next-round planning protection
+        return eco;
+    }
+    return normal;
+}
+
 // Only the shop immediately after a protected loss gets a cash floor.
 // Carried guns do not reduce it. The experiment tests the original cash promise.
 constexpr int Reserve(bool enabled,int round,int losses,int lastTargetEach){

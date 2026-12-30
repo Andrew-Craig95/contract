@@ -120,6 +120,14 @@ void AOperatorMatch::InitGame(const FString& Map,const FString& Options,FString&
         if(bReserveTrial&&!bBudgetTrial){
             Error=TEXT("OperatorSimReserve requires OperatorSimBudget and five bots per team.");return;
         }
+        if(FParse::Value(FCommandLine::Get(),TEXT("OperatorSimPistol="),PistolTrial)){
+            if(!bReserveTrial||SimRounds!=6||!FParse::Param(FCommandLine::Get(),TEXT("OperatorEconomy"))||
+               (PistolTrial!=TEXT("reserve")&&PistolTrial!=TEXT("force")&&PistolTrial!=TEXT("eco"))){
+                Error=TEXT("OperatorSimPistol=reserve, force or eco requires six rounds, SimBudget, SimReserve and Economy.");return;
+            }
+            PistolTrial.ToLowerInline();
+            PistolSeed=Seed;
+        }
         bSimQuick=FParse::Param(FCommandLine::Get(),TEXT("OperatorSimQuick"));
         bSimGroup=FParse::Param(FCommandLine::Get(),TEXT("OperatorSimGroup"));
         if((bSimQuick&&bSimGroup)||((bSimQuick||bSimGroup)&&(bSimOldClock||bSimFlagLanes))){

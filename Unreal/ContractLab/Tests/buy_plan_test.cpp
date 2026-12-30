@@ -33,7 +33,35 @@ static void checkReserve(){
         }
     }
 }
+static void checkPistol(){
+    using Policy=BP::PistolPolicy;
+    auto in=example();
+    const auto light=BP::Choose(in);
+    const auto eco=BP::PistolResponse(in,light,Policy::Eco);
+    assert(eco.mode==BP::Mode::Eco&&eco.target==3700&&eco.spent==0&&eco.limit==0);
+    for(auto& row:eco.take)for(bool item:row)assert(!item);
+    in.round=3;
+    assert(BP::PistolResponse(in,light,Policy::Force).spent==light.spent);
+    in.round=2;in.losses=0;
+    assert(BP::PistolResponse(in,light,Policy::Eco).spent==light.spent);
+    for(int debt:{0,5000,7500})for(int bank=0;bank<=20000;bank+=25){
+        in=example(bank);in.debt=debt;
+        const auto base=BP::Choose(in);
+        const auto keep=BP::PistolResponse(in,base,Policy::Reserve);
+        const auto force=BP::PistolResponse(in,base,Policy::Force);
+        const auto save=BP::PistolResponse(in,base,Policy::Eco);
+        assert(keep.spent==base.spent&&keep.mode==base.mode&&keep.target==base.target);
+        if(!base.Protected()){
+            assert(force.mode==base.mode&&save.mode==base.mode);
+            continue;
+        }
+        assert(force.mode==BP::Mode::Force&&!force.target&&!force.spent);
+        assert(save.mode==BP::Mode::Eco&&!save.spent&&save.target==base.target);
+        assert(OperatorRules::AfterLoss(bank,1,debt,5,false,false)>=save.target);
+    }
+}
 int main(){
+    checkPistol();
     checkReserve();
     auto i=example();
     auto p=BP::Choose(i);

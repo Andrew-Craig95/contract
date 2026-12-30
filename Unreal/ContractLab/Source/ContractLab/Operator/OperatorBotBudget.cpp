@@ -4,6 +4,7 @@
 #include "OperatorBot.h"
 #include "OperatorBuyPlan.h"
 #include "OperatorCharacter.h"
+#include "Engine/World.h"
 
 int32 AOperatorMatch::BotReserve(int32 Team) const{
     return OperatorBuyPlan::Reserve(bReserveTrial,State()->Round,Losses[Team],LastTargetEach[Team]);
@@ -57,7 +58,14 @@ bool AOperatorMatch::TryBotBudget(int32 Team){
         if(!C->Armor)SeatPlan.cost[BP::Vest]=PriceFor(C,Shop::Vest);
     }
     for(const auto* Player:Players)if(!Player)return false;
-    const auto Plan=BP::Choose(In);
+    auto Plan=BP::Choose(In);
+    if(!PistolTrial.IsEmpty()&&In.round==2&&In.losses==1){
+        const BP::PistolPolicy Policy=PistolTrial==TEXT("force")?BP::PistolPolicy::Force:
+            PistolTrial==TEXT("eco")?BP::PistolPolicy::Eco:BP::PistolPolicy::Reserve;
+        UE_LOG(LogTemp,Display,TEXT("OPERATOR_PISTOL_TEST map=%s seed=%d level=%d policy=%s team=%d target=%d planned=%d job=%d setup=%d"),
+            *GetWorld()->GetMapName(),PistolSeed,Level,*PistolTrial,Team,Plan.target,Plan.spent,int32(Job[0]),int32(Job[1]));
+        Plan=BP::PistolResponse(In,Plan,Policy);
+    }
     LastTargetEach[Team]=Plan.target;
     if(!Plan.Protected()){
         UE_LOG(LogTemp,Display,TEXT("OPERATOR_BUDGET round=%d team=%d mode=%s bank=%d debt=%d"),
