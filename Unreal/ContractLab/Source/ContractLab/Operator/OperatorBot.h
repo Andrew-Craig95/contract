@@ -40,6 +40,7 @@ public:
     static void Noise(const AOperatorCharacter* Who,float Radius);
 
     float StuckSeconds=0;
+    bool HeadingToSite() const{return bHome;}
     bool Holds(const FVector& At) const{return !bAttack&&GetPawn()&&FVector::Dist(Goal,At)<90;}
     bool HasContact() const{return Target.IsValid();}
 private:

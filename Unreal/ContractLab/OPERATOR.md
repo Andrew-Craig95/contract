@@ -27,6 +27,18 @@ The easy site pays $17,000 and takes 3.5 seconds to plant. The hard site pays $2
 - Connect an attacking and defending client. Check both plant orders, two simultaneous plants, carrier disconnects and a side swap. Inspect the defender's owner-only Plan and HUD. DecoyDevice must be null. While the round is live, FuseSite stays -1 and FuseEnds stays zero. Only SignalUntil carries the two public deadlines. Verify the attacker's marker and prompt follow a recovered device.
 - Confirm that a fake alone cannot extend the clock. Defuse the fake and win on the real fuse, then defuse the real bomb first. Verify the payout and history use the real site. Re-run a normal match and VerifyLocal without the switch before packaging.
 
+### Arena bot comparison
+
+From Unreal/ContractLab, rebuild Development, then run `python Tools/compare_flag_routes.py --map Arena --games 1` on Windows. This smoke test runs ten 12-round games, one at a time. Each game changes sides after six rounds. Results and logs stay in Saved/OperatorSim. Use `--dry-run` to list the groups without launching Unreal.
+
+Compare jobs 8 and 13 with A easy, then 40 and 45 with B easy. The script fixes the defence at setup 0 across groups. Repeat with `--setup 32 --seed 2 --games 4` for the reversed defence and more games per group. Use the same commands on Customs and Cala as controls. Seeds repeat across groups, but random choices can diverge after the first different decision.
+
+- **old** replays the previous clock behaviour with `-OperatorSimOldClock`. During planning, time since the last live start could send the team straight to the site.
+- **clock** uses the corrected clock with the existing lanes. Compare against old within each job. The CSV counts attackers who skipped their opening posts. This should now be zero.
+- **split** keeps the corrected clock and adds `-OperatorFlagLanes` for False Flag only. Only the initial decoy carrier gets a different route, towards the opposite site. Later intel can change the target. Both test switches require a development bot simulation with `-OperatorSim`.
+
+Totals count rounds. Early drops are before gathering, estimated from timestamps rounded to 0.1 s. Unfinished means at least one decoy plant started and none finished. Fake first includes rounds with no subsequent real plant. Check real plants and attack wins by game and orientation before adopting a split. More fake plants alone could just mean sacrificing the carrier.
+
 ## Where things live
 
 | Part | File in `Source/ContractLab/Operator` |

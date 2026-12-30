@@ -7,6 +7,15 @@ namespace OperatorRules {
 constexpr bool MayPush(bool live,float elapsed,float goAt,bool vip) {
     return live && elapsed>=goAt+(vip?6.f:0.f);
 }
+// Lanes 0 and 2 lead to sites A and B. Lane 1 goes through mid.
+// The experiment changes only the decoy carrier's opening posts. Intel and
+// the live device locations still decide where it eventually plants.
+constexpr int AttackLane(int formation,int seat,int target,bool splitDecoy) {
+    constexpr int lanes[][5]={{0,0,0,1,1},{0,0,1,1,2},{1,1,1,0,0},{0,0,0,0,1}};
+    if(splitDecoy)return 2*(1-target);
+    const int lane=lanes[formation][seat%5];
+    return target?2-lane:lane;
+}
 // Capacity includes people waiting for the next round, never bot stand-ins.
 constexpr int AssignTeam(int Blue,int Orange,int Size) {
     return Blue>=Size && Orange>=Size ? -1 : (Orange<Blue ? 1 : 0);

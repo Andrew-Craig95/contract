@@ -69,6 +69,15 @@ int main(){
         assert(!OperatorRules::MayPush(true,go+5.99f,go,true));
         assert(OperatorRules::MayPush(true,go+6.f,go,true));
     }
+    for(int site:{0,1}){
+        int openings[3]={};
+        for(int formation=0;formation<4;++formation)for(int seat=0;seat<5;++seat){
+            ++openings[OperatorRules::AttackLane(formation,seat,site,false)];
+            assert(OperatorRules::AttackLane(formation,seat,site,true)==2*(1-site));
+        }
+        assert(openings[site*2]==11&&openings[1]==8&&openings[(1-site)*2]==1);
+    }
+    std::cout<<"OPERATOR: opening clock, VIP delay and both attack lanes passed\n";
     CheckFalseFlag();
     {   // Shots are matched to the server's own record of a move, also when the stamps start over.
         using namespace OperatorRules;const float P=240;

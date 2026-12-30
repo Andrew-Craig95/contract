@@ -266,6 +266,7 @@ private:
     bool bWatch=false,bLobby=false;   // ?Watch=1: bots take every seat and people look on.
     int32 Size=5,Level=2,SimRounds=0,ForceJob=-1,ForceSetup=-1;
     float PlanTime=16,LockTime=4,BriefTime=0,RoundTime=115,OverTime=6;
+    bool bSimOldClock=false,bSimFlagLanes=false;
     float LiveAt=0,GoAt=0,FirstContact=-1,NextTick=0;
     bool bReady=false;
     UPROPERTY() TArray<TObjectPtr<AOperatorBot>> Bots;

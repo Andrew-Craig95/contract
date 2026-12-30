@@ -106,6 +106,10 @@ void AOperatorMatch::InitGame(const FString& Map,const FString& Options,FString&
             Error=TEXT("Use Tools/SimulateMatch.ps1 for independent games of up to 12 rounds.");return;
         }
         PlanTime=.6f;LockTime=.3f;BriefTime=0;OverTime=.4f;int32 Seed=1;FParse::Value(FCommandLine::Get(),TEXT("OperatorSeed="),Seed);
+        // Bot simulations only. Replay the previous clock bug independently
+        // of testing the decoy route, using the same executable for all runs.
+        bSimOldClock=FParse::Param(FCommandLine::Get(),TEXT("OperatorSimOldClock"));
+        bSimFlagLanes=FParse::Param(FCommandLine::Get(),TEXT("OperatorFlagLanes"));
         FMath::RandInit(Seed);FMath::SRandInit(Seed);
     }
     FParse::Value(FCommandLine::Get(),TEXT("OperatorJob="),ForceJob);FParse::Value(FCommandLine::Get(),TEXT("OperatorSetup="),ForceSetup);
@@ -409,10 +413,23 @@ void AOperatorMatch::Lock(){
     GiveGifts();
     for(int32 T=0;T<2;++T){
         // Attackers split up to reach their site. Defenders spread out.
-        static const int32 Go[][5]={{0,0,0,1,1},{0,0,1,1,2},{1,1,1,0,0},{0,0,0,0,1}},Keep[][5]={{0,2,2,1,0},{2,2,0,1,2},{2,0,2,0,1},{2,1,0,2,0}};
+        static const int32 Keep[][5]={{0,2,2,1,0},{2,2,0,1,2},{2,0,2,0,1},{2,1,0,2,0}};
         const int32 Weak=OC::GoalIndex(Job[1],1);   // More defenders go to the weak site.
         const bool Attacking=T==S->Attack;const int32 Pick=FMath::RandRange(0,3);const float Mood=FMath::FRandRange(.55f,1.35f);int32 N=0;
-        for(auto& B:Bots)if(B&&B->GetPlayerState<AOperatorPlayer>()->Team==T){B->NewRound(Attacking,Target,!Attacking?(Weak?Keep[Pick][N%5]:2-Keep[Pick][N%5]):Target?2-Go[Pick][N%5]:Go[Pick][N%5],Mood*FMath::FRandRange(.6f,1.4f),Level);++N;}
+        int32 FakeLane=-1,Skipped=0;
+        for(auto& B:Bots)if(B&&B->GetPlayerState<AOperatorPlayer>()->Team==T){
+            const bool Fake=Attacking&&Decoy&&Decoy->Carrier&&Decoy->Carrier.Get()==B->GetPawn();
+            const int32 Lane=Attacking?OperatorRules::AttackLane(Pick,N,Target,Fake&&bSimFlagLanes)
+                :(Weak?Keep[Pick][N%5]:2-Keep[Pick][N%5]);
+            B->NewRound(Attacking,Target,Lane,Mood*FMath::FRandRange(.6f,1.4f),Level);
+            if(Fake)FakeLane=Lane;
+            if(B->HeadingToSite())++Skipped;
+            ++N;
+        }
+        if(Attacking&&SimRounds>0){
+            UE_LOG(LogTemp,Display,TEXT("OPERATOR_ROUTE round=%d job=%d setup=%d old=%d split=%d target=%d lane=%d skipped=%d go=%.3f"),
+                int32(S->Round),int32(Job[0]),int32(Job[1]),int32(bSimOldClock),int32(bSimFlagLanes),Target,FakeLane,Skipped,GoAt);
+        }
     }
     OpenShop();
     S->ForceNetUpdate();
@@ -488,7 +505,7 @@ void AOperatorMatch::Alive(int32 (&Count)[2]) const{
     for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->IsAlive()&&It->Team>=0&&It->Controller)++Count[It->Team];
 }
 bool AOperatorMatch::MayGo(const AOperatorCharacter* C) const{
-    return OperatorRules::MayPush(IsLive(),LiveFor(),GoAt,Vip.Get()==C);
+    return OperatorRules::MayPush(bSimOldClock||IsLive(),LiveFor(),GoAt,Vip.Get()==C);
 }
 bool AOperatorMatch::IsQuiet(int32 I) const{return Goal(I).Work==EOperatorWork::Hold&&Goal(I).Flags&OperatorHold::Quiet;}
 bool AOperatorMatch::HasRadar(int32 Team) const{
@@ -774,6 +791,7 @@ void AOperatorMatch::UseChanged(AOperatorCharacter* C){
     auto& H=Hands.FindOrAdd(C);
     H.What=What;H.Target=Device;H.Since=State()->GetServerWorldTimeSeconds();
     H.Duration=UseTime(What,What==EOperatorUse::PlantBomb?SiteIndex:Device->Site,C->bKit);
+    if(SimRounds>0&&What==EOperatorUse::PlantBomb)DeviceLog(TEXT("started"),Device);
     C->SetPrompt(What,0);
 }
 void AOperatorMatch::TickHands(){
