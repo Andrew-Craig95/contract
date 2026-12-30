@@ -74,7 +74,8 @@ bool AOperatorMatch::DeviceErrand(const AOperatorCharacter* C,FVector& Where,boo
         }
         const bool Fake=Decoy->Carrier==C;
         if(!Fake&&Bomb->Carrier!=C)return false;
-        if(!Going()&&Signals.Real<0&&Signals.Fake<0)return false;
+        // The decoy sets off while the others still gather. Arriving with them, or after, it would draw nobody away.
+        if(!Going()&&!(Fake&&Gathering())&&Signals.Real<0&&Signals.Fake<0)return false;
         const int32 OtherSite=Fake?Signals.Real:Signals.Fake;
         const int32 AimSite=OtherSite>=0?1-OtherSite:Fake?1-Target:Target;
         bUse=FVector::Dist2D(Me,Site(AimSite))<Radius(AimSite)&&CanUse(C)==EOperatorUse::PlantBomb;
