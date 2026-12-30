@@ -431,7 +431,7 @@ void AOperatorMatch::Lock(){
         if(Attacking&&Decoy&&bSimGroup){
             int32 Seat=0;
             for(const auto& B:Bots)if(B&&B->GetPlayerState<AOperatorPlayer>()->Team==T){
-                const auto* Pawn=B->GetPawn();
+                const APawn* Pawn=B->GetPawn();
                 if(Pawn&&Pawn!=Bomb->Carrier.Get()&&Pawn!=Decoy->Carrier.Get())
                     ++Helpers[OperatorRules::AttackLane(Pick,Seat,Target,false)];
                 ++Seat;
