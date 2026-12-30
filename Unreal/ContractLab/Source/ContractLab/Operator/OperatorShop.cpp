@@ -586,13 +586,13 @@ void AOperatorHUD::DrawShop(const FOperatorPen& Pen,AOperatorController* PC,cons
     }
     const bool Ends=OperatorRules::LastRoundOnLoss(GS->Round,PS->Team?GS->Orange:GS->Blue,
         PS->Team?GS->Blue:GS->Orange,ContractMatch::MaxRounds,ContractMatch::WinScore);
-    const auto Plan=Guide::Project(Preview,Available,Seats,GS->LossRow[PS->Team&1],GunPrice?KitPrice:0,
+    const auto Outlook=Guide::Project(Preview,Available,Seats,GS->LossRow[PS->Team&1],GunPrice?KitPrice:0,
         GS->Round==ContractMatch::RoundsPerHalf,Ends,GS->Round>=ContractMatch::MaxRounds);
     const bool Changed=Preview.Bank!=Current.Bank||Preview.DebtOnLoss!=Current.DebtOnLoss||Preview.Wallet!=Wallet;
     FString Line,Detail;
     auto Colour=FPen::Ink();
     using Status=Guide::Status;
-    switch(Plan.status){
+    switch(Outlook.status){
     case Status::Finished:
         Line=TEXT("A loss ends the match");Detail=TEXT("No next-round reserve needed on a loss.");break;
     case Status::Halftime:
@@ -602,21 +602,21 @@ void AOperatorHUD::DrawShop(const FOperatorPen& Pen,AOperatorController* PC,cons
     case Status::Capped:
         Line=TEXT("The bank cap and credit block this set");Detail=TEXT("Try a cheaper target.");Colour=FPen::Warn();break;
     case Status::Short:
-        Line=TEXT("Team short by ")+Money(Plan.missing)+TEXT(" after a loss");
+        Line=TEXT("Team short by ")+Money(Outlook.missing)+TEXT(" after a loss");
         Detail=Preview.DebtOnLoss?TEXT("Includes ")+Money(Preview.DebtOnLoss)+TEXT(" in credit. Check refunds or a cheaper target."):
             FString(TEXT("Check refunds or choose a cheaper target."));
         Colour=FPen::Warn();break;
     case Status::Ready:
-        Line=TEXT("Team can spend ")+Money(Plan.room)+TEXT(" more");
-        Colour=Plan.room?Cash:FPen::Alert();
+        Line=TEXT("Team can spend ")+Money(Outlook.room)+TEXT(" more");
+        Colour=Outlook.room?Cash:FPen::Alert();
         if(Focus==Guide::Full)Detail=TEXT("Full   /   Keep a primary, complete armour, then add utility.");
         else if(Focus==Guide::Force)Detail=TEXT("Force   /   Spend to win now. Exceeding the limit risks the next buy.");
         else if(Focus==Guide::Eco)Detail=TEXT("Eco   /   Keep your gear and save your cash.");
         else{
-            Detail=TEXT("Your share ")+Money(Plan.personal);
+            Detail=TEXT("Your share ")+Money(Outlook.personal);
             const int32 PistolCost=AOperatorMatch::PriceFor(C,Shop::P250);
             if(!Changed&&!HasPrimary&&C->Gun->Held(1)==Shop::Free(PS->Team==GS->Attack)&&
-               Known->Banned!=Shop::P250&&PistolCost>0&&Plan.personal>=PistolCost)
+               Known->Banned!=Shop::P250&&PistolCost>0&&Outlook.personal>=PistolCost)
                 Detail+=TEXT("   /   P250 fits. Coordinate smoke and flashes.");
             else Detail+=TEXT("   /   Share with teammates before buying extras.");
         }
@@ -624,7 +624,7 @@ void AOperatorHUD::DrawShop(const FOperatorPen& Pen,AOperatorController* PC,cons
     default:
         Line=TEXT("Waiting for shop balances");Detail=TEXT("No money is reserved automatically.");break;
     }
-    if(Plan.status==Status::Short&&Preview.DebtOnLoss){
+    if(Outlook.status==Status::Short&&Preview.DebtOnLoss){
         const int32 GapAfterTwo=Guide::RecoveryGap(Preview,KitPrice,Seats,GS->LossRow[PS->Team&1],
             GS->Round,PS->Team?GS->Blue:GS->Orange,ContractMatch::RoundsPerHalf,ContractMatch::WinScore);
         if(GapAfterTwo>0)Detail=TEXT("Credit costs ")+Money(Preview.DebtOnLoss)+TEXT(". Even saving next round leaves ")+
