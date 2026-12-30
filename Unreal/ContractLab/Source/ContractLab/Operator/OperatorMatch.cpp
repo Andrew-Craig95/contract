@@ -1066,7 +1066,7 @@ void AOperatorMatch::EndRound(int32 Winner,const FString& Why,AOperatorState::EW
 void AOperatorMatch::Tick(float Dt){
     Super::Tick(Dt);
     auto* S=State();if(!bReady||!S)return;const float Now=GetWorld()->GetTimeSeconds();
-    EdgeCheck();
+    EdgeCheck();ShopCheck();
     switch(S->Phase){
     case EOperatorPhase::Waiting:{
         int32 Seated=0;EachPlayer([&](AOperatorPlayer&){++Seated;});

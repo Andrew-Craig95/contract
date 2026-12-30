@@ -214,6 +214,7 @@ public:
     bool IsDark() const;
     /** For check scripts. */
     void EdgeCheck();
+    void ShopCheck();
     void Rig(int32 Team,int32 Org,int32 Kit){Orgs[Team]={uint8(Org),uint8(Kit),0,0};ShowOrg(Team);}
     float Drag() const{return HasPerk(1,OperatorContracts::Reinforced)?1.35f:1;}   // How much longer the attackers' work takes: bots buy that perk now and then.
     void Grant(int32 Team,int32 Money){Bank[Team]=Money;ShowMoney();}

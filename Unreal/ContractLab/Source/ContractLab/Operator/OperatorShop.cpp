@@ -298,7 +298,11 @@ void AOperatorHUD::DrawShop(const FOperatorPen& Pen,AOperatorController* PC,cons
     const float Gap=10,Wide=206,High=106,All=6*Wide+5*Gap,X0=Pen.W/2-All/2+(GS?92:0),Y0=300;
     FVector2D Mouse(-1,-1);{float MX=0,MY=0;if(PC->GetMousePosition(MX,MY))Mouse=FVector2D(MX,MY)/Pen.S;}
     PC->ShopZones.Reset();
-    auto Zone=[&](float X,float Y,float W,float H,int32 Id){PC->ShopZones.Add({FBox2D(FVector2D(X,Y)*Pen.S,FVector2D(X+W,Y+H)*Pen.S),Id});return Mouse.X>=X&&Mouse.X<=X+W&&Mouse.Y>=Y&&Mouse.Y<=Y+H;};
+    auto Zone=[&](float X,float Y,float W,float H,int32 Id){PC->ShopZones.Add({FBox2D(FVector2D(X,Y)*Pen.S,FVector2D(X+W,Y+H)*Pen.S),Id});
+#if !UE_BUILD_SHIPPING
+        if(PC->HoverForCheck>=0)return PC->HoverForCheck==Id;
+#endif
+        return Mouse.X>=X&&Mouse.X<=X+W&&Mouse.Y>=Y&&Mouse.Y<=Y+H;};
     using EQuoteAction=BudgetRules::Action;
     const int32 Owed=Known&&Known->Deal==2&&Known->Job!=OC::None?OC::Broker(PS->Team==GS->Attack?0:1,OC::Person(Known->Job)).Perk.IfLost():0;
     const BudgetRules::Budget Current{Wallet,Known?Known->Bank:0,Owed};
