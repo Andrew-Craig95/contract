@@ -39,6 +39,16 @@ Compare jobs 8 and 13 with A easy, then 40 and 45 with B easy. The script fixes 
 
 Totals count rounds. Early drops are before gathering, estimated from timestamps rounded to 0.1 s. Unfinished means at least one decoy plant started and none finished. Fake first includes rounds with no subsequent real plant. Check real plants and attack wins by game and orientation before adopting a split. More fake plants alone could just mean sacrificing the carrier.
 
+### Attack timing and decoy support
+
+The earlier split reduced Arena attack wins from 27 to 7 in 96 rounds per group on setup 32, seed 2. Keep the fixed clock. To test timing separately from support, rebuild Development and run `python Tools/compare_flag_routes.py --study next --map Arena --setup 32 --seed 3 --games 1`. This runs 120 rounds across both easy-site assignments. Use four games per group for a larger run, then check setup 0 and the other maps. Without `--study next` the tool repeats the historical comparison.
+
+- **clock** is the normal game. Both new trials start here and require a development bot simulation.
+- **quick** uses `-OperatorSimQuick` to halve the time before gathering for both bomb jobs. The scheduled push changes from 24–48 to 18–30 seconds on close sites, and 34–62 to 23–37 seconds on distant sites. Rushes and the 12-second gathering window stay the same.
+- **group** uses `-OperatorSimGroup` on False Flag only, with normal timing. Put the decoy carrier in the opening lane with the most attackers free to recover it. Keep the original lane on a tie. Bots still fight and choose individual posts. No escort follows the carrier to the other site.
+
+Compare real plants and wins within each job and orientation. `losses15` counts attacker deaths before 15 seconds so the comparison window stays fixed. `losses_before_go` and `early_drop` use moving deadlines. For group, check how often the lane actually changed and how often a living teammate could help. `nearest_cm` measures straight-line distance at the first death while carrying the decoy, excluding the real carrier. A blank means no such death and -1 means no eligible teammate. A wall may still block recovery. Compare recoveries against rounds with a dropped decoy. Keep the CSV local and share the grouped counts without the local log paths.
+
 ## Where things live
 
 | Part | File in `Source/ContractLab/Operator` |

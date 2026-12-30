@@ -110,6 +110,11 @@ void AOperatorMatch::InitGame(const FString& Map,const FString& Options,FString&
         // of testing the decoy route, using the same executable for all runs.
         bSimOldClock=FParse::Param(FCommandLine::Get(),TEXT("OperatorSimOldClock"));
         bSimFlagLanes=FParse::Param(FCommandLine::Get(),TEXT("OperatorFlagLanes"));
+        bSimQuick=FParse::Param(FCommandLine::Get(),TEXT("OperatorSimQuick"));
+        bSimGroup=FParse::Param(FCommandLine::Get(),TEXT("OperatorSimGroup"));
+        if((bSimQuick&&bSimGroup)||((bSimQuick||bSimGroup)&&(bSimOldClock||bSimFlagLanes))){
+            Error=TEXT("Run one simulation experiment at a time.");return;
+        }
         FMath::RandInit(Seed);FMath::SRandInit(Seed);
     }
     FParse::Value(FCommandLine::Get(),TEXT("OperatorJob="),ForceJob);FParse::Value(FCommandLine::Get(),TEXT("OperatorSetup="),ForceSetup);
@@ -416,19 +421,34 @@ void AOperatorMatch::Lock(){
         static const int32 Keep[][5]={{0,2,2,1,0},{2,2,0,1,2},{2,0,2,0,1},{2,1,0,2,0}};
         const int32 Weak=OC::GoalIndex(Job[1],1);   // More defenders go to the weak site.
         const bool Attacking=T==S->Attack;const int32 Pick=FMath::RandRange(0,3);const float Mood=FMath::FRandRange(.55f,1.35f);int32 N=0;
-        int32 FakeLane=-1,Skipped=0;
+        int Helpers[3]={};
+        if(Attacking&&Decoy&&bSimGroup){
+            int32 Seat=0;
+            for(const auto& B:Bots)if(B&&B->GetPlayerState<AOperatorPlayer>()->Team==T){
+                const auto* Pawn=B->GetPawn();
+                if(Pawn&&Pawn!=Bomb->Carrier.Get()&&Pawn!=Decoy->Carrier.Get())
+                    ++Helpers[OperatorRules::AttackLane(Pick,Seat,Target,false)];
+                ++Seat;
+            }
+        }
+        int32 FakeLane=-1,Skipped=0,OriginalLane=-1;
         for(auto& B:Bots)if(B&&B->GetPlayerState<AOperatorPlayer>()->Team==T){
             const bool Fake=Attacking&&Decoy&&Decoy->Carrier&&Decoy->Carrier.Get()==B->GetPawn();
-            const int32 Lane=Attacking?OperatorRules::AttackLane(Pick,N,Target,Fake&&bSimFlagLanes)
+            int32 Lane=Attacking?OperatorRules::AttackLane(Pick,N,Target,Fake&&bSimFlagLanes)
                 :(Weak?Keep[Pick][N%5]:2-Keep[Pick][N%5]);
+            if(Fake){
+                OriginalLane=Lane;
+                if(bSimGroup)Lane=OperatorRules::SupportedLane(Lane,Helpers);
+            }
             B->NewRound(Attacking,Target,Lane,Mood*FMath::FRandRange(.6f,1.4f),Level);
             if(Fake)FakeLane=Lane;
             if(B->HeadingToSite())++Skipped;
             ++N;
         }
         if(Attacking&&SimRounds>0){
-            UE_LOG(LogTemp,Display,TEXT("OPERATOR_ROUTE round=%d job=%d setup=%d old=%d split=%d target=%d lane=%d skipped=%d go=%.3f"),
-                int32(S->Round),int32(Job[0]),int32(Job[1]),int32(bSimOldClock),int32(bSimFlagLanes),Target,FakeLane,Skipped,GoAt);
+            UE_LOG(LogTemp,Display,TEXT("OPERATOR_ROUTE round=%d job=%d setup=%d old=%d split=%d target=%d lane=%d skipped=%d go=%.3f quick=%d group=%d planned=%.3f original=%d"),
+                int32(S->Round),int32(Job[0]),int32(Job[1]),int32(bSimOldClock),int32(bSimFlagLanes),Target,FakeLane,Skipped,GoAt,
+                int32(bSimQuick),int32(bSimGroup),PlannedGo,OriginalLane);
         }
     }
     OpenShop();
@@ -463,7 +483,8 @@ void AOperatorMatch::StartRound(){
     UE_LOG(LogTemp,Display,TEXT("OPERATOR_SEATS round=%d people=%d-%d waiting=%d"),S->Round,People[0],People[1],Waiting);}
     FirstContact=-1;HuntSite=-1;HuntFinished=0;
     // Sometimes a rush. Otherwise they look around first, longer where there is more to look at.
-    GoAt=FMath::FRand()<.2f?FMath::FRandRange(6.f,11.f):FarApart()?FMath::FRandRange(34.f,62.f):FMath::FRandRange(24.f,48.f);
+    PlannedGo=FMath::FRand()<.2f?FMath::FRandRange(6.f,11.f):FarApart()?FMath::FRandRange(34.f,62.f):FMath::FRandRange(24.f,48.f);
+    GoAt=OperatorRules::PushTime(PlannedGo,bSimQuick);
     TArray<AController*> Teams[2];
     for(FConstControllerIterator It=GetWorld()->GetControllerIterator();It;++It)
         if(auto* C=It->Get())if(const auto* PS=C->GetPlayerState<AOperatorPlayer>();PS&&PS->Team>=0)Teams[PS->Team].Add(C);
@@ -534,6 +555,17 @@ void AOperatorMatch::OnHurt(AOperatorCharacter* Who,AController* By,float Amount
 }
 void AOperatorMatch::OnDown(AOperatorCharacter* Who,AController* By,bool bHead){
     auto* Lost=Who->GetPlayerState<AOperatorPlayer>();auto* Won_=By?By->GetPlayerState<AOperatorPlayer>():nullptr;auto* S=State();
+    if(SimRounds>0&&S->Phase==EOperatorPhase::Live&&Who->Team==S->Attack){
+        const bool HadFake=Decoy&&Decoy->Carrier==Who;
+        int32 NearestCm=-1;
+        if(HadFake)for(const auto& B:Bots)if(B){
+            const auto* Mate=Cast<AOperatorCharacter>(B->GetPawn());
+            if(!Mate||Mate==Who||Mate==Bomb->Carrier.Get()||Mate->Team!=Who->Team||!Mate->IsAlive())continue;
+            const int32 Cm=FMath::RoundToInt(FVector::Dist(Feet(Who),Feet(Mate)));
+            if(NearestCm<0||Cm<NearestCm)NearestCm=Cm;
+        }
+        UE_LOG(LogTemp,Display,TEXT("OPERATOR_LOSS at=%.3f fake=%d nearest=%d"),LiveFor(),int32(HadFake),NearestCm);
+    }
     if(S->Phase==EOperatorPhase::Live&&SideOf(Who->Team)&&OperatorRules::OpposingKill(Won_?Won_->Team:-1,Who->Team))for(int32 I=0;I<2;++I)if(Goal(I).Work==EOperatorWork::Hunt&&FVector::Dist2D(Who->GetActorLocation(),Sites[I])<OnSite){
         if(Who->bKit&&!bPatched[I]){bPatched[I]=true;Tell(Who->Team,TEXT("Their kit saved them from the hit list. That one didn't count"));Tell(S->Attack,TEXT("They had a kit. That one didn't count"));continue;}
         ++Fell[I];

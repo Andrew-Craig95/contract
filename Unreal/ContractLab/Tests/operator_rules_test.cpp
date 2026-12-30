@@ -78,6 +78,36 @@ int main(){
         assert(openings[site*2]==11&&openings[1]==8&&openings[(1-site)*2]==1);
     }
     std::cout<<"OPERATOR: opening clock, VIP delay and both attack lanes passed\n";
+    for(float planned:{6.f,11.f,12.f,24.f,34.f,48.f,62.f}){
+        assert(OperatorRules::PushTime(planned,false)==planned);
+        const float quick=OperatorRules::PushTime(planned,true);
+        assert(planned<=12.f ? quick==planned : (quick-12.f)*2.f==planned-12.f);
+    }
+    for(int a=0;a<=3;++a)for(int m=0;m<=3-a;++m)for(int b=0;b<=3-a-m;++b){
+        const int helpers[]={a,m,b};
+        for(int lane=0;lane<3;++lane){
+            const int chosen=OperatorRules::SupportedLane(lane,helpers);
+            for(int count:helpers)assert(helpers[chosen]>=count);
+            if(helpers[chosen]==helpers[lane])assert(chosen==lane);
+        }
+    }
+    // Four formations times twenty ordered pairs of carriers per target.
+    for(int site:{0,1}){
+        int alone=0,splitAlone=0,changed=0;
+        for(int form=0;form<4;++form)for(int real=0;real<5;++real)for(int fake=0;fake<5;++fake){
+            if(real==fake)continue;
+            int helpers[3]={};
+            for(int seat=0;seat<5;++seat)if(seat!=real&&seat!=fake)
+                ++helpers[OperatorRules::AttackLane(form,seat,site,false)];
+            const int normal=OperatorRules::AttackLane(form,fake,site,false);
+            const int group=OperatorRules::SupportedLane(normal,helpers);
+            alone+=helpers[normal]==0;
+            splitAlone+=helpers[OperatorRules::AttackLane(form,fake,site,true)]==0;
+            changed+=normal!=group;
+            assert(helpers[group]>0);
+        }
+        assert(alone==16&&splitAlone==68&&changed==44);
+    }
     CheckFalseFlag();
     {   // Shots are matched to the server's own record of a move, also when the stamps start over.
         using namespace OperatorRules;const float P=240;

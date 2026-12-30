@@ -16,6 +16,17 @@ constexpr int AttackLane(int formation,int seat,int target,bool splitDecoy) {
     const int lane=lanes[formation][seat%5];
     return target?2-lane:lane;
 }
+// Simulation trials. Keep the full 12 s gathering window, and never change a rush.
+constexpr float PushTime(float planned,bool quick) {
+    return quick && planned>12.f ? 12.f+(planned-12.f)*.5f : planned;
+}
+// Count only attackers who could pick up the decoy. Keep the original lane
+// on a tie. This assigns opening posts only, never orders a bodyguard.
+constexpr int SupportedLane(int original,const int (&helpers)[3]) {
+    int best=original;
+    for(int lane=0;lane<3;++lane)if(helpers[lane]>helpers[best])best=lane;
+    return best;
+}
 // Capacity includes people waiting for the next round, never bot stand-ins.
 constexpr int AssignTeam(int Blue,int Orange,int Size) {
     return Blue>=Size && Orange>=Size ? -1 : (Orange<Blue ? 1 : 0);
