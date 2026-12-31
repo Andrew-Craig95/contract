@@ -638,7 +638,7 @@ void AOperatorMatch::LetGo(AOperatorCharacter* Who){
     }
 }
 AOperatorItem* AOperatorMatch::Leave(AOperatorCharacter* Who,int32 Slot,const FVector& Where){
-    if(Guns.Num()>=16){
+    if(Guns.Num()>=PoolLimit){
         const int32 Old=Guns.IndexOfByPredicate([](const auto& Item){return !Item||!Item->Keeper.IsValid();});
         if(Old!=INDEX_NONE){if(Guns[Old])Guns[Old]->Destroy();Guns.RemoveAt(Old);}
     }

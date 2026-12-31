@@ -428,6 +428,7 @@ private:
     void TickSides();
     void Use(AOperatorCharacter* C,EOperatorUse What,AOperatorItem* TargetItem,double Finish);
     /** Puts a gun someone holds on the ground, with the rounds left in it. */
+    static constexpr int32 PoolLimit=16;   // Guns on the ground at once.
     AOperatorItem* Leave(AOperatorCharacter* Who,int32 Slot,const FVector& Where);
     bool Reachable(const AOperatorCharacter* C,const FVector& At) const;
     EOperatorUse CanUse(const AOperatorCharacter* C,AOperatorItem** OutItem=nullptr) const;

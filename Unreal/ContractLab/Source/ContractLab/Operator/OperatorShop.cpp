@@ -320,6 +320,8 @@ void AOperatorController::ServerReady_Implementation(){if(auto* M=GetWorld()->Ge
 bool AOperatorMatch::PutInPool(AOperatorPlayer* Who){
     auto* S=State();auto* C=Who?Cast<AOperatorCharacter>(Who->GetPawn()):nullptr;if(!C||S->Phase!=EOperatorPhase::Ready||S->bBriefing||!C->IsAlive()||Who->Team<0)return false;
     const int32 I=C->Gun->HasMain()?0:1;const uint8 Item=Who->Own[I],Spare=Shop::Free(!SideOf(C->Team));if(Item==Shop::None||(I&&Item==Spare))return false;
+    // Never at the cost of a gun that was left for somebody.
+    if(Guns.Num()>=PoolLimit){Who->ClientNote(TEXT("There is no room for another gun on the ground"));return false;}
     auto* G=Leave(C,I,Feet(C)+C->GetActorForwardVector()*70+C->GetActorRightVector()*FMath::FRandRange(-35.f,35.f));G->Pool=C->Team;G->ForceNetUpdate();
     Who->Own[I]=I?Spare:uint8(Shop::None);Who->Paid[I]=0;Equip(Who,C);Who->ForceNetUpdate();
     EachPlayer([&](AOperatorPlayer& P){if(P.Team==C->Team)P.ClientNote(&P==Who?Shop::NameOf(Item)+TEXT(" is in the team pool"):Who->GetPlayerName()+TEXT(" left a free ")+Shop::NameOf(Item)+TEXT(" in the shop"));});
@@ -329,9 +331,10 @@ bool AOperatorMatch::TakeFromPool(AOperatorPlayer* Who,AOperatorItem* G){
     auto* S=State();auto* C=Who?Cast<AOperatorCharacter>(Who->GetPawn()):nullptr;
     if(!C||!G||!Guns.Contains(G)||G->Pool!=Who->Team||S->Phase!=EOperatorPhase::Ready||!C->IsAlive())return false;
     const uint8 Item=G->Site;const int32 I=Shop::SlotOf(Item);if(Who->Own[I]==Item)return false;
-    // What was in that hand takes its place.
+    // What was in that hand takes its place. Off the list first, or a full list would drop somebody else's gun to make room.
+    Guns.Remove(G);
     if(Who->Own[I]!=Shop::None&&!(I&&Who->Own[I]==Shop::Free(!SideOf(C->Team)))){auto* Back=Leave(C,I,FVector(G->At));Back->Pool=C->Team;Back->ForceNetUpdate();}
-    Guns.Remove(G);G->Destroy();Who->Own[I]=Item;Who->Paid[I]=0;Equip(Who,C);Who->ForceNetUpdate();
+    G->Destroy();Who->Own[I]=Item;Who->Paid[I]=0;Equip(Who,C);Who->ForceNetUpdate();
     EachPlayer([&](AOperatorPlayer& P){if(P.Team==C->Team&&&P!=Who)P.ClientNote(Who->GetPlayerName()+TEXT(" took the ")+Shop::NameOf(Item));});return true;
 }
 void AOperatorController::ServerPool_Implementation(AOperatorItem* Gun){if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())M->TakeFromPool(GetPlayerState<AOperatorPlayer>(),Gun);}
