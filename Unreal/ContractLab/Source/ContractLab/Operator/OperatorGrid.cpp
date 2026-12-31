@@ -82,6 +82,7 @@ FVector FOperatorGrid::Snap(const FVector& P) const{
     return Best<0?P:Middle(Best);
 }
 bool FOperatorGrid::Route(const FVector& From,const FVector& To,uint32 Taste,TArray<FVector>& Out) const{
+    TRACE_CPUPROFILER_EVENT_SCOPE(OperatorRoute);
     Out.Reset();
     const int32 Start=Node(Snap(From),5),Goal=Node(Snap(To),5);if(Start<0||Goal<0)return false;
     struct FOpen{float Score;int32 N;float Spent;bool operator<(const FOpen& O) const{return Score<O.Score;}};

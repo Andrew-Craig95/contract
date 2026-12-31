@@ -385,7 +385,11 @@ void AOperatorBot::Roam(float Dt,FVector& Travel){
         C->DoWalk(!Waiting&&Rush>.2f&&Patience>1.05f&&FVector::Dist2D(Threat,C->GetActorLocation())<1300);
         if(Waiting)Halt(Travel);
         else if(Follow(Match()->Grid.Snap(Threat-FVector(0,0,85)),Travel)||FVector::Dist2D(Threat,C->GetActorLocation())<170){bThreat=false;Path.Reset();}
-        if(Now>=LookAt){LookAt=Now+.25f;LookPoint=Corner(Threat-FVector(0,0,85));}
+        if(Now>=LookAt){LookAt=Now+.25f;
+            // Finding the corner is a search of the whole map. From the same spot to the same spot it can only come out the same.
+            const FVector From=C->Eye();if(From!=CornerFrom||Threat!=CornerTo){CornerFrom=From;CornerTo=Threat;CornerIs=Corner(Threat-FVector(0,0,85));}
+            LookPoint=CornerIs;
+        }
         Steer(LookPoint,Skill.Hand*.75f,Dt);
         return;
     }

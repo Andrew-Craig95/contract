@@ -53,6 +53,7 @@ private:
     bool bVisible=false,bHead=false,bThreat=false,bPosted=false;
     TWeakObjectPtr<AOperatorCharacter> Target,Candidate;
     FVector Threat=FVector::ZeroVector,Spot=FVector::ZeroVector,LookPoint=FVector::ZeroVector,LastPlace=FVector::ZeroVector;
+    FVector CornerFrom=FVector::ZeroVector,CornerTo=FVector::ZeroVector,CornerIs=FVector::ZeroVector;   // The last corner worked out.
     FVector2D AimSpeed=FVector2D::ZeroVector,Slip=FVector2D::ZeroVector;
     FVector Goal=FVector::ZeroVector,PathTo=FVector::ZeroVector,Chore=FVector::ZeroVector;
     bool bErrand=false,bUse=false;
