@@ -14,6 +14,7 @@
 #include "ContractGame.h"
 #include "ContractMoveMath.h"
 #include "ContractFeedback.h"
+#include "ContractHandling.h"
 #include "Animation/AnimSequence.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -195,10 +196,23 @@ void AOperatorCharacter::OnRep_Team(){
     }
 }
 void AOperatorCharacter::OnWeaponChanged(){
-    const auto* W=Gun->Weapon();if(!W)return;
-    const bool Nade=NadeAim>=0;for(int32 I=0;I<2;++I){if(Nade)AOperatorGrenade::Shape(InHand[I],uint8(NadeAim));InHand[I]->SetVisibility(Nade,true);InHand[I]->SetHiddenInGame(I?BodyGun->bHiddenInGame:Arms->bHiddenInGame,true);InHand[I]->SetRelativeLocation(FVector(0,2.f,1.f));}
-    if(W->Melee>0||Nade)Arms->HideBoneByName(TEXT("upperarm_l"),PBO_None);else Arms->UnHideBoneByName(TEXT("upperarm_l"));   // One hand is enough.
-    for(int32 I=0;I<2;++I){
+    const bool Nade=NadeAim>=0;if(!bPutAway||Nade){LeaveAt=-10;RaiseFrom=0;}bPutAway=false;
+    if(!Gun->Weapon())return;
+    for(int32 I=0;I<2;++I){if(Nade)AOperatorGrenade::Shape(InHand[I],uint8(NadeAim));InHand[I]->SetVisibility(Nade,true);InHand[I]->SetHiddenInGame(I?BodyGun->bHiddenInGame:Arms->bHiddenInGame,true);InHand[I]->SetRelativeLocation(FVector(0,2.f,1.f));}
+    Dress(1);if(LeaveAt<0)Dress(0);
+}
+void AOperatorCharacter::PutAway(){
+    const float Now=GetWorld()->GetTimeSeconds();const auto* W=Gun->Weapon();
+    if(!W||!Drawn.Weapon||!Gun->Carries(Drawn.Weapon)||NadeAim>=0||bUnarmed||!IsAlive()||!((IsLocallyControlled()&&IsPlayerControlled())||IsViewed()))return;
+    if(LeaveAt<0){   // Changing one's mind on the way down changes only what comes up.
+        Leaving=Drawn;LeaveAt=Now;LeaveTime=ContractHandling::PutAwayTime(W->EquipTime);
+    }
+    RaiseFrom=LeaveAt+LeaveTime-Now;bPutAway=true;
+}
+void AOperatorCharacter::Dress(int32 I){
+    const auto* W=Gun->Weapon();if(!W)return;const bool Nade=NadeAim>=0;
+    if(!I){if(W->Melee>0||Nade)Arms->HideBoneByName(TEXT("upperarm_l"),PBO_None);else Arms->UnHideBoneByName(TEXT("upperarm_l"));}   // One hand is enough.
+    {
         auto* M=I?BodyGun.Get():ArmsGun.Get();M->SetSkeletalMesh(W->Mesh);if(W->Skin)M->SetMaterial(0,W->Skin);else M->EmptyOverrideMaterials();
         // With a model of its own, the skeletal gun stays as an unseen holder.
         M->SetVisibility(!W->Model);Models[I]->SetStaticMesh(W->Model);Models[I]->SetVisibility(W->Model!=nullptr);Models[I]->SetRelativeLocation(W->Seat);
@@ -535,18 +549,24 @@ void AOperatorCharacter::Pose(float Dt){
     P.ShotAge=Gun->ShotAge();P.ReloadAge=Gun->ReloadAge();P.EquipAge=Gun->EquipAge();if(Nade){P.ReloadAge=-1;P.ShotAge=100;P.EquipAge=GetWorld()->GetTimeSeconds()-NadeAt;}
     P.Grip=GripRest;P.Flinch=Flinch;P.FlinchAge=GetWorld()->GetTimeSeconds()-HurtAt;P.bEmpty=!Nade&&Gun->IsEmpty();
     if(auto* A=Cast<UOperatorAnim>(GetMesh()->GetAnimInstance()))A->Pose=P;
-    const float Part=P.ReloadAge>=0&&P.ReloadAge<W->ReloadTime?P.ReloadAge/W->ReloadTime:-1;
-    if(W->BoltModel&&!Nade){const FTransform At=W->BoltMove(P.ShotAge,Part,P.bEmpty,Gun->ShotsFired())*FTransform(W->Seat);for(auto& B:Bolts)B->SetRelativeTransform(At);}
-    if(W->MagazineModel&&!Nade){
-        bool Shown=W->BoltKind!=EOperatorBolt::Cylinder;const FVector At=W->Seat+(Part>=0?W->MagMove(Part,Shown):FVector::ZeroVector);
-        for(auto& M:Mags){M->SetRelativeLocation(At);M->SetVisibility(Shown);}
+    const float Now=GetWorld()->GetTimeSeconds();
+    if(LeaveAt>=0&&Now>=LeaveAt+LeaveTime){LeaveAt=-10;Dress(0);}
+    FOperatorPose F=P;F.RaiseFrom=RaiseFrom;   // First person. A gun on its way down stays as it was, apart from that.
+    if(LeaveAt>=0){F=Leaving;F.Clock=P.Clock;F.Velocity=P.Velocity;F.Gait=P.Gait;F.Air=P.Air;F.Crouch=P.Crouch;F.Pitch=P.Pitch;F.ShotAge+=Now-LeaveAt;F.Lower=(Now-LeaveAt)/LeaveTime;}
+    for(int32 I=0;I<2&&!Nade;++I){
+        const FOperatorPose& Q=I?P:F;const auto* G=Q.Weapon;const float Part=Q.ReloadAge>=0&&Q.ReloadAge<G->ReloadTime?Q.ReloadAge/G->ReloadTime:-1;
+        if(G->BoltModel)Bolts[I]->SetRelativeTransform(G->BoltMove(Q.ShotAge,Part,Q.bEmpty,Gun->ShotsFired())*FTransform(G->Seat));
+        if(G->MagazineModel){
+            bool Shown=G->BoltKind!=EOperatorBolt::Cylinder;const FVector At=G->Seat+(Part>=0?G->MagMove(Part,Shown):FVector::ZeroVector);
+            Mags[I]->SetRelativeLocation(At);Mags[I]->SetVisibility(Shown);
+        }
     }
     const bool Own=IsLocallyControlled()&&IsPlayerControlled();
     const bool Seen=Own||IsViewed();
     Arms->SetComponentTickEnabled(Seen);
     if(!Seen)return;
-    P.bFirstPerson=true;
-    if(auto* A=Cast<UOperatorAnim>(Arms->GetAnimInstance()))A->Pose=P;
+    F.bFirstPerson=true;W=F.Weapon;if(LeaveAt<0)Drawn=F;
+    if(auto* A=Cast<UOperatorAnim>(Arms->GetAnimInstance()))A->Pose=F;
     if(const auto* PC=Cast<AContractController>(GetWorld()->GetFirstPlayerController())){
         ScopeBlend=FMath::FInterpConstantTo(ScopeBlend,Own&&Gun->IsScoped()?1.f:0.f,Dt,9);
         const float Near=FMath::RadiansToDegrees(2*FMath::Atan(FMath::Tan(FMath::DegreesToRadians(PC->Fov*.5f))/FMath::Max(1.f,W->Zoom)));

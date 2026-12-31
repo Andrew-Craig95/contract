@@ -226,7 +226,7 @@ void UOperatorGun::BeginSwap(){
     bScoped=false;SwapAt=Now();SeenShotAt=-10;Heat=ServerHeat=0;LastStamp=-1;NextCue=3;Predicted.Equip();PendingKick=FVector2D::ZeroVector;
     if(auto* C=Me())C->OnWeaponChanged();
 }
-void UOperatorGun::OnRep_Slot(){if(ShownSlot!=Slot){LastSlot=ShownSlot;ShownSlot=Slot;}BeginSwap();if(auto* C=Me();C&&C->HasActorBegunPlay())C->Audio->Swap(IsOwn());}
+void UOperatorGun::OnRep_Slot(){if(ShownSlot!=Slot){LastSlot=ShownSlot;ShownSlot=Slot;}if(auto* C=Me())C->PutAway();BeginSwap();if(auto* C=Me();C&&C->HasActorBegunPlay())C->Audio->Swap(IsOwn());}
 void UOperatorGun::OnRep_Reloading(){if(bReloading){ReloadAt=Now();NextCue=0;}else NextCue=3;}
 
 // --- For the overlay -------------------------------------------------------------------

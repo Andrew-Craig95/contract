@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "ContractMovement.h"
+#include "OperatorAnim.h"
 #include "OperatorJump.h"
 #include "GameFramework/Character.h"
 #include "OperatorView.h"
@@ -140,6 +141,8 @@ public:
     bool IsFriend(const AOperatorCharacter* Other) const{return Other&&Team>=0&&Other->Team==Team;}
     /** True when the local screen shows this operator's own view, by playing or spectating. */
     bool IsViewed() const;
+    /** Another gun is about to be drawn: whoever sees these hands sees the old one go first. */
+    void PutAway();
     bool CanAct() const{return IsAlive()&&!bFrozen;}
     bool InputAllowed() const;
     /** Where bullets start, and where the camera sits. */
@@ -198,6 +201,11 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Bolts[2];
     FVector MuzzleShift[2]={FVector::ZeroVector,FVector::ZeroVector};
     float ScopeBlend=0,PinPull=0;
+    /** The gun in your own hands, and on the body. */
+    void Dress(int32 I);
+    FOperatorPose Drawn,Leaving;      // The last first-person pose, and the one of a gun that is being put away.
+    float LeaveAt=-10,LeaveTime=0,RaiseFrom=0;
+    bool bPutAway=false;
 
     void Pose(float Dt);
     void MoveCamera(float Dt);

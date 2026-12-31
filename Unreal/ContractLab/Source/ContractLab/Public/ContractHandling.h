@@ -3,6 +3,14 @@
 #include <cmath>
 
 namespace ContractHandling {
+/** Changing guns. The one in hand goes down first and the other comes up in what is left, all within the draw time. */
+inline float PutAwayTime(float draw){return std::min(.13f,draw*.28f);}
+/** How far a gun is out of view, 0 to 1. from: when it starts to come up, seconds into the draw. lower: how much of the way down it has gone. */
+inline float Lowered(float age,float draw,float from,float lower){
+    auto ease=[](float x){x=std::clamp(x,0.f,1.f);return x*x*(3-2*x);};
+    const float up=ease((age-from)/std::max(.05f,draw-from));
+    return 1-up*(1-ease(lower));
+}
 inline float Ease(float t,float begin,float end){
     const float x=std::clamp((t-begin)/(end-begin),0.f,1.f);
     return x*x*(3.f-2.f*x);

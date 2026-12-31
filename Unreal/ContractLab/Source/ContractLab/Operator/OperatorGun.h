@@ -96,6 +96,7 @@ public:
     void Put(int32 I,uint8 Item,const FIntPoint& Rounds);
     bool IsBlade() const;
     int32 InHand() const{return Slot;}
+    bool Carries(const UOperatorWeaponData* W) const{return Weapons.Contains(W);}   // Not if it was just dropped.
     bool HasMain() const{return Weapons.IsValidIndex(0)&&Weapons[0];}
     /** Looking through the scope. */
     void Scope(bool bOn);

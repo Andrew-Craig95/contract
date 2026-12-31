@@ -1,5 +1,6 @@
 #include "OperatorAnim.h"
 #include "OperatorWeaponData.h"
+#include "ContractHandling.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "Animation/AnimNodeBase.h"
 #include "Animation/AnimSequence.h"
@@ -189,7 +190,7 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
         const FTransform Gun=GunIn(P);
         const FQuat Swing=FQuat::Slerp(FQuat::Identity,(Gun.GetRotation()*Held.GetRotation().Inverse()).GetNormalized(),.62f);
         const FVector Drift=(Gun.GetLocation()-Held.GetLocation())*FVector(-.35f,.4f,.7f);
-        const float Up=1-Ease(In.EquipAge/FMath::Max(.05f,In.Weapon->EquipTime));   // Raised from below on a swap.
+        const float Up=ContractHandling::Lowered(In.EquipAge,In.Weapon->EquipTime,In.RaiseFrom,In.Lower);   // Down and up again on a swap.
         const FQuat Low(FVector::XAxisVector,FMath::DegreesToRadians(-38*Up));
         float Busy=0;
         FTransform Wanted(Low*Swing,Drift+FVector(0,-4*Up,-24*Up));

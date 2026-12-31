@@ -15,6 +15,7 @@ struct FOperatorPose {
     float Air=0,Crouch=0;                       // Blend weights.
     float Pitch=0;
     float ShotAge=10,ReloadAge=-1,EquipAge=10,FlinchAge=10;
+    float RaiseFrom=0,Lower=0;                  // First person: when this gun starts to come up, and how far it has been put away.
     bool bFirstPerson=false,bEmpty=false;
     FTransform Grip;                            // The gun relative to the right hand.
 };

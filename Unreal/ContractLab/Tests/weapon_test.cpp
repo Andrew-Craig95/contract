@@ -83,6 +83,20 @@ int main(){
     checkClip(ContractClips::Walk);checkClip(ContractClips::Forward);checkClip(ContractClips::Backward);
     checkClip(ContractClips::Left);checkClip(ContractClips::Right);checkClip(ContractClips::Fall);
     assert(ContractClips::Fall[0][5]>1400&&ContractClips::Fall[25][5]<180);
+    for(float draw:{.35f,.36f,.55f,.95f}){   // Every gun is up when it may fire, and nothing jumps on the way.
+        const float away=ContractHandling::PutAwayTime(draw);
+        assert(away>.08f&&away<draw*.3f);
+        assert(ContractHandling::Lowered(draw,draw,away,0)<1e-5f&&ContractHandling::Lowered(draw,draw,0,0)<1e-5f);
+        assert(ContractHandling::Lowered(away,draw,away,0)==1&&ContractHandling::Lowered(9,draw,0,1)==1);
+        float down=0,up=1;
+        for(int i=0;i<=200;++i){
+            const float a=ContractHandling::Lowered(9,draw,0,i/200.f),b=ContractHandling::Lowered(away+(draw-away)*i/200.f,draw,away,0);
+            assert(a>=down&&a-down<.02f&&b<=up&&up-b<.02f);down=a;up=b;
+        }
+        // Changed again while it was still coming up: it goes down from where it was.
+        const float half=ContractHandling::Lowered(draw*.6f,draw,away,0);
+        assert(half>0&&half<1&&std::abs(ContractHandling::Lowered(draw*.6f,draw,away,.001f)-half)<.001f);
+    }
     for(int i=0;i<=1000;++i){
         const auto cut=ContractHandling::Slash(i/1000.f);
         assert(cut.wind>=0&&cut.wind<=1&&cut.sweep>=0&&cut.sweep<=1);
