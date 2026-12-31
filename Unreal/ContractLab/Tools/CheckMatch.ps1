@@ -4,6 +4,7 @@
 # -Tour Edge with -Job 9 (a power cut against a bomb), 11 (a hit list against a bomb) or 19 (the VIP leaves) tries what happens right at a deadline.
 # -Tour Look photographs both teams against the walls of the map and logs where they stand in each picture (Tools/MeasureLook.ps1 reads that), then checks
 # that nobody carries what they didn't pay for and that being hit shows where it came from.
+# -Tour Weapons tries drawing another gun after a slow one, a full team pool, a shot into a teammate, a computer player's first scoped shot and an empty main gun.
 # -Tour Gifts with -Job, -Setup and -Defend picks contracts and tries what they bring.
 # -Trace logs every shot on both sides, for Tools/Analytics.
 # -Overlay shows the combat overlay in the pictures.
@@ -28,12 +29,12 @@ $Out=Join-Path $Root "Saved\MatchCheck\$(Get-Date -Format 'yyyyMMdd-HHmmss')$(if
 $Map="/Game/Operator/Maps/Operator_${Level}?Bots=3?Time=25?Plan=13";$Port=7792
 $Common=@("`"$Project`"",'-game','-unattended','-nosplash','-NoVerifyGC')
 if($Trace){$Common+='-OperatorTraceShots'}
-if($Overlay){$Common+='-OperatorCombat'}
+if($Overlay -or $Tour -eq 'Weapons'){$Common+='-OperatorCombat'}
 if($NewHits){$Common+='-OperatorAimSync','-OperatorPose16'}
 function Start-Game($Name,$Extra){Start-Process -FilePath $Exe -ArgumentList ($(if(!$Package){$Common[0]}),$Extra[0]+$(if($Package){$Common[2..9]}else{$Common[1..9]})+$Extra[1..20]+"-abslog=`"$Out\$Name.log`"" | Where-Object {$_}) -PassThru}
 $Running=@()
 try{
-    if($Tour){$NoNetwork=$true;$Solo=Start-Game 'solo' @($(if($Tour -eq 'Gifts'){$Map -replace 'Time=25','Time=60'}elseif($Tour -eq 'Edge'){$Map -replace 'Plan=13','Plan=5'}else{$Map}),'-windowed','-ResX=1600','-ResY=900','-ForceRes',$(if($Job -ge 0){"-OperatorJob=$Job"}elseif($Tour -eq 'Orgs'){'-OperatorJob=5'}else{'-nosplash'}),"-Operator$Tour=`"$Out`"",$(if($Setup -ge 0){"-OperatorSetup=$Setup"}),$(if($Defend){'-OperatorDefend'}),$(if($Half -ge 0){"-OperatorEdgeHalf=$Half"}),$(if($Tour -eq 'Edge'){'-nullrhi -nosound -ExecCmds="t.MaxFPS 120"'}),$(if($Setup -ge 16 -and $Setup -lt 24){'-OperatorTrap'}));$Running+=$Solo;$Wait=@($Solo)}else{
+    if($Tour){$NoNetwork=$true;$Solo=Start-Game 'solo' @($(if($Tour -eq 'Gifts'){$Map -replace 'Time=25','Time=60'}elseif($Tour -eq 'Edge'){$Map -replace 'Plan=13','Plan=5'}else{$Map}),'-windowed','-ResX=1600','-ResY=900','-ForceRes',$(if($Job -ge 0){"-OperatorJob=$Job"}elseif($Tour -eq 'Orgs'){'-OperatorJob=5'}else{'-nosplash'}),"-Operator$Tour=`"$Out`"",$(if($Setup -ge 0){"-OperatorSetup=$Setup"}),$(if($Defend){'-OperatorDefend'}),$(if($Half -ge 0){"-OperatorEdgeHalf=$Half"}),$(if($Tour -in 'Edge','Weapons'){'-nullrhi -nosound -ExecCmds="t.MaxFPS 120"'}),$(if($Setup -ge 16 -and $Setup -lt 24){'-OperatorTrap'}));$Running+=$Solo;$Wait=@($Solo)}else{
     $Solo=Start-Game 'solo' @("$Map`?Brief=30",'-windowed','-ResX=1600','-ResY=900','-ForceRes','-OperatorDrop','-OperatorJob=0',"-OperatorTour=`"$Out`"");$Running+=$Solo
     $Layouts=Start-Game 'layouts' @($Map,'-nullrhi','-nosound','-OperatorLayouts');$Running+=$Layouts
     $Wait=@($Solo,$Layouts)

@@ -185,6 +185,18 @@ void AOperatorController::RunCheck(float Dt){
                 if(!GetWorld()->LineTraceSingleByChannel(Seen,C->Eye(),Aim+(Aim-C->Eye())*.02,ECC_Visibility,Mine)||Seen.GetActor()!=*It)continue;
                 Face(Aim);C->Gun->Press();C->Gun->Release();++Shots;Mark=Now;CheckAt=Now+.5f;break;}
             break;}
+        // Another gun after a slow one. The pistol must fire once it is drawn, and the Scout must still take its full time.
+        case 13:C->Gun->Release();ServerShop(OperatorArmory::Scout);Next(1.8f);break;
+        case 14:SetControlRotation(FRotator(20,0,0));CheckValue=C->Gun->Loaded();Expect(C->Gun->CarriedAt(0)==OperatorArmory::Scout&&C->Gun->InHand()==0,TEXT("client holds the Scout"));
+            C->Gun->Press();C->Gun->Release();CheckMark=Now;C->Gun->Swap(1);Next(.62f);break;
+        case 15:Expect(C->Gun->InHand()==1&&C->Gun->EquipAge()>=C->Gun->Weapon()->EquipTime,TEXT("client has drawn the pistol"));CheckValue=C->Gun->Loaded();C->Gun->Press();C->Gun->Release();
+            Expect(C->Gun->Loaded()==int32(CheckValue)-1,FString::Printf(TEXT("client fires the pistol %.2f s after the Scout"),Now-CheckMark));Next(.35f);break;
+        case 16:Expect(C->Gun->Loaded()==int32(CheckValue)-1,TEXT("server allowed that pistol shot"));C->Gun->Swap(0);Next(1.6f);break;
+        case 17:CheckValue=C->Gun->Loaded();CheckMark=Now;C->Gun->Press();C->Gun->Release();C->Gun->Swap(1);Next(.12f);break;
+        case 18:if(C->Gun->InHand()==1){C->Gun->Swap(0);CheckAt=Now+.12f;break;}
+            if(C->Gun->Loaded()==int32(CheckValue)-1&&Now-CheckMark<4){C->Gun->Press();C->Gun->Release();break;}   // Clicking every frame.
+            Expect(C->Gun->Loaded()==int32(CheckValue)-2&&Now-CheckMark>=C->Gun->Weapon()->Interval()-.005f,FString::Printf(TEXT("client: away and back doesn't hurry the Scout, %.3f s"),Now-CheckMark));Next(.5f);break;
+        case 19:Expect(C->Gun->Loaded()==int32(CheckValue)-2,TEXT("server allowed the second Scout shot"));Next(.1f);break;
         default:UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK client done pass=%d fail=%d"),CheckPass,CheckFail);CheckStep=-2;ConsoleCommand(TEXT("quit"));
         }
         return;
