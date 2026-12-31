@@ -11,6 +11,7 @@
 #include "OperatorGun.h"
 #include "OperatorWeaponData.h"
 #include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/Engine.h"
@@ -80,6 +81,42 @@ void AOperatorController::RunCheck(float Dt){
             W->Gun->SpendForCheck();W->Gun->Reload();Began=Now;
         }else Shoot(*FString::Printf(TEXT("%02d-%s-%s-%d"),I,*Gun(Which[I])->DisplayName.ToString(),Other?TEXT("other"):TEXT("own"),K-1));
         ++Step;At=Step%(Shots+1)?Began+Gun(Which[I])->ReloadTime*Parts[K]:Now+.5f;return;
+    }
+    // -OperatorHands=<folder> measures every reload and change of guns as the player sees them: how near the left hand comes to the
+    // crosshair, how long the magazine can be seen off the gun (a pistol's has to be), and whether one gun turns into another in plain view.
+    if(static FString Hands;CheckStep==-1&&FParse::Value(FCommandLine::Get(),TEXT("OperatorHands="),Hands)){
+        static int32 I=0,Stage=0,Frames=0,Again=0;static float At=3,Slow=0,Began=0,Gap=0,GapAt=0,Seen=0,Last=0,Edge=0;static const UStaticMesh* Was=nullptr;using namespace OperatorArmory;
+        auto* C=Cast<AOperatorCharacter>(GetPawn());if(!C||!GetWorld()->GetAuthGameMode<AOperatorRange>()||Now<At)return;
+        CheckFolder=Hands;C->DisableInput(this);bHelp=false;
+        if(I>=Guns){CheckStep=-2;UE_LOG(LogTemp,Display,TEXT("OPERATOR_CHECK done pass=%d fail=%d"),CheckPass,CheckFail);ConsoleCommand(TEXT("quit"));return;}
+        if(static FString Pick;Stage==0&&FParse::Value(FCommandLine::Get(),TEXT("OperatorPick="),Pick,false)&&!(TEXT(",")+Pick+TEXT(",")).Contains(FString::Printf(TEXT(",%d,"),I))){++I;return;}
+        const auto* W=Gun(uint8(I));const bool Side=SlotOf(uint8(I))==1;const FTransform Eye=C->Camera->GetComponentTransform();
+        const float Wide=FMath::Tan(FMath::DegreesToRadians(C->GunFov*.5f)),High=Wide*9/16;
+        // How far below the picture the gun is, in picture heights. Its muzzle and its grip both count.
+        auto Under=[&]{float Top=-9;for(const FVector& P:{C->ArmsGun->GetSocketLocation(TEXT("Muzzle")),C->ArmsGun->GetComponentLocation()}){const FVector L=Eye.InverseTransformPosition(P);if(L.X>1)Top=FMath::Max(Top,float(L.Z/L.X)/High);}return -1-Top;};
+        if(Stage==0){SetViewTarget(C);C->TeleportTo(FVector(-1500,0,95),FRotator::ZeroRotator,false,true);SetControlRotation(FRotator::ZeroRotator);C->Gun->Give(Side?None:uint8(I),Side?uint8(I):Glock);Stage=1;At=Now+1.1f;return;}
+        if(Stage==1){C->Gun->SpendForCheck();C->Gun->Reload();Began=Last=Now;Gap=99;Seen=0;Frames=0;Stage=2;return;}
+        if(Stage==2){
+            const float T=(Now-Began)/W->ReloadTime;++Frames;
+            for(const TCHAR* Bone:{TEXT("hand_l"),TEXT("thumb_02_l"),TEXT("thumb_03_l"),TEXT("index_01_l"),TEXT("index_02_l"),TEXT("index_03_l"),TEXT("middle_01_l"),TEXT("middle_02_l"),TEXT("middle_03_l"),TEXT("ring_01_l"),TEXT("ring_02_l"),TEXT("pinky_01_l"),TEXT("pinky_02_l")}){
+                const FVector L=Eye.InverseTransformPosition(C->Arms->GetBoneLocation(FName(Bone)));if(L.X<2)continue;
+                const float Off=float(FVector2D(L.Y,L.Z).Size())-(FCString::Strstr(Bone,TEXT("0"))?1.6f:4.f);if(Off<Gap){Gap=Off;GapAt=T;}
+            }
+            bool Shown=false;const FVector Move=W->MagMove(T,Shown);
+            if(W->MagazineModel&&Shown&&Move.Size()>2){const FVector L=Eye.InverseTransformPosition(C->ArmsGun->GetComponentTransform().TransformPosition(W->Seat+Move+W->MagazineModel->GetBoundingBox().GetCenter()+W->MagWay*W->MagazineModel->GetBoundingBox().GetExtent().Z*.5f));if(L.X>2&&FMath::Abs(L.Y/L.X)<Wide*.97f&&FMath::Abs(L.Z/L.X)<High*.95f)Seen+=Now-Last;}
+            Last=Now;if(T<1.02f)return;
+            Expect(Gap>1,FString::Printf(TEXT("%s reload: the left hand stays %.1f cm clear of the line of sight, nearest at %.0f %%"),*W->DisplayName.ToString(),Gap,GapAt*100));
+            if(W->MagazineModel)Expect(Seen>.12f||!Side,FString::Printf(TEXT("%s reload: the magazine is in view off the gun for %.2f s (%d frames)"),*W->DisplayName.ToString(),Seen,Frames));
+            Was=C->ShownModel();C->Gun->Swap(Side?2:1);Began=Last=Now;Slow=0;Edge=Under();Stage=3;return;
+        }
+        Slow=FMath::Max(Slow,Now-Last);Last=Now;
+        if(C->ShownModel()!=Was&&Slow>.03f&&Again<8){++Again;C->Gun->Swap(Side?1:0);Stage=4;At=Now+1.2f;return;}   // The computer was busy and skipped the moment itself. Once more.
+        if(Stage==4){Was=C->ShownModel();C->Gun->Swap(Side?2:1);Began=Last=Now;Slow=0;Edge=Under();Stage=3;return;}
+        if(C->ShownModel()!=Was){   // The very frame in which the other one appears. Either side of it has to be out of sight.
+            Expect(Edge>0&&Under()>0,FString::Printf(TEXT("%s put away: %.2f and the next one %.2f half pictures below the edge when they change places, after %.0f ms"),*W->DisplayName.ToString(),Edge,Under(),(Now-Began)*1000));
+            Stage=Again=0;++I;At=Now+.1f;return;}
+        Edge=Under();if(Now-Began>1.5f){Expect(false,FString::Printf(TEXT("%s was never put away"),*W->DisplayName.ToString()));Stage=0;++I;}
+        return;
     }
     // -OperatorBolts=<folder> catches the moving parts: just after a shot, in slow motion, and with nothing left.
     if(static FString Film;CheckStep==-1&&FParse::Value(FCommandLine::Get(),TEXT("OperatorBolts="),Film)){
