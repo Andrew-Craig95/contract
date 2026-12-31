@@ -191,20 +191,20 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
         const FTransform Gun=GunIn(P);
         const FQuat Swing=FQuat::Slerp(FQuat::Identity,(Gun.GetRotation()*Held.GetRotation().Inverse()).GetNormalized(),.62f);
         const FVector Drift=(Gun.GetLocation()-Held.GetLocation())*FVector(-.35f,.4f,.7f);
-        const float Up=ContractHandling::Lowered(In.EquipAge,In.Weapon->EquipTime,In.RaiseFrom,In.Lower);   // Down and up again on a swap.
-        const FQuat Low(FVector::XAxisVector,FMath::DegreesToRadians(-38*Up));
+        const float Up=ContractHandling::Lowered(In.EquipAge,In.Weapon->EquipTime,In.RaiseFrom,In.Lower);   // Down and up again on a swap: just out of sight, so that most of the way can be seen.
+        const FQuat Low(FVector::XAxisVector,FMath::DegreesToRadians(-24*Up));
         float Busy=0;
-        FTransform Wanted(Low*Swing,Drift+FVector(0,-4*Up,-24*Up));
+        FTransform Wanted(Low*Swing,Drift+FVector(0,-2.5f*Up,-15*Up));
         if(In.Weapon->MagazineModel&&Reloading()){
             // Lifted and rolled, so the work on the magazine can be seen: a pistol further, since the other hand hides its short grip. A long gun sinks again for the bolt. It jolts as the magazine seats and as the bolt goes home.
             const float T=In.ReloadAge/In.Weapon->ReloadTime,Show=Ease(T/.13f)*(1-Ease((T-.76f)/.2f));const bool Above=In.Weapon->MagWay.Z<0,Pistol=In.Weapon->Grip==EOperatorGrip::Pistol,Drum=In.Weapon->BoltKind==EOperatorBolt::Cylinder,Mag=Pistol&&!Drum;
-            // How far a long gun sinks for the bolt. A handle on the left sits high, and the hand with it.
-            const float Sink=(In.Weapon->BoltAt.X>0?14.5f:4)*Ease((T-In.Weapon->ReloadCues.Y)/FMath::Max(.05f,In.Weapon->ReloadCues.Z-In.Weapon->ReloadCues.Y-.03f));
+            // How far a long gun sinks for the bolt. A handle on the left goes up with the muzzle, the more the further forward it sits.
+            const float Sink=(In.Weapon->BoltAt.X>0?3+.46f*float(In.Weapon->BoltAt.Y):4)*Ease((T-In.Weapon->ReloadCues.Y)/FMath::Max(.05f,In.Weapon->ReloadCues.Z-In.Weapon->ReloadCues.Y-.03f));
             Busy=Show;
             auto Jolt=[&](float At,float Size){const float S=(T-At)*In.Weapon->ReloadTime;return S<0?0:Size*FMath::Exp(-S*16)*FMath::Cos(S*30);};
             const float Seat=Jolt(In.Weapon->ReloadCues.Y,1),Home=Jolt(In.Weapon->ReloadCues.Z,1);
             const FQuat Tilt=FQuat(FVector::XAxisVector,FMath::DegreesToRadians((Above?-6:Mag?30:Drum?24:15)*Show+2.2f*Seat))*FQuat(FVector::YAxisVector,FMath::DegreesToRadians((Above?14:Mag?-62:-32)*Show+3.f*Home));
-            Wanted=FTransform(Tilt)*Wanted*FTransform(FVector((Pistol?3:5)*Show,(Mag?3:Drum?-2:0)*Show,(Above?-1.5f:Mag?4.7f:Drum?2.5f:9-Sink)*Show+1.1f*Seat));
+            Wanted=FTransform(Tilt)*Wanted*FTransform(FVector((Pistol?3:5)*Show,(Mag?3:Drum?-2:0)*Show,(Above?-4.8f:Mag?3.6f:Drum?2.5f:9-Sink)*Show+1.1f*Seat));
         }
         const FTransform Shift=Gun.Inverse()*Wanted;
         const TCHAR* Arm[2][3]={{TEXT("upperarm_l"),TEXT("lowerarm_l"),TEXT("hand_l")},{TEXT("upperarm_r"),TEXT("lowerarm_r"),TEXT("hand_r")}};

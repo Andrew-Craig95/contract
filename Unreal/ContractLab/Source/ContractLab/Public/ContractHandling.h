@@ -8,7 +8,7 @@ inline float PutAwayTime(float draw){return std::min(.13f,draw*.28f);}
 /** How far a gun is out of view, 0 to 1. from: when it starts to come up, seconds into the draw. lower: how much of the way down it has gone. */
 inline float Lowered(float age,float draw,float from,float lower){
     auto ease=[](float x){x=std::clamp(x,0.f,1.f);return x*x*(3-2*x);};
-    const float up=ease((age-from)/std::max(.05f,draw-from));
+    const float left=1-std::clamp((age-from)/std::max(.05f,draw-from),0.f,1.f),up=1-left*left;   // Comes into view early and settles.
     return 1-up*(1-ease(lower));
 }
 inline float Ease(float t,float begin,float end){
