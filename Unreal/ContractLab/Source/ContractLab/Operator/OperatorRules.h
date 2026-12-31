@@ -59,6 +59,10 @@ constexpr float HipRange=600.f;
 constexpr bool WaitsForScope(bool scoped,float distance) {
     return scoped && distance>HipRange;
 }
+// Which gun a computer player carries when nobody is about: the main one while it has any rounds, loaded or not.
+constexpr int CarriedSlot(int inHand,bool hasMain,int mainRounds) {
+    return inHand>1 ? inHand : hasMain && mainRounds>0 ? 0 : 1;
+}
 struct Cloud {
     float Radius,Height,Density;
     // Use the dense core of the noisy material, shrinking as its opacity fades.

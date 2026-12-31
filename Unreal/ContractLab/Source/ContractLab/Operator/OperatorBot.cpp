@@ -353,7 +353,8 @@ void AOperatorBot::Roam(float Dt,FVector& Travel){
         Travel=FVector::ZeroVector;
     }
     if(!G->IsReloading()&&(ThreatAge>1.1f||G->Loaded()<=0)){
-        if(G->InHand()==1&&G->HasMain())G->Swap(0);
+        const FIntPoint Main=G->AmmoIn(0);const int32 Want=OperatorRules::CarriedSlot(G->InHand(),G->HasMain(),Main.X+Main.Y);
+        if(G->InHand()!=Want)G->Swap(Want);
         else if(G->Loaded()<W->Magazine*.4f)G->Reload();
     }
     Answer();
