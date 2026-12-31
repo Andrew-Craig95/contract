@@ -348,6 +348,18 @@ The Operator jump now targets 96 cm in 521 ms on level ground. At 550 cm/s that 
 
 Run `Tools\CheckOperator.ps1` for the height, landing and support-hand checks. Inspect the idle and firing captures, then `Tools\PhotoGuns.ps1` and `Tools\PhotoGuns.ps1 -Reloads -Pick '8,9'` for AK and M4 reloads. Check the support wrist enters from the left, the palm sits below the handguard, the index is closer to the muzzle than the little finger and the fingers clear the rail and magazine. Check a pistol and a third-person view for regressions. Keep captures under Saved.
 
+## Blind M4 trial
+
+Double-click `PlayM4Trial.cmd` for the usual editor build and full-screen range launch. An existing Development build can run the solo range with `-OperatorWeaponTrial`. Use it on its own. The start trial and hit comparison take priority if requested together. There is no weapon trial in Shipping, matches, listen servers or online sessions.
+
+1. Stay near spawn. Aim at the chest of the standing target under the green diamond, about 15 m ahead. Kill it twice using only the M4A1. It gets 100 health, a fresh vest and a helmet every time. The target returns after one second. **T** resets the range without clearing your votes.
+2. Release fire and let the rifle settle. Press **K** to swap. Repeat with the other rifle. You can swap back to compare. Changing sides clears partial damage and refills your magazine. Each hit must come from your M4 within 20 m for the kill to count.
+3. **L** votes for the active rifle. **N** records no preference. After four pairs the ordinary target and damage rules return. **K** starts another trial. The combat overlay stays hidden until voting ends.
+
+Each version goes first twice, in random order. Only the marked dummy receives the alternate armour calculation. The M4 asset stays unchanged. With 33 damage, four close torso hits leave 1 HP at 0.75 penetration and kill at 0.77. Both still need two helmet hits. Head and limb hits count towards the drill, so the results also show how many kills used torso hits alone. The log records one `OPERATOR_M4` line per vote. Avoid looking at it until done. This measures preference against an armoured practice target. It cannot tell us how often the gun wins a duel.
+
+Run `Tools\CheckTrial.ps1 -M4` after building. It drives the controls and injects point hits into the damage handler, checks restoration and runs a host and client with the flag. Inspect the three solo captures under `Saved\TrialCheck`. Also shoot the marked target by hand and check that nearby targets remain unarmoured. Run `Tools\CheckTrial.ps1` separately for movement.
+
 ## Blind start trial
 
 `-OperatorStartTrial` on the range, alone, compares the normal start with one that speeds up harder (ground acceleration 6.5 instead of 5.5, only

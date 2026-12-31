@@ -55,10 +55,20 @@ void AOperatorRange::StartPlay(){
         Dummies.Add(D);
     }
     if(OperatorHits::Wanted())OperatorHits::Cover(GetWorld());
+#if !UE_BUILD_SHIPPING
+    if(GetNetMode()==NM_Standalone&&FParse::Param(FCommandLine::Get(),TEXT("OperatorWeaponTrial"))){
+        if(StartTrial.enabled||OperatorHits::Wanted()){
+            UE_LOG(LogTemp,Warning,TEXT("M4 trial disabled while another range experiment is active"));
+        }else BeginM4Trial();
+    }
+#endif
     UE_LOG(LogTemp,Display,TEXT("OPERATOR range dummies=%d"),Dummies.Num());
 }
 void AOperatorRange::ResetAll(){
     for(auto& D:Dummies)if(auto* B=D.Body.Get()){B->Revive(D.Home);D.DownAt=-1;}
+#if !UE_BUILD_SHIPPING
+    if(M4Trial.Active())M4TargetGear();
+#endif
 }
 void AOperatorRange::Tick(float Dt){
     Super::Tick(Dt);
@@ -82,7 +92,16 @@ void AOperatorRange::Tick(float Dt){
         auto* B=D.Body.Get();if(!B)continue;
         if(!B->IsAlive()){
             if(D.DownAt<0)D.DownAt=Now;
-            if(Now-D.DownAt>3){B->Revive(D.Home);D.DownAt=-1;}
+            float Wait=3.f;
+#if !UE_BUILD_SHIPPING
+            if(M4Trial.Active()&&B==Dummy(0))Wait=1.f;
+#endif
+            if(Now-D.DownAt>Wait){
+                B->Revive(D.Home);D.DownAt=-1;
+#if !UE_BUILD_SHIPPING
+                if(M4Trial.Active()&&B==Dummy(0))M4TargetGear();
+#endif
+            }
             continue;
         }
         if(D.bCrouch!=B->bIsCrouched){if(D.bCrouch)B->Crouch();else B->UnCrouch();}
@@ -103,12 +122,16 @@ void AOperatorRange::Tick(float Dt){
 void AOperatorController::SetupInputComponent(){
     Super::SetupInputComponent();
 #if !UE_BUILD_SHIPPING
-    if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("OperatorStartTrial"))){
+    if(GetNetMode()==NM_Standalone && (FParse::Param(FCommandLine::Get(),TEXT("OperatorStartTrial"))||
+        FParse::Param(FCommandLine::Get(),TEXT("OperatorWeaponTrial")))){
         auto BindTrial=[this](FKey Button,ContractStartTrial::Action Action){
             FInputKeyBinding Binding(FInputChord(Button),IE_Pressed);
             Binding.bConsumeInput=false;
             Binding.KeyDelegate.GetDelegateForManualSet().BindLambda([this,Action](){
-                if(auto* Range=GetWorld()->GetAuthGameMode<AOperatorRange>())Range->TrialKey(this,Action);
+                if(auto* Range=GetWorld()->GetAuthGameMode<AOperatorRange>()){
+                    if(Range->M4Trial.enabled)Range->M4Key(this,Action);
+                    else Range->TrialKey(this,Action);
+                }
             });
             InputComponent->KeyBindings.Add(Binding);
         };
@@ -192,7 +215,7 @@ void AOperatorController::PlayerTick(float Dt){
     if(IsLocalController()){if(GetWorld()->GetGameState<AOperatorState>())Watch();ShopTick();}
 #if !UE_BUILD_SHIPPING
     if(auto* C=Cast<AOperatorCharacter>(GetPawn());C&&C->Gun&&IsLocalController())C->Gun->Note(bCombat);   // A new body starts without it.
-    if(IsLocalController()){RunCheck(Dt);Tour();Album();OrgTour();LootTour();GiftTour();KitTour();RuleTour();LookTour();MoveTour();HitTour();TrialTour();GuestTour();ShopTour();GuideTour();MidTour();}
+    if(IsLocalController()){RunCheck(Dt);Tour();Album();OrgTour();LootTour();GiftTour();KitTour();RuleTour();LookTour();MoveTour();HitTour();TrialTour();M4Tour();GuestTour();ShopTour();GuideTour();MidTour();}
 #endif
 }
 

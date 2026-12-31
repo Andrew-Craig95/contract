@@ -630,13 +630,26 @@ float AOperatorCharacter::TakeDamage(float Amount,const FDamageEvent& Event,ACon
         Way=(GetActorLocation()-static_cast<const FRadialDamageEvent&>(Event).Origin).GetSafeNormal();
         if(Armor>0){Armor=uint8(FMath::Max(0.f,Armor-Amount*.25f));Amount*=.62f;if(!Armor)bHelmet=false;}
     }
+#if !UE_BUILD_SHIPPING
+    // Only the marked practice dummy can opt into a per-shot override.
+    auto* TrialRange=!Controller&&GetNetMode()==NM_Standalone?GetWorld()->GetAuthGameMode<AOperatorRange>():nullptr;
+    const bool TrialTarget=TrialRange&&TrialRange->M4Trial.Active()&&TrialRange->Dummy(0)==this;
+    const bool TrialM4=TrialTarget&&TrialRange->M4Hit(Shooter,Event,Bone);
+#endif
     // Armour covers the body and arms, a helmet the head, nothing the legs. It wears down as it works.
     if(Armor>0&&Shooter&&Event.IsOfType(FPointDamageEvent::ClassID)&&Shooter->Gun->Weapon()){
         const FString N=Bone.ToString();const bool Head=N.StartsWith(TEXT("head"))||N.StartsWith(TEXT("neck"));
         const bool Leg=N.StartsWith(TEXT("thigh"))||N.StartsWith(TEXT("calf"))||N.StartsWith(TEXT("foot"))||N.StartsWith(TEXT("ball"));
-        if(Head?bHelmet:!Leg){const float Through=Amount*Shooter->Gun->Weapon()->Pierce;Armor=uint8(FMath::Max(0.f,Armor-(Head?0.f:(Amount-Through)*.6f)));Amount=Through;if(!Armor)bHelmet=false;}
+        float Pierce=Shooter->Gun->Weapon()->Pierce;
+#if !UE_BUILD_SHIPPING
+        if(TrialM4&&TrialRange->M4Trial.Changed())Pierce=ContractM4Trial::Candidate;
+#endif
+        if(Head?bHelmet:!Leg){const float Through=Amount*Pierce;Armor=uint8(FMath::Max(0.f,Armor-(Head?0.f:(Amount-Through)*.6f)));Amount=Through;if(!Armor)bHelmet=false;}
     }
     const float Before=Health;Health=FMath::Max(0.f,Health-Amount);
+#if !UE_BUILD_SHIPPING
+    if(TrialTarget&&!IsAlive())TrialRange->M4Trial.Down();
+#endif
     MulticastHurt(FVector_NetQuantizeNormal(Way),Bone,!IsAlive());
     ForceNetUpdate();
     if(auto* Bot=Cast<AOperatorBot>(Controller))Bot->Hurt(Shooter);

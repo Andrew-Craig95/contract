@@ -87,7 +87,7 @@ void AOperatorHUD::DrawHUD(){
     if(GS){if(!Choosing){if(!Buying&&!PC->bScoreboard){DrawWorldMarks(Pen,PC,GS);DrawGoalMarks(Pen,PC,GS);}}PaintRings(PC,GS);}
     if(C){if(!Choosing&&!Buying)DrawAim(Pen,PC,C);if(!Choosing&&!(Buying&&GS&&Me&&Me->Plan.bBuyGuide))DrawVitals(Pen,PC,C,!Buying);DrawPrompt(Pen,C);}
 #if !UE_BUILD_SHIPPING
-    if(const auto* Range=GetWorld()->GetAuthGameMode<AOperatorRange>();PC->bCombat&&C&&C==PC->GetPawn()&&C->IsAlive()&&!Choosing&&!Buying&&!PC->bScoreboard&&!(Range&&Range->StartTrial.enabled&&!Range->StartTrial.Done()))DrawCombat(Pen,PC,C);   // Its numbers would give a blind trial away.
+    if(const auto* Range=GetWorld()->GetAuthGameMode<AOperatorRange>();PC->bCombat&&C&&C==PC->GetPawn()&&C->IsAlive()&&!Choosing&&!Buying&&!PC->bScoreboard&&!(Range&&(Range->M4Trial.Active()||(Range->StartTrial.enabled&&!Range->StartTrial.Done()))))DrawCombat(Pen,PC,C);   // Its numbers would give a blind trial away.
 #endif
     if(GS){if(!Choosing)DrawRadar(Pen,PC,GS);DrawScore(Pen,PC,GS);DrawFeed(Pen,PC,GS);if(Choosing)DrawPlanning(Pen,PC,GS);else{DrawContract(Pen,PC,GS);if(Buying)DrawShop(Pen,PC,GS);else{DrawMessages(Pen,PC,GS);DrawRadio(Pen,PC,GS);}}if(PC->bScoreboard||GS->Phase==EOperatorPhase::Finished)DrawBoard(Pen,PC,GS);
         if(ShowSpendRequest(Me,PC,GS)){
@@ -101,6 +101,14 @@ void AOperatorHUD::DrawHUD(){
 #if !UE_BUILD_SHIPPING
     if(const auto* Range=GetWorld()->GetAuthGameMode<AOperatorRange>();Range && Range->StartTrial.enabled){
         Range->DrawTrial(Pen);
+        return;
+    }
+    if(const auto* Range=GetWorld()->GetAuthGameMode<AOperatorRange>();Range&&Range->M4Trial.enabled){
+        Range->DrawM4Trial(Pen,C);
+        if(const auto* Mark=Range->Dummy(0);Mark&&Range->M4Trial.Active()&&Mark->IsAlive()){
+            const FVector P=Project(Mark->Eye()+FVector(0,0,42));
+            if(P.Z>0)Pen.Diamond(P.X/Pen.S,P.Y/Pen.S,7,FLinearColor(.30f,.94f,.74f));
+        }
         return;
     }
 #endif

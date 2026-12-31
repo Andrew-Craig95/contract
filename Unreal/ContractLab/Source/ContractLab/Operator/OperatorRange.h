@@ -4,11 +4,13 @@
 #include "ContractHUD.h"
 #include "GameFramework/GameModeBase.h"
 #include "ContractStartTrial.h"
+#include "ContractM4Trial.h"
 #include "OperatorRange.generated.h"
 
 class AOperatorCharacter;
 class AOperatorState;
 struct FOperatorPen;
+struct FDamageEvent;
 
 /** Reuses the existing settings menu, sensitivity, field of view and volume. */
 UCLASS()
@@ -80,6 +82,7 @@ private:
     void MoveTour();
     void HitTour();
     void TrialTour();
+    void M4Tour();
     void GuestTour();
     void ShopTour();
     void GuideTour();
@@ -134,6 +137,14 @@ public:
     virtual void Tick(float Dt) override;
 #if !UE_BUILD_SHIPPING
     ContractStartTrial::Session StartTrial;
+    ContractM4Trial::Session M4Trial;
+    uint8 PreviousVest=0;
+    bool bPreviousHelmet=false;
+    void BeginM4Trial();
+    void M4Key(AOperatorController* PC,ContractStartTrial::Action Action);
+    void M4TargetGear();
+    void DrawM4Trial(const FOperatorPen& Pen,const AOperatorCharacter* C) const;
+    bool M4Hit(const AOperatorCharacter* Shooter,const FDamageEvent& Event,FName Bone);
     void TrialKey(AOperatorController* PC,ContractStartTrial::Action Action);
     void UpdateTrial(AOperatorController* PC);
     void DrawTrial(const FOperatorPen& Pen) const;
