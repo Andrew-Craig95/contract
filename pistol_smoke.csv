@@ -1,0 +1,4 @@
+map,seed,level,policy,team,attack,job,setup,bank,debt,eligible,target,proposed,response,spent,rifles2,opposing_rifles2,next_mode,rifles3,delayed_save,won2,won3,won4,wins234,wins26,same_opening_fields
+Operator_Arena,9301,2,reserve,0,1,43,49,9700,0,1,3700,2000,light,2000,0,3,full,4,0,0,0,1,1,1,1
+Operator_Arena,9301,2,force,0,1,43,49,9700,0,1,3700,2000,force,9350,0,3,full,4,0,1,1,1,3,3,1
+Operator_Arena,9301,2,eco,0,1,43,49,9700,0,1,3700,2000,eco,0,0,3,full,4,0,0,0,1,1,1,1

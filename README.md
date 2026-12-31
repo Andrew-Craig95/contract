@@ -62,3 +62,12 @@ All three variants pass `economy_rows.py`. The trial also passes `check_buy_plan
 - `delayed_save`: 1 if the team made a light or eco buy in round three.
 - `wins234` and `wins26`: rounds won out of three and out of five.
 - `same_opening_fields`: 1 if the losing team, side, contracts, money, debt and proposed buy match in all three runs. That holds for 5 of the 12 map and seed groups. Round one can play out differently under the same seed.
+
+## Paired pistol replay, 2026-12-31
+
+`pistol_paired.csv`: 12 groups, 36 rows, one row per policy, from the pistol loser's side. It is the unedited output of `Tools/replay_pistols.py` at 8432bcc. Arena, Customs and Cala, seeds 9401 to 9404, level 2, at most two processes at once. `pistol_smoke.csv` is the smoke test, Arena 9301, kept apart from the 12 groups. Columns are the same as `pistol_results.csv`.
+
+- Each group plays one pistol round, then replays rounds two to six three times from that same checkpoint. Compare policies within a group (same `map` and `seed`).
+- In all 13 groups the raw logs agree across the three runs on banks, carried gear and spawns for ten seats, routes, planning purchases, the loser's wallets and every opposing purchase in round two.
+- Cala 9404 has `eligible` 0. No save was possible, so all three runs made the same buy. They still differ in round six, so identical openings and buys do not give identical fights.
+- In Cala 9402 the pistol winners had no main guns in round two, after repaying credit and buying a $4,500 Org.
