@@ -91,11 +91,22 @@ void AOperatorController::GuideTour(){
         {30,[&]{if(Part==Second)Click(202);}},   // The perk on credit, which takes both of them.
         {29,[&]{if(Part!=Rival)Check(TEXT("the perk waits for a teammate"),Mine.RequestId>0&&Mine.Deal==0);else Check(TEXT("the opponent isn't asked"),Mine.RequestId==0);}},
         {28.5f,[&]{if(Part==First)Call(G::Full);}},
-        {26.5f,[&]{if(Part!=Rival)Check(TEXT("a call doesn't approve it or move money"),Mine.RequestId>0&&Mine.Deal==0&&Money()&&Is(Part==First?G::Full:G::Light,1,0,1,0));Snap(TEXT("3-request"));}},
+        {26.5f,[&]{
+            if(Part==Rival)Check(TEXT("no request text reaches the opponent"),!Mine.RequestId&&Mine.RequestText.IsEmpty());
+            else{
+                Check(TEXT("a call doesn't approve it or move money"),Mine.RequestId>0&&Mine.Deal==0&&Money()&&Is(Part==First?G::Full:G::Light,1,0,1,0));
+                Check(TEXT("only the requester sees Cancel"),Mine.RequestText.EndsWith(Part==Second?TEXT("[Y] Cancel"):TEXT("[Y] Approve")));
+            }
+            Snap(TEXT("3-request"));
+        }},
         {25.5f,[&]{if(Part==First)Call(G::Full);}},
         {23.5f,[&]{if(Part!=Rival)Check(TEXT("clicking your own call again clears only yours"),Is(Part==First?0:G::Light,0,0,1,0)&&Money());}},
         {22.5f,[&]{if(Part!=Rival)Call(G::Eco);}},
-        {20.5f,[&]{if(Part!=Rival)Check(TEXT("both on eco, and the request ran out unpaid"),Is(G::Eco,0,0,0,2)&&Money()&&Mine.RequestId==0&&Mine.Deal==0);Snap(TEXT("4-eco"));}},
+        {20.5f,[&]{
+            if(Part!=Rival)Check(TEXT("both on eco, and the request ran out unpaid"),Is(G::Eco,0,0,0,2)&&Money()&&Mine.RequestId==0&&Mine.Deal==0);
+            Check(TEXT("no request text remains after timeout"),Mine.RequestText.IsEmpty());
+            Snap(TEXT("4-eco"));
+        }},
         {19.5f,[&]{if(Part==First)Click(100+MateSeat);}},
         {17.5f,[&]{if(Part!=Rival)Check(TEXT("FUND moves $500 and leaves the bank alone"),Mine.Wallet==Wallet0+(Part==First?-500:500)&&Mine.Bank==Bank0);Snap(TEXT("5-funded"));}},
         {16,[&]{if(Part==Second){Finish();ConsoleCommand(TEXT("quit"));}}},

@@ -2,7 +2,7 @@
 # click code at the middle of each button, without touching the real mouse. One teammate leaves near the end.
 # -Part off: a match without the switch. -Part range: the range with the switch. In both there must be no guide.
 [CmdletBinding()]
-param([string]$EngineRoot,[ValidateSet('team','off','range')][string]$Part='team',[ValidateSet(720,1080)][int]$Height=720,[int]$Lag=40,[int]$TimeoutSeconds=170)
+param([string]$EngineRoot,[ValidateSet('team','off','range')][string]$Part='team',[ValidateSet(720,1080,1440)][int]$Height=720,[int]$Lag=40,[int]$TimeoutSeconds=170)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'OperatorCommon.ps1')
 $Root=Split-Path -Parent $PSScriptRoot;$Exe=Join-Path (Find-Engine $EngineRoot) 'Engine\Binaries\Win64\UnrealEditor.exe'

@@ -18,6 +18,27 @@
 
 namespace {
 using FPen=FOperatorPen;
+bool ShowSpendRequest(const AOperatorPlayer* PS,const AOperatorController* PC,const AOperatorState* GS){
+    return PS&&PS->Plan.RequestId&&GS->Phase==EOperatorPhase::Ready&&!PC->bScoreboard;
+}
+// In 1080-high HUD units the player bars end at 70 and the shop perk starts at 110.
+constexpr float ScoreTop=10,CompactHeight=60,RequestTop=ScoreTop+CompactHeight+4,RequestHeight=32;
+static_assert(RequestTop+RequestHeight<110);
+void DrawSpendRequest(const FPen& Pen,const FString& Line,float RadarRight){
+    // At narrow aspect ratios allow a long quote to extend over the map
+    // before shrinking the text below 14. Keep the action key on screen.
+    const float Available=Pen.W-56.f;
+    const float BesideRadar=Pen.W-28.f-FMath::Max(28.f,RadarRight+12.f);
+    const float Wide=FMath::Min(Available,FMath::Max(Pen.Measure(Line,14)+24.f,FMath::Min(1440.f,BesideRadar)));
+    if(Wide<=0)return;
+    const float Start=FMath::Clamp(RadarRight+12.f,(Pen.W-Wide)/2,Pen.W-28.f-Wide);
+    // Measure at the rendered font size. Rounding to a pixel matters at 720p.
+    float Font=24;
+    while(Font>10&&Pen.Measure(Line,Font)>Wide-24)Font-=1;
+    Pen.Box(Start,RequestTop,Wide,RequestHeight,FPen::Plate(.98f));
+    Pen.Box(Start,RequestTop,4,RequestHeight,FPen::Alert());
+    Pen.Text(Line,Start+Wide/2,RequestTop+(RequestHeight-Font)/2,Font,FPen::Alert(),.5f);
+}
 FLinearColor Fade(FLinearColor C,float A){C.A*=A;return C;}
 const FOperatorPlan* PlanOf(const AOperatorController* PC){const auto* PS=PC->GetPlayerState<AOperatorPlayer>();return PS&&PS->Team>=0?&PS->Plan:nullptr;}
 bool Attacks(const AOperatorController* PC,const AOperatorState* GS){const auto* PS=PC->GetPlayerState<AOperatorPlayer>();return PS&&PS->Team==GS->Attack;}
@@ -69,11 +90,10 @@ void AOperatorHUD::DrawHUD(){
     if(const auto* Range=GetWorld()->GetAuthGameMode<AOperatorRange>();PC->bCombat&&C&&C==PC->GetPawn()&&C->IsAlive()&&!Choosing&&!Buying&&!PC->bScoreboard&&!(Range&&Range->StartTrial.enabled&&!Range->StartTrial.Done()))DrawCombat(Pen,PC,C);   // Its numbers would give a blind trial away.
 #endif
     if(GS){if(!Choosing)DrawRadar(Pen,PC,GS);DrawScore(Pen,PC,GS);DrawFeed(Pen,PC,GS);if(Choosing)DrawPlanning(Pen,PC,GS);else{DrawContract(Pen,PC,GS);if(Buying)DrawShop(Pen,PC,GS);else{DrawMessages(Pen,PC,GS);DrawRadio(Pen,PC,GS);}}if(PC->bScoreboard||GS->Phase==EOperatorPhase::Finished)DrawBoard(Pen,PC,GS);
-        if(Me&&Me->Plan.RequestId&&GS->Phase==EOperatorPhase::Ready&&!PC->bScoreboard){
-            const FString& Line=Me->Plan.RequestText;
-            const float Font=FMath::Min(23.f,23.f*(Pen.W-60)/FMath::Max(1.f,Pen.Measure(Line,23)));
-            Pen.Box(0,0,Pen.W,36,FPen::Plate(.98f));
-            Pen.Text(Line,Pen.W/2,5,Font,FPen::Alert(),.5f);
+        if(ShowSpendRequest(Me,PC,GS)){
+            const float RadarRight=!Choosing&&Plan.bIsValid&&Plan.Max.X>Plan.Min.X
+                ?44.f+300.f*float((Plan.Max.Y-Plan.Min.Y)/(Plan.Max.X-Plan.Min.X)):0.f;
+            DrawSpendRequest(Pen,Me->Plan.RequestText,RadarRight);
         }
         return;}
     if(Buying){DrawShop(Pen,PC,nullptr);return;}
@@ -204,20 +224,29 @@ void AOperatorHUD::DrawVitals(const FPen& Pen,const AOperatorController* PC,cons
 }
 
 void AOperatorHUD::DrawScore(const FPen& Pen,const AOperatorController* PC,const AOperatorState* GS){
-    const float X=Pen.W/2,Y=10;const auto* PS=PC->GetPlayerState<AOperatorPlayer>();const int32 Mine=PS?PS->Team:-1;
+    const float X=Pen.W/2,Y=ScoreTop;const auto* PS=PC->GetPlayerState<AOperatorPlayer>();const int32 Mine=PS?PS->Team:-1;
     const int32 Left=FMath::CeilToInt(GS->Left());const bool Live=GS->Phase==EOperatorPhase::Live;
     const AOperatorCharacter* Seats[2][5]={};int32 Up[2]={0,0};
     for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->Team>=0&&It->Seat<5&&It->GetPlayerState()){Seats[It->Team][It->Seat]=*It;Up[It->Team]+=It->IsAlive();}
-    // Clock, score and how many are left, in one block.
-    Pen.Box(X-60,Y,120,98,FPen::Plate(.6f));Pen.Box(X-60,Y+42,120,1,FLinearColor(1,1,1,.2f));Pen.Box(X-.5f,Y+42,1,56,FLinearColor(1,1,1,.2f));
+    // Keep the timer fixed. During a request the points and living counts flank it.
+    const bool Compact=ShowSpendRequest(PS,PC,GS);
+    const float HalfWidth=Compact?104.f:60.f;
+    const FLinearColor Divider(1,1,1,.2f);
+    Pen.Box(X-HalfWidth,Y,2*HalfWidth,Compact?CompactHeight:98.f,FPen::Plate(.6f));
+    if(Compact){
+        Pen.Box(X-55,Y,1,CompactHeight,Divider);Pen.Box(X+54,Y,1,CompactHeight,Divider);
+    }else{
+        Pen.Box(X-60,Y+42,120,1,Divider);Pen.Box(X-.5f,Y+42,1,56,Divider);
+    }
     Pen.Text(GS->Phase==EOperatorPhase::Waiting?FString(TEXT("--")):FString::Printf(TEXT("%d:%02d"),Left/60,Left%60),X,Y,40,GS->bLastPush||(Live&&Left<=15)?FPen::Warn():FPen::Ink(),.5f);
     for(int32 T=0;T<2;++T){
         const float Way=T?1:-1;const FLinearColor Tone=FPen::Tone(T);
-        Pen.Text(FString::FromInt(T?GS->Orange:GS->Blue),X+Way*30,Y+40,36,Tone,.5f);
-        Pen.Diamond(X+Way*30-9,Y+84,4,Fade(Tone,.8f));Pen.Text(FString::FromInt(Up[T]),X+Way*30+5,Y+73,19,Fade(Tone,.8f),.5f);
+        const float ScoreX=X+Way*(Compact?80:30),AliveY=Y+(Compact?33:73);
+        Pen.Text(FString::FromInt(T?GS->Orange:GS->Blue),ScoreX,Y+(Compact?0:40),Compact?32:36,Tone,.5f);
+        Pen.Diamond(ScoreX-9,AliveY+11,4,Fade(Tone,.8f));Pen.Text(FString::FromInt(Up[T]),ScoreX+5,AliveY,19,Fade(Tone,.8f),.5f);
         for(int32 I=0;I<5;++I){
             const auto* C=Seats[T][I];if(!C)continue;
-            const float TX=T?X+70+I*58:X-70-52-I*58;const bool Lives=C->IsAlive(),You=C->GetPlayerState()==PS;
+            const float TX=X+Way*(HalfWidth+10+I*58)-(T?0:52);const bool Lives=C->IsAlive(),You=C->GetPlayerState()==PS;
             Pen.Box(TX,Y,52,52,FPen::Plate(Lives?.6f:.3f));Pen.Frame(TX,Y,52,52,Lives?(You?FPen::Ink():FPen::Team(T)):FLinearColor(1,1,1,.12f),3);
             Pen.Text(You?FString(TEXT("YOU")):C->GetPlayerState()->GetPlayerName().Left(1).ToUpper(),TX+26,Y+(You?11:6),You?25:34,Lives?FPen::Ink():FLinearColor(1,1,1,.2f),.5f);
             // Only your own side's health and kits are yours to know.
