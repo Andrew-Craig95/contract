@@ -1,5 +1,6 @@
 #include "OperatorMatch.h"
 #include "OperatorRules.h"
+#include "OperatorRetreat.h"
 #include "OperatorDoubleCross.h"
 #include "OperatorArmory.h"
 #include "OperatorWeaponData.h"
@@ -128,6 +129,16 @@ void AOperatorMatch::InitGame(const FString& Map,const FString& Options,FString&
     const bool FlagTrial=FParse::Param(FCommandLine::Get(),TEXT("OperatorFalseFlag"));
     const bool CrossTrial=FParse::Param(FCommandLine::Get(),TEXT("OperatorDoubleCross"));
     if(FlagTrial&&CrossTrial){Error=TEXT("Choose a single contract trial.");return;}
+    if(SimRounds>0){
+        bSimRetreat=FParse::Param(FCommandLine::Get(),TEXT("OperatorSimRetreat"));
+        bTraceRetreat=bSimRetreat||FParse::Param(FCommandLine::Get(),TEXT("OperatorTraceRetreat"));
+        if(bTraceRetreat){
+            if(!bEconomy||Size!=5||ForceJob!=OperatorRetreat::Job||FlagTrial||CrossTrial){
+                Error=TEXT("Retreat tests require -OperatorEconomy -OperatorJob=8 and five bots per side.");return;
+            }
+            UE_LOG(LogTemp,Display,TEXT("OPERATOR_RETREAT_RUN active=%d rounds=%d"),int32(bSimRetreat),SimRounds);
+        }
+    }
     if(FlagTrial)ForceJob=OC::FalseFlag;
     if(CrossTrial)ForceJob=OC::DoubleCross;
     if(ForceJob>=0&&OC::IsFalseFlag(uint8(ForceJob))&&Size<2)
@@ -467,6 +478,7 @@ void AOperatorMatch::Lock(){
     S->ForceNetUpdate();
 }
 void AOperatorMatch::StartRound(){
+    bRetreatChecked=false;RetreatGoals.Reset();
     auto* S=State();++S->Round;S->Reason.Reset();S->Winner=-1;S->bLastPush=S->bLocked=false;S->FuseEnds=0;S->FuseSite=S->Loose=-1;S->RelaySite=-1;S->RelayEnds=0;
     if(Decoy){
         Signals={};PublishSignals();
@@ -963,7 +975,12 @@ void AOperatorMatch::TickGoal(float Step){
     if(Decoy&&Signals.Due(S->GetServerWorldTimeSeconds())==OperatorFalseFlag::Effect::ClearDecoy)ClearDecoy();
     if(Bomb->bPlanted&&S->GetServerWorldTimeSeconds()>=RealFuse()){
         const FVector At=Bomb->At;const int32 I=Decoy?Signals.Real:S->FuseSite;Bomb->bPlanted=false;Bomb->At=FVector(0,0,-2000);Blast(At,2);
-        for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(const float D=FVector::Dist(It->GetActorLocation(),At);It->IsAlive()&&D<900)It->TakeDamage(220*(1-D/900),FDamageEvent(),nullptr,nullptr);
+        if(bTraceRetreat){
+            int32 Standing[2];Alive(Standing);
+            UE_LOG(LogTemp,Display,TEXT("OPERATOR_RETREAT_BLAST round=%d attack=%d defence=%d"),
+                int32(S->Round),Standing[S->Attack],Standing[1-S->Attack]);
+        }
+        for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(const float D=FVector::Dist(It->GetActorLocation(),At);It->IsAlive()&&D<OC::BlastRadius)It->TakeDamage(220*(1-D/OC::BlastRadius),FDamageEvent(),nullptr,nullptr);
         EndRound(S->Attack,FString::Printf(TEXT("Site %s blown up"),I?TEXT("B"):TEXT("A")),AOperatorState::Bombed,I);return;
     }
     if(Bomb->bPlanted&&!Decoy)return;
@@ -1110,6 +1127,7 @@ void AOperatorMatch::Tick(float Dt){
         TickSides();TickOrgs();TickBets();TickKits();TickHands();if(S->Phase!=EOperatorPhase::Live)break;
         if(S->bLastPush&&Now>PushUntil&&RealFuse()<=0){EndRound(1-S->Attack,TEXT("Last push stopped"),AOperatorState::Clock);break;}
         TickGoal(Step);if(S->Phase!=EOperatorPhase::Live)break;
+        if(bTraceRetreat)CheckRetreat();
         const int32 A=S->Attack;int32 Count[2];Alive(Count);const bool Fuse=Decoy?Signals.Real>=0:S->FuseSite>=0;
         // Nobody left to defuse it: let it go off, so the round ends on the bomb.
         if(!Count[1-A]&&Bomb->bPlanted){
@@ -1140,6 +1158,9 @@ void AOperatorMatch::Tick(float Dt){
 bool AOperatorMatch::Errand(const AOperatorBot* Bot,FVector& Where,bool& bUse) const{
     const auto* C=Cast<AOperatorCharacter>(Bot->GetPawn());const auto* S=State();if(!C||S->Phase!=EOperatorPhase::Live)return false;
     const FVector Me=Feet(C);bUse=false;
+    if(bSimRetreat&&C->Team!=S->Attack){
+        if(const FVector* ExitGoal=RetreatGoals.Find(C->Seat)){Where=*ExitGoal;return true;}
+    }
     auto Nearest=[&](const FVector& To){   // Is this the closest living bot on the team?
         for(const auto& B:Bots)if(B&&B!=Bot)if(const auto* O=Cast<AOperatorCharacter>(B->GetPawn());O&&O->IsAlive()&&C->IsFriend(O)&&FVector::Dist(Feet(O),To)<FVector::Dist(Me,To))return false;
         return true;

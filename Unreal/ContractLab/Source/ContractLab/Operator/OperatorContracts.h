@@ -81,7 +81,7 @@ namespace OperatorContracts {
     constexpr int32 Orgs=3,Boxes=3;
     constexpr float SpotEvery=14;       // Seconds between the spotter's looks.
     /** Seconds, as in Counter-Strike. A kit halves the defuse. */
-    constexpr float Fuse=45,DefuseBare=10,DefuseKit=5;
+    constexpr float Fuse=45,DefuseBare=10,DefuseKit=5,BlastRadius=900;
     enum EOrg : uint8 {Vanguard,Spectre,Grid};
     constexpr float DarkFor=8;
     CONTRACTLAB_API const FOperatorOrg& Org(int32 I);

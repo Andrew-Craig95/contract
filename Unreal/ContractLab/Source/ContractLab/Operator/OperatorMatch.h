@@ -280,6 +280,9 @@ private:
     float PlanTime=16,LockTime=4,BriefTime=0,RoundTime=115,OverTime=6;
     bool bSimOldClock=false,bSimFlagLanes=false;
     bool bSimQuick=false,bSimGroup=false;
+    bool bTraceRetreat=false,bSimRetreat=false,bRetreatChecked=false;
+    TMap<int32,FVector> RetreatGoals;
+    void CheckRetreat();
     float PlannedGo=0;
     float LiveAt=0,GoAt=0,FirstContact=-1,NextTick=0;
     bool bReady=false;
