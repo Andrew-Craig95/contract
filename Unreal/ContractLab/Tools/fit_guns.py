@@ -240,3 +240,6 @@ if __name__=="__main__":
         sheet.save(grid)
     else:
         for n in a:s,j,b,P=fit(folder,n);save(n,j,b,P,s.get("hold"),s.get("shade",1.))
+        if "M4" in a:
+            from tidy_m4 import tidy
+            shape=ROOT/"ArtSource/.generated/Guns/M4/Gun.obj";shape.write_text(tidy(shape.read_text())[0])
