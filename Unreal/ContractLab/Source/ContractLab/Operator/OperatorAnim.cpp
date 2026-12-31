@@ -146,7 +146,8 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
         // Left is +X here. From the left side, thumb towards the shooter. From above, over the top. Loose rounds sit on the fingertips of an open hand, so they can be seen.
         const FTransform Mag=W.BoltKind==EOperatorBolt::Cylinder?Palm(W.MagAt+Move,FVector(-.7f,.6f,.35f),FVector(.66f,.72f,.09f),FVector(.2f,-.3f,.93f),-.4f,15):Above?Palm(W.MagAt+Move,FVector(-1,.35f,-.1f),FVector(0,-1,0),FVector(0,0,-1),0):Palm(W.MagAt+Move,FVector(-.12f,.80f,.55f),FVector(0,-.55f,.8f),FVector(-1,0,0),W.MagHalf);
         const bool Pulls=W.BoltAt.X>0;   // A handle on the left is pulled. Otherwise the receiver gets a slap.
-        const FTransform Bolt=Pulls?Palm(W.Seat+W.BoltAt-FVector(0,W.BoltTravel*W.BoltPull(T,In.bEmpty),0),FVector(-.45f,.75f,.45f),FVector(0,-.5f,.8f),FVector(-1,0,-.25f),.2f):Palm(W.Seat+FVector(2.2f,7,8),FVector(-.1f,.75f,.65f),FVector(0,-.65f,.75f),FVector(-1,0,0),1.f+3*FMath::Clamp(FMath::Abs(T-Cue.Z)/.05f,0.f,1.f));
+        // The slap lands low on the receiver, with the forearm under it. Any higher and the fist covers the crosshair.
+        const FTransform Bolt=Pulls?Palm(W.Seat+W.BoltAt-FVector(0,W.BoltTravel*W.BoltPull(T,In.bEmpty),0),FVector(-.45f,.75f,.45f),FVector(0,-.5f,.8f),FVector(-1,0,-.25f),.2f):Palm(W.Seat+FVector(2.2f,4,3.2f),FVector(-.1f,.75f,.45f),FVector(0,-.45f,.75f),FVector(-1,0,0),1.f+3*FMath::Clamp(FMath::Abs(T-Cue.Z)/.05f,0.f,1.f));
         FTransform Now;Now.Blend(Home,Mag,Ease(T/FMath::Max(.05f,Cue.X-.02f)));
         if(Pistol){FTransform To;To.Blend(Now,Home,Ease((T-Cue.Y-.05f)/.2f));return To;}
         FTransform Slap,To;Slap.Blend(Now,Bolt,Ease((T-Cue.Y-.03f)/FMath::Max(.05f,Cue.Z-Cue.Y-.05f)));To.Blend(Slap,Home,Ease((T-Cue.Z-.02f)/.2f));return To;
@@ -195,13 +196,15 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
         float Busy=0;
         FTransform Wanted(Low*Swing,Drift+FVector(0,-4*Up,-24*Up));
         if(In.Weapon->MagazineModel&&Reloading()){
-            // Lifted and rolled, so the work on the magazine can be seen. It jolts as the magazine seats and as the bolt goes home.
-            const float T=In.ReloadAge/In.Weapon->ReloadTime,Show=Ease(T/.13f)*(1-Ease((T-.76f)/.2f));const bool Above=In.Weapon->MagWay.Z<0,Pistol=In.Weapon->Grip==EOperatorGrip::Pistol;
+            // Lifted and rolled, so the work on the magazine can be seen: a pistol further, since the other hand hides its short grip. A long gun sinks again for the bolt. It jolts as the magazine seats and as the bolt goes home.
+            const float T=In.ReloadAge/In.Weapon->ReloadTime,Show=Ease(T/.13f)*(1-Ease((T-.76f)/.2f));const bool Above=In.Weapon->MagWay.Z<0,Pistol=In.Weapon->Grip==EOperatorGrip::Pistol,Drum=In.Weapon->BoltKind==EOperatorBolt::Cylinder,Mag=Pistol&&!Drum;
+            // How far a long gun sinks for the bolt. A handle on the left sits high, and the hand with it.
+            const float Sink=(In.Weapon->BoltAt.X>0?14.5f:4)*Ease((T-In.Weapon->ReloadCues.Y)/FMath::Max(.05f,In.Weapon->ReloadCues.Z-In.Weapon->ReloadCues.Y-.03f));
             Busy=Show;
             auto Jolt=[&](float At,float Size){const float S=(T-At)*In.Weapon->ReloadTime;return S<0?0:Size*FMath::Exp(-S*16)*FMath::Cos(S*30);};
             const float Seat=Jolt(In.Weapon->ReloadCues.Y,1),Home=Jolt(In.Weapon->ReloadCues.Z,1);
-            const FQuat Tilt=FQuat(FVector::XAxisVector,FMath::DegreesToRadians((Above?-6:Pistol?24:15)*Show+2.2f*Seat))*FQuat(FVector::YAxisVector,FMath::DegreesToRadians((Above?14:-32)*Show+3.f*Home));
-            Wanted=FTransform(Tilt)*Wanted*FTransform(FVector((Pistol?3:5)*Show,(Pistol?-2:0)*Show,(Above?2:Pistol?5:9)*Show+1.1f*Seat));
+            const FQuat Tilt=FQuat(FVector::XAxisVector,FMath::DegreesToRadians((Above?-6:Mag?30:Drum?24:15)*Show+2.2f*Seat))*FQuat(FVector::YAxisVector,FMath::DegreesToRadians((Above?14:Mag?-62:-32)*Show+3.f*Home));
+            Wanted=FTransform(Tilt)*Wanted*FTransform(FVector((Pistol?3:5)*Show,(Mag?3:Drum?-2:0)*Show,(Above?-1.5f:Mag?4.7f:Drum?2.5f:9-Sink)*Show+1.1f*Seat));
         }
         const FTransform Shift=Gun.Inverse()*Wanted;
         const TCHAR* Arm[2][3]={{TEXT("upperarm_l"),TEXT("lowerarm_l"),TEXT("hand_l")},{TEXT("upperarm_r"),TEXT("lowerarm_r"),TEXT("hand_r")}};
