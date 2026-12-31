@@ -102,13 +102,16 @@ void AOperatorMatch::WeaponCheck(){
     // --- A computer player's first shot with a scope: at a distance, after changing guns, and close up ---
     if(Step==12){
         Stand(Mate,From+FVector(0,0,-3000),To);Mate->GetCharacterMovement()->DisableMovement();Mate->SetActorEnableCollision(false);
-        Me->SetCanBeDamaged(false);Foe->SetCanBeDamaged(true);Stand(Me,From,To);Stand(Foe,Row==2?Near:To,From);Me->Gun->Give(Ak,Glock);Foe->Gun->Give(Scout,Glock);Foe->Gun->Put(0,Scout,FIntPoint(10,30));
+        Me->SetCanBeDamaged(false);Foe->SetCanBeDamaged(true);Stand(Me,From,To);Stand(Foe,Row==2?Near:To,From);Foe->GetCharacterMovement()->DisableMovement();Me->Gun->Give(Ak,Glock);Foe->Gun->Give(Scout,Glock);Foe->Gun->Put(0,Scout,FIntPoint(10,30));
         for(auto& N:Foe->Nades)N=0;Bot(Foe)->NewRound(S->Attack==Foe->Team,0,0,1,3);Bot(Foe)->SetActorTickEnabled(true);Before=Foe->Gun->ShotsFired();Began=Shot=Now;Next(0);return;}
     if(Step==13){
         Me->Health=100;
         if(Foe->Gun->ShotsFired()==Before){if(Row==1&&Now-Began<.9)Foe->Gun->Halt();if(Now-Shot<18){
-                // Lost interest and walked off before noticing anybody: back to its place, and the time starts again.
-                const FVector Place=Row==2?Near:To;if(Now-Began>1&&(FVector::Dist2D(Foe->GetActorLocation(),Place)>250||FMath::Abs(FMath::FindDeltaAngleDegrees(Foe->GetControlRotation().Yaw,(From-Place).Rotation().Yaw))>60)){Stand(Foe,Place,From);Began=Now;}
+                // It can't walk off, and looks this way for most of a second, long enough to notice somebody. Then its aim is its own.
+                // If it still looked away, the same again, and the time starts anew.
+                const FRotator Way(0,(From-(Row==2?Near:To)).Rotation().Yaw,0);const bool Away=FMath::Abs(FMath::FindDeltaAngleDegrees(Foe->GetControlRotation().Yaw,Way.Yaw))>50;
+                if(Now-Began>1.2&&Away&&!Foe->Gun->IsScoped())Began=Now;
+                if(Now-Began<.8&&Away)Foe->Controller->SetControlRotation(Way);
                 return;}
             UE_LOG(LogTemp,Display,TEXT("OPERATOR_WEAPONS silent row=%d apart=%.0f hand=%d rounds=%d turned=%.1f speed=%.0f sees=%d scoped=%d"),Row,FVector::Dist(Foe->GetActorLocation(),Me->GetActorLocation()),Foe->Gun->InHand(),Foe->Gun->AmmoIn(0).X,
                 FMath::FindDeltaAngleDegrees(Foe->GetControlRotation().Yaw,(Me->GetActorLocation()-Foe->GetActorLocation()).Rotation().Yaw),Foe->GetVelocity().Size2D(),!GetWorld()->LineTraceTestByObjectType(Foe->Eye(),Me->Eye(),FCollisionObjectQueryParams(ECC_WorldStatic)),Foe->Gun->IsScoped());
@@ -119,7 +122,7 @@ void AOperatorMatch::WeaponCheck(){
             if(Row<2)Check(FString::Printf(TEXT("first Scout shot %s: scope up and settled (cone %.2f, %.2f s after seeing somebody was possible)"),Names[Row],Cone,Now-Began),!Hip);
             else Check(FString::Printf(TEXT("first Scout shot %s comes without waiting for the scope (%.2f s, cone %.2f)"),Names[Row],Now-Began,Cone),Now-Began<3.5);
         }
-        Bot(Foe)->SetActorTickEnabled(false);if(++Row<3){Step=12;At=Now+.2;return;}Row=0;Next(.2);return;
+        Bot(Foe)->SetActorTickEnabled(false);Foe->GetCharacterMovement()->SetMovementMode(MOVE_Walking);if(++Row<3){Step=12;At=Now+.2;return;}Row=0;Next(.2);return;
     }
     // --- A main gun with nothing left. Nobody is in sight. ---
     if(Step==14){
