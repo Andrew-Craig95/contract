@@ -39,6 +39,17 @@ inline float NextShot(float now,float due,float interval,bool continuing){
 inline bool CanFire(float now,float due,bool continuing){
     return now+(continuing?.032f:.0001f)>=due;
 }
+// The server's side of the same thing. Shots leave a client evenly but arrive unevenly, so time is saved up to a
+// small limit and each shot spends one interval. Every gun a player carries keeps an account of its own: a slow
+// one doesn't hold up the next, and putting it away for a moment doesn't pay for its next shot.
+struct Cadence {
+    float saved=0,at=-10;
+    bool Ready(float now,float interval,float slack){
+        saved=std::min(saved+now-at,interval+slack);at=now;
+        return saved>=interval-.004f;
+    }
+    void Spend(float interval){saved-=interval;}
+};
 inline float Yaw(Type type,int shot){
     // One-based shot numbers. The opening rifle burst climbs almost vertically,
     // then sweeps left, right and left through the rest of the magazine.

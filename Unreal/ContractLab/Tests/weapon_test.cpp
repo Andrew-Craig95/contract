@@ -47,6 +47,23 @@ int main(){
         }
         assert(std::abs(shots-8/Interval(s))<=1.01f);
     }
+    {   // The Scout and the Glock, each on an account of its own. A slow gun must not hold up the next one.
+        const float scout=1.2f,glock=60.f/420,slack=.12f;
+        Cadence guns[2];
+        assert(guns[0].Ready(5,scout,slack));guns[0].Spend(scout);
+        assert(guns[1].Ready(5.4f,glock,slack));guns[1].Spend(glock);
+        // Back to the Scout: the network slack is all that can come early, exactly as without the change of guns.
+        assert(!guns[0].Ready(5.9f,scout,slack)&&!guns[0].Ready(6.05f,scout,slack));
+        assert(guns[0].Ready(6.2f,scout,slack));
+        // Asking while it isn't ready costs nothing and gains nothing.
+        Cadence asked,quiet;asked.Ready(5,scout,slack);asked.Spend(scout);quiet.Ready(5,scout,slack);quiet.Spend(scout);
+        float a=0,q=0;for(int i=1;i<400&&!a;++i)if(asked.Ready(5+i*.01f,scout,slack))a=5+i*.01f;
+        for(int i=1;i<400&&!q;++i){Cadence look=quiet;if(look.Ready(5+i*.01f,scout,slack))q=5+i*.01f;}
+        assert(std::abs(a-q)<.011f&&a>=6.07f);
+        // A long wait never saves up more than one shot and the slack.
+        Cadence idle;int shots=0;for(;idle.Ready(100,glock,slack)&&shots<9;++shots)idle.Spend(glock);
+        assert(shots==1);
+    }
     assert(!CanFire(.05f,.10f,true));
     assert(NextShot(2,.1f,.1f,true)>2.06f);
     static_assert(sizeof(ContractClips::Fall)==26*42*sizeof(short));

@@ -69,7 +69,12 @@ void UOperatorGun::BeginPlay(){
     if(GetOwner()->HasAuthority()){Refill();bAimSync=KeepsMarks();}
     BeginSwap();
 }
-void UOperatorGun::Unpack(){Weapons.Reset();for(const uint8 I:Carried)Weapons.Add(I==OperatorArmory::None?nullptr:OperatorArmory::Gun(I));if(auto* Blade=OperatorArmory::Gun(OperatorArmory::Knife))Weapons.Add(Blade);}
+void UOperatorGun::Unpack(){
+    const auto Old=Weapons;Weapons.Reset();
+    for(const uint8 I:Carried)Weapons.Add(I==OperatorArmory::None?nullptr:OperatorArmory::Gun(I));if(auto* Blade=OperatorArmory::Gun(OperatorArmory::Knife))Weapons.Add(Blade);
+    // A different gun in the same place starts afresh.
+    for(int32 I=0;I<Slots;++I)if(!Old.IsValidIndex(I)||!Weapons.IsValidIndex(I)||Old[I]!=Weapons[I]){NextShot[I]=0;Served[I]={};}
+}
 bool UOperatorGun::IsBlade() const{const auto* W=Weapon();return W&&W->Melee>0;}
 void UOperatorGun::Put(int32 I,uint8 Item,const FIntPoint& Rounds){
     GetWorld()->GetTimerManager().ClearTimer(Loading);bReloading=false;bTrigger=false;Carried[I&1]=Item;Unpack();Ammo.SetNum(Weapons.Num());Ammo[I&1]={Rounds.X,Rounds.Y};
@@ -172,12 +177,12 @@ void UOperatorGun::TickComponent(float Dt,ELevelTick Type,FActorComponentTickFun
 void UOperatorGun::TryFire(){
     auto* C=Me();const auto* W=Weapon();
     if(!C||!W||!C->CanAct()||C->bUnarmed||!C->InputAllowed()||C->NadeAim>=0||bReloading||EquipAge()<W->EquipTime||Loaded()<=0)return;
-    const float T=Now();if(T<NextShot)return;
-    const bool Chain=T-LastShot<W->Interval()*1.5f;
+    float& Due=NextShot[Slot];const float T=Now();if(T<Due)return;
+    const bool Chain=LastShot>=SwapAt&&T-LastShot<W->Interval()*1.5f;
     float Stamp=-1;   // Also sends a move that was held back, so that it gets there before the shot.
     if(SyncsAim()&&C->GetLocalRole()==ROLE_AutonomousProxy)Stamp=CastChecked<UOperatorMovement>(C->GetCharacterMovement())->SendStamp();
     Heat=W->Cool(Heat,StampPause(Stamp,T-LastShot));LastStamp=Stamp;
-    NextShot=ContractWeapon::NextShot(T,NextShot,W->Interval(),W->bAutomatic&&Chain);
+    Due=ContractWeapon::NextShot(T,Due,W->Interval(),W->bAutomatic&&Chain);
     LastShot=T;QueuedUntil=-1;
     const FVector Aim=C->GetControlRotation().Vector();
     const uint16 Id=Predicted.Request();
@@ -375,10 +380,8 @@ void UOperatorGun::Judge(const FVector& Aim,uint16 Id,uint8 FromSlot,const FOper
     if(!C||!W||FromSlot!=Slot||!C->CanAct()||C->bUnarmed||C->NadeAim>=0||bReloading||(!IsBlade()&&(!Ammo.IsValidIndex(Slot)||Ammo[Slot].Loaded<=0))){Reject(TEXT("state_or_ammo"));return;}
     const float T=Now();
     if(T-SwapAt<W->EquipTime){Reject(TEXT("drawing"));return;}
-    // Shots leave the client evenly but arrive unevenly. Time is saved up to a small limit and each
-    // shot spends one interval, so the average rate holds while a late packet doesn't cost a round.
-    ServerCredit=FMath::Min(ServerCredit+T-ServerCreditAt,W->Interval()+ArrivalSlack);ServerCreditAt=T;
-    if(ServerCredit<W->Interval()-.004f){Reject(TEXT("cadence"));return;}
+    auto& Pace=Served[Slot];
+    if(!Pace.Ready(T,W->Interval(),ArrivalSlack)){Reject(TEXT("cadence"));return;}
     const FVector Way=Aim.GetSafeNormal();
     // Networked view updates can trail a flick. Reject invalid and backwards requests.
     if(!C->Controller||Way.ContainsNaN()||!Way.IsNormalized()||
@@ -386,7 +389,7 @@ void UOperatorGun::Judge(const FVector& Aim,uint16 Id,uint8 FromSlot,const FOper
         Reject(TEXT("direction"));return;
     }
     C->SetUsing(false);
-    ServerCredit-=W->Interval();
+    Pace.Spend(W->Interval());
     ServerHeat=W->Cool(ServerHeat,StampPause(Stamp,T-ServerLast));ServerLast=T;if(!IsOwn())LastStamp=Stamp;
     if(!IsBlade())--Ammo[Slot].Loaded;
     const bool bAimed=SettledScope()&&W->Zoom>0;const float Angle=Mark?AngleAt(Mark->Shake,Mark->bAir,Mark->bCrouched,ServerHeat,bAimed):AngleNow(ServerHeat,bAimed),ShotHeat=ServerHeat;

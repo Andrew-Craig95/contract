@@ -3,6 +3,7 @@
 #include "Components/ActorComponent.h"
 #include "Engine/NetSerialization.h"
 #include "ContractFeedback.h"
+#include "ContractWeaponMath.h"
 #include "OperatorSurface.h"
 #include "OperatorGun.generated.h"
 struct FOperatorMark;
@@ -137,8 +138,11 @@ private:
     ContractFeedback::Recovery Settle;
     bool bTrigger=false;
     int32 LastSlot=1,ShownSlot=0,Fired=0,NextCue=3;
-    float QueuedUntil=-1,NextShot=0,LastShot=-10,Heat=0;
-    float ServerCredit=0,ServerCreditAt=-10,ServerLast=-10,ServerHeat=0;
+    static constexpr int32 Slots=3;   // The main gun, the pistol and the knife. Each waits for its own next shot, also while it is put away.
+    float NextShot[Slots]={0,0,0};
+    ContractWeapon::Cadence Served[Slots];
+    float QueuedUntil=-1,LastShot=-10,Heat=0;
+    float ServerLast=-10,ServerHeat=0;
     float SwapAt=-10,ReloadAt=-10,SeenShotAt=-10;
     FVector2D PendingKick=FVector2D::ZeroVector;
     FTimerHandle Loading;
