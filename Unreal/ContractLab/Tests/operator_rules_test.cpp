@@ -274,6 +274,7 @@ int main(){
     assert(LastRoundOnLoss(11,4,6,12,7)&&!LastRoundOnLoss(12,6,5,12,7));
     assert(!LastRoundOnLoss(13,6,6,12,7)&&LastRoundOnLoss(14,6,7,12,7));
     assert(!LastRoundOnLoss(14,7,6,12,7)&&LastRoundOnLoss(18,9,8,12,7));
+    assert(WaitsForScope(true,3000)&&WaitsForScope(true,601)&&!WaitsForScope(true,400)&&!WaitsForScope(false,3000));
     assert(CanThrow(1,1,true,1)&&!CanThrow(-1,1,true,1)&&!CanThrow(1,0,true,1));
     assert(!CanThrow(4,4,true,1)&&!CanThrow(1,1,false,1)&&!CanThrow(1,1,true,0));
     assert(NextShotId(65535,0)&&NextShotId(0,1)&&!NextShotId(3,3)&&!NextShotId(3,5));

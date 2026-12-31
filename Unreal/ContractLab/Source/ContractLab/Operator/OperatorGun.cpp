@@ -432,7 +432,6 @@ void UOperatorGun::CompareRewinds(uint16 Id,const FVector& From,const FVector& W
 bool UOperatorGun::BotShoot(const FVector& Aim,FVector2D& Kick){
     const auto* W=Weapon();if(!W||!GetOwner()->HasAuthority())return false;
     const int32 Before=Fired;const float Was=W->Cool(ServerHeat,Now()-ServerLast);
-    if(W->Zoom>0&&!bScoped)Scope(true);
     ServerFire_Implementation(FVector_NetQuantizeNormal(Aim),uint16(Acknowledged+1),Slot);
     Kick=W->Kick(FMath::FloorToInt(Was));
     return Fired!=Before;

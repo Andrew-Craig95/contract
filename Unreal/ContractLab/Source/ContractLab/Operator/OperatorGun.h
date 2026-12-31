@@ -100,6 +100,8 @@ public:
     /** Looking through the scope. */
     void Scope(bool bOn);
     bool IsScoped() const{return bScoped;}
+    /** For a computer player: brings the scope up if it isn't, and says when it has settled. */
+    bool RaiseScope(){if(!bScoped)Scope(true);return SettledScope();}
 
     // The combat overlay: your own last rounds, as you saw them and as the server judged them. It only asks while it is on.
     enum class EFate:uint8{Waiting,Miss,Body,Head,Refused};

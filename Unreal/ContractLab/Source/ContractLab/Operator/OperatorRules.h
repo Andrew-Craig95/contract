@@ -53,6 +53,12 @@ constexpr bool CanThrow(int Held,int Requested,bool AliveAndArmed,int Stock) {
 constexpr bool NextShotId(unsigned Last,unsigned Next) {
     return ((Last+1u)&65535u)==Next;
 }
+// A computer player with a scope brings it up as soon as it has somebody, and shoots once it has settled. This
+// close there is no time for that, and the shot goes from the hip.
+constexpr float HipRange=600.f;
+constexpr bool WaitsForScope(bool scoped,float distance) {
+    return scoped && distance>HipRange;
+}
 struct Cloud {
     float Radius,Height,Density;
     // Use the dense core of the noisy material, shrinking as its opacity fades.

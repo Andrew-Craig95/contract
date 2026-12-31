@@ -4,6 +4,7 @@
 #include "OperatorGrenade.h"
 #include "OperatorGun.h"
 #include "OperatorMatch.h"
+#include "OperatorRules.h"
 #include "OperatorSentry.h"
 #include "OperatorWeaponData.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -283,7 +284,9 @@ void AOperatorBot::Engage(float Dt,FVector& Travel){
         if(!Match()->Grid.Clear(Here,Here+Side*StrafeWay*95))StrafeWay=-StrafeWay;
         Travel=Side*StrafeWay;
     }else Halt(Travel);
-    if(Busy||Now<FireAt)return;
+    // From the moment they are seen, so that turning to them and raising the scope overlap.
+    const bool Settled=!OperatorRules::WaitsForScope(W->Zoom>0,D)||G->RaiseScope();
+    if(Busy||!Settled||Now<FireAt)return;
     const bool Steady=C->GetVelocity().Size2D()<(D<650?360.f:85.f);
     const FVector Aim=GetControlRotation().Vector();
     const float Miss=FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Aim,(Spot-Eye).GetSafeNormal()),-1.,1.)));
@@ -343,7 +346,8 @@ void AOperatorBot::Roam(float Dt,FVector& Travel){
         Steer(Post->Core(),Skill.Hand,Dt);Halt(Travel);C->DoWalk(false);
         if(G->Loaded()<=0&&!G->IsReloading()){if(!G->InHand()&&G->Loaded()<=0&&G->Spare()<=0)G->Swap(1);else G->Reload();}
         const FVector Aim=GetControlRotation().Vector();FVector2D Kick;
-        if(!G->IsReloading()&&Now>=FireAt&&C->GetVelocity().Size2D()<90&&FVector::DotProduct(Aim,(Post->Core()-C->Eye()).GetSafeNormal())>.9998f&&G->BotShoot(Aim,Kick)){
+        const bool Settled=!OperatorRules::WaitsForScope(W->Zoom>0,FVector::Dist(C->Eye(),Post->Core()))||G->RaiseScope();
+        if(Settled&&!G->IsReloading()&&Now>=FireAt&&C->GetVelocity().Size2D()<90&&FVector::DotProduct(Aim,(Post->Core()-C->Eye()).GetSafeNormal())>.9998f&&G->BotShoot(Aim,Kick)){
             FRotator R=GetControlRotation();R.Yaw+=Kick.X*(1-Skill.Recoil);R.Pitch+=Kick.Y*(1-Skill.Recoil);SetControlRotation(R);FireAt=Now+W->Interval()*1.4f;}
         if(G->Loaded()>0||G->Spare()>0)return;
         Travel=FVector::ZeroVector;
