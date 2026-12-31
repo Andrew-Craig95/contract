@@ -273,6 +273,7 @@ public:
     /** A particular errand for this bot, such as carrying the trophy. */
     bool Errand(const AOperatorBot* Bot,FVector& Where,bool& bUse) const;
     bool IsQuiet(int32 Site) const;
+    bool ClaimPlantPost(const AOperatorCharacter* C,FVector& Where,float& Yaw);
     static FVector Feet(const AOperatorCharacter* C);
 private:
     bool bWatch=false,bLobby=false;   // ?Watch=1: bots take every seat and people look on.
@@ -282,6 +283,9 @@ private:
     bool bSimQuick=false,bSimGroup=false;
     bool bTraceRetreat=false,bSimRetreat=false,bRetreatChecked=false;
     TMap<int32,FVector> RetreatGoals;
+    bool bSimPosts=false,bSimStick=false;
+    TMap<int32,FVector> PlantPosts;
+    const AOperatorCharacter* HoldingDefuser() const;
     void CheckRetreat();
     float PlannedGo=0;
     float LiveAt=0,GoAt=0,FirstContact=-1,NextTick=0;

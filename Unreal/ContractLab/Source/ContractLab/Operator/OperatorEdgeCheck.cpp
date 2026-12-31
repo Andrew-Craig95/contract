@@ -77,6 +77,22 @@ void AOperatorMatch::EdgeCheck(){
         auto* Planter=Side[0][0];const int32 A=S->Attack;
         if(Step==2){
             Again();
+            if(Row==0){
+                Arm(0);
+                auto* Bare=Side[1][0];auto* Kit=Side[1][1];
+                S->FuseEnds=Now+5;
+                auto Start=[&](AOperatorCharacter* C,double Since,float Duration){
+                    C->SetUsing(true);
+                    auto& H=Hands.FindOrAdd(C);H.What=EOperatorUse::Defuse;H.Target=Bomb.Get();H.Since=Since;H.Duration=Duration;
+                };
+                Bare->bKit=false;Start(Bare,Now-6,10);Start(Kit,Now,5);
+                Check(TEXT("viable bare hold beats a new kit on the deadline"),HoldingDefuser()==Bare);
+                Bare->SetUsing(false);
+                Check(TEXT("no viable hold after interruption"),HoldingDefuser()==nullptr);
+                S->FuseEnds=Now+6;
+                Check(TEXT("replacement can finish with time left"),HoldingDefuser()==Kit);
+                Again();
+            }
             if(Row!=5){
                 Arm(Row%2);Put(Planter,Bomb->At);
                 if(Row==1)S->FuseEnds=Now+.001;

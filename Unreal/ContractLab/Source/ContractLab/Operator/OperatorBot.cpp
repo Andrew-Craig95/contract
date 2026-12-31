@@ -23,7 +23,7 @@ AOperatorMatch* AOperatorBot::Match() const{return GetWorld()->GetAuthGameMode<A
 void AOperatorBot::UpdateControlRotation(float Dt,bool bUpdatePawn){if(bUpdatePawn&&GetPawn())GetPawn()->FaceRotation(GetControlRotation(),Dt);}
 
 void AOperatorBot::NewRound(bool bInAttack,int32 InSite,int32 InLane,float InPatience,int32 Level){
-    bAttack=bInAttack;Site=InSite;bHome=bGathered=false;Answered=-1;AnswerAt=0;
+    bAttack=bInAttack;Site=InSite;bHome=bGathered=bPlantGuard=false;Answered=-1;AnswerAt=0;
     Skill=FOperatorSkill::For(Level);Lane=InLane;Patience=InPatience;Depth=-1;Taste=FMath::Rand();
     Target.Reset();Candidate.Reset();Path.Reset();StopPassing(true);
     bVisible=bThreat=bPosted=bErrand=bUse=false;ErrandAt=0;Awareness=0;BurstLeft=0;HoldUntil=FireAt=StrafeUntil=RouteAt=LookAt=CrouchUntil=0;
@@ -51,7 +51,7 @@ void AOperatorBot::NextPost(){
     Goal=Post.GetLocation();PostYaw=Post.Rotator().Yaw;Path.Reset();
 }
 void AOperatorBot::GoHome(int32 To){
-    Site=To;bHome=true;bPosted=false;Path.Reset();RouteAt=0;
+    Site=To;bHome=true;bPosted=bPlantGuard=false;Path.Reset();RouteAt=0;
     Goal=Match()->RingSpot(To);
     PostYaw=FMath::RadiansToDegrees(FMath::Atan2(Goal.Y-Match()->Site(To).Y,Goal.X-Match()->Site(To).X));   // Watch outwards.
 }
@@ -72,7 +72,9 @@ void AOperatorBot::Answer(){
     if(AnswerAt<=0){AnswerAt=Now+FMath::FRandRange(.35f,1.8f);return;}
     if(Now<AnswerAt)return;
     Answered=Hot;AnswerAt=0;
-    if(!bHome||Site!=Hot)GoHome(Hot);
+    if(bAttack&&Match()->ClaimPlantPost(Me(),Goal,PostYaw)){
+        Site=Hot;bHome=bPlantGuard=true;bPosted=false;Path.Reset();RouteAt=0;
+    }else if(!bHome||Site!=Hot)GoHome(Hot);
     if(ThreatAge>1.5f)bThreat=false;HoldUntil=0;
 }
 
@@ -367,7 +369,8 @@ void AOperatorBot::Roam(float Dt,FVector& Travel){
     if(bAttack&&!bHome&&!bThreat&&!Match()->Hunting()&&Match()->MayGo(C))GoHome(Match()->GoalSite());
     // Just before that they close up outside the site they picked. One in five stays out on another side.
     if(bAttack&&!bHome&&!bGathered&&!bThreat&&!Match()->Hunting()&&Match()->Gathering()){bGathered=true;Site=Match()->GoalSite();if(Taste%5)Lane=Site*2;Depth=0;HoldUntil=0;NextPost();}
-    const bool Waiting=OnSite||(Now<HoldUntil&&(Rush>.05f||bThreat));
+    if(bPlantGuard&&bPosted&&FVector::Dist(AOperatorMatch::Feet(C),Goal)>120)bPosted=false;
+    const bool Waiting=(bPlantGuard&&bPosted)||OnSite||(Now<HoldUntil&&(Rush>.05f||bThreat));
     // With nobody around, run for it without the gun.
     if(C->IsBurdened()&&!bThreat)Match()->DropKey(C);
     if(bErrand&&(C->bUnarmed||!(bThreat&&ThreatAge<1.f))){
@@ -394,6 +397,7 @@ void AOperatorBot::Roam(float Dt,FVector& Travel){
     }
     if(const FVector Off=Goal-AOperatorMatch::Feet(C);Follow(Goal,Travel)||(Off.Size2D()<70&&FMath::Abs(Off.Z)<90)){
         bPosted=true;Path.Reset();
+        if(bPlantGuard)UE_LOG(LogTemp,Display,TEXT("OPERATOR_RETREAT_POST_REACHED round=%d seat=%d"),int32(GetWorld()->GetGameState<AOperatorState>()->Round),int32(C->Seat%5));
         HoldUntil=Now+(bAttack?(Match()->Probing()?FMath::FRandRange(6.f,Depth==0?20.f:13.f):FMath::FRandRange(.4f,4.5f)*(Depth==0?.25f:1.f))*Rush:FMath::FRandRange(9.f,22.f))*Patience;
         if(FMath::FRand()<.25f)CrouchUntil=FMath::Min(HoldUntil,Now+5);
     }

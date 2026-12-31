@@ -96,14 +96,45 @@ def read_game(path):
     if not any(f"OPERATOR_SIM rounds={total} " in line for line in lines):
         raise ValueError("missing simulation result")
     rules = runs[0].get("rules", 1)
-    if rules not in (1, 2):
+    posts, stick = runs[0].get("posts", 0), runs[0].get("stick", 0)
+    if posts not in (0,1) or stick not in (0,1) or active+posts+stick > 1 or (rules < 3 and (posts or stick)):
+        raise ValueError("mixed post-plant trials")
+    if rules not in (1, 2, 3):
         raise ValueError("unknown post-plant rules")
     opportunities, windows, blasts, secured = {}, {}, {}, {}
+    plants, holds, assigned, reached = {}, Counter(), set(), set()
     for line in lines:
+        if "OPERATOR_RETREAT_PLANT " in line:
+            plant = eco.fields(line.split("OPERATOR_RETREAT_PLANT ", 1)[1])
+            n = plant["round"]
+            if (not 1 <= n <= total or n in plants or not 1 <= plant["attack"] <= 5
+                    or not 1 <= plant["defence"] <= 5):
+                raise ValueError("bad plant")
+            plants[n] = plant
+        for kind in ("HOLD", "POST", "POST_REACHED"):
+            token = "OPERATOR_RETREAT_" + kind + " "
+            if token not in line:
+                continue
+            row = eco.fields(line.split(token, 1)[1])
+            key = n, seat = row["round"], row["seat"]
+            if n not in plants or not 0 <= seat < 5:
+                raise ValueError("action outside a plant")
+            if kind == "HOLD":
+                if row["viable"] not in (0,1):
+                    raise ValueError("bad defuse timing")
+                holds[n] += row["viable"]
+            elif kind == "POST":
+                if not posts or key in assigned or not 0 <= row["route"] <= 1600:
+                    raise ValueError("bad guard assignment")
+                assigned.add(key)
+            elif key not in assigned:
+                raise ValueError("unknown guard arrived")
+            else:
+                reached.add(key)
         if "OPERATOR_RETREAT_SECURED " in line:
             site = eco.fields(line.split("OPERATOR_RETREAT_SECURED ", 1)[1])
             n = site["round"]
-            if (rules != 2 or n in secured or not 1 <= n <= total or site["site"] not in (0, 1)
+            if (rules < 2 or n in secured or not 1 <= n <= total or site["site"] not in (0, 1)
                     or not 0 <= site["attack"] <= 5 or site["pay"] <= 0):
                 raise ValueError("invalid secured site")
             secured[n] = site
@@ -129,7 +160,9 @@ def read_game(path):
     if any(n not in windows for n in opportunities) or any(len(opportunities.get(n, {})) != count for n,count in windows.items()):
         raise ValueError("missing defender observation")
     wins = [0, 0]
-    stats = Counter(games=1, secure_rules=int(rules==2), empty=sum(count == 0 for count in windows.values()))
+    stats = Counter(games=1, rules=rules, posts=posts, stick=stick, empty=sum(count == 0 for count in windows.values()))
+    if rules == 3 and (set(secured) | set(blasts) | set(windows)) - set(plants):
+        raise ValueError("plant missing from trace")
     for r in rounds:
         n = r["n"]
         if len(r["SEAT"]) != 10 or any(s["bot"] != 1 for s in r["SEAT"]):
@@ -139,7 +172,25 @@ def read_game(path):
         winner = r["END"][1]["won"]
         if max(wins)<7:
             stats["rounds"] += 1
+            stats["attack_wins"] += winner == int(n>6)
+            if n in plants:
+                defused = winner != int(n>6)
+                if defused and not holds[n]:
+                    raise ValueError("defuse without a viable hold")
+                if not defused and n not in secured and n not in blasts:
+                    raise ValueError("missing attacker plant result")
+                stats.update(plants=1, initial_defenders=plants[n]["defence"], defused=defused,
+                             attempted=n in holds, viable=holds[n]>0, starts=holds[n],
+                             assigned=sum(i==n for i,_ in assigned), reached=sum(i==n for i,_ in reached),
+                             plant_secured=n in secured, plant_blast=n in blasts)
         wins[winner] += 1
+        if n < total and n != 6 and max(wins) < 7:
+            following = rounds[n]
+            stats.update(transitions=1, converted=following["END"][winner]["won"])
+            for t in (0, 1):
+                side = "winner" if t == winner else "loser"
+                stats[side+"_ready"] += sum(s["main"] in RIFLES and s["armour"] == 100 and s["helmet"] == 1
+                                            for s in following["SEAT"] if s["team"] == t)
         if n in windows and n not in blasts and n not in secured:
             raise ValueError("retreat window without a plant outcome")
         if n in secured or n in blasts:
@@ -214,10 +265,18 @@ def main():
                 active, s = read_game(path)
             except (ValueError, KeyError, IndexError) as exc:
                 parser.error(f"{path}: {exc}")
-            totals.setdefault((s["secure_rules"], active), Counter()).update(s)
-    for (secure, active), s in sorted(totals.items()):
-        label = ("current" if secure else "legacy") + (" retreat" if active else " control")
+            trial = "posts" if s["posts"] else "stick" if s["stick"] else "retreat" if active else "control"
+            totals.setdefault((s["rules"], trial), Counter()).update(s)
+    for (rules, trial), s in sorted(totals.items()):
+        label = f"v{rules} {trial}"
         print(f"{label} {s['games']} games, {s['windows']} opportunities in {s['rounds']} in-match rounds, {s['empty']} windows with nobody left")
+        print(f"  attacker wins {s['attack_wins']}/{s['rounds']}, repeat winners {s['converted']}/{s['transitions']}, "
+              f"next rifle + full armour seats per {5*s['transitions']}: winners {s['winner_ready']}, losers {s['loser_ready']}")
+        if s["plants"]:
+            print(f"  {s['plants']} plants, mean defenders alive {s['initial_defenders']/s['plants']:.1f}, "
+                  f"secured {s['plant_secured']}, natural blasts {s['plant_blast']}, defused {s['defused']}")
+            print(f"  attempted on {s['attempted']} plants, viable on {s['viable']} ({s['starts']} viable starts), "
+                  f"guards reached {s['reached']}/{s['assigned']}")
         if s["detonations"]:
             print(f"  {s['detonations']} detonations with carry, lost at blast: "
                   f"attackers {s['attack_lost']}/{s['attack_present']}, defenders {s['defence_lost']}/{s['defence_present']}")

@@ -2,6 +2,41 @@
 
 Keep the default bot behaviour and payouts while measuring this. The first question is whether defenders actually die to the blast when a new defuse is impossible. A second question is how many guns they could bring to the next shop. This trial does not decide when to give up a winnable 1v3.
 
+## Secured site and retake checks
+
+The last defender going down or leaving before a real fuse expires secures the plant. The attacking team gets the planted site's full payment. The sound and particles do no damage. Actual expiry still deals damage, including on an exact tie. The scoreboard records a wipe with the site. The result text distinguishes it from a detonation.
+
+Build the editor and run the portable suite. Use a clean worktree and keep the old control logs separate. Run the following from Unreal/ContractLab on Windows.
+
+```powershell
+foreach ($job in 8, 9, 11, 13, 14, 46) {
+    .\Tools\CheckMatch.ps1 -Tour Edge -Job $job -Setup 0 -Level Customs
+}
+.\Tools\CheckMatch.ps1 -Tour Rules -Job 8 -Setup 0 -Level Customs
+```
+
+Job 8 stages both sites, a last kill 1 ms before expiry, an exact tie, attackers dead, both teams dead, a late plant and competing defuses. Check the site, payout, rifle, health and vest. Also test the final defender disconnecting after a plant on a dedicated server. Check that both clients agree on the result, the clock stops, the relay closes and there is exactly one payment. Recheck False Flag in both plant orders. A lone decoy never earns objective money.
+
+### Bot simulations
+
+Run these one batch at a time, two processes per batch. Start on Customs. If clean, repeat on Arena and Cala with the same seed. Keep the output directories for each map separate.
+
+```powershell
+$level = 'Customs'
+$common = '-OperatorJob=8 -OperatorEconomy -OperatorSimBudget -OperatorTraceRetreat'
+.\Tools\SimulateMatch.ps1 -Map $level -Games 2 -Rounds 12 -Seed 95 -Extra $common
+.\Tools\SimulateMatch.ps1 -Map $level -Games 2 -Rounds 12 -Seed 95 -Extra "$common -OperatorSimPosts"
+.\Tools\SimulateMatch.ps1 -Map $level -Games 2 -Rounds 12 -Seed 95 -Extra "$common -OperatorSimStick"
+python Tools/retake_study.py --logs "CONTROL_FOLDER" "POSTS_FOLDER" "STICK_FOLDER"
+```
+
+- Control uses the new round rule with ordinary bots. Add the existing control folder from a3fe8eb to the reader command to show the old rule separately. The reporter labels the original logs v1 and the new trials v3.
+- Posts lets up to half of the living attackers, at most two, watch the device from 10.5 to 14.5 metres away. Candidate positions need static sight of a defuser, at least 60 degrees between them and a route no longer than 16 metres. A lone attacker keeps the default behaviour. A reached post records arrival once per seat. It does not establish how long they stayed, visibility through smoke or their survival.
+- Stick keeps a defender assigned while a live hold can beat the fuse. Threats, interrupted holds and deaths still matter. Compare plants with viable attempts, repeated starts and completed defuses. A viable start means there was enough time. It does not guarantee the bot was safe.
+- Both tactics require a non-shipping bot simulation, 5v5, job 8 and economy tracing. They cannot be combined with one another or the retreat treatment. Run a normal match with the flags to confirm no trial activity.
+
+Compare repeat winners, full rifle and armour seats for both teams and the next buy after a secure versus a natural blast. All follow-up measures exclude halftime, the end of the simulation and a winning seventh point. Banks are measured before planning. Spend counts individual purchases. Basic kit offset is a replacement estimate. A small batch checks execution and identifies failures. It cannot establish balance or player enjoyment. Equal seeds can diverge during fights.
+
 ## What the old logs establish
 
 Run `python Tools/retake_study.py --csv PATH_TO_ECONOMY_DATA` against a separate checkout of `claude/economy-data` at 579a0be. These are bot games with mixed contracts. Each row counts losing teams, once per round that led to a shop with carry in the same match and half. Exclude halftime, simulated rounds beyond match end and the end of the sample.

@@ -131,12 +131,17 @@ void AOperatorMatch::InitGame(const FString& Map,const FString& Options,FString&
     if(FlagTrial&&CrossTrial){Error=TEXT("Choose a single contract trial.");return;}
     if(SimRounds>0){
         bSimRetreat=FParse::Param(FCommandLine::Get(),TEXT("OperatorSimRetreat"));
-        bTraceRetreat=bSimRetreat||FParse::Param(FCommandLine::Get(),TEXT("OperatorTraceRetreat"));
+        bSimPosts=FParse::Param(FCommandLine::Get(),TEXT("OperatorSimPosts"));
+        bSimStick=FParse::Param(FCommandLine::Get(),TEXT("OperatorSimStick"));
+        if((bSimPosts||bSimStick)&&(bSimRetreat||(bSimPosts&&bSimStick)||bSimQuick||bSimGroup||bSimOldClock||bSimFlagLanes)){
+            Error=TEXT("Choose one post-plant experiment at a time.");return;
+        }
+        bTraceRetreat=bSimRetreat||bSimPosts||bSimStick||FParse::Param(FCommandLine::Get(),TEXT("OperatorTraceRetreat"));
         if(bTraceRetreat){
             if(!bEconomy||Size!=5||ForceJob!=OperatorRetreat::Job||FlagTrial||CrossTrial){
                 Error=TEXT("Retreat tests require -OperatorEconomy -OperatorJob=8 and five bots per side.");return;
             }
-            UE_LOG(LogTemp,Display,TEXT("OPERATOR_RETREAT_RUN active=%d rounds=%d rules=2"),int32(bSimRetreat),SimRounds);
+            UE_LOG(LogTemp,Display,TEXT("OPERATOR_RETREAT_RUN active=%d rounds=%d rules=3 posts=%d stick=%d"),int32(bSimRetreat),SimRounds,int32(bSimPosts),int32(bSimStick));
         }
     }
     if(FlagTrial)ForceJob=OC::FalseFlag;
@@ -479,7 +484,7 @@ void AOperatorMatch::Lock(){
     S->ForceNetUpdate();
 }
 void AOperatorMatch::StartRound(){
-    bSecurePending=false;bRetreatChecked=false;RetreatGoals.Reset();
+    bSecurePending=false;bRetreatChecked=false;RetreatGoals.Reset();PlantPosts.Reset();
     auto* S=State();++S->Round;S->Reason.Reset();S->Winner=-1;S->bLastPush=S->bLocked=false;S->FuseEnds=0;S->FuseSite=S->Loose=-1;S->RelaySite=-1;S->RelayEnds=0;
     if(Decoy){
         Signals={};PublishSignals();
@@ -787,6 +792,7 @@ void AOperatorMatch::Use(AOperatorCharacter* C,EOperatorUse What,AOperatorItem* 
         }
         TargetItem->Carrier=nullptr;TargetItem->At=Grid.Snap(Me);TargetItem->bPlanted=true;TargetItem->Site=uint8(I);
         TargetItem->ForceNetUpdate();S->MulticastSound(AOperatorState::Alert,Me);Reveal(1);DeviceLog(TEXT("planted"),TargetItem);
+        if(bTraceRetreat)UE_LOG(LogTemp,Display,TEXT("OPERATOR_RETREAT_PLANT round=%d attack=%d defence=%d"),int32(S->Round),Count[S->Attack],Count[1-S->Attack]);
         UE_LOG(LogTemp,Display,TEXT("OPERATOR_PLANT at=%.1f fuse=%.0f attackers=%d defenders=%d"),LiveFor(),Finish+Duration-S->GetServerWorldTimeSeconds(),Count[S->Attack],Count[1-S->Attack]);break;}
     case EOperatorUse::RemoteDefuse:
         if(S->RelaySite<0||!Bomb->bPlanted||TargetItem!=Bomb.Get()||!Side||Finish>=S->FuseEnds)return;
@@ -896,6 +902,8 @@ void AOperatorMatch::UseChanged(AOperatorCharacter* C){
     auto& H=Hands.FindOrAdd(C);
     H.What=What;H.Target=Device;H.Since=State()->GetServerWorldTimeSeconds();
     H.Duration=UseTime(What,What==EOperatorUse::PlantBomb?SiteIndex:Device->Site,C->bKit);
+    if(bTraceRetreat&&What==EOperatorUse::Defuse)
+        UE_LOG(LogTemp,Display,TEXT("OPERATOR_RETREAT_HOLD round=%d seat=%d viable=%d"),int32(State()->Round),int32(C->Seat%5),int32(OperatorRetreat::KeepHold(H.Since+H.Duration,State()->FuseEnds)));
     if(SimRounds>0&&What==EOperatorUse::PlantBomb)DeviceLog(TEXT("started"),Device);
     C->SetPrompt(What,0);
 }
@@ -1231,6 +1239,14 @@ bool AOperatorMatch::Errand(const AOperatorBot* Bot,FVector& Where,bool& bUse) c
         }
     }else{
         if(!Decoy&&Bomb->bPlanted){
+            // A live defuse can outlast a change in who is nearest. Only
+            // teammates use this information. Fighting still interrupts it.
+            if(bSimStick){
+                if(const auto* Holding=HoldingDefuser()){
+                    if(C!=Holding)return false;
+                    bUse=true;Where=Me;return true;
+                }
+            }
             // Five seconds saved is worth sending someone from further off.
             auto Cost=[&](const AOperatorCharacter* O){return FVector::Dist(Feet(O),Bomb->At)-(O->bKit?2000:0);};
             for(const auto& B:Bots)if(B&&B!=Bot)if(const auto* O=Cast<AOperatorCharacter>(B->GetPawn());O&&O!=RelayUser&&O->IsAlive()&&C->IsFriend(O)&&Cost(O)<Cost(C))return false;

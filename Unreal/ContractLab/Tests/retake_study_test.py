@@ -69,7 +69,7 @@ class Checks(unittest.TestCase):
 
     def test_secured_after_window(self):
         _, stats = self.read(secured())
-        self.assertEqual(stats["secure_rules"], 1)
+        self.assertEqual(stats["rules"], 2)
         self.assertEqual(stats["secured"], 1)
         self.assertEqual(stats["detonations"], 0)
         self.assertEqual(stats["secured_alive"], 1)
@@ -78,6 +78,10 @@ class Checks(unittest.TestCase):
         self.assertEqual(stats["secured_rifles"], 5)
         self.assertEqual(stats["secured_bank"], 27000)
         self.assertEqual(stats["secured_wins"], 0)
+        self.assertEqual(stats["attack_wins"], 1)
+        self.assertEqual(stats["transitions"], 1)
+        self.assertEqual(stats["converted"], 0)
+        self.assertEqual(stats["winner_ready"], 0)
         self.assertEqual(stats["inside_alive"], 0)
 
     def test_secured_before_window(self):
@@ -95,6 +99,35 @@ class Checks(unittest.TestCase):
                          ("round=2 team=0 seat=2 main=G36C", "round=2 team=0 seat=2 main=-")):
             with self.subTest(old=old, new=new), self.assertRaises(ValueError):
                 self.read(secured().replace(old,new))
+
+    def test_posts(self):
+        text = (secured().replace("rules=2","rules=3 posts=1 stick=0")
+                .replace("OPERATOR_RETREAT round=1",
+                         "OPERATOR_RETREAT_PLANT round=1 attack=2 defence=2\n"
+                         "OPERATOR_RETREAT_POST round=1 seat=3 route=1500\n"
+                         "OPERATOR_RETREAT_POST_REACHED round=1 seat=3\n"
+                         "OPERATOR_RETREAT_POST_REACHED round=1 seat=3\n"
+                         "OPERATOR_RETREAT round=1").replace("active=1","active=0"))
+        _, s = self.read(text)
+        for key in ("plants", "plant_secured", "assigned", "reached", "posts"):
+            self.assertEqual(s[key], 1)
+        for old, new in (("stick=0","stick=1"), ("seat=3 route","seat=2 route"),
+                         ("route=1500","route=1601"), ("defence=2","defence=0")):
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                self.read(text.replace(old, new))
+
+    def test_hold(self):
+        text = game().replace("active=1 rounds=2","active=0 rounds=2 rules=3 posts=0 stick=1")
+        text = text.replace("OPERATOR_RETREAT round=1", "OPERATOR_RETREAT_PLANT round=1 attack=2 defence=2\nOPERATOR_RETREAT round=1")
+        text = text.replace("active=1","active=0") + "\nOPERATOR_RETREAT_PLANT round=2 attack=1 defence=3\n"
+        with self.assertRaises(ValueError):
+            self.read(text)
+        _, s = self.read(text + "OPERATOR_RETREAT_HOLD round=2 seat=1 viable=1\n"*2)
+        self.assertEqual(s["defused"], 1)
+        self.assertEqual(s["attempted"], 1)
+        self.assertEqual(s["viable"], 1)
+        self.assertEqual(s["starts"], 2)
+        self.assertEqual(s["plant_blast"], 1)
 
     def test_reject(self):
         for old, new in (("5.0000","5.0010"), ("defenders=1","defenders=2"), ("bot=1","bot=0"), ("defence=1","defence=0"),

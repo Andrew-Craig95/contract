@@ -14,6 +14,14 @@ int main(){
     static_assert(!R::CanCarry(5,5,2,2));
     static_assert(!R::CanCarry(9,12,6,2));
     static_assert(R::CanCarry(9,12,2,6));
+    static_assert(R::GuardLimit(0)==0 && R::GuardLimit(1)==0 && R::GuardLimit(2)==1);
+    static_assert(R::GuardLimit(3)==1 && R::GuardLimit(4)==2 && R::GuardLimit(5)==2);
+    static_assert(R::Watchable(1050,900,.5,1600));
+    static_assert(!R::Watchable(1049,900,0,100));
+    static_assert(!R::Watchable(1451,900,0,100));
+    static_assert(!R::Watchable(1150,900,.51,400));
+    static_assert(!R::Watchable(1150,900,-1,1601));
+    static_assert(R::KeepHold(99.999,100) && !R::KeepHold(100,100) && !R::KeepHold(1,0));
     int checked=0;
     for(int total=1;total<=12;++total)for(int n=1;n<=total;++n)for(int a=0;a<n;++a){
         const int d=n-1-a;
