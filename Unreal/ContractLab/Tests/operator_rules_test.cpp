@@ -156,6 +156,12 @@ static void CheckFalseFlag(){
 }
 
 int main(){
+    static_assert(OperatorRules::SecuredPlant(99.999,100,false,false));
+    static_assert(!OperatorRules::SecuredPlant(100,100,false,false));
+    static_assert(!OperatorRules::SecuredPlant(100.01,100,false,false));
+    static_assert(!OperatorRules::SecuredPlant(10,0,false,false)); // decoy only
+    static_assert(!OperatorRules::SecuredPlant(10,100,true,false));
+    static_assert(!OperatorRules::SecuredPlant(10,100,false,true)); // Clean Up won first
     CheckShop();
     // Opening route selection must ignore the previous round and briefing.
     for(float go:{6.f,24.f,48.f,62.f}){

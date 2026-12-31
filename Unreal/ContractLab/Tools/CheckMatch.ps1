@@ -1,7 +1,7 @@
 # Plays the start of a match by script: once on screen with screenshots, and once as a client of a
 # separate dedicated server with added delay. -Tour Orgs runs only the script for that part of the game. Checks spectating, round changes and what reaches the client.
 # -Tour Rules with -Job 8 (hands, walls, clock, fuse), 0 (a carrier's guns), 9 or 41 (one job finished with the other bomb ticking) tries the rules of a round.
-# -Tour Edge with -Job 9 (a power cut against a bomb), 11 (a hit list against a bomb) or 19 (the VIP leaves) tries what happens right at a deadline.
+# -Tour Edge with -Job 8 (secured site and natural detonation), 9 (a power cut against a bomb), 11 (a hit list against a bomb) or 19 (the VIP leaves) tries what happens right at a deadline.
 # -Tour Look photographs both teams against the walls of the map and logs where they stand in each picture (Tools/MeasureLook.ps1 reads that), then checks
 # that nobody carries what they didn't pay for and that being hit shows where it came from.
 # -Tour Gifts with -Job, -Setup and -Defend picks contracts and tries what they bring.

@@ -138,7 +138,8 @@ Which site gets which is drawn at random with the offer. The goals are:
   gives you full movement back but leaves you unarmed; `G` again puts the trophy down. Its place shows on the
   defenders' radar every three seconds.
 - **Bomb**: plant, then guard it for 45 seconds. Defusing takes 10 seconds, or 5 with a kit. The hard one takes longer to plant.
-  With no defenders left the fuse shortens to at most two seconds. A defuse must finish strictly before detonation. The bomb wins an exact tie.
+  Eliminate the last defender after planting to secure the site immediately. The team earns the full objective payment and the explosion is cosmetic. Survivors keep their gear under the usual carry rules.
+  With a defender alive, the bomb stays live even if all attackers die. Defusing or securing the site must happen strictly before expiry. A natural detonation damages both teams and wins an exact tie.
 - **VIP**: one player has to stay on the site. If they go down, that goal is gone, unless the Sixth Man brings them back.
 - **Hold** a site: plainly, without a shot or a running step, by keeping every defender away from it, or with three
   of you in the ring together (all who are left, once there are fewer).

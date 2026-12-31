@@ -292,6 +292,9 @@ private:
     UPROPERTY() TObjectPtr<AOperatorItem> Decoy;
     OperatorFalseFlag::Round Signals;
     double RealFuse() const;
+    bool bSecurePending=false;
+    void DefenderExit(const AOperatorCharacter* Who);
+    void EndSecuredSite();
     void UpdateRelay();
     const AOperatorCharacter* RelayBot() const;
     void PublishSignals();

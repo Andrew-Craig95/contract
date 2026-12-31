@@ -9,6 +9,7 @@
 #include "OperatorItem.h"
 #include "OperatorMatch.h"
 #include "OperatorRange.h"
+#include "OperatorRules.h"
 #include "OperatorSentry.h"
 #include "Engine/DamageEvents.h"
 #include "Engine/World.h"
@@ -57,7 +58,7 @@ void AOperatorMatch::EdgeCheck(){
         S->Phase=EOperatorPhase::Live;S->Winner=-1;S->Reason.Reset();S->Blue=S->Orange=0;S->History.Reset();S->EndsAt=float(Now)+900;S->bLastPush=false;S->bLocked=true;
         S->FuseEnds=0;S->FuseSite=-1;S->RelaySite=-1;S->RelayEnds=0;Bomb->bPlanted=false;Bomb->Carrier=nullptr;HuntSite=-1;
         if(Decoy){Signals={};PublishSignals();Decoy->bPlanted=false;Decoy->Carrier=nullptr;for(auto* D:{Bomb.Get(),Decoy.Get()}){D->At=FVector(0,0,-2000);D->PickAfter=0;}}
-        HuntFinished=0;Hands.Reset();
+        HuntFinished=0;bSecurePending=false;Hands.Reset();
         if(Turret)Turret->Destroy();Turret=nullptr;bTrap[0]=bTrap[1]=false;
         for(int32 I=0;I<2;++I){Bank[I]=5000;Losses[I]=0;Deal[I]=0;Fell[I]=0;Capture[I]=0;bPatched[I]=true;Orgs[I]=FOrg();Returning[I].Reset();Bets[I].State=0;}
         bVipDown=bDoubled=false;Vip.Reset();
@@ -69,6 +70,40 @@ void AOperatorMatch::EdgeCheck(){
         Hands.Reset();NextTick=GetWorld()->GetTimeSeconds()+5;
     };
     auto Arm=[&](int32 Where){Bomb->At=Grid.Snap(Site(Where));Bomb->bPlanted=true;Bomb->Site=uint8(Where);S->FuseSite=int8(Where);S->FuseEnds=Now+60;};
+
+    // Job 8. Leave the planter inside the lethal radius. Check over a real
+    // server tick, including a final kill closer to expiry than the next poll.
+    if(Kind==8&&Step<99){
+        auto* Planter=Side[0][0];const int32 A=S->Attack;
+        if(Step==2){
+            Again();
+            if(Row!=5){
+                Arm(Row%2);Put(Planter,Bomb->At);
+                if(Row==1)S->FuseEnds=Now+.001;
+                if(Row==2)S->FuseEnds=Now;
+            }
+            if(Row==3||Row==4)for(auto* C:Side[0])C->TakeDamage(500,FDamageEvent(),nullptr,nullptr);
+            if(Row!=3)for(auto* C:Side[1])C->TakeDamage(500,FDamageEvent(),nullptr,nullptr);
+            if(Row==5)Use(Planter,EOperatorUse::PlantBomb,Bomb.Get(),Now);
+            NextTick=Row==1?float(Now+.15):0.f;At=Now+.3;++Step;return;
+        }
+        if(Now<At)return;
+        const bool Won=S->Winner==A&&S->History.Num()==1&&!IsLive();
+        if(Row==3)Check(TEXT("no attackers left, defender can still defuse"),IsLive()&&Bomb->bPlanted&&S->History.IsEmpty());
+        else if(Row==5)Check(TEXT("late plant after a wipe cannot change the pay"),Won&&S->Reason==TEXT("Defenders eliminated")&&Bank[A]-5000==OC::PlainWin);
+        else{
+            const int32 I=Row%2;
+            Check(TEXT("one objective payment at the planted site"),Won&&S->FuseSite==I&&Bank[A]-5000==Goal(I).Pay&&!Bomb->bPlanted&&S->FuseEnds==0);
+            if(Row==2)Check(TEXT("expiry wins a wipe tie and deals damage"),S->Reason==TEXT("Site A blown up")&&!Planter->IsAlive());
+            else{
+                Check(TEXT("last defender down before expiry secures the site"),Won&&S->History[0]==OperatorRules::RoundMark(A,AOperatorState::Wiped,I));
+                if(Row==4)Check(TEXT("a plant wins even if both sides fall"),!Planter->IsAlive());
+                else Check(TEXT("planter keeps health, vest and rifle"),Planter->Health==100&&Planter->Armor==100&&Planter->Gun->Held(0)==Ak);
+            }
+        }
+        Step=++Row==6?99:2;
+        if(Step!=99)return;
+    }
 
     // Exercise the real server prompts and completion queue in both directions.
     // Tools/CheckRelay.ps1: the same in real time, for an attacker and a defender on machines of their own. The defender's
@@ -194,6 +229,11 @@ void AOperatorMatch::EdgeCheck(){
             Ok=Plant(I)&&ReachRing(Guard,Other,EOperatorUse::RemoteDefuse)&&HoldFor(Guard,15);
             S->FuseEnds=Now;SettleWork();TickGoal(.1f);
             Check(TEXT("fuse wins exact shutdown tie"),Ok&&S->Winner==S->Attack&&S->History.Num()==1);
+            Ok=Plant(I);
+            for(auto* C:Side[1])C->TakeDamage(500,FDamageEvent(),nullptr,nullptr);
+            if(bSecurePending)EndSecuredSite();
+            Check(TEXT("secured plant closes the relay and pays the planted site"),Ok&&S->Winner==S->Attack&&
+                S->RelaySite<0&&S->RelayEnds==0&&Runner->Health==100&&Bank[S->Attack]-5000==Goal(I).Pay);
         }
         Step=99;
     }
@@ -361,7 +401,8 @@ void AOperatorMatch::EdgeCheck(){
             {TEXT("attackers gone, real one down"),true,false,0,false,-1,TEXT(""),-1},
             {TEXT("attackers gone, both down"),true,true,0,false,-1,TEXT(""),-1},
             {TEXT("defenders gone, only the decoy down"),false,true,1,false,-1,TEXT("Defenders eliminated"),0},
-            {TEXT("defenders gone, real one down: goes off early"),true,true,1,false,-1,TEXT("Site B blown up"),0},
+            {TEXT("defenders gone, real only"),true,false,1,false,-1,TEXT("Site B secured"),0},
+            {TEXT("defenders gone, both planted"),true,true,1,false,-1,TEXT("Site B secured"),0},
             {TEXT("time out, only the decoy down"),false,true,-1,true,-1,TEXT("Time ran out"),1},
             {TEXT("time out while planting the decoy"),false,false,-1,true,1,TEXT("Time ran out"),1},
             {TEXT("time out while planting the real one"),false,false,-1,true,0,TEXT(""),-1},
@@ -410,13 +451,14 @@ void AOperatorMatch::EdgeCheck(){
                 if(E.Busy>=0)Us[E.Busy]->SetUsing(true);
                 if(E.Dead>=0)for(auto* C:Side[E.Dead])C->TakeDamage(500,FDamageEvent(),nullptr,nullptr);
                 if(E.Clock)S->EndsAt=float(Now)+.15f;
-                NextTick=0;At=Now+(E.Dead==1&&E.Real?2.6:.6);++Step;return;
+                NextTick=0;At=Now+.6;++Step;return;
             }
         }
         if(Step==24){
             if(Now<At)return;const auto& E=Ends[Row];const int32 Want=E.Won<0?-1:E.Won?1-A:A;
             bool Ok=S->Winner==Want&&S->Reason==E.Why&&S->History.Num()==(Want<0?0:1)&&IsLive()==(Want<0);
             if(E.Won==0)Ok&=Money()==(E.Real?Pay(1):OC::PlainWin);
+            if(E.Won==0&&E.Real)Ok&=S->FuseSite==1&&!Bomb->bPlanted&&!Decoy->bPlanted&&Us[0]->Health==100&&Us[1]->Health==100;
             if(E.Won==1)Ok&=Money()==9000;
             if(E.Busy==0)Ok&=S->bLastPush;
             Check(FString::Printf(TEXT("%s  [%s, %d]"),E.Name,S->Reason.IsEmpty()?TEXT("round goes on"):*S->Reason,Money()),Ok);

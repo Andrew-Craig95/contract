@@ -136,7 +136,7 @@ void AOperatorMatch::InitGame(const FString& Map,const FString& Options,FString&
             if(!bEconomy||Size!=5||ForceJob!=OperatorRetreat::Job||FlagTrial||CrossTrial){
                 Error=TEXT("Retreat tests require -OperatorEconomy -OperatorJob=8 and five bots per side.");return;
             }
-            UE_LOG(LogTemp,Display,TEXT("OPERATOR_RETREAT_RUN active=%d rounds=%d"),int32(bSimRetreat),SimRounds);
+            UE_LOG(LogTemp,Display,TEXT("OPERATOR_RETREAT_RUN active=%d rounds=%d rules=2"),int32(bSimRetreat),SimRounds);
         }
     }
     if(FlagTrial)ForceJob=OC::FalseFlag;
@@ -317,6 +317,7 @@ void AOperatorMatch::Depart(AController* Leaving){
         Tell(Team,TEXT("The VIP won't be back"));
     }
     Hands.Remove(C);Hits.Remove(C);
+    if(Alive_)DefenderExit(C);
 }
 void AOperatorMatch::FillTeams(){
     static const TCHAR* Names[]={TEXT("Ash"),TEXT("Brook"),TEXT("Cole"),TEXT("Dane"),TEXT("Ellis"),TEXT("Finch"),TEXT("Gray"),TEXT("Hale"),TEXT("Ives"),TEXT("Jules"),TEXT("Kit"),TEXT("Lane")};
@@ -478,7 +479,7 @@ void AOperatorMatch::Lock(){
     S->ForceNetUpdate();
 }
 void AOperatorMatch::StartRound(){
-    bRetreatChecked=false;RetreatGoals.Reset();
+    bSecurePending=false;bRetreatChecked=false;RetreatGoals.Reset();
     auto* S=State();++S->Round;S->Reason.Reset();S->Winner=-1;S->bLastPush=S->bLocked=false;S->FuseEnds=0;S->FuseSite=S->Loose=-1;S->RelaySite=-1;S->RelayEnds=0;
     if(Decoy){
         Signals={};PublishSignals();
@@ -615,6 +616,29 @@ void AOperatorMatch::OnDown(AOperatorCharacter* Who,AController* By,bool bHead){
         CallAt[Won_->Team]=GetWorld()->GetTimeSeconds()+3;Say(Won_->Team,Won_->GetPlayerName(),FString::Printf(TEXT("%s, %s"),FMath::RandBool()?TEXT("Got one"):TEXT("One down"),*PlaceName(Who->GetActorLocation())));}
     if(Who->Team>=0){BetOnKill(Won_&&Won_!=Lost?Won_->Team:-1,Who->Team,bHead);if(S->Phase==EOperatorPhase::Live)Fallen(Who);}
     LetGo(Who);
+    DefenderExit(Who);
+}
+
+// A departing pawn may still be possessed. Exclude it explicitly. Defer the
+// result to the next frame so a single grenade can finish damaging both teams.
+void AOperatorMatch::DefenderExit(const AOperatorCharacter* Who){
+    if(!IsLive()||Who->Team!=1-State()->Attack||!Bomb||!Bomb->bPlanted||bSecurePending)return;
+    bool Remaining=false;
+    for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)
+        if(*It!=Who&&It->Team==Who->Team&&It->Controller&&It->IsAlive()){Remaining=true;break;}
+    bSecurePending=OperatorRules::SecuredPlant(State()->GetServerWorldTimeSeconds(),RealFuse(),Remaining,HuntSite>=0);
+}
+void AOperatorMatch::EndSecuredSite(){
+    auto* S=State();
+    const int32 I=Decoy?Signals.Real:S->FuseSite;
+    if(bTraceRetreat){
+        int32 Count[2];Alive(Count);
+        UE_LOG(LogTemp,Display,TEXT("OPERATOR_RETREAT_SECURED round=%d site=%d attack=%d pay=%d"),int32(S->Round),I,Count[S->Attack],Goal(I).Pay);
+    }
+    const FVector At=Bomb->At;Bomb->At=FVector(0,0,-2000);
+    EndRound(S->Attack,FString::Printf(TEXT("Site %s secured"),I?TEXT("B"):TEXT("A")),AOperatorState::Wiped,I);
+    // Sound and particles only. No damage, drops or additional kill credit.
+    Blast(At,2);
 }
 void AOperatorMatch::LetGo(AOperatorCharacter* Who){
     auto* S=State();
@@ -748,6 +772,9 @@ void AOperatorMatch::Use(AOperatorCharacter* C,EOperatorUse What,AOperatorItem* 
         Trophies[I]->Carrier=C;C->bHauling=true;Trophies[I]->bHome=false;S->Loose=int8(I);S->Exit=Exits[Goal(I).bNearExit?1:0];PingAt=0;S->MulticastSound(AOperatorState::Alert,Me);Reveal(1);
         EachPlayer([&](AOperatorPlayer& P){if(P.Team==C->Team)P.ClientNote(&P==C->GetPlayerState()?FString(TEXT("You have the trophy")):C->GetPlayerState()->GetPlayerName()+TEXT(" has the trophy"));});break;}
     case EOperatorUse::PlantBomb:{
+        // A plant completed after a wipe cannot upgrade an elimination payout
+        // while we wait for the normal round check. TakeDamage settles earlier work.
+        int32 Count[2];Alive(Count);if(!Count[1-S->Attack])return;
         const int32 I=FVector::Dist2D(Me,Sites[0])<FVector::Dist2D(Me,Sites[1])?0:1;
         const double Duration=Goal(I).Seconds-(HasPerk(0,OC::ShortFuse)?5:0);
         if(Decoy){
@@ -760,7 +787,7 @@ void AOperatorMatch::Use(AOperatorCharacter* C,EOperatorUse What,AOperatorItem* 
         }
         TargetItem->Carrier=nullptr;TargetItem->At=Grid.Snap(Me);TargetItem->bPlanted=true;TargetItem->Site=uint8(I);
         TargetItem->ForceNetUpdate();S->MulticastSound(AOperatorState::Alert,Me);Reveal(1);DeviceLog(TEXT("planted"),TargetItem);
-        int32 Count[2];Alive(Count);UE_LOG(LogTemp,Display,TEXT("OPERATOR_PLANT at=%.1f fuse=%.0f attackers=%d defenders=%d"),LiveFor(),Finish+Duration-S->GetServerWorldTimeSeconds(),Count[S->Attack],Count[1-S->Attack]);break;}
+        UE_LOG(LogTemp,Display,TEXT("OPERATOR_PLANT at=%.1f fuse=%.0f attackers=%d defenders=%d"),LiveFor(),Finish+Duration-S->GetServerWorldTimeSeconds(),Count[S->Attack],Count[1-S->Attack]);break;}
     case EOperatorUse::RemoteDefuse:
         if(S->RelaySite<0||!Bomb->bPlanted||TargetItem!=Bomb.Get()||!Side||Finish>=S->FuseEnds)return;
         Bomb->bPlanted=false;S->FuseEnds=0;S->MulticastSound(AOperatorState::Defused,Me);
@@ -826,7 +853,7 @@ void AOperatorMatch::Use(AOperatorCharacter* C,EOperatorUse What,AOperatorItem* 
     }
 }
 void AOperatorMatch::SettleWork(){
-    if(bSettling||!IsLive()||Hands.IsEmpty())return;
+    if(bSettling||bSecurePending||!IsLive()||Hands.IsEmpty())return;
     TGuardValue<bool> Guard(bSettling,true);
     const double Now=State()->GetServerWorldTimeSeconds();
     struct FDone{double Finish;AOperatorCharacter* Player;FHands Work;};
@@ -1042,9 +1069,11 @@ void AOperatorMatch::EndRound(int32 Winner,const FString& Why,AOperatorState::EW
     if(Decoy){
         S->FuseSite=int8(Signals.Real); // Reveal the answer only with the result.
         S->SignalUntil[0]=S->SignalUntil[1]=0;
-        Bomb->bPlanted=Decoy->bPlanted=false;
+        Decoy->bPlanted=false;
     }
-    S->RelaySite=-1;S->RelayEnds=0;
+    bSecurePending=false;
+    if(Bomb)Bomb->bPlanted=false;
+    S->FuseEnds=0;S->RelaySite=-1;S->RelayEnds=0;
     Hands.Reset();   // Everybody is about to let go. Nothing more gets finished in a round that is decided.
     EndBets(Winner);for(int32 T=0;T<2;++T)if(Orgs[T].What!=OC::None)OrgUse[Orgs[T].What][1]+=T==Winner;
     S->Winner=int8(Winner);S->Reason=Why;
@@ -1113,6 +1142,7 @@ void AOperatorMatch::Tick(float Dt){
         }
         break;
     case EOperatorPhase::Live:{
+        if(bSecurePending){EndSecuredSite();break;}
 #if !UE_BUILD_SHIPPING
         // For Tools/CheckMatch.ps1: people go down early in round one, so spectating can be checked.
         if(static const bool Drop=FParse::Param(FCommandLine::Get(),TEXT("OperatorDrop"));Drop&&S->Round==1&&LiveFor()>3)
@@ -1127,13 +1157,11 @@ void AOperatorMatch::Tick(float Dt){
         TickSides();TickOrgs();TickBets();TickKits();TickHands();if(S->Phase!=EOperatorPhase::Live)break;
         if(S->bLastPush&&Now>PushUntil&&RealFuse()<=0){EndRound(1-S->Attack,TEXT("Last push stopped"),AOperatorState::Clock);break;}
         TickGoal(Step);if(S->Phase!=EOperatorPhase::Live)break;
-        if(bTraceRetreat)CheckRetreat();
         const int32 A=S->Attack;int32 Count[2];Alive(Count);const bool Fuse=Decoy?Signals.Real>=0:S->FuseSite>=0;
-        // Nobody left to defuse it: let it go off, so the round ends on the bomb.
-        if(!Count[1-A]&&Bomb->bPlanted){
-            const double End=FMath::Min(RealFuse(),double(S->GetServerWorldTimeSeconds())+2);
-            if(Decoy){Signals.Until[Signals.Real]=End;PublishSignals();}else S->FuseEnds=End;
-        }
+        if(bTraceRetreat&&Count[1-A])CheckRetreat();
+        // TickGoal already resolved a due fuse. Also handle a pawn removed
+        // without a death notification, or a plant completed during a wipe.
+        if(!Count[1-A]&&Bomb->bPlanted)EndSecuredSite();
         else if(!Count[1-A])EndRound(Count[A]||Fuse?A:1-A,TEXT("Defenders eliminated"),AOperatorState::Wiped);
         else if(!Count[A]&&!Fuse)EndRound(1-A,TEXT("Attackers eliminated"),AOperatorState::Wiped);   // A planted bomb still has to be defused.
         else if(S->Left()<=0&&!Fuse){

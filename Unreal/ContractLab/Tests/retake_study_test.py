@@ -31,6 +31,19 @@ def game():
     return "\n".join(lines + ["OPERATOR_SIM rounds=2 blue=1 orange=1"])
 
 
+def secured():
+    return (game().replace("rounds=2", "rounds=2 rules=2", 1)
+            .replace("OPERATOR_RETREAT_BLAST round=1 attack=2 defence=1",
+                     "OPERATOR_RETREAT_SECURED round=1 site=0 attack=1 pay=17000")
+            .replace("team=1 seat=2 carries", "team=0 seat=2 carries")
+            .replace("pay=0 owed=0 bank=10000", "pay=17000 owed=0 bank=27000", 1)
+            .replace("round=2 team=0 bank=10000", "round=2 team=0 bank=27000")
+            .replace("round=2 team=0 services=0 org=0 open=10000 perk=0 close=10000",
+                     "round=2 team=0 services=0 org=0 open=27000 perk=0 close=27000")
+            .replace("round=2 team=0 won=0 carries=0 income=0 pay=0 owed=0 bank=10000",
+                     "round=2 team=0 won=0 carries=0 income=0 pay=0 owed=0 bank=27000"))
+
+
 class Checks(unittest.TestCase):
     def read(self, text):
         with tempfile.TemporaryDirectory() as root:
@@ -53,6 +66,35 @@ class Checks(unittest.TestCase):
         self.assertEqual(stats["attack_lost"], 2)
         self.assertEqual(stats["defence_lost"], 0)
         self.assertEqual(self.read(game().replace("active=1", "active=0"))[0], 0)
+
+    def test_secured_after_window(self):
+        _, stats = self.read(secured())
+        self.assertEqual(stats["secure_rules"], 1)
+        self.assertEqual(stats["secured"], 1)
+        self.assertEqual(stats["detonations"], 0)
+        self.assertEqual(stats["secured_alive"], 1)
+        self.assertEqual(stats["secured_mains"], 1)
+        self.assertEqual(stats["secured_offset"], 2300)
+        self.assertEqual(stats["secured_rifles"], 5)
+        self.assertEqual(stats["secured_bank"], 27000)
+        self.assertEqual(stats["secured_wins"], 0)
+        self.assertEqual(stats["inside_alive"], 0)
+
+    def test_secured_before_window(self):
+        lines = [line for line in secured().splitlines()
+                 if not line.startswith(("OPERATOR_RETREAT_WINDOW ", "OPERATOR_RETREAT "))]
+        _, stats = self.read("\n".join(lines))
+        self.assertEqual(stats["secured"], 1)
+        self.assertEqual(stats["windows"], 0)
+
+    def test_bad_site(self):
+        for old, new in (("rules=2","rules=1"), ("attack=1 pay=17000","attack=1 pay=26000"),
+                         ("attack=1 pay=", "attack=2 pay="), ("site=0","site=2"),
+                         ("OPERATOR_RETREAT_SECURED", "OPERATOR_RETREAT_BLAST round=1 attack=1 defence=0\nOPERATOR_RETREAT_SECURED"),
+                         ("team=0 seat=2 carries", "team=1 seat=2 carries"),
+                         ("round=2 team=0 seat=2 main=G36C", "round=2 team=0 seat=2 main=-")):
+            with self.subTest(old=old, new=new), self.assertRaises(ValueError):
+                self.read(secured().replace(old,new))
 
     def test_reject(self):
         for old, new in (("5.0000","5.0010"), ("defenders=1","defenders=2"), ("bot=1","bot=0"), ("defence=1","defence=0"),

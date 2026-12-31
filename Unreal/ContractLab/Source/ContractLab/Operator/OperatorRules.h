@@ -111,6 +111,11 @@ constexpr bool StampsCompare(float Pause,float Period) { return Pause<Period*.25
 constexpr bool BeforeFuse(double Finish,double Expiry) {
     return Expiry<=0 || Finish<Expiry; // The explosion wins an exact tie.
 }
+// A real plant is secured at the last defender's exit, even when the next
+// server tick lands past the deadline. A decoy has no real fuse.
+constexpr bool SecuredPlant(double exitTime,double fuse,bool defenderLeft,bool huntComplete) {
+    return !defenderLeft && !huntComplete && fuse>0 && BeforeFuse(exitTime,fuse);
+}
 constexpr bool InWindow(double Now,double Start,double End) {
     return Now>=Start && (End<=0 || Now<=End);
 }

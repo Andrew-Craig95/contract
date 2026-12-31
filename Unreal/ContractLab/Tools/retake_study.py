@@ -61,6 +61,29 @@ def historical(folder, variant):
     return stats
 
 
+def post_plant_shop(stats, outcome, attack, kept, following):
+    """Follow the winning team across the break. No halftime or post-match shops."""
+    def seats(kind):
+        rows = [s for s in following[kind] if s["team"] == attack]
+        by_seat = {s["seat"]: s for s in rows}
+        if len(rows) != 5 or set(by_seat) != set(range(5)):
+            raise ValueError("expected five distinct attacker seats")
+        return by_seat
+
+    carry, bought = seats("CARRY"), seats("SEAT")
+    if len({s["seat"] for s in kept}) != len(kept) or any(
+            eco.gear(s) != eco.gear(carry[s["seat"]]) for s in kept):
+        raise ValueError("attacker inventory changed before the next shop")
+    stats[outcome] += 1
+    stats[outcome+"_alive"] += len(kept)
+    stats[outcome+"_mains"] += sum(s["main"] != "-" for s in kept)
+    stats[outcome+"_offset"] += sum(3000-gap(s["main"],s["armour"],s["helmet"]) for s in kept)
+    stats[outcome+"_bank"] += following["START"][attack]["bank"]
+    stats[outcome+"_spend"] += sum(s["gun"]+s["plate"]+s["utility"] for s in bought.values())
+    stats[outcome+"_rifles"] += sum(s["main"] in RIFLES for s in bought.values())
+    stats[outcome+"_wins"] += following["END"][attack]["won"]
+
+
 def read_game(path):
     lines = path.read_text(encoding="utf-8-sig", errors="replace").splitlines()
     runs = [eco.fields(line.split("OPERATOR_RETREAT_RUN ", 1)[1]) for line in lines if "OPERATOR_RETREAT_RUN " in line]
@@ -72,8 +95,18 @@ def read_game(path):
         raise ValueError("incomplete or inconsistent economy")
     if not any(f"OPERATOR_SIM rounds={total} " in line for line in lines):
         raise ValueError("missing simulation result")
-    opportunities, windows, blasts = {}, {}, {}
+    rules = runs[0].get("rules", 1)
+    if rules not in (1, 2):
+        raise ValueError("unknown post-plant rules")
+    opportunities, windows, blasts, secured = {}, {}, {}, {}
     for line in lines:
+        if "OPERATOR_RETREAT_SECURED " in line:
+            site = eco.fields(line.split("OPERATOR_RETREAT_SECURED ", 1)[1])
+            n = site["round"]
+            if (rules != 2 or n in secured or not 1 <= n <= total or site["site"] not in (0, 1)
+                    or not 0 <= site["attack"] <= 5 or site["pay"] <= 0):
+                raise ValueError("invalid secured site")
+            secured[n] = site
         if "OPERATOR_RETREAT_BLAST " in line:
             blast = eco.fields(line.split("OPERATOR_RETREAT_BLAST ", 1)[1])
             if blast["round"] in blasts or not 1 <= blast["round"] <= total:
@@ -96,7 +129,7 @@ def read_game(path):
     if any(n not in windows for n in opportunities) or any(len(opportunities.get(n, {})) != count for n,count in windows.items()):
         raise ValueError("missing defender observation")
     wins = [0, 0]
-    stats = Counter(games=1, empty=sum(count == 0 for count in windows.values()))
+    stats = Counter(games=1, secure_rules=int(rules==2), empty=sum(count == 0 for count in windows.values()))
     for r in rounds:
         n = r["n"]
         if len(r["SEAT"]) != 10 or any(s["bot"] != 1 for s in r["SEAT"]):
@@ -107,8 +140,21 @@ def read_game(path):
         if max(wins)<7:
             stats["rounds"] += 1
         wins[winner] += 1
-        if n in windows and n not in blasts:
-            raise ValueError("retreat window without detonation")
+        if n in windows and n not in blasts and n not in secured:
+            raise ValueError("retreat window without a plant outcome")
+        if n in secured or n in blasts:
+            attack = int(n > 6)
+            kept = [s for s in r["KEEP"] if s["team"] == attack]
+            if winner != attack:
+                raise ValueError("planted outcome without attacker win")
+            if n in secured:
+                if (n in blasts or len(kept) != len(r["KEEP"]) or len(kept) != secured[n]["attack"]
+                        or r["END"][attack]["pay"] != secured[n]["pay"]):
+                    raise ValueError("secured site disagrees with survivors, payout or blast")
+            if n < total and n != 6 and max(wins) < 7:
+                if not r["END"][attack]["carries"]:
+                    raise ValueError("expected attack inventory to carry")
+                post_plant_shop(stats, "secured" if n in secured else "exploded", attack, kept, rounds[n])
         if n in blasts and n < total and n != 6 and max(wins) < 7:
             stats["detonations"] += 1
             for side, team in (("attack", int(n>6)), ("defence", int(n<=6))):
@@ -154,7 +200,7 @@ def main():
                 print(f"{variant} {label}, {s['rounds']} transitions: survivor {s['survive']}, main {s['main']}, "
                       f"rifle {s['rifle']}, survived detonation {s['blast_survival']}/{s['blasts']}, basic buy unlocked by gear {s['unlocked']}, rifles needed for {s['rifle_decisive']}")
         return
-    totals = [Counter(), Counter()]
+    totals = {}
     seen = set()
     for folder in args.logs:
         files = sorted(folder.glob("game*.log"))
@@ -168,14 +214,20 @@ def main():
                 active, s = read_game(path)
             except (ValueError, KeyError, IndexError) as exc:
                 parser.error(f"{path}: {exc}")
-            totals[active].update(s)
-    for label, s in zip(("control","retreat"),totals):
-        if not s["games"]:
-            continue
+            totals.setdefault((s["secure_rules"], active), Counter()).update(s)
+    for (secure, active), s in sorted(totals.items()):
+        label = ("current" if secure else "legacy") + (" retreat" if active else " control")
         print(f"{label} {s['games']} games, {s['windows']} opportunities in {s['rounds']} in-match rounds, {s['empty']} windows with nobody left")
         if s["detonations"]:
             print(f"  {s['detonations']} detonations with carry, lost at blast: "
                   f"attackers {s['attack_lost']}/{s['attack_present']}, defenders {s['defence_lost']}/{s['defence_present']}")
+        for outcome in ("secured", "exploded"):
+            count = s[outcome]
+            if count:
+                print(f"  {count} {outcome} with carry, attackers kept {s[outcome+'_mains']} mains across "
+                      f"{s[outcome+'_alive']} survivors, basic kit offset ${s[outcome+'_offset']/count:.0f}/team. "
+                      f"Next round: bank ${s[outcome+'_bank']/count:.0f}, player spend ${s[outcome+'_spend']/count:.0f}, "
+                      f"{s[outcome+'_rifles']/count:.1f} rifles, wins {s[outcome+'_wins']}/{count}")
         if s["windows"]:
             print(f"  survived inside {s['inside_alive']}/{s['inside']}, outside {s['outside_alive']}/{s['outside']}, "
                   f"no route {s['no_route']}, same main carried {s['same_main']}/{s['main_at_risk']}, "
