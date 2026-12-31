@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory(prefix="contract-") as output, ThreadPoolExecut
 
     jobs = [pool.submit(run, [sys.executable, str(tests / f"{name}_test.py")])
             for name in ("content", "visual_kit", "surfaces", "pressroom", "layout", "operator_content", "flag_routes",
-                                                                             "economy_logs", "economy_catalogue", "economy_rows", "buy_tools", "retake_study")]
+                                                                             "economy_logs", "economy_catalogue", "economy_rows", "buy_tools", "retake_study", "duel_lab")]
     jobs += [pool.submit(native, name)
              for name in ("breach", "bots", "lobby", "match", "trial", "motor", "weapon", "feedback", "operator_rules", "buy_plan", "buy_guide", "operator_braking", "retreat")]
     for job in jobs:
