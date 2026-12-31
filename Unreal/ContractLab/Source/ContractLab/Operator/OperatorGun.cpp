@@ -232,17 +232,17 @@ void UOperatorGun::OnRep_Reloading(){if(bReloading){ReloadAt=Now();NextCue=0;}el
 // --- For the overlay -------------------------------------------------------------------
 float UOperatorGun::HeatNow() const{const auto* W=Weapon();return W?W->Cool(Heat,Now()-LastShot):0;}
 UOperatorGun::EFate UOperatorGun::FateOf(const FHitResult& Hit,bool bHit) const{
-    if(const auto* Who=bHit?Cast<AOperatorCharacter>(Hit.GetActor()):nullptr)return !Who->IsAlive()?EFate::Miss:AOperatorCharacter::ZoneScale(Hit.BoneName,*Weapon())>1?EFate::Head:EFate::Body;
+    if(const auto* Who=bHit?Cast<AOperatorCharacter>(Hit.GetActor()):nullptr)return !Who->IsAlive()?EFate::Miss:Me()->IsFriend(Who)?EFate::Friend:AOperatorCharacter::ZoneScale(Hit.BoneName,*Weapon())>1?EFate::Head:EFate::Body;
     return bHit&&Cast<AOperatorSentry>(Hit.GetActor())?EFate::Body:EFate::Miss;
 }
-void UOperatorGun::Note(bool bOn){if(bNoting==bOn)return;bNoting=bOn;Noted.Reset();Judged=Agreed=0;ServerNote(bOn);}
+void UOperatorGun::Note(bool bOn){if(bNoting==bOn)return;bNoting=bOn;Noted.Reset();Judged=Agreed=Hits=0;ServerNote(bOn);}
 void UOperatorGun::ServerNote_Implementation(bool bOn){
 #if !UE_BUILD_SHIPPING
     bTells=bOn;
 #endif
 }
 void UOperatorGun::ClientFate_Implementation(uint16 Id,uint8 Fate,int32 Met,float Spread){
-    for(auto& N:Noted)if(N.Id==Id&&N.Server==EFate::Waiting){N.Server=EFate(FMath::Min(Fate,uint8(EFate::Refused)));N.Met=Met;N.ServerSpread=Spread;++Judged;Agreed+=Agrees(N);return;}
+    for(auto& N:Noted)if(N.Id==Id&&N.Server==EFate::Waiting){N.Server=EFate(FMath::Min(Fate,uint8(EFate::Refused)));N.Met=Met;N.ServerSpread=Spread;++Judged;Agreed+=Agrees(N);Hits+=Hurts(N.Server);return;}
 }
 
 // --- Shared ----------------------------------------------------------------------------

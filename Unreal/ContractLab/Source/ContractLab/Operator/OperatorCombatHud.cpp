@@ -29,7 +29,7 @@ void AOperatorHUD::DrawCombat(const FOperatorPen& Pen,const AOperatorController*
     const float A=X+16,B=X+78,D=X+196;
     Pen.Text(TEXT("Shot"),A,Y,18,FPen::Soft());Pen.Text(TEXT("You saw"),B,Y,18,FPen::Soft());Pen.Text(TEXT("Server"),D,Y,18,FPen::Soft());Pen.Text(TEXT("Cone"),Right,Y,18,FPen::Soft(),1);Y+=23;
     using EFate=UOperatorGun::EFate;
-    auto Say=[](EFate F,int32 Who){return F==EFate::Miss?FString(TEXT("miss")):F==EFate::Refused?FString(TEXT("refused")):FString::Printf(TEXT("%s, %d"),F==EFate::Head?TEXT("head"):TEXT("body"),Who);};
+    auto Say=[](EFate F,int32 Who){return F==EFate::Miss?FString(TEXT("miss")):F==EFate::Refused?FString(TEXT("refused")):FString::Printf(TEXT("%s, %d"),F==EFate::Head?TEXT("head"):F==EFate::Friend?TEXT("teammate"):TEXT("body"),Who);};
     if(Notes.IsEmpty())Pen.Text(TEXT("Fire to compare what you saw with the server."),A,Y,19,FPen::Soft(),0,false);
     for(int32 I=Notes.Num()-1;I>=0;--I){   // The newest on top.
         const auto& N=Notes[I];const bool Waits=N.Server==EFate::Waiting,Same=UOperatorGun::Agrees(N);const FLinearColor Ink=Waits?FPen::Soft():Same?FPen::Ink():FPen::Warn();
@@ -39,6 +39,6 @@ void AOperatorHUD::DrawCombat(const FOperatorPen& Pen,const AOperatorController*
         Pen.Text(!Known||FMath::Abs(Off)<.02f?FString::Printf(TEXT("%.2f\u00B0"),N.Spread):FString::Printf(TEXT("%.2f / %.2f\u00B0"),N.Spread,N.ServerSpread),Right,Y,20,Known&&FMath::Abs(Off)>=.02f?FPen::Warn():FPen::Ink(),1);Y+=Line;
     }
     if(Notes.IsEmpty())Y+=Line;
-    Y+=2;Pen.Text(FString::Printf(TEXT("%d of %d answers agree"),Gun.Agreed,Gun.Judged),A,Y,20,Gun.Agreed==Gun.Judged?FPen::Ink():FPen::Alert());
+    Y+=2;Pen.Text(FString::Printf(TEXT("%d of %d answers agree, %d hits"),Gun.Agreed,Gun.Judged,Gun.Hits),A,Y,20,Gun.Agreed==Gun.Judged?FPen::Ink():FPen::Alert());
 #endif
 }

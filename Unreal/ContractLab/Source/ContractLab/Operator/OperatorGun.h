@@ -104,13 +104,15 @@ public:
     bool RaiseScope(){if(!bScoped)Scope(true);return SettledScope();}
 
     // The combat overlay: your own last rounds, as you saw them and as the server judged them. It only asks while it is on.
-    enum class EFate:uint8{Waiting,Miss,Body,Head,Refused};
+    enum class EFate:uint8{Waiting,Miss,Body,Head,Friend,Refused};   // Friend: a teammate stopped it, and took no damage.
     struct FNote{uint16 Id=0;float At=0,Spread=0,ServerSpread=0;int32 Saw=-1,Met=-1;EFate Mine=EFate::Miss,Server=EFate::Waiting;};
     void Note(bool bOn);
     bool IsNoting() const{return bNoting;}
     const TArray<FNote>& Notes() const{return Noted;}
     static bool Agrees(const FNote& N){return N.Server==N.Mine&&N.Met==N.Saw;}
-    int32 Judged=0,Agreed=0;
+    /** Somebody it can hurt. Whether both ends met the same thing is a separate question. */
+    static bool Hurts(EFate F){return F==EFate::Body||F==EFate::Head;}
+    int32 Judged=0,Agreed=0,Hits=0;
     float HeatNow() const;
 private:
     bool bNoting=false,bTells=false;   // The owner wants to know, and the server tells them.
