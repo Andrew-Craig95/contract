@@ -724,6 +724,47 @@ def arena():
     air()
     close_map(u.OperatorMatch)
 
+def port_landmarks():
+    """Batch the non-playable geometry. Keep the map's collision and navigation unchanged."""
+    import customs_art
+    import hashlib
+    folder=ROOT/"Saved/Port"
+    folder.mkdir(parents=True,exist_ok=True)
+    finishes={
+        "Clay":surface("M_PortOxide",(.53,.135,.052),.58,.16),
+        "Teal":surface("M_PortTeal",(.036,.235,.25),.51,.23),
+        "Iron":surface("M_PortIron",(.057,.085,.109),.48,.42),
+        "Ivory":surface("M_PortEnamel",(.74,.66,.49),.56,.06),
+        "Glass":surface("M_PortGlass",(.035,.085,.12),.24,.28),
+        "Light":need(BASE+"/Materials/M_Lamp")}
+    for (group,solid),parts in customs_art.architecture().items():
+        if solid:raise ValueError("Customs art must be nonblocking")
+        data=customs_art.obj(parts)
+        # New geometry gets a new package. Never delete a mesh used by an open map.
+        key=hashlib.sha256(data.encode("ascii")).hexdigest()[:10]
+        name=f"SM_Port_{group}_{key}"
+        path=folder/(name+".obj")
+        path.write_text(data,encoding="ascii")
+        mesh=imported(path,name,SCENE+"/Port",u.StaticMesh)
+        settings=mesh.get_editor_property("nanite_settings")
+        settings.set_editor_property("enabled",False)
+        mesh.set_editor_property("nanite_settings",settings)
+        mapped=set()
+        for index,slot in enumerate(mesh.static_materials):
+            label=str(slot.material_slot_name)
+            finish=next((k for k in parts if label.startswith(k)),None)
+            if finish is None:raise RuntimeError(f"Unknown {group} material {label}")
+            mesh.set_material(index,finishes[finish])
+            mapped.add(finish)
+        if mapped!=set(parts):raise RuntimeError(f"Missing sections on {name}")
+        if not lib.save_loaded_asset(mesh,False):raise RuntimeError(f"Save {name}")
+        actor=spawn(u.StaticMeshActor,(0,0,0))
+        actor.set_actor_label("Port "+group)
+        actor.set_actor_enable_collision(False)
+        actor.static_mesh_component.set_static_mesh(mesh)
+        actor.static_mesh_component.set_editor_property("cast_shadow",False)
+
+
 def customs():
     """A freight port with a customs office over mid. Every size and place is in customs_plan.py."""
     import random,sys
@@ -816,10 +857,12 @@ def customs():
     for n,l in dict(P.POINTS,Site_A=[P.SITE_A],Site_B=[P.SITE_B]).items():
         for i,(x,y) in enumerate(l):s=spawn(u.TargetPoint,(x,y,0));s.tags=[n];s.set_actor_label(f"{n}_{i}")
     for side,lane,depth,l in P.POSTS:post(side,lane,depth,*l)
-    say("A",(2224,3240,250),180,190);say("B",(2224,-3240,240),180,170)
+    port_landmarks()
+    say("A",(2208,3267,247),180,157);say("B",(2208,-3267,247),180,157)
+    say("WATERWORKS",(2208,3267,159),180,28);say("COLD STORE",(2208,-3267,159),180,28)
     for word,y in (("A  >",700),("<  B",-700)):say(word,(-3508,y,235),180,140)
-    say("MID",(-2348,0,300),180,80);say("A",(1140,2202,320),-90,75);say("A",(2490,2202,320),-90,75);say("B",(1140,-2202,320),90,75);say("B",(2490,-2202,320),90,75)
-    say("A  >",(250,1642,250),-90,130);say("B",(500,-942,330),90,75);say("B",(-1425,-942,330),90,75);say("CUSTOMS",(642,180,290),180,60)
+    say("MID",(-2348,0,300),180,80);say("A",(1140,2195,320),-90,75);say("A",(2490,2195,320),-90,75);say("B",(1140,-2195,320),90,75);say("B",(2490,-2195,320),90,75)
+    say("A  >",(250,1642,250),-90,130);say("B",(500,-942,330),90,75);say("B",(-1425,-942,330),90,75);say("CUSTOMS",(626,190,284),180,55)
     air();close_map(u.OperatorMatch)
 
 def cala_town():
