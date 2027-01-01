@@ -1,16 +1,12 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "OperatorPresentation.h"
 
-/** Damped spring with a fixed step, so the motion is the same at 60 and 360 fps. */
+/** Viewmodel spring. All five tunings are underdamped. */
 struct FOperatorSpring {
     FVector Value=FVector::ZeroVector,Speed=FVector::ZeroVector;
-    float Carry=0;
     void Step(const FVector& Target,float Stiffness,float Damping,float Dt){
-        constexpr float H=1.f/240.f;
-        for(Carry=FMath::Min(Carry+Dt,.1f);Carry>=H;Carry-=H){
-            Speed+=((Target-Value)*Stiffness-Speed*Damping)*H;
-            Value+=Speed*H;
-        }
+        OperatorPresentation::Spring(Value,Speed,Target,Stiffness,Damping,Dt);
     }
 };
 /** First-person gun motion. Cosmetic: nothing here moves the camera or the bullet. */

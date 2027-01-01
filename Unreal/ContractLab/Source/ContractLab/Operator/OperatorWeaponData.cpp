@@ -1,4 +1,5 @@
 #include "OperatorWeaponData.h"
+#include "OperatorPresentation.h"
 #include "ContractFeedback.h"
 
 FVector2D UOperatorWeaponData::Kick(int32 Shot) const{
@@ -68,7 +69,11 @@ FTransform UOperatorWeaponData::BoltMove(float ShotAge,float T,bool bEmpty,int32
         Work((ShotAge-.26f)/FMath::Clamp(Interval()-.34f,.1f,.62f));if(T>=0)Work((T-ReloadCues.Y-.06f)/(ReloadCues.Z-ReloadCues.Y-.01f));
     }else if(BoltKind!=EOperatorBolt::Handle&&ShotAge>=0){
         const float Cycle=FMath::Clamp(Interval()*.85f,.05f,.09f),A=ShotAge/Cycle;
-        Back=FMath::Max(Back,A<.3f?A/.3f:1-FMath::Clamp((A-.3f)/.7f,0.f,1.f));
+        static const FName M4(TEXT("DA_M4"));
+        // The empty lock used to teleport the carrier straight to the rear.
+        // Give it the same extraction stroke as a full magazine.
+        if(GetFName()==M4&&T<0)Back=OperatorPresentation::Carrier(A,bBoltLock&&bEmpty);
+        else Back=FMath::Max(Back,A<.3f?A/.3f:1-FMath::Clamp((A-.3f)/.7f,0.f,1.f));
     }
     FTransform Turned=Around(60*Lift,BoltAxis);Turned.AddToTranslation(Way*-BoltTravel*Back);return Turned;
 }

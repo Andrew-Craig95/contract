@@ -125,7 +125,12 @@ void UOperatorAudio::Shot(const UOperatorWeaponData& W,const FVector& Muzzle,boo
     const float Room=Enclosure(),Loud=W.Loudness,Pitch=Vary(.018f);
     if(bOwn){
         Flat(Report,OwnShot*Loud,Pitch,ShotVoices);
-        Flat(Pick(Mech),.24f*Loud,Vary(.05f));
+        static const FName M4(TEXT("DA_M4"));
+        if(W.GetFName()==M4){
+            // Let the action cut through after the report at full extension.
+            const float Cycle=FMath::Clamp(W.Interval()*.85f,.05f,.09f);
+            Later(.28f*Cycle,[this,Loud]{Flat(Pick(Mech),.24f*Loud,Vary(.035f));});
+        }else Flat(Pick(Mech),.24f*Loud,Vary(.05f));
         Flat(TailOut,Tail*Loud*(1-Room),Vary(.03f),TailVoices);
         Flat(TailIn,Tail*1.25f*Loud*Room,Vary(.03f),TailVoices);
         const FVector Feet=GetOwner()->GetActorLocation()+GetOwner()->GetActorRightVector()*70-FVector(0,0,80);
