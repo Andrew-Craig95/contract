@@ -311,7 +311,7 @@ void AOperatorController::RunCheck(float Dt){
             const double Off=FMath::RadiansToDegrees(Is.GetRotation().AngularDistance(Meant.GetRotation())),Away=FVector::Dist(Is.GetLocation(),Meant.GetLocation());
             Expect(Off<2&&Away<.5,FString::Printf(TEXT("%s: palm up %.2f meant, %.2f on screen, wrist %.1f deg and %.2f cm off"),*Rifle->DisplayName.ToString(),(Meant.GetRotation()*Is.GetRotation().Inverse()).RotateVector(Palm).Z,Palm.Z,Off,Away));
         }
-        if(Rifle==Gun(M4)){
+        if(Rifle){
             // Use perspective here. An elbow directly below the wrist in world
             // space can still read as a horizontal arm on a close viewmodel.
             const FTransform Eye=C->Camera->GetComponentTransform();
@@ -321,8 +321,11 @@ void AOperatorController::RunCheck(float Dt){
             const double Left=Wrist.Y*Elbow.X-Elbow.Y*Wrist.X;
             const double Down=Wrist.Z*Elbow.X-Elbow.Z*Wrist.X;
             const double Tilt=FMath::RadiansToDegrees(FMath::Atan2(Left,Down));
-            Expect(Wrist.X>Elbow.X&&Elbow.X>1&&Down>0&&Tilt>5&&Tilt<32,
-                FString::Printf(TEXT("M4: projected support forearm %.1f deg left of vertical"),Tilt));
+            // A hand set the wrong way round on the gun breaks the wrist however well the elbow is placed.
+            const FVector Hand=Eye.InverseTransformPosition(C->Arms->GetBoneLocation(TEXT("middle_01_l")))-Wrist;
+            const double Bend=FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Hand.GetSafeNormal()|(Wrist-Elbow).GetSafeNormal(),-1.,1.)));
+            Expect(Wrist.X>Elbow.X&&Down>0&&Tilt>5&&Tilt<60&&Bend<60,
+                FString::Printf(TEXT("%s: support forearm %.1f deg left of vertical on screen, wrist bent %.1f deg"),*Rifle->DisplayName.ToString(),Tilt,Bend));
         }
         if(Turn<Count)C->Gun->Give(Long[Turn],Glock);else C->Gun->Give(Own[0],Own[1]);
         ++Turn;CheckAt=Now+1.2f;break;

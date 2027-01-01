@@ -6,13 +6,16 @@
 The two submachine guns with a magazine in front of the hand keep the pose from ForeEnd.
 Same inputs and same solver as fit_grips.py. That one fits what other people see. Here the wrist starts where
 UOperatorAnim's ForeEnd puts it, may shift a little, and every finger closes on the gun again from there. The thumb has to
-stay below the top of the handguard, out of the sights. Result: Source/ContractLab/Operator/OperatorSupport.inl.
+stay below the top of the handguard, out of the sights. The forearm has to come up from below without a broken wrist,
+so a hand is also marked down for every degree its wrist would have to bend past what is comfortable.
+It may not hang far below the gun to get there either. Result: Source/ContractLab/Operator/OperatorSupport.inl.
 """
 import json,pathlib,sys
 import numpy as np
 from concurrent.futures import ProcessPoolExecutor
 from fit_grips import acc,load,sample,Hand,Solid,Field,gun,mesh_of,mat,inv,on,quat,about,spin,search,F
 from fit_guns import ROOT
+WISH=np.array([12.,-13,-20])/np.linalg.norm([12.,-13,-20]);EASY=35.     # Wrist to elbow: left, forward, up. The same way as TuckSupportArm in OperatorAnim.cpp.
 def frame(x,y):
     x=np.array(x,float);x/=np.linalg.norm(x);y=np.array(y,float);z=np.cross(x,y);z/=np.linalg.norm(z);return np.stack([x,np.cross(z,x),z],1)
 def model(file):
@@ -66,12 +69,13 @@ def solve(job):
     near=T[abs(T[:,:,1].mean(1)-at[1])<3].reshape(-1,3);low,high=np.percentile(near[:,2],[3,97]);top=min(high,bore+1.6);at[2]=low-1.3   # The knuckles go below what is really there.
     def left(y):
         M=np.eye(4);R=about(np.array([0,1.,0]),y[3])@about(np.array([0,0,1.]),y[4])@turn;M[:3,:3]=R;M[:3,3]=at+y[:3]-R@centre;return M
-    lid=Lid(field,top)
-    v,y,ang,W=search(L,lid,F,left,first,(2.5,1.5,2.,24,25),lambda W,y:-.03*np.sum(y[:3]**2)-.0006*y[3]**2-.0008*y[4]**2,rounds=6,tries=110,seed=seed)
+    lid=Lid(field,top);straight=inv(mat(rest["hand_l"]["t"]+rest["hand_l"]["q"]))@np.array([*rest["lowerarm_l"]["t"],1.]);straight=straight[:3]/np.linalg.norm(straight[:3])
+    bend=lambda W:float(np.degrees(np.arccos(np.clip(W[:3,:3]@straight@WISH,-1,1))))
+    v,y,ang,W=search(L,lid,F,left,first,(2.5,1.5,2.,30,35),lambda W,y:-.03*np.sum(y[:3]**2)-.0002*y[3]**2-.0002*y[4]**2-.0035*max(0.,bend(W)-EASY)**2-6*max(0.,-2.1-y[2])**2,rounds=6,tries=110,seed=seed)
     ang["thumb"],deep,rests=L.thumb(W,lid)
     gap={f:round(float(min(np.percentile(field(Q),8) for _,Q in L.finger(f,ang[f],W)[1:])),2) for f in F};tip=max(float(Q[:,2].max()) for _,Q in L.finger("thumb",ang["thumb"],W))
     q=[quat(L.local[n][:3,:3]@about(L.axis[n],d)) for f in F for n,d in zip(L.chain[f],ang[f])]
-    say=f"{name}: score {v:.1f}, moved {np.round(y,1)}, handguard {low:.1f} to {high:.1f}, bore {bore}, thumb top {tip:.1f}, inside {deep:.2f}, gaps {gap}"
+    say=f"{name}: score {v:.1f}, moved {np.round(y,1)}, handguard {low:.1f} to {high:.1f}, bore {bore}, thumb top {tip:.1f}, inside {deep:.2f}, gaps {gap}, wrist bends {bend(W):.0f}"
     return v+2*rests-.35*sum(min(4.,max(0,gap[f]-.4)) for f in F[1:]),name,(low,np.concatenate([W[:3,3],quat(W[:3,:3])])),q,say
 def write(done):
     n=lambda a:",".join(f"{x:.4f}f" for x in a);lines=["// Written by Tools/fit_support.py. Underside of the handguard, left wrist on the gun (cm, quaternion), then thumb to little finger, three joints each."]
@@ -80,7 +84,7 @@ def write(done):
     for name,w,q,_ in done:lines.append(f'{{TEXT("DA_{name}"),{w[0]:.1f}f,{{{n(w[1])}}},{{'+",".join("{"+n(x)+"}" for x in q)+"}},")
     file.write_text("\n".join(lines)+"\n")
 if __name__=="__main__":
-    bores=dict(a.split("=") for a in sys.argv[4:]);starts=[(3+k,p) for k,p in enumerate([(0,0,0,0,0),(.5,0,-1,-18,0),(0,.5,-1,10,10),(1.5,0,-1,-8,-15),(-1,0,-1,-25,0),(-1.5,0,-.5,-12,12),(-1,1,-1.5,-30,-10),(1.2,-.5,-1.5,-30,8),(.8,0,-.6,-24,-20),(1.8,0,-1.2,-35,0)])]
+    bores=dict(a.split("=") for a in sys.argv[4:]);starts=[(3+k,p) for k,p in enumerate([(0,0,0,0,0),(.5,0,-1,-18,0),(0,.5,-1,10,10),(1.5,0,-1,-8,-15),(-1,0,-1,-25,0),(-1.5,0,-.5,-12,12),(-1,1,-1.5,-30,-10),(1.2,-.5,-1.5,-30,8),(.8,0,-.6,-24,-20),(1.8,0,-1.2,-35,0),(0,0,-.5,20,-15),(.5,0,-.5,20,15),(0,0,-.5,35,0),(1,0,-1,0,-30),(1,0,-1,0,30)])]
     with ProcessPoolExecutor(12) as pool:tried=list(pool.map(solve,[(n,b,sys.argv[1:4],*k) for n,b in bores.items() for k in starts]))
     done=[max((t for t in tried if t[1]==n),key=lambda t:t[0])[1:] for n in bores]
     for t in sorted(tried,key=lambda t:(t[1],-t[0])):print(f'{t[0]:.2f}',t[4],flush=True)

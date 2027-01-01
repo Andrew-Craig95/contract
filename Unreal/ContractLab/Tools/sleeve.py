@@ -22,14 +22,16 @@ def sleeve(bind, at, side, segments=32):
 
     # Start inside the glove, roll out over the hem, then a doubled band and a
     # recessed seam. The return hides the hollow tube from oblique views.
+    # Close to the glove (3.7 to 4.3 cm), since this near the camera every extra
+    # millimetre shows. The strap of the glove stays visible in front of the hem.
     profile = [
-        (3.0, 2.65), (1.6, 2.9), (1.15, 3.65), (1.12, 4.10),
-        (1.30, 4.38), (1.65, 4.48), (2.1, 4.50), (3.9, 4.65),
-        (4.15, 4.61), (4.32, 4.44), (4.57, 4.48), (4.86, 4.88),
-        (5.5, 5.12), (6.3, 5.15)
+        (4.2, 2.65), (3.0, 2.9), (2.55, 3.55), (2.5, 3.90),
+        (2.65, 4.14), (2.95, 4.24), (3.4, 4.27), (5.0, 4.38),
+        (5.25, 4.35), (5.42, 4.27), (5.67, 4.30), (5.96, 4.56),
+        (6.6, 4.74), (7.4, 4.80)
     ]
-    for x in np.linspace(7.2, length + 19, 32):
-        radius = np.interp(x, [7.2, length*.72, length, length+12], [5.15, 6.35, 6.05, 6.85])
+    for x in np.linspace(8.3, length + 19, 32):
+        radius = np.interp(x, [8.3, length*.72, length, length+12], [4.84, 5.35, 5.45, 6.4])
         profile.append((x, radius))
 
     x, radius = np.array(profile).T
@@ -47,7 +49,7 @@ def sleeve(bind, at, side, segments=32):
     t = x[:, None]
     # Broad diagonal compression folds. Keep the band smooth and the seam
     # concentric even under a large rotation of the wrist.
-    gather = np.clip((t-4.8)/4, 0, 1) * (.13 + .19*np.exp(-((t-length)/5)**2))
+    gather = np.clip((t-6)/4, 0, 1) * (.13 + .19*np.exp(-((t-length)/5)**2))
     folds = gather * (np.sin(t*1.16+1.6*np.cos(s)) + .55*np.sin(.67*t-2*np.sin(s+.4)))
     r = (radius[:, None] + folds)[..., None]
     v = centre[:, None, :] + r * (np.cos(angle)[:, None]*across[:, None, :]

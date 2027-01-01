@@ -137,6 +137,10 @@ python Tools/sleeve.py ArtSource/.generated/People
 
 Stop on any error. The Python test uses a synthetic rig. The editor imports both teams' arms from the generated file. Check both cuffs for exposed edges, glove poke-through, clipping at the magazine and any intrusion into the crosshair. Include a pistol and knife in the visual pass since the mesh is shared. Keep generated files and captures out of Git.
 
+### The support arm
+
+On long guns the elbow is placed by `TuckSupportArm` in `OperatorAnim.cpp`: down and a little left of the wrist, but never so far that the wrist bends more than 50 degrees. That only works if the hand sits on the gun the right way round, so `Tools/fit_support.py` marks a grip down for bending the wrist and for hanging below the handguard. Its `WISH` and the `Wish` in `TuckSupportArm` are the same direction. Change both together, then refit. If an arm looks broken, look at the grip first: a longer or thicker sleeve only hides it.
+
 ## The match
 
 Before each round both teams vote on a contract (keys 1 to 4), on the same kind of card. The tables contain 21 attack jobs and 24 defence setups.
@@ -361,7 +365,7 @@ Stats shows engine frames and mean milliseconds per frame over about half a seco
 
 The Operator jump now targets 96 cm in 521 ms on level ground. At 550 cm/s that shortens a flat running jump by about 52 cm. Check long gaps, crates and air steering on each map, both locally and online. Tap Space on the ground, then just before landing. A press in the last 75 ms should queue one hop. Holding it must never repeat, and opening the shop or becoming burdened must cancel the queue. Keep the same build on host and clients.
 
-Run `Tools\CheckOperator.ps1` for the height, landing and support-hand checks. Inspect the idle and firing captures, then `Tools\PhotoGuns.ps1` and `Tools\PhotoGuns.ps1 -Reloads -Pick '8,9'` for AK and M4 reloads. Check the support wrist enters from the left, the palm sits below the handguard, the index is closer to the muzzle than the little finger and the fingers clear the rail and magazine. Check a pistol and a third-person view for regressions. Keep captures under Saved.
+Run `Tools\CheckOperator.ps1` for the height, landing and support-hand checks. Inspect the idle and firing captures, then `Tools\PhotoGuns.ps1` and `Tools\PhotoGuns.ps1 -Reloads -Pick '8,9'` for AK and M4 reloads. Check the support wrist enters from the left, the palm sits below the handguard, the index is closer to the muzzle than the little finger and the fingers clear the rail and magazine. Look closely at the last quarter of a reload, when the hand comes back to the handguard. Check a pistol and a third-person view for regressions. Keep captures under Saved.
 
 ## Blind M4 trial
 

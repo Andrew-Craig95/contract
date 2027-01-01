@@ -150,7 +150,9 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
         const FTransform Bolt=Pulls?Palm(W.Seat+W.BoltAt-FVector(0,W.BoltTravel*W.BoltPull(T,In.bEmpty),0),FVector(-.45f,.75f,.45f),FVector(0,-.5f,.8f),FVector(-1,0,-.25f),.2f):Palm(W.Seat+FVector(2.2f,4,3.2f),FVector(-.1f,.75f,.45f),FVector(0,-.45f,.75f),FVector(-1,0,0),1.f+3*FMath::Clamp(FMath::Abs(T-Cue.Z)/.05f,0.f,1.f));
         FTransform Now;Now.Blend(Home,Mag,Ease(T/FMath::Max(.05f,Cue.X-.02f)));
         if(Pistol){FTransform To;To.Blend(Now,Home,Ease((T-Cue.Y-.05f)/.2f));return To;}
-        FTransform Slap,To;Slap.Blend(Now,Bolt,Ease((T-Cue.Y-.03f)/FMath::Max(.05f,Cue.Z-Cue.Y-.05f)));To.Blend(Slap,Home,Ease((T-Cue.Z-.02f)/.2f));return To;
+        FTransform Slap,To;Slap.Blend(Now,Bolt,Ease((T-Cue.Y-.03f)/FMath::Max(.05f,Cue.Z-Cue.Y-.05f)));const float Back=Ease((T-Cue.Z-.02f)/.2f);To.Blend(Slap,Home,Back);
+        if(In.bFirstPerson)To.AddToTranslation(FVector(5,-1,-7)*(4*Back*(1-Back)));   // Round the gun and up from below. Straight back would take the fingertips through the handguard.
+        return To;
     }
     /** Put the left hand on the gun. Without a fitted grip, the reload clip's first frame holds the contact pose. */
     void Support(FPoseContext& Out) const{
@@ -190,23 +192,26 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
         const double Length=Axis.Size();
         if(Length<1.)return;
 
-        // View-rig axes are left, forward, up. Perspective already carries
-        // the near end of the sleeve outwards as it approaches the camera.
+        // The fitted glove says where its own forearm would lie with a straight wrist.
+        const FQuat Neutral=Hand.GetRotation()*Rest.GetRotation().Inverse();
+        const FVector Straight=-Neutral.RotateVector(Axis/Length);
+        // View-rig axes are left, forward, up. Mostly down: an elbow further back sits
+        // right under the camera and the sleeve swells to twice the width of the hand.
+        // Each grip turns the hand differently, so go only as far as its wrist can bend.
+        static const FVector Wish=FVector(12,-13,-20).GetSafeNormal();   // Tools/fit_support.py turns the hands for the same direction.
+        constexpr double Most=UE_DOUBLE_PI*50/180;
+        const double Bend=FMath::Acos(FMath::Clamp(Straight|Wish,-1.,1.));
+        const FVector Away=Bend>Most?FQuat::Slerp(FQuat::Identity,FQuat::FindBetweenNormals(Straight,Wish),Most/Bend).RotateVector(Straight):Wish;
         const FVector Wrist=Hand.GetLocation();
-        const FVector Tucked=Wrist+FVector(8,-23,-14).GetSafeNormal()*Length;
+        const FVector Tucked=Wrist+Away*Length;
         const FVector Elbow=FMath::Lerp(Lower.GetLocation(),Tucked,double(Weight));
         const FVector Forward=(Wrist-Elbow).GetSafeNormal();
         if(Forward.IsNearlyZero())return;
 
         // The old animation's forearm roll belongs to a different hand pose.
         // Start at the fitted glove's neutral wrist, then swing onto the new
-        // forearm axis. Both rotations share this axis during the reload blend.
-        auto Align=[&](const FQuat& Rotation){
-            const FVector From=Rotation.RotateVector(Axis/Length);
-            return (FQuat::FindBetweenNormals(From,Forward)*Rotation).GetNormalized();
-        };
-        const FQuat Neutral=Hand.GetRotation()*Rest.GetRotation().Inverse();
-        Lower.SetRotation(FQuat::Slerp(Align(Lower.GetRotation()),Align(Neutral),Weight));
+        // forearm axis. Through a reload as well, or the wrist is wrung like a cloth.
+        Lower.SetRotation((FQuat::FindBetweenNormals(-Straight,Forward)*Neutral).GetNormalized());
         Upper.AddToTranslation(Elbow-Lower.GetLocation());
         Lower.SetLocation(Elbow);
     }
@@ -252,8 +257,7 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
             if(!S&&Busy>0){const FVector Drop=FVector(2,-12,-20)*Busy;for(auto* B:{&Upper,&Lower,&Hand})B->AddToTranslation(Drop);Elbows[S]=FMath::Lerp(Elbows[S],Upper.GetLocation()+FVector(12,10,-45),Busy);}
             AnimationCore::SolveTwoBoneIK(Upper,Lower,Hand,Elbows[S],Hands[S].GetLocation(),true,.97,1.35);
             Hand.SetRotation(Hands[S].GetRotation());Hand.SetLocation(Hands[S].GetLocation());
-            static const FName M4Name(TEXT("DA_M4"));
-            if(S==0&&Busy<1.f&&In.Weapon->GetFName()==M4Name&&P.GetParentBoneIndex(H)==L){
+            if(S==0&&In.Weapon->Grip==EOperatorGrip::Rifle&&In.Weapon->Melee<=0&&P.GetParentBoneIndex(H)==L){
                 TuckSupportArm(P,H,Upper,Lower,Hand,1.f-Busy);
             }
             Place(P,U,Upper);Place(P,L,Lower);Place(P,H,Hand);
