@@ -122,6 +122,21 @@ hand, where the left wrist goes, and how every finger bends. First-person hands 
 (`-Rebuild arms`). `Tools\PhotoGuns.ps1` photographs every
 gun in first person, on a dummy, and on the buy screen. `-Nades` throws one of each instead and checks what it does. Run it alone: while shaders compile, guns show up plain grey.
 
+### Rebuilding first-person sleeves
+
+A fresh `make_hands.py` bake includes the rounded cuffs. For an existing generated kit, use a **copy** of the generated People directory in the test worktree. The second command below replaces its local `Hands/Arms.glb` in place, keeping the rig and baked gloves. Use a Python environment with NumPy. From `Unreal/ContractLab` run
+
+```powershell
+python Tests/sleeve_test.py
+python Tools/sleeve.py ArtSource/.generated/People
+.\Tools\SetupOperator.ps1 -Rebuild arms
+.\Tools\PhotoGuns.ps1 -Hands
+.\Tools\PhotoGuns.ps1 -Offscreen
+.\Tools\PhotoGuns.ps1 -Offscreen -Reloads -Pick '8,9'
+```
+
+Stop on any error. The Python test uses a synthetic rig. The editor imports both teams' arms from the generated file. Check both cuffs for exposed edges, glove poke-through, clipping at the magazine and any intrusion into the crosshair. Include a pistol and knife in the visual pass since the mesh is shared. Keep generated files and captures out of Git.
+
 ## The match
 
 Before each round both teams vote on a contract (keys 1 to 4), on the same kind of card. The tables contain 21 attack jobs and 24 defence setups.

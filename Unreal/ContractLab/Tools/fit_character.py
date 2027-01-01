@@ -141,7 +141,7 @@ def looks(j,b,parts,out):
         r[slot(j,k)]=d
     (out/"look.json").write_text(json.dumps(r,indent=1))
 
-def write(mj,mb,j,parts,out):
+def write(mj,mb,j,parts,out,*,keep=()):
     """The mannequin's file with its skeleton untouched, carrying the new meshes."""
     g=json.loads(json.dumps(mj));data=bytearray(mb);g["materials"]=[]
     for k in("textures","images","samplers"):g.pop(k,None)
@@ -149,7 +149,9 @@ def write(mj,mb,j,parts,out):
         while len(data)%4:data.append(0)
         g["bufferViews"].append(dict(buffer=0,byteOffset=len(data),byteLength=len(raw)));data.extend(raw);return len(g["bufferViews"])-1
     def put(a,ct,t,**k):g["accessors"].append(dict(bufferView=view(a.tobytes()),componentType=ct,count=len(a),type=t,**k));return len(g["accessors"])-1
-    prims=[];used=sorted({p["m"] for p in parts})
+    prims=list(keep);used=sorted({p["m"] for p in parts})
+    for p in keep:
+        g["materials"].append(j["materials"][p["material"]])
     for k in used:
         g["materials"].append(dict(name=slot(j,k)));own=[p for p in parts if p["m"]==k];V=np.concatenate([p["V"] for p in own]).astype(np.float32);base=np.cumsum([0]+[len(p["V"]) for p in own])
         W=np.concatenate([p["W"] for p in own]);top=np.argsort(-W,1)[:,:4];w=np.take_along_axis(W,top,1);w/=w.sum(1,keepdims=True);top[w<=0]=0

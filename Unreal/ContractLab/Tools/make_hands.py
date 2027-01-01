@@ -9,7 +9,7 @@ import json,pathlib,sys
 import numpy as np
 from PIL import Image,ImageFilter
 from fit_character import acc,load,rig,write
-CUFF=3.5        # The sleeve stops this far before the wrist, cm.
+from sleeve import sleeve
 def smooth(rng,n,cell):
     """Tileable noise, 0 to 1."""
     f=np.fft.fftfreq(n)[:,None]**2+np.fft.fftfreq(n)[None]**2;x=np.fft.ifft2(np.fft.fft2(rng.standard_normal((n,n)))*np.exp(-f*(cell*3.2)**2)).real;r=np.argsort(np.argsort(x.ravel()))/x.size;return r.reshape(n,n)
@@ -110,23 +110,13 @@ def build(manny,folder):
         fore=((V-wrist)@a)*100;up=((V-elbow)@b)*100;L=np.linalg.norm(wrist-elbow)*100;hand=W[:,[at[n] for n in order if n.endswith(s) and n.split("_")[0] in("hand","thumb","index","middle","ring","pinky")]].sum(1)>.02
         # Along the arm in cm: 0 at the wrist, growing towards the shoulder, continuous round the elbow.
         lower=W[:,[at[x+s] for x in("lowerarm","lowerarm_twist_01","lowerarm_twist_02","hand")]].sum(1);t=np.where(hand,np.minimum(0,-fore),-fore*lower+(L-up)*(1-lower))
-        keep=(own&(hand|(t<CUFF+7)))[I].all(1);limb=W[:,[at[x+s] for x in("upperarm","upperarm_twist_01","upperarm_twist_02","lowerarm","lowerarm_twist_01","lowerarm_twist_02")]].sum(1);cover=(own&~hand&(limb>.97)&(t>CUFF)&(t<L+19))[I].all(1)
+        # Keep the existing glove bake and its hidden overlap under the cuff.
+        keep=(own&(hand|(t<10.5)))[I].all(1)
         def cut(k):u,i=np.unique(I[k],return_inverse=True);return u,i.reshape(-1,3)
         u,i=cut(keep)
         if sign>0:flat_,ppc=pack(UV[u],i,V[u]);Q,have=spread(flat_,i,np.concatenate([V[u]*100,N[u]],1));joints={n[:-2]:tb[at[n]][:3,3]*100 for n in order if n.endswith("_l")}
         parts.append(dict(V=V[u],N=N[u],UV=pack(UV[u],i,V[u])[0].astype(np.float32),W=W[u],I=i.astype(np.uint32),m=0,name="Gloves"))
-        u,i=cut(cover);q=V[u];x=t[u];w=np.clip((x-L+4)/8,0,1)[:,None]
-        near=np.where(w<.5,elbow+np.outer((q-elbow)@a,a),elbow+np.outer((q-elbow)@b,b));out=q-near;out/=np.linalg.norm(out,axis=1,keepdims=True)+1e-9
-        e=np.cross(a,[0,1,0]);e/=np.linalg.norm(e);f=np.cross(a,e);ang=np.arctan2(out@f,out@e)
-        # Cloth hangs off the arm, gathers at the elbow and is drawn in at the cuff.
-        edge=np.clip((x-CUFF)/3.,0,1);fold=np.sin(x*1.15+1.7*np.sin(ang+.6*sign)+.8*np.sin(2*ang))*.5+np.sin(x*.62-1.3*np.sin(ang*1.+2))*.5;bend=np.exp(-((x-L)/6)**2)
-        push=.55+.55*edge+(.13+.16*bend)*fold*edge+.10*np.exp(-((x-CUFF-1.2)/.5)**2);q=q+out*push[:,None]/100
-        n=np.zeros_like(q);c=np.cross(q[i[:,1]]-q[i[:,0]],q[i[:,2]]-q[i[:,0]])
-        key=np.unique(np.round(V[u]*1e5).astype(np.int64),axis=0,return_inverse=True)[1].reshape(-1);g=np.zeros((key.max()+1,3))
-        for k in range(3):np.add.at(g,key[i[:,k]],c)
-        n=g[key];n/=np.linalg.norm(n,axis=1,keepdims=True)+1e-12;n*=np.sign((n*out).sum(1).mean())
-        U=np.stack([ang/(2*np.pi)*2,x/14.],1);T=U[i];wrap=(T[:,:,0].max(1)-T[:,:,0].min(1))>1;T[wrap,:,0]+=(T[wrap,:,0]<0)*2   # Split where the fabric meets itself.
-        flat=i.reshape(-1);parts.append(dict(V=q[flat],N=n[flat],UV=T.reshape(-1,2).astype(np.float32),W=W[u][flat],I=np.arange(len(flat)).reshape(-1,3).astype(np.uint32),m=1,name="Sleeve"))
+        parts.append(sleeve(tb,at,s))
     (folder/"Hands").mkdir(parents=True,exist_ok=True);write(mj,mb,dict(materials=[dict(name="Gloves"),dict(name="Sleeve")]),parts,folder/"Hands/Arms.glb")
     for team,(cloth,layers,glove_,seed) in dict(SWAT=((46,50,58),[((38,41,48),34,.35),((55,60,69),22,.2)],((66,71,80),(40,39,40),(25,26,29)),3),FSB=((74,84,56),[((52,62,42),30,.42),((150,134,92),17,.24),((38,40,30),12,.13)],((104,96,70),(72,55,39),(46,43,35)),8)).items():
         o=folder/"Hands"/team;o.mkdir(exist_ok=True);fabric(o,"Sleeve",layers,cloth,seed);glove(o,"Gloves",*glove_,seed+1,Q,have,ppc,joints)
