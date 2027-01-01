@@ -89,9 +89,9 @@ def test_routes_and_catalogue():
     catalogue = read("Source/ContractLab/Operator/OperatorContracts.cpp")
     jobs = re.findall(r'^\s*\{TEXT\("[^"]+"\),\{(?:Kill|Stay|Bomb|Power|Take)\(', catalogue, re.M)
     setups = re.findall(r'^\s*Pair\(TEXT\(', catalogue, re.M)
-    assert (len(jobs), len(setups)) == (21, 24)
+    assert (len(jobs), len(setups)) == (22, 24)
     assert f"{len(jobs)} attack jobs and {len(setups)} defence setups" in read("OPERATOR.md")
-    print("OPERATOR: map routes, release order and 21/24 contract catalogue passed")
+    print("OPERATOR: map routes, release order and 22/24 contract catalogue passed")
 
 
 if __name__ == "__main__":
