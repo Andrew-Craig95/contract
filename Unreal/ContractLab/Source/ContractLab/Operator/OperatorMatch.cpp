@@ -128,12 +128,13 @@ void AOperatorMatch::InitGame(const FString& Map,const FString& Options,FString&
     FParse::Value(FCommandLine::Get(),TEXT("OperatorJob="),ForceJob);FParse::Value(FCommandLine::Get(),TEXT("OperatorSetup="),ForceSetup);
     const bool FlagTrial=FParse::Param(FCommandLine::Get(),TEXT("OperatorFalseFlag"));
     const bool CrossTrial=FParse::Param(FCommandLine::Get(),TEXT("OperatorDoubleCross"));
-    if(FlagTrial&&CrossTrial){Error=TEXT("Choose a single contract trial.");return;}
+    const bool WireTrial=FParse::Param(FCommandLine::Get(),TEXT("OperatorLiveWire"));
+    if(int32(FlagTrial)+int32(CrossTrial)+int32(WireTrial)>1){Error=TEXT("Choose a single contract trial.");return;}
     if(SimRounds>0){
         bSimRetreat=FParse::Param(FCommandLine::Get(),TEXT("OperatorSimRetreat"));
         bTraceRetreat=bSimRetreat||FParse::Param(FCommandLine::Get(),TEXT("OperatorTraceRetreat"));
         if(bTraceRetreat){
-            if(!bEconomy||Size!=5||ForceJob!=OperatorRetreat::Job||FlagTrial||CrossTrial){
+            if(!bEconomy||Size!=5||ForceJob!=OperatorRetreat::Job||FlagTrial||CrossTrial||WireTrial){
                 Error=TEXT("Retreat tests require -OperatorEconomy -OperatorJob=8 and five bots per side.");return;
             }
             UE_LOG(LogTemp,Display,TEXT("OPERATOR_RETREAT_RUN active=%d rounds=%d"),int32(bSimRetreat),SimRounds);
@@ -141,6 +142,7 @@ void AOperatorMatch::InitGame(const FString& Map,const FString& Options,FString&
     }
     if(FlagTrial)ForceJob=OC::FalseFlag;
     if(CrossTrial)ForceJob=OC::DoubleCross;
+    if(WireTrial)ForceJob=OC::LiveWire;
     if(ForceJob>=0&&OC::IsFalseFlag(uint8(ForceJob))&&Size<2)
         Error=TEXT("False Flag needs at least two seats per team. Bots can fill them.");
 #endif
@@ -351,11 +353,24 @@ void AOperatorMatch::MakeOffers(){
                 const int32 Pool=OC::Broker(Side,B).Jobs.Num(),Last=Offer[Side][B]==OC::None?-1:Offer[Side][B]&7;
                 int32 Pick=FMath::RandRange(0,Pool-1);if(Pick==Last)Pick=(Pick+1)%Pool;
                 Draw[B]=OC::Offer(B,Pick,FMath::RandBool());
-                for(int32 I=0;I<2;++I){const auto& G=OC::GoalAt(Side,Draw[B],I);const int32 Kind=Side?G.Layout:int32(G.Work)*256+G.Flags;for(const int32 K:Kinds)Same+=K==Kind;Kinds.Add(Kind);}
+                // A linked pair is a single tactic when scoring duplicate offers.
+                for(int32 I=0;I<2;++I){
+                    const auto& G=OC::GoalAt(Side,Draw[B],I);
+                    if(I&&(G.Flags&OperatorHold::Linked))continue;
+                    const int32 Kind=Side?G.Layout:int32(G.Work)*256+G.Flags;
+                    for(const int32 K:Kinds)Same+=K==Kind;
+                    Kinds.Add(Kind);
+                }
             }
             if(Same<Least){Least=Same;FMemory::Memcpy(Best,Draw,sizeof(Best));}
         }
         FMemory::Memcpy(Offer[Side],Best,sizeof(Best));
+        const bool Wire=ForceJob>=0&&OC::IsLiveWire(uint8(ForceJob));
+        if(!Side&&Wire){
+            for(auto& Slot:Offer[0])Slot=OC::None;
+            const bool Swap=FParse::Param(FCommandLine::Get(),TEXT("OperatorLiveWire"))?FMath::RandBool():bool(ForceJob&32);
+            Offer[0][OC::Person(OC::LiveWire)]=OC::Offer(OC::Person(OC::LiveWire),OC::LiveWire&7,Swap);
+        }
         if(!Side&&(Decoy||(ForceJob>=0&&OC::IsDoubleCross(uint8(ForceJob))))){
             for(auto& Slot:Offer[0])Slot=OC::None;
             const uint8 Code=Decoy?OC::FalseFlag:OC::DoubleCross;
@@ -394,7 +409,7 @@ void AOperatorMatch::Lock(){
         for(const int32 B:Order)if(Offer[Side][B]!=OC::None&&(Best<0||Count[B]>Count[Best]))Best=B;
         Job[Side]=Offer[Side][Best];
 #if !UE_BUILD_SHIPPING
-        if(const int32 Force=Side?ForceSetup:ForceJob;Force>=0&&(Side||(!Decoy&&!OC::IsDoubleCross(uint8(Force))))){Job[Side]=uint8(Force&63);Best=OC::Person(Job[Side]);}
+        if(const int32 Force=Side?ForceSetup:ForceJob;Force>=0&&(Side||(!Decoy&&!OC::IsDoubleCross(uint8(Force))&&!OC::IsLiveWire(uint8(Force))))){Job[Side]=uint8(Force&63);Best=OC::Person(Job[Side]);}
 #endif
         Rested[Side][Best]=S->Round+1;
         // A team of bots spends spare money now and then.
@@ -1008,6 +1023,9 @@ void AOperatorMatch::TickGoal(float Step){
         if(PingAt<Now){PingAt=Now+3;S->Tracked=I->Where();}   // The trophy is tagged. Defenders get its position now and then.
         if(I->Carrier&&FVector::Dist2D(I->Where(),FVector(S->Exit))<380){const int32 From=I->Site;I->Carrier=nullptr;EndRound(S->Attack,TEXT("Trophy delivered"),AOperatorState::Stolen,From);return;}
     }
+    // Snapshot both rings before advancing either. Contests break the link
+    // in this very step, irrespective of which site was evaluated first.
+    struct FRing { int32 Way=-1; bool Fast=false,Reset=false; } Rings[2];
     for(int32 I=0;I<2;++I){
         const auto& G=Goal(I);
         if(G.Work==EOperatorWork::Hunt){Capture[I]=FMath::Min(1.f,float(Fell[I])/G.Need);S->Capture[I]=uint8(FMath::RoundToInt(Capture[I]*100));continue;}
@@ -1025,16 +1043,42 @@ void AOperatorMatch::TickGoal(float Step){
             Tools[Side]|=It->bKit;   // Anyone's kit helps, also next to a VIP.
             if(Side||!Escort||Vip.Get()==*It)++On[Side];
         }
-        int32 Left=0;for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)Left+=It->IsAlive()&&It->Team==State()->Attack;
+        int32 Left=0;
+        if(G.Flags&OperatorHold::Crew)for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)Left+=It->IsAlive()&&It->Team==State()->Attack;
         const bool Few=G.Flags&OperatorHold::Crew&&On[0]<FMath::Min(OperatorHold::CrewSize,Left);
-        const int32 Way=On[0]&&!Few?(On[1]?2:1):On[1]?3:0;
+        Rings[I].Way=On[0]&&!Few?(On[1]?2:1):On[1]?3:0;
+        Rings[I].Fast=Tools[0];Rings[I].Reset=Tools[1];
+    }
+    const bool Linked=(Goal(0).Flags&OperatorHold::Linked)&&Rings[0].Way==1&&Rings[1].Way==1;
+    int32 Won=-1;
+    float First=2;
+    for(int32 I=0;I<2;++I){
+        const int32 Way=Rings[I].Way;
+        if(Way<0)continue;
+        const auto& G=Goal(I);
+        const bool Clear=G.Flags&OperatorHold::Clear;
         const bool Hush=G.Flags&OperatorHold::Quiet&&Now-NoiseAt<1;
-        if(Way==1&&!Hush)Capture[I]=FMath::Min(1.f,Capture[I]+Step/G.Seconds*(HasPerk(0,OC::RushJob)?1.35f:1)*(Tools[0]?1.25f:1)/(HasPerk(1,OC::Reinforced)?1.35f:1));
-        else if(!Clear&&Way==3)Capture[I]=FMath::Max(0.f,Capture[I]-Step/(Tools[1]?3.5f:7.f));
+        if(Way==1&&!Hush){
+            const float Gain=Step/G.Seconds*(Linked?2.f:1.f)*(HasPerk(0,OC::RushJob)?1.35f:1)*(Rings[I].Fast?1.25f:1)/(HasPerk(1,OC::Reinforced)?1.35f:1);
+            const float Before=Capture[I];
+            Capture[I]=FMath::Min(1.f,Before+Gain);
+            if(Capture[I]>=1&&Gain>0){
+                // Earliest completion wins. On an exact tie pay the harder contract.
+                const float When=(1-Before)/Gain;
+                if(Won<0||When<First||(When==First&&G.Pay>Goal(Won).Pay)){Won=I;First=When;}
+            }
+        }
+        else if(!Clear&&Way==3)Capture[I]=FMath::Max(0.f,Capture[I]-Step/(Rings[I].Reset?3.5f:7.f));
         else if(!Clear&&Way==0)Capture[I]=FMath::Max(0.f,Capture[I]-Step/35);
-        if(Capture[I]>(G.Flags&OperatorHold::Quiet?.5f:.05f))Reveal(1);   // A quiet hold stays secret for longer.
+        if(Capture[I]>(G.Flags&OperatorHold::Quiet?.5f:.05f))Reveal(1);
         S->Taking[I]=uint8(Way);S->Capture[I]=uint8(FMath::RoundToInt(Capture[I]*100));
-        if(Capture[I]>=1){++Takeovers;EndRound(S->Attack,Escort?TEXT("VIP kept safe"):FString::Printf(TEXT("Site %s held"),I?TEXT("B"):TEXT("A")),AOperatorState::Held,I);return;}
+    }
+    if(Won>=0){
+        ++Takeovers;
+        const TCHAR* Where=Won?TEXT("B"):TEXT("A");
+        const FString Why=(Goal(Won).Flags&OperatorHold::Vip)?FString(TEXT("VIP kept safe")):
+            FString::Printf(TEXT("%sSite %s held"),Linked?TEXT("Both rings linked. "):TEXT(""),Where);
+        EndRound(S->Attack,Why,AOperatorState::Held,Won);
     }
 }
 void AOperatorMatch::EndRound(int32 Winner,const FString& Why,AOperatorState::EWay Way,int32 AtSite){

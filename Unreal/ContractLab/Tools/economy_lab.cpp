@@ -131,13 +131,13 @@ Buy shop(Team& t,const Rules& r,Policy p,int round,bool last,bool attack,const D
     t.bank-=b.spent;
     return b;
 }
-// Marginal payout distributions for the 21 normal attack jobs and 24 setups.
+// Marginal payout distributions for the 22 normal attack jobs and 24 setups.
 int reward(bool attack,const Dice& d,const Rules& r){
     if(!attack)return d.setup<17./24?16500:d.setup<19./24?19000:21500;
     if(d.objective>=r.objectives)return r.plain;
-    constexpr int hard[]={25,25,25,26,27,27,27,27,27,27,28,28,28,29,29,29,30,30,31,31,32};
-    const int i=int(d.job*21);
-    return std::min(r.ceiling,d.hard<r.hard?hard[i]*1000:i<4?17000:i<19?18000:19000);
+    constexpr int hard[]={25,25,25,26,27,27,27,27,27,27,28,28,28,28,29,29,29,30,30,31,31,32};
+    const int i=int(d.job*22);
+    return std::min(r.ceiling,d.hard<r.hard?hard[i]*1000:i<4?17000:i<20?18000:19000);
 }
 void settle(Team& t,const Rules& r,bool won,int payout,int bonus,bool borrowed,int foesAlive){
     int pay=won?payout:loss(r,t.streak)+(foesAlive<=1?r.pressure:0);

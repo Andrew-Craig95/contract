@@ -21,7 +21,7 @@ class EconomySnapshot(unittest.TestCase):
     def test_rewards(self):
         attack, defence = catalogue()
         easy = Counter(int(g[0][2]) for g in attack.values())
-        self.assertEqual(easy, {17000: 4, 18000: 15, 19000: 2})
+        self.assertEqual(easy, {17000: 4, 18000: 16, 19000: 2})
         hard = sorted(int(g[1][2]) for g in attack.values())
         lab = (TOOLS / "economy_lab.cpp").read_text(encoding="utf-8")
         values = re.search(r"int hard\[\]=\{([0-9, ]+)\}", lab)[1]

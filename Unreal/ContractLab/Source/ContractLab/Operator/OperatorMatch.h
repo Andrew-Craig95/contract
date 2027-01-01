@@ -258,7 +258,9 @@ public:
     AOperatorCharacter* TheVip() const{return Vip.Get();}
     FVector HuntSpot() const;
     FVector AttackUtility(int32 SiteIndex) const;
-    int32 GoalSite() const{return Target;}
+    // Two attackers take the far ring. In a short team stay together.
+    bool SplitPush() const{return Size>=4&&(Goal(0).Flags&OperatorHold::Linked);}
+    int32 GoalSite(int32 Seat=-1) const{return Seat>=0&&Seat<Size&&Seat>=Size-2&&SplitPush()?1-Target:Target;}
     /** Attackers take ground first, then move onto the site together. */
     bool Going() const{return LiveFor()>=GoAt;}
     /** The last seconds before that, when they close up and throw their smokes. */

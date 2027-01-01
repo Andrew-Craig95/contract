@@ -24,7 +24,7 @@ def catalogue():
                 raise ValueError(f"Expected a pair of goals in {line}")
             attack[line.split('"')[1]] = goals
     defence = re.findall(r'Pair\(TEXT\("([^"]+)"\),(\d+),(\w+),TEXT\("[^"]+"\),(\w+),', text)
-    if len(attack) != 21 or len(defence) != 24:
+    if len(attack) != 22 or len(defence) != 24:
         raise ValueError("Check job counts and the recipe reader after a catalogue change")
     return attack, defence
 

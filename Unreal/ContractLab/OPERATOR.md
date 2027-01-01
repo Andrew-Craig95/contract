@@ -147,9 +147,17 @@ The model is a rifle carried at the shoulder, as in CS2's M4A4 view. The forearm
 
 If an arm looks broken, look at the grip first: a longer or thicker sleeve only hides it. Passing numbers do not mean it looks right, so take pictures.
 
+## Live Wire
+
+The Landlord can offer Live Wire in the regular vote. Use `-OperatorLiveWire` on the development host to offer it every round. `-OperatorJob=29` fixes the easier ring at A and `-OperatorJob=61` puts it at B.
+
+Finish either ring. The $18,000 ring takes 14 seconds alone, the $28,000 ring takes 20. Both fill twice as fast while attackers control both uncontested. A defender in either ring immediately breaks the link and pauses that ring. Progress on the other continues at normal speed. Kit and contract modifiers still apply. Simultaneous completions pay once, for the first finish or the higher value on an exact tie.
+
+Attackers can start the longer hold early and send a pair to the other site to speed it up. Defenders can break the bonus from the closer ring. A sole survivor can finish either objective.
+
 ## The match
 
-Before each round both teams vote on a contract (keys 1 to 4), on the same kind of card. The tables contain 21 attack jobs and 24 defence setups.
+Before each round both teams vote on a contract (keys 1 to 4), on the same kind of card. The tables contain 22 attack jobs and 24 defence setups.
 Each available contact offers one of their jobs. Whoever is hired has just paid out, so they sit out the next round.
 Every offer covers both sites:
 

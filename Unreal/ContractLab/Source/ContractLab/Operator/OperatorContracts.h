@@ -22,7 +22,7 @@ enum class EOperatorWork : uint8 {
     Cut,      // Switch off the fuse boxes spread over the site. Defenders can switch them back on.
     Hunt      // Take down this many defenders while they stand on the site.
 };
-namespace OperatorHold {constexpr uint8 Vip=1,Quiet=2,Clear=4,Crew=8;constexpr int32 CrewSize=3;}
+namespace OperatorHold {constexpr uint8 Vip=1,Quiet=2,Clear=4,Crew=8,Linked=16;constexpr int32 CrewSize=3;}
 
 struct FOperatorGoal {
     EOperatorWork Work;
@@ -96,6 +96,9 @@ namespace OperatorContracts {
     /** An offer in one byte: three bits job, two bits person, and bit 5 set when goal 0 is at site B. */
     inline uint8 Offer(int32 Person,int32 Job,bool bSwap){return uint8(Job|Person<<3|(bSwap?32:0));}
     inline int32 Person(uint8 O){return O>>3&3;}
+    // Sixth regular Landlord card. Also selectable on its own in development.
+    constexpr uint8 LiveWire=29;
+    inline bool IsLiveWire(uint8 O){return (O&31)==LiveWire;}
     // Reserved Fuse job 5. Keep it outside the random pool during the playtest.
     constexpr uint8 FalseFlag=13;
     inline bool IsFalseFlag(uint8 O){return (O&31)==FalseFlag;}

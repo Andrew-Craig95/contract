@@ -65,7 +65,8 @@ static const TArray<FOperatorBroker>& Attack(){
             {TEXT("Clear the Floor"),{Stay(TEXT("Keep every defender off the whole site for 10 seconds in total"),18000,10,H::Clear),Kill(TEXT("Kill 3 opposing defenders within 7.2 m of the site centre"),25000,3)}},
             {TEXT("House Meeting"),{Stay(TEXT("Hold the ring for 8 seconds with three of you in it, or all who are left"),18000,8,H::Crew),Stay(TEXT("Keep every defender off the whole site for 16 seconds in total"),27000,16,H::Clear)}},
             {TEXT("Eviction"),{Kill(TEXT("Kill 2 opposing defenders within 7.2 m of the site centre"),18000,2),Stay(TEXT("Hold the ring for 15 seconds with three of you in it, or all who are left"),29000,15,H::Crew)}},
-            {TEXT("Noise Complaint"),{Stay(TEXT("Hold the ring for 7 seconds. A shot or a running step starts it over"),18000,7,H::Quiet),Stay(TEXT("Hold the ring for 20 seconds"),30000,20)}}},
+            {TEXT("Noise Complaint"),{Stay(TEXT("Hold the ring for 7 seconds. A shot or a running step starts it over"),18000,7,H::Quiet),Stay(TEXT("Hold the ring for 20 seconds"),30000,20)}},
+            {TEXT("Live Wire"),{Stay(TEXT("Hold for 14s. Control both rings for double speed"),18000,14,H::Linked),Stay(TEXT("Hold for 20s. Control both rings for double speed"),28000,20,H::Linked)}}},
             {TEXT("Rush Job"),TEXT("Every hold fills a third faster"),3000},
             {TEXT("Open doors"),TEXT("A smoke and a flash for each of you"),TEXT("Get them off my property. Politely, or not.")}}};
     return All;

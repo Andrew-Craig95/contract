@@ -58,6 +58,8 @@ void AOperatorBot::GoHome(int32 To){
 }
 void AOperatorBot::Answer(){
     // A takeover is announced to everyone, as it is on a player's screen. Each bot reacts in its own time.
+    // The first partner to reach a ring should not pull the other pair off theirs.
+    if(bAttack&&Match()->SplitPush()){Answered=-1;AnswerAt=0;return;}
     const int32 Hot=Match()->Alarm(bAttack);const float Now=GetWorld()->GetTimeSeconds();
     if(Hot<0){
         Answered=-1;
@@ -173,6 +175,8 @@ void AOperatorBot::ThinkThrow(){
     if(bVisible||Now<BlindUntil||C->bUnarmed||!(C->Nades[0]|C->Nades[1]|C->Nades[2]|C->Nades[3]))return;
     FVector To;int32 Kind=-1;const FVector Here=C->GetActorLocation();
     auto First=[&](std::initializer_list<int32> List){for(const int32 K:List)if(C->Nades[K])return K;return -1;};
+    // The first partner to reach a ring should not pull the other pair off theirs.
+    if(bAttack&&Match()->SplitPush()){Answered=-1;AnswerAt=0;return;}
     const int32 Hot=Match()->Alarm(bAttack);
     if(!bAttack&&Hot>=0&&FVector::Dist2D(Here,Match()->Site(Hot))<2100&&FMath::FRand()<.5f){To=Match()->Site(Hot);Kind=First({G::Fire,G::Frag,G::Flash});}   // Push them off the ring.
     else if(bThreat&&ThreatAge<4&&FVector::Dist2D(Here,Threat)>600&&FVector::Dist2D(Here,Threat)<2100&&FMath::FRand()<.35f){To=Threat-FVector(0,0,85);Kind=First({G::Frag,G::Flash,G::Fire});}
@@ -361,7 +365,7 @@ void AOperatorBot::Roam(float Dt,FVector& Travel){
     if(Now>=ErrandAt){ErrandAt=Now+.25f;const bool Was=bErrand;bErrand=Match()->Errand(this,Chore,bUse);if(Was&&!bErrand){bPosted=false;Path.Reset();}}
     // The first of two sites is done.
     if(bAttack&&bHome&&Match()->Hunting())NextPost();
-    if(bAttack&&bHome&&Answered<0&&Site!=Match()->GoalSite())GoHome(Match()->GoalSite());
+    if(bAttack&&bHome&&Answered<0&&Site!=Match()->GoalSite(C->Seat))GoHome(Match()->GoalSite(C->Seat));
     const float Rush=bAttack?Match()->Rush():1;   // Only attackers are hurried by the clock.
     // Someone standing on the site has a reason to stay there. Everyone else may give chase.
     const bool OnSite=bHome&&FVector::Dist2D(C->GetActorLocation(),Match()->Site(Site))<Match()->Radius(Site)*.95f;
@@ -369,9 +373,9 @@ void AOperatorBot::Roam(float Dt,FVector& Travel){
     // Defenders guard ground. A sound far from their post isn't worth leaving it for.
     if(bThreat&&!bAttack&&Now>=HoldUntil&&FVector::Dist2D(Threat,C->GetActorLocation())>900){bThreat=false;bPosted=false;Path.Reset();RouteAt=0;}
     // Time to go: stop holding ground, wherever this one is.
-    if(bAttack&&!bHome&&!bThreat&&!Match()->Hunting()&&Match()->MayGo(C))GoHome(Match()->GoalSite());
+    if(bAttack&&!bHome&&!bThreat&&!Match()->Hunting()&&Match()->MayGo(C))GoHome(Match()->GoalSite(C->Seat));
     // Just before that they close up outside the site they picked. One in five stays out on another side.
-    if(bAttack&&!bHome&&!bGathered&&!bThreat&&!Match()->Hunting()&&Match()->Gathering()){bGathered=true;Site=Match()->GoalSite();if(Taste%5)Lane=Site*2;Depth=0;HoldUntil=0;NextPost();}
+    if(bAttack&&!bHome&&!bGathered&&!bThreat&&!Match()->Hunting()&&Match()->Gathering()){bGathered=true;Site=Match()->GoalSite(C->Seat);if(Taste%5)Lane=Site*2;Depth=0;HoldUntil=0;NextPost();}
     const bool Waiting=OnSite||(Now<HoldUntil&&(Rush>.05f||bThreat));
     // With nobody around, run for it without the gun.
     if(C->IsBurdened()&&!bThreat)Match()->DropKey(C);

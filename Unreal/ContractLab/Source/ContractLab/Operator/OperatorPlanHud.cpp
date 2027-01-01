@@ -60,7 +60,11 @@ void GoalPicture(const FPen& Pen,float X,float Y,float Size,int32 Site,const FOp
         for(const FVector2D D:{FVector2D(1,0),FVector2D(-1,0),FVector2D(0,1),FVector2D(0,-1)})Pen.Line(FVector2D(CX,CY)+D*28,FVector2D(CX,CY)+D*42,Ink,3);break;
     default:
         Ring(34,Ink);
-        if(G.Flags&OperatorHold::Clear){Body(CX,CY,FPen::Warn());Pen.Line({CX-24,CY-24},{CX+24,CY+24},Ink,5);}
+        if(G.Flags&OperatorHold::Linked){
+            Pen.Line({CX-16,CY},{CX+16,CY},Gold,4);
+            for(float Offset:{-16.f,16.f}){Pen.Diamond(CX+Offset,CY,12,Gold);Pen.Diamond(CX+Offset,CY,6,FPen::Plate(1));}
+        }
+        else if(G.Flags&OperatorHold::Clear){Body(CX,CY,FPen::Warn());Pen.Line({CX-24,CY-24},{CX+24,CY+24},Ink,5);}
         else if(G.Flags&OperatorHold::Crew){Body(CX-19,CY+3,Ink);Body(CX+19,CY+3,Ink);Body(CX,CY-4,Ink);}
         else Body(CX,CY,G.Flags&OperatorHold::Vip?Gold:Ink);
         if(G.Flags&OperatorHold::Vip){Pen.Box(CX-17,Y+2,34,19,FPen::Plate(1));Pen.Text(TEXT("VIP"),CX,Y+1,20,Gold,.5f);}
@@ -239,6 +243,11 @@ void AOperatorHUD::DrawContract(const FPen& Pen,const AOperatorController* PC,co
             Pen.Text(Side?FString(Second?TEXT("weak"):TEXT("strong")):Money(G.Pay),X+36+W,Y+4,21,Side?Mood:Cash);Y+=30;
         }
         if(OC::Extras()){const auto& Gift=OC::Broker(Side,OC::Person(Ours.Job)).Gift;Pen.Text(Gift.Name,X,Y,22,FPen::Alert());Y+=27;}
+        const uint8 AttackJob=Side?Ours.Seen:Ours.Job;
+        if(AttackJob!=OC::None&&(OC::GoalAt(0,AttackJob,0).Flags&OperatorHold::Linked)){
+            const bool Linked=GS->Taking[0]==1&&GS->Taking[1]==1;
+            Pen.Text(Linked?TEXT("LINK ACTIVE     2x speed"):Side?TEXT("Contest either ring to stop 2x"):TEXT("Hold both for double speed"),X,Y,21,Linked?FPen::Alert():FPen::Ink());Y+=26;
+        }
         if(!Side&&OC::IsDoubleCross(Ours.Job)&&GS->RelaySite<0){
             Pen.Text(TEXT("Watch both rings after planting"),X,Y,20,FPen::Alert());Y+=25;
         }
