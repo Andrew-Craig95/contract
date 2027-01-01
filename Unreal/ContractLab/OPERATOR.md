@@ -373,6 +373,22 @@ The Operator jump now targets 96 cm in 521 ms on level ground. At 550 cm/s that 
 
 Run `Tools\CheckOperator.ps1` for the height, landing and support-hand checks. Inspect the idle and firing captures, then `Tools\PhotoGuns.ps1` and `Tools\PhotoGuns.ps1 -Reloads -Pick '8,9'` for AK and M4 reloads. Check the support wrist enters from the left, the palm sits below the handguard, the index is closer to the muzzle than the little finger and the fingers clear the rail and magazine. Look closely at the last quarter of a reload, when the hand comes back to the handguard. Check a pistol and a third-person view for regressions. Keep captures under Saved.
 
+## M4 graphite finish comparison
+
+This appearance experiment is independent of the damage trial. It changes the first-person M4 body, bolt and magazine together in the standalone range with `-OperatorM4Finish` in a development build. The default, multiplayer, third-person and shipping paths keep the stock finish. No mesh, grip or weapon data changes.
+
+Use a test worktree with the existing detailed M4 kit installed. The fallback OBJ has no matching texture set. From `Unreal/ContractLab` on Windows, run each command after the previous one succeeds.
+
+```powershell
+python Tests/m4_finish_test.py
+.\Tools\SetupOperator.ps1 -Rebuild m4finish
+python Tools/compare_m4_finish.py
+```
+
+The first command uses mocks. The second builds the editor and generates separate test materials from the currently imported M4 textures. Rerun it after changing those assets. The last command launches six offscreen sessions one at a time, requests 100% screen percentage, checks the 2560×1440 output headers and writes a local slider to `Saved/M4Finish/<timestamp>/compare.html`. Fixed simulation time makes this unsuitable for measuring FPS. Check the logs for shader errors and confirm actual render scale.
+
+Inspect the dark side of the receiver, highlights along the rail, and the moving magazine and bolt. Check whether the front sight stays readable against the sky. Third-person shots should keep the stock materials. For a manual check, launch the range with the flag, swap to another weapon and back, then repeat without the flag. Keep captures and generated content local.
+
 ## Blind M4 trial
 
 Double-click `PlayM4Trial.cmd` for the usual editor build and full-screen range launch. An existing Development build can run the solo range with `-OperatorWeaponTrial`. Use it on its own. The start trial and hit comparison take priority if requested together. There is no weapon trial in Shipping, matches, listen servers or online sessions.

@@ -46,7 +46,7 @@ def sounds():
 P=u.MaterialProperty;REDONE=set()
 def material(name,build,**props):
     path=f"{BASE}/Materials/{name}"
-    if lib.does_asset_exist(path) and name not in REDONE and REBUILD&dict(M_Person={"guns","people","looks"}).get(name,{"looks"} if name.startswith("M_Cala_") else set()):   # In place: people and guns both hang on it.
+    if lib.does_asset_exist(path) and name not in REDONE and REBUILD&dict(M_Person={"guns","people","looks"},M_M4Finish={"m4finish"}).get(name,{"looks"} if name.startswith("M_Cala_") else set()):   # In place: people and guns both hang on it.
         REDONE.add(name);m=need(path);edit.delete_all_material_expressions(m);build(m);edit.recompile_material(m);lib.save_loaded_asset(m);return m
     if not fresh(path,"materials"):return need(path)
     m=tools.create_asset(name,BASE+"/Materials",u.Material,u.MaterialFactoryNew())
@@ -291,7 +291,7 @@ def weapons():
         view_offset=u.Vector(43.,8.,-13.5),view_kick=u.Vector(2.2,2.2,1.6),loudness=.86,reload_cues=u.Vector(.17,.52,.70),
         walk_stride=strides((2,.610),(3,.937),(3,.596),(3,.078)),jog_stride=strides((2,.540),(2,.540),(2,.644),(2,.015),(2,.576)),**clips("Pistol"))
 
-def textured(d):
+def textured(d,finish=False):
     def build(m):
         def tex(n,default,kind,y):
             e=edit.create_material_expression(m,u.MaterialExpressionTextureSampleParameter2D,-900,y);e.set_editor_property("parameter_name",n);e.set_editor_property("texture",default);e.set_editor_property("sampler_type",kind);return e
@@ -299,6 +299,10 @@ def textured(d):
         def times(a,b,p,out="",y=0):e=edit.create_material_expression(m,u.MaterialExpressionMultiply,-400,y);link(a,e,"A",out);link(b,e,"B");to(e,p)
         K=u.MaterialSamplerType;tint=edit.create_material_expression(m,u.MaterialExpressionVectorParameter,-900,250);tint.set_editor_property("parameter_name","Tint");tint.set_editor_property("default_value",u.LinearColor(1,1,1,1))
         c=tex("Color",d["C"],K.SAMPLERTYPE_COLOR,0);
+        if finish:
+            import m4_finish
+            m4_finish.surface(u,m,lambda name,key,kind,y:tex(name,d[key],kind,y),num,tint,c,hlsl,custom,to)
+            return
         # Cloth takes the team's colour and keeps its folds. TeamMix stays 0 on skin, gear and guns.
         team=edit.create_material_expression(m,u.MaterialExpressionVectorParameter,-900,1500);team.set_editor_property("parameter_name","Team");team.set_editor_property("default_value",u.LinearColor(1,1,1,1));mix=num("TeamMix",0,1400)
         gear=edit.create_material_expression(m,u.MaterialExpressionVectorParameter,-900,1700);gear.set_editor_property("parameter_name","Gear");gear.set_editor_property("default_value",u.LinearColor(.1,.1,.1,1))
@@ -309,6 +313,7 @@ def textured(d):
         r=tex("Rough",d["R"],K.SAMPLERTYPE_MASKS,800);times(r,num("Roughness",1,1100),P.MP_ROUGHNESS,"G",800);times(r,num("Metal",0,1200),P.MP_METALLIC,"B",1000)
         # A painted sky in the shine. Bare metal shows only what it reflects, and in the open that is close to nothing.
         to(custom(m,"float s=smoothstep(-.25,.9,normalize(UV).z);return Lift*(Worn*(.10+.5*s)+.04*s*s)+Worn*Mix*.08;",3,u.MaterialExpressionReflectionVectorWS,Worn=worn,Mix=mix,Lift=num("Lift",0,1300)),P.MP_EMISSIVE_COLOR)
+    if finish:return material("M_M4Finish",build)
     return material("M_Person",build,used_with_skeletal_mesh=True)
 def looks():
     """New colours for people already imported."""
@@ -887,6 +892,11 @@ def cala_town():
     air();close_map(u.OperatorMatch)
 
 sounds();materials();weapons();scenery();looks();armoury();trophy();roster();range_map();arena();customs();cala_town()
+if "m4finish" in REBUILD:
+    import sys
+    sys.path.insert(0,str(ROOT/"Tools"))
+    import m4_finish
+    m4_finish.build(u,need,textured)
 # Check generated scenery on disk too. An asset registry entry alone can
 # survive a partial import or a failed save. Map strings identify the packages
 # used by the actual checked-out levels, including locally edited variants.

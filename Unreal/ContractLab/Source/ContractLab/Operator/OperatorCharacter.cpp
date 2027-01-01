@@ -37,6 +37,38 @@ constexpr float HalfStanding=90.f,HalfCrouched=66.f;
 const FName Grip(TEXT("HandGrip_R")),Barrel(TEXT("Muzzle"));
 }
 
+#if !UE_BUILD_SHIPPING
+namespace {
+// Only the local viewmodel receives overrides. Prepare the complete set
+// before applying it so a missing magazine material cannot give a mixed A/B.
+void PreviewM4Finish(UStaticMeshComponent* Body,UStaticMeshComponent* Magazine,UStaticMeshComponent* Bolt,bool bApply){
+    struct FSlot { UStaticMeshComponent* Part; int32 Index; UMaterialInterface* Finish; };
+    TArray<FSlot,TInlineAllocator<8>> Slots;
+    for(auto* Part:{Body,Magazine,Bolt})Part->EmptyOverrideMaterials();
+    if(!bApply)return;
+    for(auto* Part:{Body,Magazine,Bolt}){
+        if(!Part->GetStaticMesh()||Part->GetNumMaterials()==0){
+            UE_LOG(LogTemp,Error,TEXT("OPERATOR_M4_FINISH missing mesh or material on %s"),*Part->GetName());
+            return;
+        }
+        for(int32 Index=0;Index<Part->GetNumMaterials();++Index){
+            const auto* Original=Part->GetMaterial(Index);
+            const FString Name=GetNameSafe(Original);
+            const FString Path=FString::Printf(TEXT("/Game/Operator/M4Finish/%s.%s"),*Name,*Name);
+            auto* Finish=LoadObject<UMaterialInterface>(nullptr,*Path);
+            if(!Finish){
+                UE_LOG(LogTemp,Error,TEXT("OPERATOR_M4_FINISH missing %s. Run SetupOperator.ps1 -Rebuild m4finish"),*Path);
+                return;
+            }
+            Slots.Add(FSlot{Part,Index,Finish});
+        }
+    }
+    for(const auto& Slot:Slots)Slot.Part->SetMaterial(Slot.Index,Slot.Finish);
+    UE_LOG(LogTemp,Display,TEXT("OPERATOR_M4_FINISH applied slots=%d"),Slots.Num());
+}
+}
+#endif
+
 // --- Movement --------------------------------------------------------------------------
 UOperatorMovement::UOperatorMovement(){
     SetCrouchedHalfHeight(HalfCrouched);
@@ -218,6 +250,13 @@ void AOperatorCharacter::Dress(int32 I){
         M->SetVisibility(!W->Model);Models[I]->SetStaticMesh(W->Model);Models[I]->SetVisibility(W->Model!=nullptr);Models[I]->SetRelativeLocation(W->Seat);
         Mags[I]->SetStaticMesh(W->MagazineModel);Mags[I]->SetVisibility(W->MagazineModel&&W->BoltKind!=EOperatorBolt::Cylinder);Mags[I]->SetRelativeLocation(W->Seat);
         Bolts[I]->SetStaticMesh(W->BoltModel);Bolts[I]->SetVisibility(W->BoltModel!=nullptr);Bolts[I]->SetRelativeTransform(FTransform(W->Seat));
+#if !UE_BUILD_SHIPPING
+        static const bool bFinish=FParse::Param(FCommandLine::Get(),TEXT("OperatorM4Finish"));
+        if(bFinish&&I==0&&GetNetMode()==NM_Standalone&&GetWorld()->GetAuthGameMode<AOperatorRange>()){
+            PreviewM4Finish(Models[0].Get(),Mags[0].Get(),Bolts[0].Get(),
+                !Nade&&IsPlayerControlled()&&IsLocallyControlled()&&W==OperatorArmory::Gun(OperatorArmory::M4));
+        }
+#endif
         if(Nade){M->SetVisibility(false);Models[I]->SetVisibility(false);Mags[I]->SetVisibility(false);Bolts[I]->SetVisibility(false);}
         MuzzleShift[I]=W->Model&&M->DoesSocketExist(Barrel)?M->GetSocketTransform(Barrel,RTS_Component).InverseTransformPosition(W->MuzzleAt+W->Seat):FVector::ZeroVector;
     }
