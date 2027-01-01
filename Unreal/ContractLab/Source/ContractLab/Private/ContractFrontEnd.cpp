@@ -23,6 +23,7 @@
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SScaleBox.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
@@ -134,16 +135,42 @@ void AContractController::ShowFrontEnd(){
                 +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,22)[Words(Say(Title),40,White)]
                 +SVerticalBox::Slot().FillHeight(1)[Body]]];
     };
-    FrontEndWidget=SNew(SHorizontalBox)
+    auto MapTab=[Weak,Say,Fill](int32 Index,const TCHAR* Title){
+        auto Active=[Weak,Index](){return Weak.IsValid()&&Weak->MapPick==Index;};
+        return SNew(SButton).ButtonStyle(&Face(false)).ContentPadding(0).HAlign(HAlign_Fill).VAlign(VAlign_Fill)
+            .OnClicked_Lambda([Weak,Index](){if(auto* C=Weak.Get())C->MapPick=Index;return FReply::Handled();})[
+            SNew(SVerticalBox)
+            +SVerticalBox::Slot().FillHeight(1).HAlign(HAlign_Center).VAlign(VAlign_Center)[
+                SNew(STextBlock).Text(Say(Title)).Font(Letters(23)).ColorAndOpacity_Lambda([Active](){return FSlateColor(Active()?Gold:White);})]
+            +SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(4)[
+                SNew(SBorder).BorderImage(Fill).Padding(0).BorderBackgroundColor_Lambda([Active](){return FSlateColor(Active()?Gold:FLinearColor::Transparent);})]]];
+    };
+    auto Brief=[Weak](){
+        const int32 Pick=Weak.IsValid()?Weak->MapPick:0;
+        return FText::FromString(Pick==1?TEXT("Port town   /   Check the upper windows before crossing."):
+            Pick==2?TEXT("Compact arena   /   Expect contact early. Trade in pairs."):
+            TEXT("Freight port   /   Control mid to cut off rotations."));
+    };
+    // Give the left rail and the optional sheet a common design size at every resolution.
+    FrontEndWidget=SNew(SScaleBox).Stretch(EStretch::ScaleToFit).HAlign(HAlign_Left).VAlign(VAlign_Center)[
+        SNew(SBox).WidthOverride(1380).HeightOverride(1000)[SNew(SHorizontalBox)
         +SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(620)[
-            SNew(SBorder).BorderImage(Fill).BorderBackgroundColor(FLinearColor(Night.R,Night.G,Night.B,.90f)).Padding(FMargin(70,58,60,40))[
+            SNew(SBorder).BorderImage(Fill).BorderBackgroundColor(FLinearColor(Night.R,Night.G,Night.B,.93f)).Padding(FMargin(52,38,52,32))[
                 SNew(SVerticalBox)
-                +SVerticalBox::Slot().AutoHeight()[Words(Say(TEXT("CONTRACT")),88,White)]
-                +SVerticalBox::Slot().AutoHeight().Padding(2,0,0,44)[Words(Say(TEXT("Five against five. Every round is a new deal.")),21,Muted,false)]
-                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,6)[Press(Say(TEXT("PLAY")),Arena(false),true,78,34)]
-                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,6)[Press(TAttribute<FText>::CreateLambda(Level),Harder)]
-                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,6)[Press(TAttribute<FText>::CreateLambda([Weak](){const int32 M=Weak.IsValid()?Weak->MapPick:0;return FText::FromString(M==1?TEXT("Map: Cala"):M==2?TEXT("Map: Arena (small)"):TEXT("Map: Customs"));}),[Weak](){if(auto* C=Weak.Get())C->MapPick=(C->MapPick+1)%3;return FReply::Handled();})]
-                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,28)[Press(Say(TEXT("Firing range")),[Go](){return Go(TEXT("/Game/Operator/Maps/Operator_Range"),TEXT(""));})]
+                +SVerticalBox::Slot().AutoHeight()[Words(Say(TEXT("5 V 5      /      FIRST TO SEVEN")),18,Gold)]
+                +SVerticalBox::Slot().AutoHeight()[Words(Say(TEXT("CONTRACT")),86,White)]
+                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,34)[Words(Say(TEXT("Vote on the job. Split the bank. Win the round.")),21,Muted,false)]
+                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,8)[Words(Say(TEXT("LOCATION")),17,Muted)]
+                +SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(56)[SNew(SHorizontalBox)
+                    +SHorizontalBox::Slot().FillWidth(1)[MapTab(0,TEXT("Customs"))]
+                    +SHorizontalBox::Slot().FillWidth(1).Padding(5,0)[MapTab(1,TEXT("Cala"))]
+                    +SHorizontalBox::Slot().FillWidth(1)[MapTab(2,TEXT("Arena"))]]]
+                +SVerticalBox::Slot().AutoHeight().Padding(0,8,0,22)[Words(TAttribute<FText>::CreateLambda(Brief),17,Muted,false)]
+                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,6)[Press(Say(TEXT("PLAY WITH BOTS")),Arena(false),true,72,29)]
+                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,30)[SNew(SHorizontalBox)
+                    +SHorizontalBox::Slot().FillWidth(1)[Press(TAttribute<FText>::CreateLambda(Level),Harder)]
+                    +SHorizontalBox::Slot().FillWidth(1).Padding(6,0,0,0)[Press(Say(TEXT("Firing range")),[Go](){return Go(TEXT("/Game/Operator/Maps/Operator_Range"),TEXT(""));})]]
+                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,8)[Words(Say(TEXT("PRIVATE MATCH")),17,Muted)]
                 +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,6)[Press(Say(TEXT("Host a match for friends")),Arena(true))]
                 +SVerticalBox::Slot().AutoHeight()[
                     SNew(SHorizontalBox)
@@ -151,18 +178,19 @@ void AContractController::ShowFrontEnd(){
                         SAssignNew(JoinAddress,SEditableTextBox).Text(FText::FromString(TEXT("127.0.0.1:7777"))).Font(Letters(21,false)).ForegroundColor(White).BackgroundColor(FLinearColor::Transparent)]]]
                     +SHorizontalBox::Slot().AutoWidth().Padding(6,0,0,0)[Press(Say(TEXT("Join")),Join)]]
                 +SVerticalBox::Slot().AutoHeight().Padding(0,4,0,14)[SNew(STextBlock).Text_Lambda([Weak](){return Weak.IsValid()?FText::FromString(Weak->MenuError):FText::GetEmpty();}).ColorAndOpacity(Gold).Font(Letters(17,false))]
-                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,6)[Press(Say(TEXT("How to play")),Turn(1))]
-                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,6)[Press(Say(TEXT("Settings")),[Weak](){if(auto* C=Weak.Get())C->ToggleSettings();return FReply::Handled();})]
+                +SVerticalBox::Slot().FillHeight(1).VAlign(VAlign_Bottom).Padding(0,0,0,6)[SNew(SHorizontalBox)
+                    +SHorizontalBox::Slot().FillWidth(1)[Press(Say(TEXT("How to play")),Turn(1))]
+                    +SHorizontalBox::Slot().FillWidth(1).Padding(6,0,0,0)[Press(Say(TEXT("Settings")),[Weak](){if(auto* C=Weak.Get())C->ToggleSettings();return FReply::Handled();})]]
                 +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,6)[
                     SNew(SHorizontalBox)
                     +SHorizontalBox::Slot().FillWidth(1)[Press(Say(TEXT("Older modes")),Turn(3))]
                     +SHorizontalBox::Slot().FillWidth(1).Padding(6,0,0,0)[Press(Say(TEXT("Credits")),Turn(2))]]
                 +SVerticalBox::Slot().AutoHeight()[Press(Say(TEXT("Exit")),[Weak](){if(auto* C=Weak.Get())UKismetSystemLibrary::QuitGame(C,C,EQuitPreference::Quit,false);return FReply::Handled();})]
-                +SVerticalBox::Slot().FillHeight(1).VAlign(VAlign_Bottom)[Words(Say(TEXT("Private playtest 0.9.0")),17,Muted,false)]
+                +SVerticalBox::Slot().AutoHeight().Padding(0,12,0,0)[Words(Say(TEXT("Private playtest 0.9.0")),17,Muted,false)]
             ]]]
         +SHorizontalBox::Slot().AutoWidth()[Sheet(1,TEXT("HOW TO PLAY"),Pages(HowTo,UE_ARRAY_COUNT(HowTo)))]
         +SHorizontalBox::Slot().AutoWidth()[Sheet(2,TEXT("CREDITS"),Pages(Credits,UE_ARRAY_COUNT(Credits)))]
-        +SHorizontalBox::Slot().AutoWidth()[Sheet(3,TEXT("OLDER MODES"),Older)];
+        +SHorizontalBox::Slot().AutoWidth()[Sheet(3,TEXT("OLDER MODES"),Older)]]];
     GEngine->GameViewport->AddViewportWidgetContent(FrontEndWidget.ToSharedRef(),100);
     bShowMouseCursor=true;FInputModeUIOnly Mode;SetInputMode(Mode);
 }

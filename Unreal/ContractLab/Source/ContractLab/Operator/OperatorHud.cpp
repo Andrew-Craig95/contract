@@ -255,7 +255,7 @@ void AOperatorHUD::DrawScore(const FPen& Pen,const AOperatorController* PC,const
     const float X=Pen.W/2,Y=ScoreTop;const auto* PS=PC->GetPlayerState<AOperatorPlayer>();const int32 Mine=PS?PS->Team:-1;
     const int32 Left=FMath::CeilToInt(GS->Left());const bool Live=GS->Phase==EOperatorPhase::Live;
     const AOperatorCharacter* Seats[2][5]={};int32 Up[2]={0,0};
-    for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->Team>=0&&It->Seat<5&&It->GetPlayerState()){Seats[It->Team][It->Seat]=*It;Up[It->Team]+=It->IsAlive();}
+    for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It)if(It->Team>=0&&It->Team<2&&It->Seat<5&&It->GetPlayerState()){Seats[It->Team][It->Seat]=*It;Up[It->Team]+=It->IsAlive();}
     // Keep the timer fixed. During a request the points and living counts flank it.
     const bool Compact=ShowSpendRequest(PS,PC,GS);
     const float HalfWidth=Compact?104.f:60.f;
@@ -275,7 +275,11 @@ void AOperatorHUD::DrawScore(const FPen& Pen,const AOperatorController* PC,const
         for(int32 I=0;I<5;++I){
             const auto* C=Seats[T][I];if(!C)continue;
             const float TX=X+Way*(HalfWidth+10+I*58)-(T?0:52);const bool Lives=C->IsAlive(),You=C->GetPlayerState()==PS;
-            Pen.Box(TX,Y,52,52,FPen::Plate(Lives?.6f:.3f));Pen.Frame(TX,Y,52,52,Lives?(You?FPen::Ink():FPen::Team(T)):FLinearColor(1,1,1,.12f),3);
+            Pen.Box(TX,Y,52,52,FPen::Plate(Lives?.72f:.33f));
+            if(Lives){
+                Pen.Box(TX,Y,52,4,You?FPen::Ink():Tone);
+                if(You)Pen.Box(TX,Y+4,52,48,Fade(Tone,.24f));
+            }else Pen.Line(FVector2D(TX+10,Y+42),FVector2D(TX+42,Y+10),Fade(Tone,.65f),3);
             Pen.Text(You?FString(TEXT("YOU")):C->GetPlayerState()->GetPlayerName().Left(1).ToUpper(),TX+26,Y+(You?11:6),You?25:34,Lives?FPen::Ink():FLinearColor(1,1,1,.2f),.5f);
             // Only your own side's health and kits are yours to know.
             if(T==Mine&&Lives){Pen.Bar(TX,Y+56,52,4,C->Health/100.f,FPen::Ink());if(C->bKit)Pen.Bag(TX+42,Y+43,FLinearColor(.42f,.92f,.52f),.28f);}
@@ -491,7 +495,26 @@ void AOperatorHUD::DrawMessages(const FPen& Pen,const AOperatorController* PC,co
         Big=PS->PendingTeam>=0?TEXT("NEXT ROUND"):TEXT("TEAMS FULL");
         Small=PS->PendingTeam>=0?TEXT("Your seat is reserved"):TEXT("Rejoin when a seat is free");
     }
-    if(!Big.IsEmpty()||!Small.IsEmpty()){
+    const bool Final=GS->Phase==EOperatorPhase::Finished;
+    if((Final||GS->Phase==EOperatorPhase::Over)&&(!PS||PS->Team!=-2)){
+        // Use replicated time so a delayed or spectating client enters mid-transition.
+        const float Left=GS->Left(),Duration=Final?12.f:6.f;
+        const float Open=FMath::Clamp((Duration-Left)*4.f,0.f,1.f);
+        const float Width=FMath::Min(760.f,Pen.W-64.f),L=X-Width*.5f,Y=190.f;
+        const float Rail=Width*.5f*Open*(2.f-Open);
+        Pen.Box(L,Y,Width,164,FPen::Plate(.92f));
+        Pen.Box(X-Rail,Y,2*Rail,4,Tint);
+        const TCHAR* Next=Final?TEXT("NEW MATCH"):GS->Round==ContractMatch::RoundsPerHalf?TEXT("SWAP SIDES"):
+            GS->Round==ContractMatch::MaxRounds?TEXT("OVERTIME"):TEXT("NEXT ROUND");
+        const FString Clock=FString::Printf(TEXT("%s   /   %d s"),Next,FMath::CeilToInt(Left));
+        Pen.Text(Clock,X,Y+13,20,FPen::Soft(),.5f);
+        Pen.Text(Big,X,Y+35,62,FPen::Ink(),.5f);
+        Pen.Text(FString::FromInt(GS->Blue),L+62,Y+37,56,FPen::Tone(0),.5f);
+        Pen.Text(FString::FromInt(GS->Orange),L+Width-62,Y+37,56,FPen::Tone(1),.5f);
+        const float ReasonSize=26.f*FMath::Min(1.f,(Width-48.f)/FMath::Max(1.f,Pen.Measure(Small,26,false)));
+        Pen.Text(Small,X,Y+113,ReasonSize,FPen::Ink(),.5f,false);
+        Pen.Box(L,Y+161,Width*FMath::Clamp(Left/Duration,0.f,1.f),3,Fade(Tint,.8f));
+    }else if(!Big.IsEmpty()||!Small.IsEmpty()){
         const float Wide=FMath::Max(Pen.Measure(Big,84),Pen.Measure(Small,30,false))+90,Y=218,High=(Big.IsEmpty()?0:80)+(Small.IsEmpty()?0:46)+14;
         Pen.Box(X-Wide/2,Y,Wide,High,FPen::Plate(.66f));Pen.Box(X-Wide/2,Y,Wide,4,Tint);
         if(!Big.IsEmpty())Pen.Text(Big,X,Y+2,84,Tint,.5f);
@@ -509,11 +532,13 @@ void AOperatorHUD::DrawMessages(const FPen& Pen,const AOperatorController* PC,co
         Pen.Box(L,Y,W,H,Fade(FPen::Plate(.82f),A));Pen.Box(L,Y,5,H,Fade(E.By.IsEmpty()?FPen::Soft():FPen::Team(E.Team),A));
         if(E.By.IsEmpty())Pen.Text(TEXT("You went down"),X,Y+8,32,Fade(FPen::Ink(),A),.5f);
         else{
-            Pen.Text(E.bHead?TEXT("KILLED BY A HEADSHOT FROM"):TEXT("KILLED BY"),L+24,Y+10,18,Fade(FPen::Soft(),A));Pen.Text(E.By,L+24,Y+28,42,Fade(FPen::Team(E.Team),A));
+            Pen.Text(E.bHead?TEXT("KILLED BY A HEADSHOT FROM"):TEXT("KILLED BY"),L+24,Y+10,18,Fade(FPen::Soft(),A));
+            const float NameSize=42.f*FMath::Min(1.f,320.f/FMath::Max(1.f,Pen.Measure(E.By,42)));
+            Pen.Text(E.By,L+24,Y+28,NameSize,Fade(FPen::Team(E.Team),A));
             if(Art)Picture(Pen,Canvas,Art,L+W-184,Y+10,160,60,Fade(FPen::Ink(),A));else if(E.With!=OperatorArmory::None)Pen.Text(OperatorArmory::NameOf(E.With),L+W-24,Y+28,34,Fade(FPen::Ink(),A),1);
             Pen.Box(L+24,Y+84,W-48,1,Fade(FPen::Ink(),A*.2f));
-            Pen.Text(FString::Printf(TEXT("You did %d, they did %d"),E.Dealt,E.Took),L+24,Y+92,24,Fade(FPen::Ink(),A),0,false);
-            Pen.Text(E.Left>0?FString::Printf(TEXT("%d health left"),E.Left):FString(TEXT("They are down too")),L+W-24,Y+92,24,Fade(E.Left>0&&E.Left<=30?FPen::Alert():FPen::Ink(),A),1,false);
+            Pen.Text(FString::Printf(TEXT("DEALT   %d      TAKEN   %d"),E.Dealt,E.Took),L+24,Y+92,24,Fade(FPen::Ink(),A),0,false);
+            Pen.Text(E.Left>0?FString::Printf(TEXT("ENEMY HP   %d"),E.Left):FString(TEXT("ENEMY DOWN")),L+W-24,Y+92,24,Fade(E.Left>0&&E.Left<=30?FPen::Alert():FPen::Ink(),A),1,false);
         }
     }
     if(Seen&&Seen!=Own)if(const auto* Who=Seen->GetPlayerState()){
