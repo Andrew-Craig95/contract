@@ -181,6 +181,35 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
         if(Works){const float T=In.ReloadAge/W.ReloadTime;Weight=FMath::Max(1-Ease(T/.1f),Ease((T-.76f)/.16f));}   // The fitted fingers are for the hold only.
         Close(P,W,false,Weight,In.bFirstPerson?SupportOf(W):nullptr);
     }
+    // The view arms have no visible torso. Bring the virtual left shoulder along
+    // with the elbow instead of stretching the sleeve or sliding the palm.
+    static void TuckSupportArm(const FCompactPose& P,FCompactPoseBoneIndex H,
+                               FTransform& Upper,FTransform& Lower,const FTransform& Hand,float Weight){
+        const FTransform& Rest=P.GetBoneContainer().GetRefPoseTransform(H);
+        const FVector Axis=Rest.GetTranslation()*Lower.GetScale3D();
+        const double Length=Axis.Size();
+        if(Length<1.)return;
+
+        // View-rig axes are left, forward, up. Perspective already carries
+        // the near end of the sleeve outwards as it approaches the camera.
+        const FVector Wrist=Hand.GetLocation();
+        const FVector Tucked=Wrist+FVector(8,-23,-14).GetSafeNormal()*Length;
+        const FVector Elbow=FMath::Lerp(Lower.GetLocation(),Tucked,double(Weight));
+        const FVector Forward=(Wrist-Elbow).GetSafeNormal();
+        if(Forward.IsNearlyZero())return;
+
+        // The old animation's forearm roll belongs to a different hand pose.
+        // Start at the fitted glove's neutral wrist, then swing onto the new
+        // forearm axis. Both rotations share this axis during the reload blend.
+        auto Align=[&](const FQuat& Rotation){
+            const FVector From=Rotation.RotateVector(Axis/Length);
+            return (FQuat::FindBetweenNormals(From,Forward)*Rotation).GetNormalized();
+        };
+        const FQuat Neutral=Hand.GetRotation()*Rest.GetRotation().Inverse();
+        Lower.SetRotation(FQuat::Slerp(Align(Lower.GetRotation()),Align(Neutral),Weight));
+        Upper.AddToTranslation(Elbow-Lower.GetLocation());
+        Lower.SetLocation(Elbow);
+    }
     /**
      * First person is framed by the gun, not the head: at rest it sits on the component origin
      * with the barrel exactly along the view. Clips move it by a share of their own motion,
@@ -223,6 +252,10 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
             if(!S&&Busy>0){const FVector Drop=FVector(2,-12,-20)*Busy;for(auto* B:{&Upper,&Lower,&Hand})B->AddToTranslation(Drop);Elbows[S]=FMath::Lerp(Elbows[S],Upper.GetLocation()+FVector(12,10,-45),Busy);}
             AnimationCore::SolveTwoBoneIK(Upper,Lower,Hand,Elbows[S],Hands[S].GetLocation(),true,.97,1.35);
             Hand.SetRotation(Hands[S].GetRotation());Hand.SetLocation(Hands[S].GetLocation());
+            static const FName M4Name(TEXT("DA_M4"));
+            if(S==0&&Busy<1.f&&In.Weapon->GetFName()==M4Name&&P.GetParentBoneIndex(H)==L){
+                TuckSupportArm(P,H,Upper,Lower,Hand,1.f-Busy);
+            }
             Place(P,U,Upper);Place(P,L,Lower);Place(P,H,Hand);
         }
     }
