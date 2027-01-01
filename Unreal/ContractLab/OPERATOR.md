@@ -147,6 +147,18 @@ The model is a rifle carried at the shoulder, as in CS2's M4A4 view. The forearm
 
 If an arm looks broken, look at the grip first: a longer or thicker sleeve only hides it. Passing numbers do not mean it looks right, so take pictures.
 
+## Customs playtest
+
+From Unreal/ContractLab in a clean Unreal worktree with no hand edits to the Customs level, run this once in PowerShell. It builds Development, regenerates Customs and opens a solo match against bots with Live Wire selected.
+
+```powershell
+.\Tools\SetupOperator.ps1 -Rebuild customs -Launch Customs -LiveWire
+```
+
+The tracked map is unchanged until rebuilt. Look for the water tower over A, the clock over mid and the striped beacon over B. The new details use six nonblocking meshes. No cover or navigation edits are intended. Return to the menu to try direct map selection. Restart without the switch to return to normal voting.
+
+The M4 carrier, mechanical sound, smoother view springs, metal impact sparks, confirmed finish markers and round recap run automatically. The optional graphite material remains a separate range experiment. For a quick check, fire single shots at the steelwork, finish an enemy, then empty a magazine and reload.
+
 ## Live Wire
 
 The Landlord can offer Live Wire in the regular vote. Use `-OperatorLiveWire` on the development host to offer it every round. `-OperatorJob=29` fixes the easier ring at A and `-OperatorJob=61` puts it at B.

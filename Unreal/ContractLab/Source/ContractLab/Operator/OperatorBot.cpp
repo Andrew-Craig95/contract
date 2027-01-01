@@ -175,8 +175,6 @@ void AOperatorBot::ThinkThrow(){
     if(bVisible||Now<BlindUntil||C->bUnarmed||!(C->Nades[0]|C->Nades[1]|C->Nades[2]|C->Nades[3]))return;
     FVector To;int32 Kind=-1;const FVector Here=C->GetActorLocation();
     auto First=[&](std::initializer_list<int32> List){for(const int32 K:List)if(C->Nades[K])return K;return -1;};
-    // The first partner to reach a ring should not pull the other pair off theirs.
-    if(bAttack&&Match()->SplitPush()){Answered=-1;AnswerAt=0;return;}
     const int32 Hot=Match()->Alarm(bAttack);
     if(!bAttack&&Hot>=0&&FVector::Dist2D(Here,Match()->Site(Hot))<2100&&FMath::FRand()<.5f){To=Match()->Site(Hot);Kind=First({G::Fire,G::Frag,G::Flash});}   // Push them off the ring.
     else if(bThreat&&ThreatAge<4&&FVector::Dist2D(Here,Threat)>600&&FVector::Dist2D(Here,Threat)<2100&&FMath::FRand()<.35f){To=Threat-FVector(0,0,85);Kind=First({G::Frag,G::Flash,G::Fire});}
