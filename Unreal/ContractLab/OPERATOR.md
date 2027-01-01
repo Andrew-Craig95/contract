@@ -139,7 +139,13 @@ Stop on any error. The Python test uses a synthetic rig. The editor imports both
 
 ### The support arm
 
-On long guns the elbow is placed by `TuckSupportArm` in `OperatorAnim.cpp`: down and a little left of the wrist, but never so far that the wrist bends more than 50 degrees. That only works if the hand sits on the gun the right way round, so `Tools/fit_support.py` marks a grip down for bending the wrist and for hanging below the handguard. Its `WISH` and the `Wish` in `TuckSupportArm` are the same direction. Change both together, then refit. If an arm looks broken, look at the grip first: a longer or thicker sleeve only hides it.
+The model is a rifle carried at the shoulder, as in CS2's M4A4 view. The forearm runs back to the shoulder, so the elbow is behind the hand, to the left and below it. The hand carries on in nearly the same line, the handguard lies slantwise across an open palm, and the thumb points forwards along its left side. An elbow straight under the hand looks like a post with a fist on top.
+
+- `TuckSupportArm` in `OperatorAnim.cpp` places the elbow (`Wish`) and never bends the wrist more than 30 degrees.
+- `Tools/fit_support.py` fits every long gun from that one pose, so the anatomy is the same on all of them. Its `WISH` is the same direction as `Wish`: change both together, then refit. The command of the last run is in its header.
+- `Tools/sleeve.py` cuts the sleeve to the oval of the arm, a few millimetres outside the glove, with uneven creases. The hem shares the glove's hand weight up to half, so cloth and glove bend together. Run `Tests/sleeve_test.py` after a change, and the rebuild above.
+
+If an arm looks broken, look at the grip first: a longer or thicker sleeve only hides it. Passing numbers do not mean it looks right, so take pictures.
 
 ## The match
 

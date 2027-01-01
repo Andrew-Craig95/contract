@@ -284,8 +284,8 @@ void AOperatorController::RunCheck(float Dt){
         }
         Next(1.2f);break;
     case 1:{
-        // Check the final skeleton after both IK passes, not just the requested transform. Every long gun with a fore-end, the range's own first. The UMP and MP5 have no fitted wrist to compare with.
-        using namespace OperatorArmory;static int32 Turn=0;static uint8 Own[2];static const uint8 Long[]={RangeRifle,M4,Ak,G36c,Fal,M249,Scout,Ump,Mp5};constexpr int32 Count=UE_ARRAY_COUNT(Long);
+        // Check the final skeleton after both IK passes, not just the requested transform. Every long gun, the range's own first.
+        using namespace OperatorArmory;static int32 Turn=0;static uint8 Own[2];static const uint8 Long[]={RangeRifle,M4,Ak,G36c,Fal,M249,Scout,Ump,Mp5,Mac10,P90};constexpr int32 Count=UE_ARRAY_COUNT(Long);
         if(Turn==0){Own[0]=C->Gun->CarriedAt(0);Own[1]=C->Gun->CarriedAt(1);C->Gun->Give(Long[0],Glock);++Turn;CheckAt=Now+1.2f;break;}
         if(Turn>Count){Shoot(TEXT("01-rifle-idle"));Next(.4f);break;}
         const auto* Rifle=C->Gun->Weapon();
@@ -324,7 +324,7 @@ void AOperatorController::RunCheck(float Dt){
             // A hand set the wrong way round on the gun breaks the wrist however well the elbow is placed.
             const FVector Hand=Eye.InverseTransformPosition(C->Arms->GetBoneLocation(TEXT("middle_01_l")))-Wrist;
             const double Bend=FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Hand.GetSafeNormal()|(Wrist-Elbow).GetSafeNormal(),-1.,1.)));
-            Expect(Wrist.X>Elbow.X&&Down>0&&Tilt>5&&Tilt<60&&Bend<60,
+            Expect(Wrist.X>Elbow.X&&Down>0&&Tilt>20&&Tilt<60&&Bend<45,
                 FString::Printf(TEXT("%s: support forearm %.1f deg left of vertical on screen, wrist bent %.1f deg"),*Rifle->DisplayName.ToString(),Tilt,Bend));
         }
         if(Turn<Count)C->Gun->Give(Long[Turn],Glock);else C->Gun->Give(Own[0],Own[1]);

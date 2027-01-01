@@ -9,7 +9,25 @@ import numpy as np
 from fit_character import load, rig, unit, write
 
 
-def sleeve(bind, at, side, segments=32):
+def creases(x, angle, length, seed=11):
+    """Height of the folds in cm. Each one is a short, slanted crease that runs part of the way round and fades out."""
+    rng = np.random.default_rng(seed)
+    h = np.zeros(np.broadcast(x, angle).shape)
+    # Where, how far apart, how high, how wide: pushed together behind the hem, sparse along
+    # the forearm, deep again at the elbow.
+    groups = ((2.6, 10., 11, .44, .40), (9.5, length-6, 9, .34, .70), (length-6, length+7, 9, .48, .8))
+    for start, end, count, height, width in groups:
+        for at in np.linspace(start, end, count) + rng.uniform(-.5, .5, count):
+            middle, reach = rng.uniform(-np.pi, np.pi), rng.uniform(.6, 1.25)
+            slant, size = rng.choice([-1, 1])*rng.uniform(.6, 2.2), height*rng.uniform(.55, 1.)
+            turn = np.angle(np.exp(1j*(angle-middle)))
+            d = (x - at - slant*np.sin(turn) - .25*np.sin(3*turn+middle)) / (width*rng.uniform(.8, 1.25))
+            # A soft ridge with a tighter hollow on the side of the hand.
+            h += size * np.exp(-(turn/reach)**4) * (np.exp(-d*d) - .6*np.exp(-((d+1.5)/.8)**2))
+    return h
+
+
+def sleeve(bind, at, side, segments=48):
     """Loft one continuous tube in bind space. Distances along it are cm from the wrist."""
     def joint(name):
         return bind[at[name + side], :3, 3] * 100
@@ -20,21 +38,22 @@ def sleeve(bind, at, side, segments=32):
     if not 20 < length < 40:
         raise ValueError(f"Unexpected {side} forearm length {length:.2f} cm")
 
-    # Start inside the glove, roll out over the hem, then a doubled band and a
-    # recessed seam. The return hides the hollow tube from oblique views.
-    # Close to the glove (3.7 to 4.3 cm), since this near the camera every extra
-    # millimetre shows. The strap of the glove stays visible in front of the hem.
-    profile = [
-        (4.2, 2.65), (3.0, 2.9), (2.55, 3.55), (2.5, 3.90),
-        (2.65, 4.14), (2.95, 4.24), (3.4, 4.27), (5.0, 4.38),
-        (5.25, 4.35), (5.42, 4.27), (5.67, 4.30), (5.96, 4.56),
-        (6.6, 4.74), (7.4, 4.80)
-    ]
-    for x in np.linspace(8.3, length + 19, 32):
-        radius = np.interp(x, [8.3, length*.72, length, length+12], [4.84, 5.35, 5.45, 6.4])
-        profile.append((x, radius))
+    # An arm is not a pipe. The glove's wrist is an oval of 3.6 by 2.9 cm, and the cloth
+    # follows it with a few millimetres to spare. Half width, half height and how far the
+    # middle sits above the line between the joints, by distance from the wrist.
+    def shape(x):
+        k = [-1, 1, 3, 5, 8, 12, length*.66, length, length+12]
+        return (np.interp(x, k, [4.10, 3.93, 3.96, 4.06, 4.32, 4.70, 5.05, 5.25, 6.1]),
+                np.interp(x, k, [3.55, 3.33, 3.50, 3.78, 4.18, 4.56, 4.90, 5.15, 6.0]),
+                np.interp(x, k, [.10, .36, .42, .34, .18, .08, 0, 0, 0]))
 
-    x, radius = np.array(profile).T
+    # Inside the sleeve, round the soft edge of the hem, then out along the arm. The
+    # second number is how far below the outer surface. A row of stitching holds the hem.
+    hem = [(3.2, .34), (1.8, .33), (.75, .30), (.42, .22), (.30, .10), (.38, .02), (.6, 0.)]
+    body = np.r_[np.arange(.9, 20, .36), np.linspace(20.4, length+19, 20)]
+    x, under = np.array(hem + [(v, .07*np.exp(-((v-1.95)/.16)**2)) for v in body]).T
+    half, high, lift = shape(x)
+
     mix = np.clip((x - length + 9) / 18, 0, 1)
     mix = mix * mix * (3 - 2 * mix)
     centre = wrist + np.minimum(x, length)[:, None] * fore + np.maximum(x-length, 0)[:, None] * upper
@@ -43,29 +62,29 @@ def sleeve(bind, at, side, segments=32):
     # The Y axis is up in the exported glTF. Keep the UV seam along the arm.
     across = np.cross(axis, [0, 1, 0])
     across /= np.linalg.norm(across, axis=1, keepdims=True)
-    up = np.cross(axis, across)
+    down = np.cross(axis, across)
     angle = np.arange(segments) * (2 * np.pi / segments)
     s = angle if side == "_l" else -angle
-    t = x[:, None]
-    # Broad diagonal compression folds. Keep the band smooth and the seam
-    # concentric even under a large rotation of the wrist.
-    gather = np.clip((t-6)/4, 0, 1) * (.13 + .19*np.exp(-((t-length)/5)**2))
-    folds = gather * (np.sin(t*1.16+1.6*np.cos(s)) + .55*np.sin(.67*t-2*np.sin(s+.4)))
-    r = (radius[:, None] + folds)[..., None]
-    v = centre[:, None, :] + r * (np.cos(angle)[:, None]*across[:, None, :]
-                                  + .93*np.sin(angle)[:, None]*up[:, None, :])
+    folds = creases(x[:, None], s, length) * np.clip((x[:, None]-1.9)/1.6, 0, 1)
+    off = np.maximum(folds, -.05) - under[:, None] + .05
+    v = (centre - lift[:, None]*down)[:, None, :] + (
+        ((half[:, None]+off)*np.cos(angle))[..., None]*across[:, None, :]
+        + ((high[:, None]+off)*np.sin(angle))[..., None]*down[:, None, :])
     # Compute smooth normals before splitting the UV seam. Use arc length
     # around the turned hem so that the UVs never double back.
     n = np.cross(np.roll(v, -1, axis=1)-np.roll(v, 1, axis=1), np.gradient(v, axis=0))
     n /= np.linalg.norm(n, axis=2, keepdims=True)
-    distance = np.r_[0., np.cumsum(np.hypot(np.diff(x), np.diff(radius)))]
+    distance = np.r_[0., np.cumsum(np.hypot(np.diff(x), np.diff(under)))]
     uv = np.stack(np.meshgrid(np.linspace(0, 2, segments+1), distance/16), axis=-1)
-    weights = np.zeros((len(profile), len(at)))
-    weights[:, at["lowerarm" + side]] = 1 - mix
-    weights[:, at["upperarm" + side]] = mix
-    # One rigid cuff on the forearm. Wrist rotation must never cinch the hem.
+    # Cloth over a wrist gives with it: the same share of the hand as the glove below it,
+    # so neither comes through the other. Never more than half, or a big turn would cinch it.
+    hand = np.interp(x, [0, 1, 2, 3, 4, 5, 7], [.5, .46, .31, .19, .10, .05, 0])
+    weights = np.zeros((len(x), len(at)))
+    weights[:, at["hand" + side]] = hand
+    weights[:, at["lowerarm" + side]] = (1-hand) * (1-mix)
+    weights[:, at["upperarm" + side]] = (1-hand) * mix
     stride = segments+1
-    a = (np.arange(len(profile)-1)[:, None]*stride + np.arange(segments)).ravel()
+    a = (np.arange(len(x)-1)[:, None]*stride + np.arange(segments)).ravel()
     faces = a[:, None] + np.array([[0, 1, stride], [1, stride+1, stride]])[:, None, :]
     def split(values):
         return np.concatenate((values, values[:, :1]), axis=1).reshape(-1, 3)

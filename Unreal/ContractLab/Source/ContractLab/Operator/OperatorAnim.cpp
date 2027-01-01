@@ -195,11 +195,12 @@ struct FOperatorAnimProxy : FAnimInstanceProxy {
         // The fitted glove says where its own forearm would lie with a straight wrist.
         const FQuat Neutral=Hand.GetRotation()*Rest.GetRotation().Inverse();
         const FVector Straight=-Neutral.RotateVector(Axis/Length);
-        // View-rig axes are left, forward, up. Mostly down: an elbow further back sits
-        // right under the camera and the sleeve swells to twice the width of the hand.
-        // Each grip turns the hand differently, so go only as far as its wrist can bend.
-        static const FVector Wish=FVector(12,-13,-20).GetSafeNormal();   // Tools/fit_support.py turns the hands for the same direction.
-        constexpr double Most=UE_DOUBLE_PI*50/180;
+        // View-rig axes are left, forward, up. A forearm runs back to the shoulder, so the
+        // elbow is mostly behind the hand, out to the left and below it. Straight under the
+        // hand it looks like a post with a fist on top.
+        // Each grip turns the hand a little differently, so go only as far as its wrist can bend.
+        static const FVector Wish=FVector(.60,-.65,-.45).GetSafeNormal();   // Tools/fit_support.py turns the hands for the same direction.
+        constexpr double Most=UE_DOUBLE_PI*30/180;
         const double Bend=FMath::Acos(FMath::Clamp(Straight|Wish,-1.,1.));
         const FVector Away=Bend>Most?FQuat::Slerp(FQuat::Identity,FQuat::FindBetweenNormals(Straight,Wish),Most/Bend).RotateVector(Straight):Wish;
         const FVector Wrist=Hand.GetLocation();

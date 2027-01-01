@@ -21,12 +21,14 @@ def check():
         part = sleeve(bind, at, side)
         parts.append(part)
         v, n, w, faces = (part[k] for k in ("V", "N", "W", "I"))
+        row = int(faces[0, 2])   # Vertices in one ring, the seam counted twice.
         assert np.isfinite(v).all() and np.isfinite(part["UV"]).all()
         assert np.allclose(np.linalg.norm(n, axis=1), 1)
         assert np.allclose(w.sum(1), 1) and w.min() >= 0
-        assert (w[:12*33, at["lowerarm"+side]] == 1).all()
+        # The cloth gives with the wrist, but the forearm always has the larger say.
+        assert w[:, at["hand"+side]].max() <= .5
         for arr in (v, n, w):
-            assert np.allclose(arr[::33], arr[32::33])
+            assert np.allclose(arr[::row], arr[row-1::row])
         a, b, c = v[faces].transpose(1, 0, 2)
         cross = np.cross(b-a, c-a)
         assert np.all((cross*n[faces].mean(axis=1)).sum(axis=1) > 1e-9)
@@ -35,7 +37,7 @@ def check():
         welded = np.unique(v.round(7), axis=0, return_inverse=True)[1].reshape(-1)[faces]
         edges = np.sort(np.concatenate([welded[:, [i, (i+1)%3]] for i in range(3)]), axis=1)
         counts = np.unique(edges, axis=0, return_counts=True)[1]
-        assert counts.max() == 2 and (counts == 1).sum() == 64
+        assert counts.max() == 2 and (counts == 1).sum() == 2*(row-1)
 
     ib = np.linalg.inv(bind).transpose(0, 2, 1).astype("<f4").tobytes()
     model = dict(nodes=[dict(name=k) for k in at],
