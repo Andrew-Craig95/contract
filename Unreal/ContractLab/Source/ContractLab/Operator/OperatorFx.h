@@ -25,6 +25,7 @@ public:
     void Case(const FVector& From,const FVector& Speed);
 private:
     struct FStreak{FVector At,Way;float Left=0;};
+    struct FSpark{FVector At,Velocity;float Life=0;};
     struct FBit{FVector At,Speed;FRotator Turn,Spin;float Age=9,Life=1,Size=1;};
     struct FPuff{FVector At,Drift;float Age=9,Size=1;};
     UPROPERTY() TObjectPtr<AActor> Host;
@@ -35,6 +36,8 @@ private:
     UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> CaseMesh;
     UPROPERTY() TObjectPtr<UMaterialInterface> Hole;
     TArray<FStreak> Streaks;
+    TArray<FSpark> Sparks;
+    int32 NextSpark=0;
     TArray<FPuff> Puffs;
     TArray<FBit> Chips,Cases;
     int32 NextStreak=0,NextPuff=0,NextChip=0,NextCase=0;

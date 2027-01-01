@@ -158,7 +158,8 @@ public:
     void Revive(const FTransform& At);
 
     // Read by the HUD.
-    float HitAt=-10,HurtAt=-10;
+    float HitAt=-10,HurtAt=-10,FinishAt=-10;
+    bool bFinishHead=false;
     /** Which way each recent hit travelled. Hits from about the same place share an entry, so two shooters show as two. */
     struct FHurt{FVector Way;float At;};
     TArray<FHurt> Hurts;

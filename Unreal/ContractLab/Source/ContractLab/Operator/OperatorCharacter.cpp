@@ -645,7 +645,10 @@ void AOperatorCharacter::FlashMuzzle(bool bOwn){
     }
 }
 void AOperatorCharacter::OnHitConfirmed(bool bHead,bool bKill){
-    HitAt=GetWorld()->GetTimeSeconds();bHitHead=bHead;bHitKill=bKill;Audio->Confirm(bHead,bKill);
+    HitAt=GetWorld()->GetTimeSeconds();bHitHead=bHead;bHitKill=bKill;
+    // A follow-up hit on a second target must not cancel the previous finish.
+    if(bKill){FinishAt=HitAt;bFinishHead=bHead;}
+    Audio->Confirm(bHead,bKill);
 }
 
 // --- Health ----------------------------------------------------------------------------
@@ -740,5 +743,5 @@ void AOperatorCharacter::Revive(const FTransform& At){
     GetCharacterMovement()->SetMovementMode(MOVE_Walking);
     Arms->SetVisibility(true,true);OnWeaponChanged();for(auto& C:FlashCards)C->SetVisibility(false);
     StopJumping();JumpInput={};
-    bFell=bFeetKnown=false;FallSpeed=LandPenalty=StepSmooth=0;HurtAt=-10;Hurts.Reset();bKillerKnown=false;DazzlePower=0;NadeAim=-1;NadePin=0;bNadeGo=bThrowQueued=false;Past.Reset();Shake=ShakeByMoves=0;Marks.Reset();
+    bFell=bFeetKnown=false;FallSpeed=LandPenalty=StepSmooth=0;HitAt=FinishAt=HurtAt=-10;Hurts.Reset();bKillerKnown=false;DazzlePower=0;NadeAim=-1;NadePin=0;bNadeGo=bThrowQueued=false;Past.Reset();Shake=ShakeByMoves=0;Marks.Reset();
 }

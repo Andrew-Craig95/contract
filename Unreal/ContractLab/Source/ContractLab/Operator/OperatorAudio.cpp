@@ -187,5 +187,11 @@ void UOperatorAudio::Swap(bool bOwn){
     if(bOwn){Flat(Pick(Cloth),.42f,Vary(.08f));Later(.2f,[this]{Flat(Pick(Mech),.2f,.8f);});}
     else Placed(Pick(Cloth),GetOwner()->GetActorLocation(),.4f,Vary(.08f),SmallSpace);
 }
-void UOperatorAudio::Confirm(bool bHead,bool bKill){Flat(Ticks.IsValidIndex(2)?Ticks[bKill?2:bHead?1:0].Get():nullptr,bKill?.36f:bHead?.32f:.24f);}
+void UOperatorAudio::Confirm(bool bHead,bool bKill){
+    if(!Ticks.IsValidIndex(2))return;
+    if(bKill&&bHead){
+        Flat(Ticks[1].Get(),.26f,1.06f);
+        Later(.046f,[this]{Flat(Ticks[2].Get(),.29f,.96f);});
+    }else Flat(Ticks[bKill?2:bHead?1:0].Get(),bKill?.36f:bHead?.32f:.24f);
+}
 void UOperatorAudio::Hurt(){Flat(Wound,.5f,Vary(.04f));}

@@ -155,10 +155,30 @@ void AOperatorHUD::DrawAim(const FPen& Pen,const AOperatorController* PC,const A
             Pen.Box(X-62,Y+56,124,8,FPen::Plate());Pen.Bar(X-60,Y+58,120,4,C->Gun->ReloadAge()/FMath::Max(.1f,W->ReloadTime),FPen::Ink());
         }else if(W&&C->Gun->Loaded()<=W->Magazine/5&&C->Gun->Spare()>0)Pen.Text(C->Gun->Loaded()?TEXT("LOW AMMO"):TEXT("RELOAD"),X,Y+52,22,FPen::Alert(),.5f);
     }
-    if(const float Age=Now-C->HitAt;Age<.25f){
-        FLinearColor M=C->bHitKill?FPen::Warn():C->bHitHead?FPen::Alert():FPen::Ink();M.A=1-Age/.25f;
-        const float In=9+Age*26,Out=In+(C->bHitKill?13:9);
-        for(int32 I=0;I<4;++I){const float A=I&1?1:-1,B=I&2?1:-1;Pen.Line({X+A*In,Y+B*In},{X+A*Out,Y+B*Out},FLinearColor(0,0,0,.5f*M.A),5);Pen.Line({X+A*In,Y+B*In},{X+A*Out,Y+B*Out},M,3);}
+    // Only a server confirmation starts either cue. Leave the sight picture open.
+    if(const float Age=Now-C->HitAt;Age>=0&&Age<.21f){
+        const float Alpha=1-FMath::Clamp((Age-.045f)/.165f,0.f,1.f);
+        const FLinearColor Ink=Fade(C->bHitHead?FPen::Alert():C->bHitKill?FPen::Warn():FPen::Ink(),Alpha);
+        const float In=10+5*FMath::Square(FMath::Max(0.f,1-Age/.085f));
+        const float Out=In+(C->bHitKill?12:C->bHitHead?10:7);
+        for(int32 I=0;I<4;++I){
+            const float A=I&1?1:-1,B=I&2?1:-1;
+            const FVector2D Start(X+A*In,Y+B*In),End(X+A*Out,Y+B*Out);
+            Pen.Line(Start,End,FPen::Plate(.75f*Alpha),5);
+            Pen.Line(Start,End,Ink,C->bHitKill?3.5f:2.5f);
+        }
+    }
+    if(const float Age=Now-C->FinishAt;Age>=0&&Age<.54f){
+        const float Alpha=FMath::Min(1.f,(.54f-Age)/.29f);
+        const float Pop=FMath::Square(FMath::Max(0.f,1-Age/.13f));
+        const float Y0=Y+34+Pop*7;
+        const auto Ink=Fade(C->bFinishHead?FPen::Alert():FPen::Warn(),Alpha);
+        for(float Side:{-1.f,1.f}){
+            const FVector2D Tip(X,Y0+6),Wing(X+Side*(13+Pop*6),Y0);
+            Pen.Line(Tip,Wing,FPen::Plate(.8f*Alpha),6);
+            Pen.Line(Tip,Wing,Ink,3);
+        }
+        if(C->bFinishHead)Pen.Diamond(X,Y0-3,4,Ink);
     }
     const bool Down=!C->IsAlive();if(Down&&C!=PC->GetPawn())return;
     // Where it came from: the edge of the screen on that side, and a wedge round the crosshair for each shooter. Both turn with you.

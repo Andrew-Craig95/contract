@@ -11,7 +11,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 
 namespace {
-constexpr int32 StreakCount=20,PuffCount=20,ChipCount=90,CaseCount=30;
+constexpr int32 StreakCount=20,SparkCount=12,PuffCount=20,ChipCount=90,CaseCount=30;
 constexpr float StreakSpeed=30000.f,StreakLength=420.f,PuffLife=.55f;
 template<class T> T* Asset(const TCHAR* Path){return LoadObject<T>(nullptr,Path);}
 }
@@ -39,7 +39,7 @@ bool UOperatorFx::Ready(){
         C->SetUsingAbsoluteLocation(true);C->SetUsingAbsoluteRotation(true);C->SetUsingAbsoluteScale(true);
         C->SetupAttachment(Root);C->RegisterComponent();
     };
-    for(int32 I=0;I<StreakCount;++I){auto* C=NewObject<UStaticMeshComponent>(Host);Setup(C,Cylinder,Glow);C->SetVisibility(false);StreakMeshes.Add(C);}
+    for(int32 I=0;I<StreakCount+SparkCount;++I){auto* C=NewObject<UStaticMeshComponent>(Host);Setup(C,Cylinder,Glow);C->SetVisibility(false);StreakMeshes.Add(C);}
     for(int32 I=0;I<PuffCount;++I){
         auto* C=NewObject<UStaticMeshComponent>(Host);auto* Look=UMaterialInstanceDynamic::Create(Dust,this);
         Setup(C,Plane,Look);C->SetVisibility(false);PuffMeshes.Add(C);PuffLooks.Add(Look);
@@ -50,7 +50,7 @@ bool UOperatorFx::Ready(){
         return C;
     };
     ChipMesh=Many(Cube,Chip,ChipCount);CaseMesh=Many(Cylinder,Brass,CaseCount);
-    Streaks.SetNum(StreakCount);Puffs.SetNum(PuffCount);Chips.SetNum(ChipCount);Cases.SetNum(CaseCount);
+    Sparks.SetNum(SparkCount);Streaks.SetNum(StreakCount);Puffs.SetNum(PuffCount);Chips.SetNum(ChipCount);Cases.SetNum(CaseCount);
     return true;
 }
 void UOperatorFx::Tracer(const FVector& From,const FVector& To){
@@ -65,6 +65,17 @@ void UOperatorFx::Impact(const FVector& At,const FVector& Normal,EOperatorSurfac
     const FVector N=Normal.GetSafeNormal(UE_SMALL_NUMBER,FVector::UpVector);
     const bool Flesh=Surface==EOperatorSurface::Flesh,Metal=Surface==EOperatorSurface::Metal;
     const FLinearColor Tint=Flesh?FLinearColor(.22f,.012f,.01f):Metal?FLinearColor(.5f,.5f,.52f):Surface==EOperatorSurface::Wood?FLinearColor(.36f,.25f,.15f):FLinearColor(.52f,.50f,.47f);
+    // Reserve separate slots so gunfire cannot evict a tracer. Keep cosmetic
+    // variation out of the global random sequence used by the simulation.
+    if(Metal){
+        FRandomStream Dice{int32(GetTypeHash(At))};
+        for(int32 I=0;I<3;++I){
+            const FVector Away=(N*.64+Dice.VRand()).GetSafeNormal();
+            const FVector V=Away-N*FMath::Min(0.,2.*(Away|N));
+            Sparks[NextSpark]={At+N*1.5,V*Dice.FRandRange(225.f,445.f),Dice.FRandRange(.047f,.093f)};
+            NextSpark=(NextSpark+1)%SparkCount;
+        }
+    }
     if(!Flesh){
         FRotator Facing=(-N).Rotation();Facing.Roll=FMath::FRandRange(0.f,360.f);
         const float R=FMath::FRandRange(3.4f,4.6f);
@@ -104,6 +115,15 @@ void UOperatorFx::Tick(float Dt){
         C->SetWorldTransform(FTransform(FRotationMatrix::MakeFromZ(S.Way).ToQuat(),S.At+S.Way*Length*.5f,FVector(Thick,Thick,Length/100)));
         C->SetVisibility(true);
         const float Go=StreakSpeed*Dt;S.At+=S.Way*Go;S.Left-=Go;
+    }
+    for(int32 I=0;I<SparkCount;++I){
+        auto& S=Sparks[I];auto* C=StreakMeshes[StreakCount+I].Get();
+        if(S.Life<=0){if(C->IsVisible())C->SetVisibility(false);continue;}
+        const float Scale=FMath::Min(1.f,S.Life*24);
+        C->SetWorldTransform(FTransform(FRotationMatrix::MakeFromZ(S.Velocity).ToQuat(),S.At+S.Velocity*.006,
+            FVector(.004*Scale,.004*Scale,.00012*S.Velocity.Size()*Scale)));
+        C->SetVisibility(true);
+        S.At+=S.Velocity*Dt;S.Velocity.Z-=980*Dt;S.Life-=Dt;
     }
     for(int32 I=0;I<PuffCount;++I){
         auto& P=Puffs[I];auto* C=PuffMeshes[I].Get();
