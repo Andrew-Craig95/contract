@@ -5,6 +5,7 @@ Pictures for judging the look of the Customs map. This is an orphan branch: it s
 - `Customs/before/`: 30 views, contact sheets and close-ups of the defects
 - `Customs/after/`: the same views, contact sheets and crops with the fixes in
 - `Customs/comparisons/`: before and after side by side, for all 30 views and the seven defects
+- `Customs/freight/`: the freight pass. `after/` has the same 30 views, `comparisons/` sets them beside `d726ad6`, and `close-ups/` shows the containers, lockers and fixes
 
 The views are native 2560x1440 game captures, saved as WebP at quality 90. Contact sheets are scaled down and close-ups are crops.
 
@@ -14,6 +15,7 @@ The views are native 2560x1440 game captures, saved as WebP at quality 90. Conta
 |---|---|
 | `before` | `codex/customs-quay` at `3e8e76d`, plus the one-line Windows compile fix `a53ec30` on `claude/customs-quay-check`. The fix does not change the map. |
 | `after` | `claude/customs-quay-polish` at `d726ad6`, with the map rebuilt from it |
+| `freight` | `codex/customs-freight` at `0911412`, plus visual fixes `94225db` on `claude/customs-freight-check`, with the map rebuilt and the C++ build reused |
 
 ## Identified defects
 
@@ -44,6 +46,22 @@ The `after` close-ups use the same crops and names, so each shows the same spot 
 - The same crates and grey containers are used throughout, and all four cranes match
 - Plaster stains are blotchy, and edges are hard and straight
 - Frame rate with the added shadows has not been measured
+
+## Freight pass
+
+Checked mid, the office, both sites and all nine containers. Dressed containers, crates and lockers read clearly, and no mirrored, floating or missing pieces were seen.
+
+| # | Defect in `0911412` | Close-up | Fixed in |
+|---|---|---|---|
+| 1 | Thin bay lines on both site floors break into dashes from across the site | `1-bay-lines-a`, `2-bay-lines-b` | `94225db`, mostly: the teal line at B is still slightly stepped at a shallow angle |
+| 2 | The fine slats of the drain at A turn to moire further away | `3-drain-a` | `94225db` |
+| 3 | On short containers the logo plate touches the corner post | `4-logo-by-post` | `94225db` |
+
+Close-ups named `view-*`, `3-drain-a` and `4-logo-by-post` are editor captures. They come out brighter than the game, so judge shape from them and not colour. The `view-*` ones were taken at `0911412`; the fixes do not change what they are there to show.
+
+Still weak: the boxes on the mid deck and in the gallery are still plain corrugated blocks, the site floors are still open, and every container has the same door and logo.
+
+Quick visual check only. No full verification, frame rate measurement or packaging was done.
 
 ## Camera locations
 
