@@ -12,27 +12,29 @@ ALBEDO = """
 float3 base = saturate(Albedo.rgb * Dye.rgb);
 float value = dot(base, float3(.2126, .7152, .0722));
 float dark = 1.0 - smoothstep(.055, .28, value);
-float3 tone = lerp(float3(.98, 1.0, 1.025), float3(.82, .99, 1.23), Alloy);
-float3 low = lerp(float3(.006,.006,.007), float3(.014,.019,.026), Alloy);
+float3 tone = lerp(float3(.86, .99, 1.16), float3(.78, .98, 1.28), Alloy);
+float3 low = lerp(float3(.005,.006,.008), float3(.014,.019,.026), Alloy);
 return saturate(lerp(base, base * tone * 1.15 + low, dark));
 """
 # Keep variation across the source maps. Cap mirror-like highlights on
 # dark steel and leave the polymer visibly more diffuse.
 ROUGH = """
 float r = saturate(Packed.g * Factor);
-return lerp(.39 + .57*r, .25 + .55*r, Alloy);
+return lerp(.33 + .60*r, .17 + .60*r, Alloy);
 """
 METAL = "return saturate(Packed.b * Factor);"
 
-# A broad overhead reflection and narrow side bounce follow the existing
-# normal map as the rifle turns. No new maps, lights, outlines or time noise.
+# A broad overhead reflection and a side bounce follow the existing normal
+# map as the rifle turns. The bounce sits well below the horizon: the
+# player looks down at the upright receiver wall, so that is what it reflects
+# at idle. No new maps, lights, outlines or time noise.
 FILL = """
 float sky = smoothstep(-.4, .85, UV.z);
-float side = saturate(1.0 - abs(UV.z - .22) * 3.2);
+float side = saturate(1.0 - abs(UV.z + .5) * 1.4);
 float grazing = saturate(Edge);
 float3 fill = Paint * (.17 + sky * .45);
-float3 sheen = float3(.82, .91, 1.0) * (.012 + .026 * Alloy);
-return fill + sheen * (.58 * sky * sky + .52 * side * side + .45 * grazing);
+float3 sheen = float3(.70, .88, 1.10) * (.012 + .026 * Alloy);
+return fill + sheen * (.58 * sky * sky + .80 * side * side + .22 * grazing);
 """
 
 
