@@ -3,8 +3,8 @@
 Pictures for judging the look of the Customs map. This is an orphan branch: it shares no history with the game and **must never be merged into a game branch**. It holds pictures and this file only.
 
 - `Customs/before/`: 30 views, contact sheets and close-ups of the defects
-- `Customs/after/`: the same views once fixes are in (added later)
-- `Customs/comparisons/`: before and after side by side (added later)
+- `Customs/after/`: the same views, contact sheets and crops with the fixes in
+- `Customs/comparisons/`: before and after side by side, for all 30 views and the seven defects
 
 The views are native 2560x1440 game captures, saved as WebP at quality 90. Contact sheets are scaled down and close-ups are crops.
 
@@ -13,21 +13,37 @@ The views are native 2560x1440 game captures, saved as WebP at quality 90. Conta
 | Pictures | Code |
 |---|---|
 | `before` | `codex/customs-quay` at `3e8e76d`, plus the one-line Windows compile fix `a53ec30` on `claude/customs-quay-check`. The fix does not change the map. |
-| `after` | Pending |
+| `after` | `claude/customs-quay-polish` at `d726ad6`, with the map rebuilt from it |
 
 ## Identified defects
 
 | # | Defect | Close-up | Full view | Cause | Fixed in |
 |---|---|---|---|---|---|
-| 1 | The customs canopy comes through the wall as a blank teal slab | `1-office-canopy-through-wall` | `51-office` | Canopy box is deeper than the wall | Pending |
-| 2 | Roof trusses poke out of B's outside wall | `2-roof-trusses-through-b-wall` | `64-court-to-b` | Trusses are longer than the room | Pending |
-| 3 | A roller door is half buried in the gallery floor | `3-gallery-door-half-buried` | `45-gallery` | Door placed at street level behind the raised deck | Pending |
-| 4 | Air conditioners hang over a window and shutters | `4-aircon-over-window` | `55-connector-b` | Older props and new windows share the spot | Pending |
-| 5 | Drainpipe is buried in a corner, leaving loose brackets | `5-drainpipe-buried-in-corner` | `54-connector-a-door` | Pipe placed inside the adjoining wall | Pending |
-| 6 | A "B" sign reads backwards | `6-b-sign-mirrored` | `50-window`, `40-attack-start` | The sign overhangs the building corner, so its back shows from mid | Pending |
-| 7 | The Dispatch canopy covers both direction signs | `7-dispatch-canopy-over-signs` | `62-court` | Canopy and signs overlap | Pending |
+| 1 | The customs canopy comes through the wall as a blank teal slab | `1-office-canopy-through-wall` | `51-office` | Canopy box is deeper than the wall | `d726ad6` |
+| 2 | Roof trusses poke out of B's outside wall | `2-roof-trusses-through-b-wall` | `64-court-to-b` | Trusses are longer than the room | `d726ad6` |
+| 3 | A roller door is half buried in the gallery floor | `3-gallery-door-half-buried` | `45-gallery` | Door placed at street level behind the raised deck | `d726ad6` |
+| 4 | Air conditioners hang over a window and shutters | `4-aircon-over-window` | `55-connector-b` | Older props and new windows share the spot | `d726ad6` |
+| 5 | Drainpipe is buried in a corner, leaving loose brackets | `5-drainpipe-buried-in-corner` | `54-connector-a-door` | Pipe placed inside the adjoining wall | `d726ad6` |
+| 6 | A "B" sign reads backwards | `6-b-sign-mirrored` | `50-window`, `40-attack-start` | The sign overhangs the building corner, so its back shows from mid | `d726ad6` |
+| 7 | The Dispatch canopy covers both direction signs | `7-dispatch-canopy-over-signs` | `62-court` | Canopy and signs overlap | `d726ad6` |
 
-Wider weaknesses: bricks and cobbles are too large, new trim casts no shadows, paint is flat and clean, windows repeat, both sites and the long outer wall are bare, and no water is visible.
+The `after` close-ups use the same crops and names, so each shows the same spot once fixed.
+
+### Also changed in `d726ad6`
+
+- North and south walls measured their neighbours from the wrong end, so some had no windows and others had windows inside other buildings
+- Bricks and cobbles are closer to real size, and the road cracks repeat less
+- Trim near the player casts shadows, and the paint is weathered
+- Pipes, valves and gauges at A; chillers and insulated doors at B; piers and pipes on the outer wall; a door and windows on Dispatch; water around the quay
+- All additions are decoration without collision. Walls, cover, spawns and routes are unchanged
+
+### Still weak
+
+- The floors of A and B are still large and empty
+- Water shows only from above, because the outer wall hides it from players
+- The same crates and grey containers are used throughout, and all four cranes match
+- Plaster stains are blotchy, and edges are hard and straight
+- Frame rate with the added shadows has not been measured
 
 ## Camera locations
 
