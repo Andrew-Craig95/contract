@@ -3,17 +3,25 @@
 // All times use the authoritative world clock. A seal becomes final on
 // the first strictly later tick, leaving damage at the same instant valid.
 namespace OperatorTower {
-constexpr double Duration=12.0, Boarding=2.0, Radius=150.0, Height=50.0;
+constexpr double Duration=12.0, Boarding=2.0, HalfPad=130.0, Hold=1.5, Reset=0.6;
 constexpr int PadCount=3;
 constexpr bool Eligible(bool enabled,int round,int half,bool finished,int living){
     return enabled && round>0 && round!=half && !finished && living>0;
 }
 constexpr bool Inside(double dx,double dy,double dz){
-    return dx*dx+dy*dy<=Radius*Radius && dz>=-Height && dz<=Height;
+    // U01 uses the capsule centre in a cardinal frame. All three rotations
+    // are multiples of 90 degrees, so axis tests are identical in world space.
+    return dx>=-HalfPad && dx<=HalfPad && dy>=-HalfPad && dy<=HalfPad && dz>-60 && dz<260;
 }
-constexpr bool Call(int sequence,int requested,int pad,bool active,bool inside,double seal,double now,double end){
+constexpr double ReadyAt(double lastSeal){
+    return lastSeal>0?lastSeal+Hold+Reset:0;
+}
+constexpr bool Available(double lastSeal,double now){
+    return now>=ReadyAt(lastSeal);
+}
+constexpr bool Call(int sequence,int requested,int pad,bool active,bool inside,double seal,double now,double end,double lastSeal=0){
     return sequence>0 && sequence==requested && pad>=0 && pad<PadCount && active && inside &&
-           seal==0 && now>=end-Duration && now+Boarding<=end;
+           seal==0 && Available(lastSeal,now) && now>=end-Duration && now+Boarding<=end;
 }
 constexpr bool Due(double seal,double now,double end){
     return seal>0 && seal<=end && now>seal;
@@ -25,9 +33,10 @@ constexpr bool Board(bool present,bool alive,double sampled,double seal,double n
 }
 // Compare walking time with the public cycle. If the doors will close
 // before arrival, allow time to call a second cycle. No occupancy input.
-constexpr double EscapeCost(double travel,double closingIn,double left,bool cautious,bool threat,int value){
+constexpr double EscapeCost(double travel,double closingIn,double left,bool cautious,bool threat,int value,double resetLeft=0){
     const bool catchIt=closingIn>0 && travel<=closingIn;
-    const double finish=catchIt?closingIn:travel+Boarding;
+    const double freeIn=closingIn>0?closingIn+Hold+Reset:resetLeft;
+    const double finish=catchIt?closingIn:(travel>freeIn?travel:freeIn)+Boarding;
     const double risk=cautious&&threat?(value>=2000?1.6:0.65):0.0;
     return travel+risk+(finish>left?100.0:0.0);
 }

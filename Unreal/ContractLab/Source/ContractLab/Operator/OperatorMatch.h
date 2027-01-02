@@ -27,7 +27,9 @@ USTRUCT()
 struct FOperatorLiftState {
     GENERATED_BODY()
     UPROPERTY() FVector Center=FVector::ZeroVector;
-    UPROPERTY() double SealAt=0;
+    UPROPERTY() double SealAt=0;     // Pending seal only.
+    UPROPERTY() double LastSealAt=0; // Retained for reset cues, including late join.
+    double CueSeal() const{return SealAt>0?SealAt:LastSealAt;}
     UPROPERTY() int32 Cycle=0;
 };
 

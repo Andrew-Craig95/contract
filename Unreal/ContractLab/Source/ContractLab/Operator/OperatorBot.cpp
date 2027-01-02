@@ -437,10 +437,11 @@ void AOperatorBot::Evacuate(float Dt,FVector& Travel){
     if(Fighting){FVector Ignore;Engage(Dt,Ignore);}
     if(!C->CanAct()||!M->Extracting())return;
     for(int32 I=0;I<S->Lifts.Num();++I){
-        const auto& Lift=S->Lifts[I];const FVector Off=Here-Lift.Center;
+        const auto& Lift=S->Lifts[I];const FVector Off=C->GetActorLocation()-Lift.Center;
         if(!OperatorTower::Inside(Off.X,Off.Y,Off.Z))continue;
-        if(!Lift.SealAt&&Left>=OperatorTower::Boarding)M->LiftAction(C,S->TowerRound,I);
-        if(Lift.SealAt>0){
+        const double Ready=OperatorTower::ReadyAt(Lift.LastSealAt);
+        if(!Lift.SealAt&&Now>=Ready&&Left>=OperatorTower::Boarding)M->LiftAction(C,S->TowerRound,I);
+        if(Lift.SealAt>0||(Now<Ready&&Ready+OperatorTower::Boarding<=S->ExtractEnds)){
             if(Off.Size2D()>92)Travel=-Off.GetSafeNormal2D();else Halt(Travel);
             if(!Fighting&&bThreat)Steer(Threat,Skill.Hand,Dt);
             return;
@@ -458,7 +459,7 @@ void AOperatorBot::Evacuate(float Dt,FVector& Travel){
             for(const FVector& To:Line){Dist+=FVector::Dist(From,To);From=To;}
             Dist+=FVector::Dist(From,L.Center);
             const bool Unsafe=bThreat&&ThreatAge<3&&FVector::Dist2D(Threat,L.Center)<850;
-            const double Score=OperatorTower::EscapeCost(Dist/Speed,L.SealAt-Now,Left,M->bTowerCover,Unsafe,Main?Main->Price:0);
+            const double Score=OperatorTower::EscapeCost(Dist/Speed,L.SealAt-Now,Left,M->bTowerCover,Unsafe,Main?Main->Price:0,OperatorTower::ReadyAt(L.LastSealAt)-Now);
             if(Score<Best){Best=Score;Choice=I;}
         }
         if(Choice!=LiftGoal){Path.Reset();RouteAt=0;LookAt=0;LiftGoal=Choice;}

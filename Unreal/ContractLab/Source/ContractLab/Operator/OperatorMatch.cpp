@@ -507,7 +507,7 @@ void AOperatorMatch::StartRound(){
     bRetreatChecked=false;RetreatGoals.Reset();
     if(!State()->Lifts.IsEmpty()){
         ++State()->TowerRound;State()->ExtractEnds=0;
-        for(auto& Pad:State()->Lifts){Pad.Cycle=0;Pad.SealAt=0;}
+        for(auto& Pad:State()->Lifts){Pad.Cycle=0;Pad.SealAt=Pad.LastSealAt=0;}
     }
     auto* S=State();++S->Round;S->Reason.Reset();S->Winner=-1;S->bLastPush=S->bLocked=false;S->FuseEnds=0;S->FuseSite=S->Loose=-1;S->RelaySite=-1;S->RelayEnds=0;
     if(Decoy){

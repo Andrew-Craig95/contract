@@ -10,7 +10,7 @@
 
 namespace {
 bool AtLift(const AOperatorCharacter* C,const FOperatorLiftState& Pad){
-    const FVector D=AOperatorMatch::Feet(C)-Pad.Center;
+    const FVector D=C->GetActorLocation()-Pad.Center;
     return OperatorTower::Inside(D.X,D.Y,D.Z);
 }
 bool Passenger(const AOperatorCharacter* C){
@@ -33,9 +33,9 @@ void AOperatorMatch::SetupTower(){
         FParse::Value(Cmd, *FString::Printf(TEXT("Tower%sZ="),Name),At.Z);
         State()->Lifts.AddDefaulted_GetRef().Center=At;
     };
-    Add(TEXT("West"),FVector(-3320,500,0));
-    Add(TEXT("Mid"),FVector(440,235,0));
-    Add(TEXT("East"),FVector(2670,35,0));
+    Add(TEXT("West"),FVector(-3315,495,0));
+    Add(TEXT("Mid"),FVector(445,785,0));
+    Add(TEXT("East"),FVector(2655,75,0));
     State()->ForceNetUpdate();
 #endif
 }
@@ -91,9 +91,11 @@ void AOperatorMatch::LiftAction(AOperatorCharacter* C,int32 Sequence,int32 Pad){
     if(!S->Lifts.IsValidIndex(Pad))return;
     auto& L=S->Lifts[Pad];
     const bool Inside=AtLift(C,L);
-    if(!OperatorTower::Call(S->TowerRound,Sequence,Pad,Passenger(C),Inside,L.SealAt,Now,S->ExtractEnds)){
+    if(!OperatorTower::Call(S->TowerRound,Sequence,Pad,Passenger(C),Inside,L.SealAt,Now,S->ExtractEnds,L.LastSealAt)){
         if(C->IsPlayerControlled()&&!L.SealAt)C->GetPlayerState<AOperatorPlayer>()->ClientNote(
-            Inside?TEXT("Too late to call. Find a boarding lift."):TEXT("Stand inside the lift."));
+            !Inside?TEXT("Stand inside the lift."):
+            Now+OperatorTower::Boarding>S->ExtractEnds?TEXT("Too late to call. Find a boarding lift."):
+            TEXT("Lift resetting. Wait for the doors."));
         return;
     }
     L.SealAt=Now+OperatorTower::Boarding;++L.Cycle;
@@ -144,7 +146,7 @@ void AOperatorMatch::ResolveSeals(){
             if(OperatorTower::Board(true,Passenger(C),SampledAt[I],L.SealAt,Now,S->ExtractEnds))
                 SavePassenger(C,C->GetPlayerState<AOperatorPlayer>(),I);
         }
-        Boarding[I].Reset();L.SealAt=0;S->ForceNetUpdate();
+        Boarding[I].Reset();L.LastSealAt=L.SealAt;L.SealAt=0;S->ForceNetUpdate();
     }
     if(Now>S->ExtractEnds)FinishExtraction();
 }

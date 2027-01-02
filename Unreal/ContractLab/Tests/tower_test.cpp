@@ -7,7 +7,13 @@ int main(){
     assert(!Eligible(true,12,6,true,3));
     assert(!Eligible(true,2,6,false,0));
     assert(Eligible(true,12,6,false,3));
-    assert(Inside(90,120,50) && !Inside(91,120,0) && !Inside(0,0,-51));
+    assert(Inside(130,-130,96) && !Inside(131,0,0) && !Inside(0,0,-60));
+    assert(Inside(-130,129,259) && !Inside(0,0,260) && !Inside(0,-131,95));
+    assert(!Call(7,7,2,true,true,0,106.099,112,104));
+    assert(Call(7,7,2,true,true,0,ReadyAt(104),112,104));
+    assert(!Call(7,7,2,true,true,0,ReadyAt(108),112,108));
+    assert(EscapeCost(.1,0,3,false,false,0,2.1)>100);
+    assert(EscapeCost(.5,.2,4,false,false,0)>100);
     assert(Call(7,7,2,true,true,0,110,112));
     assert(!Call(7,7,2,true,true,0,110.001,112));
     assert(!Call(7,6,2,true,true,0,105,112));
@@ -23,7 +29,7 @@ int main(){
     assert(!Board(true,true,109,112,113,112));
     // Miss an active cycle by a fraction and the next one will be too late.
     assert(EscapeCost(1.1,1,2,false,false,0)>EscapeCost(1.5,1.9,2,false,false,0));
-    assert(EscapeCost(1.1,1,4,false,false,0)<EscapeCost(1.5,1.9,4,false,false,0));
+    assert(EscapeCost(1.1,1,6,false,false,0)<EscapeCost(1.5,1.9,6,false,false,0));
     assert(EscapeCost(3,0,6,true,true,3200)>EscapeCost(4,0,6,true,false,3200));
     assert(EscapeCost(3,0,6,true,true,0)<EscapeCost(4,0,6,true,false,0));
     assert(CanPause(6,2.5,.75) && !CanPause(5.99,2.5,.75));

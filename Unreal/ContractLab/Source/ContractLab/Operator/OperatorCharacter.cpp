@@ -379,7 +379,7 @@ void AOperatorCharacter::ServerLift_Implementation(int32 Sequence,int32 Pad){
 void AOperatorCharacter::SetUsing(bool bOn){
     if(bOn)if(const auto* S=GetWorld()->GetGameState<AOperatorState>();S&&S->Phase==EOperatorPhase::Extract){
         if(IsLocallyControlled()&&IsPlayerControlled()&&CanAct()){
-            const FVector Here=AOperatorMatch::Feet(this);
+            const FVector Here=GetActorLocation();
             const int32 Pad=S->Lifts.IndexOfByPredicate([&](const FOperatorLiftState& L){
                 const FVector D=Here-L.Center;return OperatorTower::Inside(D.X,D.Y,D.Z);
             });
