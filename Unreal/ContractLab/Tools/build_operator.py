@@ -205,6 +205,20 @@ def coated(name,stem,size,tint=(1,1,1),grey=.5,lift=1.,shine=1.,metal=0,bump=1.,
         c*=top ? float3(1,1,1)*lerp(.91,1.04,wash) : fade*(1-.11*rust);
         if(!top)c=lerp(c,c*float3(.79,.76,.72)+.033,foot);
         """
+    if name=="M_QuaySlab":
+        # Broad cast panels. Fade the seams at grazing angles to avoid shimmer.
+        # Use the existing world position and noise, with no new texture fetches.
+        paint+="""
+        float2 panelCM=float2(415.0,335.0);
+        float2 metric=P.xy+float2(120.0,84.0);
+        float2 seg=abs(frac(metric/panelCM+.5)-.5)*panelCM;
+        float footprint=max(1.0,max(fwidth(metric.x),fwidth(metric.y)));
+        float seam=1.0-smoothstep(.3,.9+footprint,min(seg.x,seg.y));
+        float2 cell=floor(metric/panelCM);
+        float shade=frac(dot(cell,float2(.381,.613)));
+        float worn=smoothstep(.16,.71,n+.21*l);
+        c*=(.94+.085*shade+.035*worn)*(1.0-.39*seam/footprint);
+        """
     to(hlsl(m,(NOISE%"(abs(N.z)>.6?P.xy:float2(P.x+P.y,P.z))/170")+AXIS+
         f"float l=dot(C,float3(.3,.59,.11));float3 c=lerp(C,l.xxx,{grey})*lerp(1,.34/max(l,.04),{even})*float3({tint[0]},{tint[1]},{tint[2]})*{lift};\n"+paint+
         f"c*=.88+.24*n;if(!top)c*=1-{grime}*smoothstep(55,0,P.z+n*30);return saturate(c);",3,C=sample("diff",0),P=P3,N=N),P.MP_BASE_COLOR)
@@ -761,6 +775,7 @@ def port_landmarks(roofs):
         "Iron":surface("M_PortIron",(.057,.085,.109),.48,.42),
         "Ivory":surface("M_PortEnamel",(.62,.56,.43),.62,.03,WORN),
         "Glass":surface("M_PortGlass",(.10,.14,.16),.09,.72),
+        "Timber":need(SCENE+"/Materials/M_CrateEdge"),
         "Stone":surface("M_QuayStone",(.43,.40,.33),.84,0,WORN),
         "Stripe":surface("M_QuayStripe",(.64,.49,.26),.84,pattern="(.68+.25*n)"),
         "Grate":surface("M_QuayGrate",(.18,.19,.19),.65,.26),
@@ -814,6 +829,7 @@ def quay_finishes():
     coated("M_QuayLane","asphalt_02",420,(1.,1.02,1.06),.90,1.44,grime=0,quay=True,mix=True)
     coated("M_QuayCobble","cobblestone_floor_04",185,(1.,.97,.92),.75,.92,grime=0,quay=True,even=.45)
     coated("M_QuaySlab","floor",400,(1.03,1.,.95),.9,1.35,grime=0,quay=True,mix=True)
+    coated("M_QuayMarine","container_side",240,(.34,.64,.65),.94,1.19,.85,.12,quay=True)
     coated("M_QuayCargo","container_side",240,(.82,.42,.265),.95,1.28,.87,.10,quay=True)
     return {"M_Brick":"M_QuayBrick","M_Factory":"M_QuayBrick","M_WallA":"M_QuayA",
             "M_WallB":"M_QuayB","M_Plaster":"M_QuayLime","M_Concrete":"M_QuayQuoin"}
@@ -826,6 +842,8 @@ def customs():
     sys.path.insert(0,str(ROOT/"Tools"));import customs_plan as P,importlib;importlib.reload(P)
     X0,X1,Y0,Y1,H,HB=P.X0,P.X1,P.Y0,P.Y1,P.H,P.HB
     # Places written here are as drawn; P.Y moves them along with the plan.
+    import customs_freight as freight
+    importlib.reload(freight)
     finishes=quay_finishes()
     def facade(n,x0,y0,x1,y1,m="M_Concrete",h=360):
         wall(n,x0,y0,x1,y1,finishes.get(m,m),h)
@@ -842,8 +860,12 @@ def customs():
         if min(x1-x0,y1-y0)>650 and h<HB:   # An upper floor set back behind the edge, with a tiled roof. Out of reach, and out of the way of grenades thrown over.
             up=R.choice((170,240,310));roofs[n]=h+up
             look(n+"_Upper",x0+150,y0+150,h,x1-150,y1-150,h+up,m);look(n+"_Tiles",x0+125,y0+125,h+up,x1-125,y1-125,h+up+16,"M_RoofTile")
-    for n,a,b,c,d,m,h in P.WALLS:wall(n,min(a,c),min(b,d),max(a,c),max(b,d),finishes.get(m,m),h)
-    for n,x0,y0,x1,y1,h in P.CONTAINERS:container(n,x0,y0,x1,y1,h,"M_QuayCargo" if n in ("Gate_Container","Court_Container_N","Apron_Container") else "M_Container")
+    for n,a,b,c,d,m,h in P.WALLS:
+        skin="M_Trim" if n=="Office_Shelf" else finishes.get(m,m)
+        wall(n,min(a,c),min(b,d),max(a,c),max(b,d),skin,h)
+    for n,x0,y0,x1,y1,h in P.CONTAINERS:
+        skin="M_QuayCargo" if n in freight.OXIDE else "M_QuayMarine" if n in freight.MARINE else "M_Container"
+        container(n,x0,y0,x1,y1,h,skin)
     for n,x,y,s,h in P.CRATES:crate(n,x,y,s,h)
     # The window room.
     o=P.OFFICE;x0,x1,y0,y1,T,R0=(o[k] for k in ("x0","x1","y0","y1","t","high"));(w0,w1),(e0,e1),(s0,s1)=o["window"],o["east"],o["south"]

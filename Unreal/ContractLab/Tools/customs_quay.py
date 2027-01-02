@@ -500,4 +500,6 @@ def architecture(roofs):
     screens(m)
     street(m)
     docks(m)
+    import customs_freight
+    customs_freight.details(m)
     return m.batches
