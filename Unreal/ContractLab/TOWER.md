@@ -173,3 +173,9 @@ Recruit a core group of ten and two substitutes. A first run only needs four peo
 **Claude** — Start U01 using the planning branch. Check the three proposed pad centres in the actual map and place markers using an opt-in development harness. Keep the fourth as a separate comparison. Demonstrate one readable pad at player height in a short capture. Send transforms, clearances, any shared choke and commit ID. Wait for T01 before connecting the live match. No full rebuild loop, new lighting dependency, packaging, merge or config commits.
 
 At each handoff publish the head SHA, changed behaviour, evidence, unresolved issue and next owner. Keep this document as the plan. Update it when Andrew makes a decision instead of creating parallel design documents.
+
+### Runtime binding for U02
+
+Read AOperatorState.Lifts in order West, Mid, East (IDs 0, 1, 2). Empty means disabled. Each FOperatorLiftState has a ground Center in cm, Cycle incremented at call and SealAt in server seconds (zero when idle). Use OperatorTower::Inside with feet minus Center. Draw boarding only in EOperatorPhase::Extract. Compare ExtractEnds and SealAt against GetServerWorldTimeSeconds(). TowerRound is the unique sequence in this world, including rematches. Round remains the displayed floor. Suppress old cues when joining or changing sequence. Read Winner and Reason on entering Extract.
+
+AOperatorPlayer.Transfer is owner-only. Match Sequence to TowerRound before displaying a current outcome. EOperatorExit is None, Active, Saved, Killed, Stranded or Reset. Saved carries Lift, Primary, Secondary, Armor, bHelmet, bKit and Utility[4]. A saved receipt is evidence for the HUD. Only the server can consume the corresponding claim. Codex owns the E input and RPC. U02 supplies visual and audio feedback.

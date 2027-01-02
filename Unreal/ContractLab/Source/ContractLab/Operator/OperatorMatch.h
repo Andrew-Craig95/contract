@@ -8,6 +8,7 @@
 #include "OperatorContracts.h"
 #include "OperatorGrid.h"
 #include "OperatorFalseFlag.h"
+#include "OperatorTower.h"
 #include "OperatorMatch.generated.h"
 
 class AOperatorBot;
@@ -17,7 +18,32 @@ class AOperatorSentry;
 
 /** Ready is the planning phase: voting, buying, then a few seconds with the result. */
 UENUM()
-enum class EOperatorPhase : uint8 { Waiting, Ready, Live, Over, Finished };
+enum class EOperatorPhase : uint8 { Waiting, Ready, Live, Over, Finished, Extract };
+
+UENUM()
+enum class EOperatorExit : uint8 { None, Active, Saved, Killed, Stranded, Reset };
+
+USTRUCT()
+struct FOperatorLiftState {
+    GENERATED_BODY()
+    UPROPERTY() FVector Center=FVector::ZeroVector;
+    UPROPERTY() double SealAt=0;
+    UPROPERTY() int32 Cycle=0;
+};
+
+USTRUCT()
+struct FOperatorTransfer {
+    GENERATED_BODY()
+    UPROPERTY() int32 Sequence=0;
+    UPROPERTY() EOperatorExit Outcome=EOperatorExit::None;
+    UPROPERTY() int8 Lift=-1;
+    UPROPERTY() uint8 Primary=255;
+    UPROPERTY() uint8 Secondary=255;
+    UPROPERTY() uint8 Armor=0;
+    UPROPERTY() bool bHelmet=false;
+    UPROPERTY() bool bKit=false;
+    UPROPERTY() uint8 Utility[4]={0,0,0,0};
+};
 
 struct FOperatorKill {FString By,Down;int8 ByTeam=-1;bool bHead=false;uint8 With=255;double At=0;};
 
@@ -31,6 +57,9 @@ public:
     UPROPERTY(Replicated) bool bLobby=false;
     UPROPERTY(Replicated) int32 SeatsPerTeam=5;
     UPROPERTY(Replicated) int32 Round=0;
+    UPROPERTY(Replicated) int32 TowerRound=0;
+    UPROPERTY(Replicated) double ExtractEnds=0;
+    UPROPERTY(Replicated) TArray<FOperatorLiftState> Lifts;
     UPROPERTY(Replicated) int32 Blue=0;
     UPROPERTY(Replicated) int32 Orange=0;
     UPROPERTY(Replicated) int8 Attack=0;        // Team on the attack.
@@ -135,6 +164,8 @@ public:
     // -1 is a neutral Watch viewer, -2 is waiting, with no planning rights.
     UPROPERTY(Replicated) int8 Team=-1;
     UPROPERTY(Replicated) int8 PendingTeam=-1;
+    UPROPERTY(Replicated) FOperatorTransfer Transfer;
+    OperatorTower::Claim TowerClaim;
     bool MayWatch(int32 SeenTeam) const;
     UPROPERTY(Replicated) int32 Kills=0;
     UPROPERTY(Replicated) int32 Deaths=0;

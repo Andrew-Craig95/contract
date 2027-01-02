@@ -33,6 +33,9 @@ namespace OC=OperatorContracts;
 // --- What everyone sees ---------------------------------------------------------------
 void AOperatorState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(AOperatorState,TowerRound);
+    DOREPLIFETIME(AOperatorState,ExtractEnds);
+    DOREPLIFETIME(AOperatorState,Lifts);
     DOREPLIFETIME(AOperatorState,bLobby);DOREPLIFETIME(AOperatorState,SeatsPerTeam);
     DOREPLIFETIME(AOperatorState,Phase);DOREPLIFETIME(AOperatorState,bBriefing);DOREPLIFETIME(AOperatorState,EndsAt);DOREPLIFETIME(AOperatorState,Round);
     DOREPLIFETIME(AOperatorState,Blue);DOREPLIFETIME(AOperatorState,Orange);DOREPLIFETIME(AOperatorState,Attack);DOREPLIFETIME(AOperatorState,bLocked);
@@ -76,6 +79,7 @@ bool AOperatorPlayer::MayWatch(int32 SeenTeam) const{
 }
 void AOperatorPlayer::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME_CONDITION(AOperatorPlayer,Transfer,COND_OwnerOnly);
     DOREPLIFETIME(AOperatorPlayer,PendingTeam);DOREPLIFETIME(AOperatorPlayer,Team);DOREPLIFETIME(AOperatorPlayer,bReady);DOREPLIFETIME(AOperatorPlayer,Kills);DOREPLIFETIME(AOperatorPlayer,Deaths);DOREPLIFETIME(AOperatorPlayer,Assists);DOREPLIFETIME(AOperatorPlayer,HeadKills);DOREPLIFETIME(AOperatorPlayer,Damage);
     DOREPLIFETIME_CONDITION(AOperatorPlayer,Plan,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AOperatorPlayer,bKitNew,COND_OwnerOnly);
