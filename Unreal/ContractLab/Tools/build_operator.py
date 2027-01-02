@@ -46,7 +46,7 @@ def sounds():
 P=u.MaterialProperty;REDONE=set()
 def material(name,build,**props):
     path=f"{BASE}/Materials/{name}"
-    if lib.does_asset_exist(path) and name not in REDONE and REBUILD&dict(M_Person={"guns","people","looks"},M_M4Finish={"m4finish"}).get(name,{"looks"} if name.startswith("M_Cala_") else set()):   # In place: people and guns both hang on it.
+    if lib.does_asset_exist(path) and name not in REDONE and REBUILD&dict(M_Person={"guns","people","looks"},M_M4Finish={"m4finish"}).get(name,{"looks"} if name.startswith("M_Cala_") else {"customs"} if name.startswith(("M_Port","M_Quay")) else set()):   # In place: people and guns both hang on it.
         REDONE.add(name);m=need(path);edit.delete_all_material_expressions(m);build(m);edit.recompile_material(m);lib.save_loaded_asset(m);return m
     if not fresh(path,"materials"):return need(path)
     m=tools.create_asset(name,BASE+"/Materials",u.Material,u.MaterialFactoryNew())
@@ -168,9 +168,10 @@ def hlsl(m,code,size,**inputs):
 # People are painted, places are not. This much of every wall's, crate's and door's own colour is taken out, on top of its own setting.
 CALM=.6
 def calm(c):l=.3*c[0]+.59*c[1]+.11*c[2];return tuple(v+(l-v)*CALM for v in c)
-def coated(name,stem,size,tint=(1,1,1),grey=.5,lift=1.,shine=1.,metal=0,bump=1.,grime=.35,band=None,band_top=105,quay=False):
+def coated(name,stem,size,tint=(1,1,1),grey=.5,lift=1.,shine=1.,metal=0,bump=1.,grime=.35,band=None,band_top=105,quay=False,even=0.,mix=False):
     """grey: how much of the photo's own colour is dropped. Backgrounds stay calm so people stand out.
-    band: a painted strip up to band_top cm, used to tell the two sites apart."""
+    band: a painted strip up to band_top cm, used to tell the two sites apart.
+    even: pulls light and dark stones together. mix: blends in a turned copy of the photo, so its repeat is hard to spot."""
     if not quay:
         grey+=(1-grey)*CALM;tint=calm(tint);band=band and calm(band)
     path=f"{SCENE}/Materials/{name}"
@@ -181,10 +182,16 @@ def coated(name,stem,size,tint=(1,1,1),grey=.5,lift=1.,shine=1.,metal=0,bump=1.,
     m.set_editor_property("tangent_space_normal",False)
     P3=edit.create_material_expression(m,u.MaterialExpressionWorldPosition,-1300,0);N=edit.create_material_expression(m,u.MaterialExpressionVertexNormalWS,-1300,200)
     uv=hlsl(m,AXIS+f"return (top?float2(P.x,-P.y):ex?float2(P.y,-P.z):float2(P.x,-P.z))/{size:.1f};",2,P=P3,N=N)
+    if mix:
+        turned=hlsl(m,"return float2(UV.x*.79-UV.y*.61,UV.x*.61+UV.y*.79)*.83+float2(.37,.11);",2,UV=uv)
+        patch=hlsl(m,(NOISE%"P.xy/430")+"return smoothstep(.38,.62,n);",1,P=P3)
     def sample(kind,y):
         s=edit.create_material_expression(m,u.MaterialExpressionTextureSample,-850,y);s.set_editor_property("texture",texture(stem,kind))
         s.set_editor_property("sampler_type",{"diff":u.MaterialSamplerType.SAMPLERTYPE_COLOR,"nor":u.MaterialSamplerType.SAMPLERTYPE_NORMAL,"rough":u.MaterialSamplerType.SAMPLERTYPE_MASKS}[kind])
-        link(uv,s,"UVs");return s
+        if not mix:link(uv,s,"UVs");return s
+        link(uv,s,"UVs");o=edit.create_material_expression(m,u.MaterialExpressionTextureSample,-850,y+900)
+        for k in ("texture","sampler_type"):o.set_editor_property(k,s.get_editor_property(k))
+        link(turned,o,"UVs");return hlsl(m,"return lerp(A,B,M);",3,A=s,B=o,M=patch)
     paint=f"float edge=smoothstep({band_top+1.5},{band_top-1.5},P.z+(n-.5)*3);c=lerp(c,float3({band[0]},{band[1]},{band[2]})*(.8+.4*l),top?0:edge*.9);\n" if band else ""
     if quay:
         # Use existing projected diffuse and noise samples. Thin colour wash on
@@ -199,7 +206,7 @@ def coated(name,stem,size,tint=(1,1,1),grey=.5,lift=1.,shine=1.,metal=0,bump=1.,
         if(!top)c=lerp(c,c*float3(.79,.76,.72)+.033,foot);
         """
     to(hlsl(m,(NOISE%"(abs(N.z)>.6?P.xy:float2(P.x+P.y,P.z))/170")+AXIS+
-        f"float l=dot(C,float3(.3,.59,.11));float3 c=lerp(C,l.xxx,{grey})*float3({tint[0]},{tint[1]},{tint[2]})*{lift};\n"+paint+
+        f"float l=dot(C,float3(.3,.59,.11));float3 c=lerp(C,l.xxx,{grey})*lerp(1,.34/max(l,.04),{even})*float3({tint[0]},{tint[1]},{tint[2]})*{lift};\n"+paint+
         f"c*=.88+.24*n;if(!top)c*=1-{grime}*smoothstep(55,0,P.z+n*30);return saturate(c);",3,C=sample("diff",0),P=P3,N=N),P.MP_BASE_COLOR)
     to(hlsl(m,AXIS+f"float2 t=T.xy*{bump};float3 w=top?float3(t.x,t.y,0):ex?float3(0,t.x,t.y):float3(t.x,0,t.y);return normalize(N+w);",3,T=sample("nor",300),N=N),P.MP_NORMAL)
     to(hlsl(m,f"return saturate(R.r*{shine});",1,R=sample("rough",600)),P.MP_ROUGHNESS)
@@ -746,15 +753,18 @@ def port_landmarks(roofs):
     import hashlib
     folder=ROOT/"Saved/Port"
     folder.mkdir(parents=True,exist_ok=True)
+    # Rain streaks and sun-bleached patches, so the paint belongs on weathered walls.
+    WORN="(.74+.34*n)*(.94+.06*sin((UV.x+UV.y)*.23+5*n))*(.86+.14*smoothstep(0,90,UV.z))"
     finishes={
-        "Clay":surface("M_PortOxide",(.53,.135,.052),.58,.16),
-        "Teal":surface("M_PortTeal",(.036,.235,.25),.51,.23),
+        "Clay":surface("M_PortOxide",(.43,.135,.065),.66,.05,WORN),
+        "Teal":surface("M_PortTeal",(.058,.19,.195),.62,.05,WORN),
         "Iron":surface("M_PortIron",(.057,.085,.109),.48,.42),
-        "Ivory":surface("M_PortEnamel",(.74,.66,.49),.56,.06),
-        "Glass":surface("M_PortGlass",(.035,.085,.12),.24,.28),
-        "Stone":surface("M_QuayStone",(.53,.49,.40),.81),
+        "Ivory":surface("M_PortEnamel",(.62,.56,.43),.62,.03,WORN),
+        "Glass":surface("M_PortGlass",(.10,.14,.16),.09,.72),
+        "Stone":surface("M_QuayStone",(.43,.40,.33),.84,0,WORN),
         "Stripe":surface("M_QuayStripe",(.64,.49,.26),.84,pattern="(.68+.25*n)"),
         "Grate":surface("M_QuayGrate",(.18,.19,.19),.65,.26),
+        "Concrete":need(SCENE+"/Materials/M_QuayQuoin"),
         "Light":need(BASE+"/Materials/M_Lamp")}
     groups=customs_art.architecture()
     groups.update(customs_quay.architecture(roofs))
@@ -789,18 +799,21 @@ def port_landmarks(roofs):
         actor.set_actor_label("Port "+group)
         actor.set_actor_enable_collision(False)
         actor.static_mesh_component.set_static_mesh(mesh)
-        actor.static_mesh_component.set_editor_property("cast_shadow",False)
+        # Sills, canopies and pipes need a shadow to sit on the wall. Far cranes and flat road paint do not.
+        actor.static_mesh_component.set_editor_property("cast_shadow",not group.startswith(("Gantry","OldTown","QuayRoad")))
 
 
 def quay_finishes():
     # Private to Customs. Keep identical concrete, plaster and container assets
     # in other maps untouched even if the editor builds all four in one run.
     coated("M_QuayLime","grey_plaster_02",330,(1.08,1.02,.92),.74,1.28,quay=True)
-    coated("M_QuayBrick","factory_brick",275,(1.12,.95,.82),.58,1.22,quay=True)
+    coated("M_QuayBrick","factory_brick",125,(1.12,.95,.82),.58,1.22,quay=True)
     coated("M_QuayA","yellow_plaster",340,(1.12,1.,.84),.70,1.58,band=(.51,.22,.095),band_top=82,quay=True)
     coated("M_QuayB","wall",310,(.90,1.03,1.04),.84,1.15,band=(.068,.26,.28),band_top=82,quay=True)
     coated("M_QuayQuoin","wall",320,(1.04,1.,.94),.82,1.12,grime=.24,quay=True)
-    coated("M_QuayLane","asphalt_02",420,(1.,1.02,1.06),.90,1.44,grime=0,quay=True)
+    coated("M_QuayLane","asphalt_02",420,(1.,1.02,1.06),.90,1.44,grime=0,quay=True,mix=True)
+    coated("M_QuayCobble","cobblestone_floor_04",185,(1.,.97,.92),.75,.92,grime=0,quay=True,even=.45)
+    coated("M_QuaySlab","floor",400,(1.03,1.,.95),.9,1.35,grime=0,quay=True,mix=True)
     coated("M_QuayCargo","container_side",240,(.82,.42,.265),.95,1.28,.87,.10,quay=True)
     return {"M_Brick":"M_QuayBrick","M_Factory":"M_QuayBrick","M_WallA":"M_QuayA",
             "M_WallB":"M_QuayB","M_Plaster":"M_QuayLime","M_Concrete":"M_QuayQuoin"}
@@ -819,8 +832,8 @@ def customs():
     def place(name,at,*r,**k):prop(name,(at[0],P.Y(at[1]),at[2]),*r,**k)
     def say(word,at,*r):sign(word,(at[0],P.Y(at[1]),at[2]),*r)
     box("Floor",(X0,Y0,-40),(X1,Y1,0),"M_QuayLane","stone")
-    for n,r,m in (("Mid_West",(-3500,-700,-1700,700),"M_Cobble"),("Mid",(-1700,-950,650,950),"M_Cobble"),("Mid_East",(650,-950,1650,550),"M_Cobble"),("Conn_A",(-350,950,1450,2250),"M_Cobble"),("Conn_B",(200,-2210,1450,-950),"M_Cobble"),("Alley",(-1850,-2700,200,-950),"M_Cobble"),
-        ("A",(100,2250,2230,3620),"M_Slab"),("B",(590,-3620,2230,-2250),"M_Slab"),("Hall",(-2250,-3620,-150,-3000),"M_Slab"),("Court",(1650,-2210,2900,2210),"M_Slab"),("Yard",(-4740,-900,-4100,900),"M_Slab")):look("Ground_"+n,r[0],P.Y(r[1]),-1,r[2],P.Y(r[3]),1,m)
+    for n,r,m in (("Mid_West",(-3500,-700,-1700,700),"M_QuayCobble"),("Mid",(-1700,-950,650,950),"M_QuayCobble"),("Mid_East",(650,-950,1650,550),"M_QuayCobble"),("Conn_A",(-350,950,1450,2250),"M_QuayCobble"),("Conn_B",(200,-2210,1450,-950),"M_QuayCobble"),("Alley",(-1850,-2700,200,-950),"M_QuayCobble"),
+        ("A",(100,2250,2230,3620),"M_QuaySlab"),("B",(590,-3620,2230,-2250),"M_QuaySlab"),("Hall",(-2250,-3620,-150,-3000),"M_QuaySlab"),("Court",(1650,-2210,2900,2210),"M_QuaySlab"),("Yard",(-4740,-900,-4100,900),"M_QuaySlab")):look("Ground_"+n,r[0],P.Y(r[1]),-1,r[2],P.Y(r[3]),1,m)
     for n,r in dict(West=(X0-40,Y0,X0,Y1),East=(X1,Y0,X1+40,Y1),South=(X0-40,Y0-40,X1+40,Y0),North=(X0-40,Y1,X1+40,Y1+40)).items():facade("Outer_"+n,*r,m="M_Concrete",h=520)
     R=random.Random(11)
     roofs={}
@@ -853,7 +866,7 @@ def customs():
     # Roofs, their beams and lights.
     for n,x0,y0,x1,y1,z in P.ROOFS:
         box(n,(x0,y0,z),(x1,y1,z+20),"M_Steel","metal")
-        for i in range(1,int((x1-x0)/420)+1):x=x0+(x1-x0)*i/(int((x1-x0)/420)+1);look(f"{n}_Beam{i}",x-10,y0,z-30,x+10,y1,z,"M_Trim")
+        for i in range(1,int((x1-x0)/420)+1):x=x0+(x1-x0)*i/(int((x1-x0)/420)+1);look(f"{n}_Beam{i}",x-10,y0,z-30,x+10,y1-(42 if n=="B_Roof" else 0),z,"M_Trim")
     n=0
     for x,y,z in [(x,y,HB-34) for x in (930,1500,1930) for y in (-3310,-2900,-2490)]+[(x,-3385,H-32) for x in (-2050,-1500,-900,-350)]+[(x,2450,HB-32) for x in (-1500,-800,-150)]:ceiling_light(n,x,P.Y(y),z);n+=1
     # Lintels and frames where a street meets a site or the top of mid.
@@ -863,18 +876,19 @@ def customs():
         box("Lintel_"+n,r[:3],r[3:],finishes.get(m,m),"stone")
         for k,v in enumerate((lo,hi)):look(f"Jamb_{n}_{k}",*((v-9,at-deep-7,0,v+9,at+deep+7,z) if along=="x" else (at-deep-7,v-9,0,at+deep+7,v+9,z)),"M_Trim")
         look("Head_"+n,*((lo-9,at-deep-7,z-7,hi+9,at+deep+7,z+7) if along=="x" else (at-deep-7,lo-9,z-7,at+deep+7,hi+9,z+7)),"M_Trim")
-    gate("A_Mid","x",1010,1270,2230,265,H,"M_WallA");gate("A_Court","x",2330,2650,2230,265,H,"M_WallA");gate("B_Mid","x",1010,1270,-2230,265,HB,"M_WallB");gate("B_Court","x",2330,2650,-2230,265,HB,"M_WallB")
-    gate("Mid_1","y",150,650,-2320,275,H,"M_Concrete");gate("Mid_2","y",-650,-150,-2320,275,H,"M_Concrete");gate("Hall_In","x",-2250,-1850,-2980,265,H,"M_WallB");gate("Hall_Out","y",-3620,-3000,-170,280,H,"M_WallB");gate("Link","y",-2690,-2310,-1870,260,H,"M_WallB")
-    gate("Gallery_In","x",-1700,-1200,2670,270,HB,"M_WallA");gate("Conn_B","x",200,800,-970,280,H,"M_Plaster");gate("Alley","x",-1700,-1150,-970,280,H,"M_Factory")
+    for g in P.GATES:gate(*g)
     # Set dressing. Solid only against a wall, where someone could walk into it.
     for x,y,yaw in ((-4690,-250,90),(-4690,0,90),(-4690,250,90),(3740,300,90),(3740,-300,90),(-3560,850,0)):place("concrete_road_barrier",(x,y,0),yaw,solid=True,tag="stone")
     for x,y in ((-3460,2940),(-1730,3590),(500,3580),(440,3585),(2190,3570),(2310,3575),(2960,2300),(-3540,-960),(-2200,-3585),(-190,-2660),(560,-3580),(2190,-3570),(2960,-2280),(-1660,-2215),(1690,1165),(1690,-1165),(-1660,-740),(1410,1240),(940,-1700)):place("barrel_03",(x,y,0),x%90,solid=True)
     place("portable_generator",(3740,560,0),90,solid=True);place("utility_box_02",(2870,1900,0),90,solid=True);place("utility_box_02",(-3470,-660,0),90,solid=True);place("propane_tank",(3740,-560,0),0,solid=True);place("propane_tank",(1890,-2150,0),0,solid=True);place("metal_trash_can",(-1100,-2290,7),0,solid=True);place("metal_trash_can",(-310,1000,7),0,solid=True)
-    for x,y,yaw in ((-3000,692,180),(-2100,-692,0),(-600,-942,0),(1300,-742,0),(400,1642,180),(-2700,2908,0),(-900,2958,0),(1700,2258,0),(2100,2258,0),(-3000,-2308,180),(-600,-2258,180),(2200,2200,180),(-900,-3008,180)):place("industrial_wall_lamp",(x,y,215),yaw,1.2)
-    for x,y,yaw in ((-3300,686,180),(0,1636,180),(-2600,-686,0),(-900,-936,0),(1200,-736,0),(-2500,2914,0),(500,-1636,0)):place("exterior_aircon_unit",(x,y,305),yaw)
+    for x,y,yaw in P.WALL_LAMPS:place("industrial_wall_lamp",(x,y,215),yaw,1.2)
+    for x,y,yaw in P.AIRCONS:place("exterior_aircon_unit",(x,y,305),yaw)
     for x,y,yaw in ((2222,2760,90),(1290,-2262,0),(-2348,670,-90),(-2348,-160,-90)):place("security_camera_01",(x,y,330),yaw)
     # The port outside: container stacks and cranes over the walls, water to the east, the city to the west.
-    look("Ground_Far",-30000,-30000,-60,30000,30000,-45,"M_Asphalt")
+    surface("M_QuayWater",(.018,.050,.056),.07,0,"(.7+.6*n)")
+    look("Water",-30000,-30000,-240,30000,30000,-225,"M_QuayWater")
+    look("Ground_West",-30000,-30000,-62,-6000,30000,-47,"M_QuayLane");look("Ground_Far",-30000,-5200,-60,7600,5200,-45,"M_QuayLane");look("Quay_Edge",7600,-5200,-225,7660,5200,-30,"M_QuayQuoin")
+    for s in (-1,1):look(f"Quay_Side{s}",-30000,min(s*5200,s*7300),-60,4700,max(s*5200,s*7300),-45,"M_QuaySlab");look(f"Quay_Side_Edge{s}",-30000,s*7330-30,-225,4700,s*7330+30,-30,"M_QuayQuoin")
     for i in range(34):
         side=i%4;a=R.uniform(-5200,4600);d=R.uniform(700,1900);n=R.randint(2,4)
         x,y=((a,Y1+d),(a,Y0-d),(X1+d,a*.75),(X0-d,a*.75))[side];w,l=(620,250) if side<2 else (250,620)
@@ -887,12 +901,12 @@ def customs():
     port_landmarks(roofs)
     say("A",(2208,3267,247),180,157);say("B",(2208,-3267,247),180,157)
     say("WATERWORKS",(2208,3267,159),180,28);say("COLD STORE",(2208,-3267,159),180,28)
-    for word,y in (("A  >",700),("<  B",-700)):say(word,(-3508,y,235),180,140)
+    for word,x,y,z,yaw,size,_ in P.WALL_SIGNS:say(word,(x,y,z),yaw,size)
     for x,yaw in ((2460,0),(2140,180)):
         say("DISPATCH",(x,75,354),yaw,32)
         say("A",(x,218,307),yaw,43);say("B",(x,-68,307),yaw,43)
     say("MID",(-2348,0,300),180,80);say("A",(1140,2195,320),-90,75);say("A",(2490,2195,320),-90,75);say("B",(1140,-2195,320),90,75);say("B",(2490,-2195,320),90,75)
-    say("A  >",(250,1642,250),-90,130);say("B",(500,-942,330),90,75);say("B",(-1425,-942,330),90,75);say("CUSTOMS",(626,190,284),180,55)
+    say("B",(500,-942,330),90,75);say("B",(-1425,-942,330),90,75);say("CUSTOMS",(626,190,284),180,55)
     air(quay=True);close_map(u.OperatorMatch)
 
 def cala_town():

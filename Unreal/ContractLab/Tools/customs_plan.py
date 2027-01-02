@@ -63,6 +63,16 @@ DECK_BOXES=[("Mid_Deck_Box_1",-1180,620,-1070,740,140),("Mid_Deck_Box_2",-850,82
 # Roofs: x0, y0, x1, y1, underside.
 ROOFS=[("Gallery_Roof",-1700,2250,100,2650,HB),("Hall_Roof",-2250,-3620,-150,-3000,H),("B_Roof",550,-3620,2270,-2210,HB)]
 
+# Lintels where a street meets a site or mid, as drawn: name, axis it runs along, from, to, position, underside, top, material.
+GATES=[("A_Mid","x",1010,1270,2230,265,H,"M_WallA"),("A_Court","x",2330,2650,2230,265,H,"M_WallA"),("B_Mid","x",1010,1270,-2230,265,HB,"M_WallB"),("B_Court","x",2330,2650,-2230,265,HB,"M_WallB"),
+    ("Mid_1","y",150,650,-2320,275,H,"M_Concrete"),("Mid_2","y",-650,-150,-2320,275,H,"M_Concrete"),("Hall_In","x",-2250,-1850,-2980,265,H,"M_WallB"),("Hall_Out","y",-3620,-3000,-170,280,H,"M_WallB"),("Link","y",-2690,-2310,-1870,260,H,"M_WallB"),
+    ("Gallery_In","x",-1700,-1200,2670,270,HB,"M_WallA"),("Conn_B","x",200,800,-970,280,H,"M_Plaster"),("Alley","x",-1700,-1150,-970,280,H,"M_Factory")]
+# Things hung on the walls, as drawn: x, y, facing. The facades leave room for them.
+WALL_LAMPS=[(-3000,692,180),(-2100,-692,0),(-600,-942,0),(1300,-742,0),(400,1642,180),(-2700,2908,0),(-900,2958,0),(1700,2258,0),(2100,2258,0),(-3000,-2308,180),(-600,-2258,180),(2200,2200,180),(-900,-3008,180)]
+AIRCONS=[(-3300,686,180),(0,1636,180),(-2600,-686,0),(-900,-936,0),(1200,-736,0),(-2500,2914,0),(500,-1636,0)]
+# Painted directions on a wall: text, x, y, z, facing, letter size, board colour.
+WALL_SIGNS=[("A  >",-3508,885,174,180,112,"Clay"),("<  B",-3508,-945,174,180,112,"Teal"),("A  >",180,1642,165,-90,112,"Clay")]
+
 STARTS=dict(Attack=[(-4350,y) for y in (-440,-220,0,220,440)],Defend=[(3500,y) for y in (-440,-220,0,220,440)])
 POINTS=dict(Exit_Base=[(-3850,0)],Exit_Mid=[(-1900,-250)],
     # Side objectives: news about one site lies on the way to the other.

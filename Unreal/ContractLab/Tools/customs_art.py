@@ -67,10 +67,11 @@ def cold_store(m):
     m.zone("ColdStore", False)
     m.frame(*SITE_B)
     for x in (-815,-450,-110,245,610):
+        # The room runs from 720 south to 650 north of the site's middle.
         for h in (398,451):
-            m.box("Teal",x,0,h,16,1410,11)
+            m.box("Teal",x,-35,h,16,1364,11)
         for i in range(10):
-            m.pipe("Iron",(x,-705+141*i,398+53*(i%2)),(x,-564+141*i,451-53*(i%2)),5,n=5)
+            m.pipe("Iron",(x,-715+136*i,398+53*(i%2)),(x,-579+136*i,451-53*(i%2)),5,n=5)
     for y in (-620,560):
         for z,mat in ((426,"Ivory"),(403,"Teal")):
             m.pipe(mat,(-935,y,z),(735,y,z),9,n=10)
@@ -84,7 +85,7 @@ def exchange(m):
     m.zone("Exchange", False)
     x = OFFICE["x0"]
     m.frame(x,190)
-    m.box("Teal",12,0,289,36,681,101)
+    m.box("Teal",-3,0,289,10,681,101)
     for y in range(-324,325,27):
         m.box("Iron",-8,y,288,6,3,90)
     for z in (241,338):
