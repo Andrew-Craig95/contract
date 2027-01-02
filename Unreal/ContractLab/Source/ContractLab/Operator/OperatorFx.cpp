@@ -72,7 +72,7 @@ void UOperatorFx::Impact(const FVector& At,const FVector& Normal,EOperatorSurfac
         for(int32 I=0;I<3;++I){
             const FVector Away=(N*.64+Dice.VRand()).GetSafeNormal();
             const FVector V=Away-N*FMath::Min(0.,2.*(Away|N));
-            Sparks[NextSpark]={At+N*1.5,V*Dice.FRandRange(225.f,445.f),Dice.FRandRange(.047f,.093f)};
+            Sparks[NextSpark]={At+N*1.5,V*Dice.FRandRange(225.f,445.f),float(Dice.FRandRange(.047f,.093f))};
             NextSpark=(NextSpark+1)%SparkCount;
         }
     }
