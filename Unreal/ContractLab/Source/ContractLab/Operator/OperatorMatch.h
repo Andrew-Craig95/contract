@@ -257,6 +257,7 @@ public:
     float Drag() const{return HasPerk(1,OperatorContracts::Reinforced)?1.35f:1;}   // How much longer the attackers' work takes: bots buy that perk now and then.
     void Grant(int32 Team,int32 Money){Bank[Team]=Money;ShowMoney();}
     static int32 PriceFor(const AOperatorCharacter* C,uint8 Item);
+    bool bTowerCover=false;
     bool Extracting() const{return State()&&State()->Phase==EOperatorPhase::Extract;}
     bool CanFight() const{return IsLive()||Extracting();}
     void ResolveSeals();

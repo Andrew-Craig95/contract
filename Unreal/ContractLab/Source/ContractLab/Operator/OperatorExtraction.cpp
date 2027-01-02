@@ -26,6 +26,7 @@ void AOperatorMatch::SetupTower(){
     FString Tour;
     if(SimRounds||!FParse::Param(Cmd,TEXT("OperatorTower"))||FParse::Value(Cmd,TEXT("OperatorTour="),Tour)||
        !GetWorld()->GetMapName().EndsWith(TEXT("Operator_Customs")))return;
+    bTowerCover=FParse::Param(Cmd,TEXT("OperatorTowerCover"));
     auto Add=[&](const TCHAR* Name,FVector At){
         FParse::Value(Cmd, *FString::Printf(TEXT("Tower%sX="),Name),At.X);
         FParse::Value(Cmd, *FString::Printf(TEXT("Tower%sY="),Name),At.Y);
@@ -42,9 +43,10 @@ void AOperatorMatch::SetupTower(){
 void AOperatorMatch::TraceExit(const TCHAR* Event,const AOperatorCharacter* C,const AOperatorPlayer* PS) const{
     if(!bEconomy||!C||!PS||PS->Team<0)return;
     const auto* S=State();
-    UE_LOG(LogTemp,Display,TEXT("OPERATOR_TOWER event=%s seq=%d round=%d team=%d seat=%d bank=%d alive=%d outcome=%d pad=%d %s"),
-        Event,S->TowerRound,S->Round,int32(PS->Team),int32(C->Seat),Bank[PS->Team],int32(C->IsAlive()),
-        int32(PS->Transfer.Outcome),int32(PS->Transfer.Lift),*GearOf(PS));
+    UE_LOG(LogTemp,Display,TEXT("OPERATOR_TOWER event=%s seq=%d round=%d cover=%d team=%d seat=%d bank=%d alive=%d outcome=%d pad=%d secured=%d %s"),
+        Event,S->TowerRound,S->Round,int32(bTowerCover),int32(PS->Team),int32(C->Seat),Bank[PS->Team],int32(C->IsAlive()),
+        int32(PS->Transfer.Outcome),int32(PS->Transfer.Lift),
+        int32(PS->Transfer.Outcome==EOperatorExit::Saved&&PS->TowerClaim.Sequence==S->TowerRound),*GearOf(PS));
 }
 
 bool AOperatorMatch::BeginExtraction(bool bFinished,int32 Living){
@@ -67,7 +69,7 @@ bool AOperatorMatch::BeginExtraction(bool bFinished,int32 Living){
         PS->Transfer.Outcome=bFinished||S->Round==ContractMatch::MaxRounds/2?EOperatorExit::Reset:
             Run&&It->IsAlive()?EOperatorExit::Active:EOperatorExit::Killed;
         if(Run&&It->IsAlive()){
-            It->bFrozen=false;It->bHauling=false;It->bUnarmed=false;It->ForceNetUpdate();
+            It->bFrozen=false;It->bQuick=It->bLight=false;It->bHauling=false;It->bUnarmed=false;It->ForceNetUpdate();
         }
         PS->ForceNetUpdate();TraceExit(TEXT("decision"),*It,PS);
     }
@@ -81,6 +83,7 @@ void AOperatorMatch::LiftAction(AOperatorCharacter* C,int32 Sequence,int32 Pad){
     if(!Extracting()||Sequence!=S->TowerRound||!Passenger(C)||C->NadeAim>=0)return;
     const double Now=S->GetServerWorldTimeSeconds();
     if(Pad==INDEX_NONE){
+        for(const auto& L:S->Lifts)if(AtLift(C,L))return; // Match E priority on clients.
         if(C->Gun->IsReloading())return;
         if(auto* G=GunFor(C))Use(C,EOperatorUse::TakeGun,G,Now);
         return;
@@ -150,6 +153,7 @@ void AOperatorMatch::TickExtraction(){
     auto* S=State();
     const double Now=S->GetServerWorldTimeSeconds();
     ResolveSeals();if(!Extracting())return;
+    if(!Kits.IsEmpty()&&Now>=NextTick){NextTick=float(Now)+.1f;TickKits();}
     for(int32 I=0;I<S->Lifts.Num();++I){
         const auto& L=S->Lifts[I];if(!L.SealAt)continue;
         auto& Group=Boarding[I];Group.Reset();SampledAt[I]=Now;

@@ -1,5 +1,7 @@
 #include "OperatorBot.h"
 #include "OperatorAudio.h"
+#include "OperatorArmory.h"
+#include "OperatorItem.h"
 #include "OperatorCharacter.h"
 #include "OperatorGrenade.h"
 #include "OperatorGun.h"
@@ -24,6 +26,7 @@ AOperatorMatch* AOperatorBot::Match() const{return GetWorld()->GetAuthGameMode<A
 void AOperatorBot::UpdateControlRotation(float Dt,bool bUpdatePawn){if(bUpdatePawn&&GetPawn())GetPawn()->FaceRotation(GetControlRotation(),Dt);}
 
 void AOperatorBot::NewRound(bool bInAttack,int32 InSite,int32 InLane,float InPatience,int32 Level){
+    LiftGoal=INDEX_NONE;LiftReview=CoverUntil=0;bCovered=bSalvaged=false;
     bAttack=bInAttack;Site=InSite;bHome=bGathered=false;Answered=-1;AnswerAt=0;
     Skill=FOperatorSkill::For(Level);Lane=InLane;Patience=InPatience;Depth=-1;Taste=FMath::Rand();
     Target.Reset();Candidate.Reset();Path.Reset();StopPassing(true);
@@ -117,11 +120,11 @@ void AOperatorBot::Sense(float Step){
             const float A=FMath::FRandRange(0.f,2*PI),Off=Skill.Miss*FMath::FRandRange(.55f,1.25f)*(.7f+Flick/50);
             Slip=FVector2D(FMath::Cos(A),FMath::Sin(A)*.6f)*Off;
             Target=Best;bHead=C->Gun->Weapon()&&C->Gun->Weapon()->Zoom>0?FMath::FRand()<.6f:FMath::FRand()<Skill.HeadShare;BurstLeft=0;FireAt=Now+FMath::FRandRange(.02f,.09f);StrafeUntil=0;
-            if(Match()){Match()->OnContact();Match()->Callout(this,Best->GetActorLocation());}
+            if(Match()&&Match()->IsLive()){Match()->OnContact();Match()->Callout(this,Best->GetActorLocation());}
         }
     }
     const bool Was=bVisible;bVisible=Best&&Target.Get()==Best;
-    if(bVisible&&!bAttack&&Match())Match()->Report(Best);
+    if(bVisible&&!bAttack&&Match()&&Match()->IsLive())Match()->Report(Best);
     if(bVisible){
         bThreat=true;Threat=Target->GetActorLocation();ThreatAge=0;
         if(Now>HeardCall){   // Call it out to anyone close.
@@ -201,12 +204,14 @@ void AOperatorBot::Tick(float Dt){
     if(Now>=SenseAt){SenseAt=Now+SenseStep;Sense(SenseStep);}
     if(Target.IsValid()&&!Target->IsAlive()){Target.Reset();bVisible=bThreat=false;HoldUntil=Now+FMath::FRandRange(.3f,1.1f);}
     FVector Travel=FVector::ZeroVector;
-    if(bVisible&&Target.IsValid()&&!C->bUnarmed){C->SetUsing(false);Engage(Dt,Travel);}
+    const bool Leaving=Match()->Extracting();
+    if(Leaving)Evacuate(Dt,Travel);
+    else if(bVisible&&Target.IsValid()&&!C->bUnarmed){C->SetUsing(false);Engage(Dt,Travel);}
     else{
         Roam(Dt,Travel);C->SetUsing(bErrand&&bUse);
         if(bAttack&&Match()->IsQuiet(Site)&&FVector::Dist2D(C->GetActorLocation(),Match()->Site(Site))<Match()->Radius(Site)+260)C->DoWalk(true);
     }
-    if(Now>=ThrowAt){ThrowAt=Now+.4f;ThinkThrow();}
+    if(!Leaving&&Now>=ThrowAt){ThrowAt=Now+.4f;ThinkThrow();}
     for(TActorIterator<AOperatorGrenade> It(GetWorld());It;++It)if(It->IsBurning(AOperatorMatch::Feet(C))){
         Escape=(C->GetActorLocation()-FVector(It->At)).GetSafeNormal2D();if(Escape.IsNearlyZero())Escape=C->GetActorForwardVector();
         const FVector Here=AOperatorMatch::Feet(C);if(!Match()->Grid.Clear(Here,Here+Escape*150))Escape=FRotator(0,80,0).RotateVector(Escape);
@@ -418,4 +423,73 @@ FVector AOperatorBot::Ahead(const FVector& End) const{
     if(PathAt+1<Path.Num()&&FVector::Dist2D(Here,At)<420)At+=(Path[PathAt+1]-At).GetSafeNormal()*260;
     FVector Way=At-Here;Way.Z*=.8f;
     return Me()->Eye()+Way.GetSafeNormal()*900-FVector(0,0,14);
+}
+
+// Neither policy uses enemy occupancy, hidden loot or the next objective.
+void AOperatorBot::Evacuate(float Dt,FVector& Travel){
+    auto* C=Me();auto* M=Match();const auto* S=GetWorld()->GetGameState<AOperatorState>();
+    if(!S||S->Lifts.IsEmpty())return;
+    const double Now=S->GetServerWorldTimeSeconds(),Left=S->ExtractEnds-Now;
+    const FVector Here=AOperatorMatch::Feet(C);
+    const double Speed=FMath::Max(1.f,CastChecked<UOperatorMovement>(C->GetCharacterMovement())->LoadoutSpeed());
+    const bool Fighting=bVisible&&Target.IsValid();
+    C->DoWalk(false);CrouchUntil=0;
+    if(Fighting){FVector Ignore;Engage(Dt,Ignore);}
+    if(!C->CanAct()||!M->Extracting())return;
+    for(int32 I=0;I<S->Lifts.Num();++I){
+        const auto& Lift=S->Lifts[I];const FVector Off=Here-Lift.Center;
+        if(!OperatorTower::Inside(Off.X,Off.Y,Off.Z))continue;
+        if(!Lift.SealAt&&Left>=OperatorTower::Boarding)M->LiftAction(C,S->TowerRound,I);
+        if(Lift.SealAt>0){
+            if(Off.Size2D()>92)Travel=-Off.GetSafeNormal2D();else Halt(Travel);
+            if(!Fighting&&bThreat)Steer(Threat,Skill.Hand,Dt);
+            return;
+        }
+    }
+    if(Now>=LiftReview){
+        // Walk the actual paths once. Review if stuck, threatened or near the deadline.
+        LiftReview=Now+(M->bTowerCover?1.5:3.0)+.07*C->Seat;
+        const auto* Main=C->Gun->HasMain()?OperatorArmory::Gun(C->Gun->Held(0)):nullptr;
+        double Best=1.e9;int32 Choice=INDEX_NONE;
+        for(int32 I=0;I<S->Lifts.Num();++I){
+            const auto& L=S->Lifts[I];TArray<FVector> Line;
+            if(!M->Grid.Route(Here,L.Center,Taste,Line))continue;
+            FVector From=Here;double Dist=0;
+            for(const FVector& To:Line){Dist+=FVector::Dist(From,To);From=To;}
+            Dist+=FVector::Dist(From,L.Center);
+            const bool Unsafe=bThreat&&ThreatAge<3&&FVector::Dist2D(Threat,L.Center)<850;
+            const double Score=OperatorTower::EscapeCost(Dist/Speed,L.SealAt-Now,Left,M->bTowerCover,Unsafe,Main?Main->Price:0);
+            if(Score<Best){Best=Score;Choice=I;}
+        }
+        if(Choice!=LiftGoal){Path.Reset();RouteAt=0;LookAt=0;LiftGoal=Choice;}
+    }
+    if(!S->Lifts.IsValidIndex(LiftGoal))return;
+    const FVector To=S->Lifts[LiftGoal].Center;
+    Follow(To,Travel);
+    if(M->bTowerCover&&Path.IsValidIndex(PathAt)){
+        double Distance=FVector::Dist(Here,Path[PathAt]);
+        for(int32 K=PathAt+1;K<Path.Num();++K)Distance+=FVector::Dist(Path[K-1],Path[K]);
+        const double Run=Distance/Speed;
+        if(!Fighting&&!bSalvaged&&!C->Gun->HasMain()&&Now>=BlindUntil&&OperatorTower::CanPause(Left,Run,.4)){
+            if(const auto* G=M->GunFor(C);G&&OperatorArmory::SlotOf(G->Site)==0&&
+                FVector::DotProduct(C->GetActorForwardVector(),FVector(G->At)-Here)>=0){
+                M->LiftAction(C,S->TowerRound,INDEX_NONE);bSalvaged=C->Gun->HasMain();
+            }
+        }
+        // Hold one short burst for a nearby teammate crossing ahead.
+        if(Fighting&&!bCovered&&OperatorTower::CanPause(Left,Run,.65)){
+            for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It){
+                if(*It==C||!C->IsFriend(*It)||!It->IsAlive())continue;
+                const FVector Gap=AOperatorMatch::Feet(*It)-Here;
+                if(Gap.Size()<460&&FVector::DotProduct(Gap,Travel)>0&&M->Grid.Clear(Here,Here+Gap)){
+                    bCovered=true;CoverUntil=Now+.65;break;
+                }
+            }
+        }
+        if(Fighting&&Now<CoverUntil&&OperatorTower::CanPause(Left,Run,CoverUntil-Now))Halt(Travel);
+    }
+    if(!Fighting){
+        if(Now>=LookAt){LookAt=float(Now)+.2f;LookPoint=Ahead(To);}
+        Steer(LookPoint,Skill.Hand*.5f,Dt);
+    }
 }

@@ -73,6 +73,10 @@ private:
     void Sense(float Step);
     void Engage(float Dt,FVector& Travel);
     void Roam(float Dt,FVector& Travel);
+    void Evacuate(float Dt,FVector& Travel);
+    int32 LiftGoal=INDEX_NONE;
+    double LiftReview=0,CoverUntil=0;
+    bool bCovered=false,bSalvaged=false;
     void Steer(const FVector& At,float Quick,float Dt);
     void Halt(FVector& Travel) const;
     bool Follow(const FVector& To,FVector& Travel);

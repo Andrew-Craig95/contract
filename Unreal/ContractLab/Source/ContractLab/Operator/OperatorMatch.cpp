@@ -302,8 +302,9 @@ void AOperatorMatch::Depart(AController* Leaving){
     const int32 Team=PS->Team;
     if(Extracting())ResolveSeals();
     if(Team>=0&&!S->Lifts.IsEmpty()){
+        PS->TowerClaim={};
         if(auto* Body=Cast<AOperatorCharacter>(Leaving->GetPawn()))TraceExit(TEXT("disconnect"),Body,PS);
-        PS->TowerClaim={};PS->Transfer={};
+        PS->Transfer={};
     }
     PS->PendingTeam=-1;PS->Team=-2;
     if(Team<0)return; // PawnLeavingGame can precede Logout.
@@ -657,7 +658,7 @@ void AOperatorMatch::LetGo(AOperatorCharacter* Who){
     for(auto& G:Guns)if(G&&G->Keeper==Who)G->Keeper=nullptr;   // Anyone's now.
     if(Who->bKit){
         Who->bKit=false;
-        if(S->Phase==EOperatorPhase::Live){auto* K=GetWorld()->SpawnActor<AOperatorItem>();K->PickAfter=GetWorld()->GetTimeSeconds()+.6f;K->Place(AOperatorItem::Kit,0,Grid.Snap(Feet(Who)-Who->GetActorRightVector()*60));Kits.Add(K);}
+        if(CanFight()){auto* K=GetWorld()->SpawnActor<AOperatorItem>();K->PickAfter=GetWorld()->GetTimeSeconds()+.6f;K->Place(AOperatorItem::Kit,0,Grid.Snap(Feet(Who)-Who->GetActorRightVector()*60));Kits.Add(K);}
     }
     Who->bHauling=false;
     const bool Early=S->Phase==EOperatorPhase::Ready&&S->bLocked;   // Gone before it began: somebody else does it, and it costs nothing.
