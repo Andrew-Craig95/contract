@@ -99,3 +99,17 @@ Map coordinates in centimetres (x, y, z). Attackers start at negative x, defende
 | `65-a-from-defenders` | Site A from the defenders' side | 2700, 2200, 164 | 1400, 2400, 120 |
 | `66-b-from-defenders` | Site B from the defenders' side | 2700, -2200, 164 | 1400, -2400, 120 |
 | `67-above` | Whole map from above | -5600, -600, 5200 | -300, 0, 0 |
+
+## Tower: extraction lifts (U01)
+
+`Tower/elevators/`, taken in the running game at 1920 x 1080 from `claude/tower-lifts` at 70b8bab. Prototype: the lifts show states but remove nobody. Transforms, clearances and the interface for the match are in `Unreal/ContractLab/LIFTS.md` on that branch.
+
+| Pictures | What they show |
+|---|---|
+| `01` to `07` | L2 mid freight: locked, ready, opening, boarding with three people, closing, sealed, and a departure seen across the square |
+| `08` to `10` | L1 west service: ready, boarding, closing |
+| `11` to `14` | L3 east personnel: ready, boarding with four people, sealed, and from the defenders' start |
+| `15` to `17` | Call panel, and the boarding and closing states from inside |
+| `18`, `19` | Mid and west as seen from a distance |
+| `20-first-person` | A player on the mid pad in a live round, with the test countdown |
+| `21-mid-flag-off` | Mid without the flag: no lifts |
