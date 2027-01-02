@@ -1,0 +1,67 @@
+# Customs visual review
+
+Pictures for judging the look of the Customs map. This is an orphan branch: it shares no history with the game and **must never be merged into a game branch**. It holds pictures and this file only.
+
+- `Customs/before/`: 30 views, contact sheets and close-ups of the defects
+- `Customs/after/`: the same views once fixes are in (added later)
+- `Customs/comparisons/`: before and after side by side (added later)
+
+The views are native 2560x1440 game captures, saved as WebP at quality 90. Contact sheets are scaled down and close-ups are crops.
+
+## Code commits
+
+| Pictures | Code |
+|---|---|
+| `before` | `codex/customs-quay` at `3e8e76d`, plus the one-line Windows compile fix `a53ec30` on `claude/customs-quay-check`. The fix does not change the map. |
+| `after` | Pending |
+
+## Identified defects
+
+| # | Defect | Close-up | Full view | Cause | Fixed in |
+|---|---|---|---|---|---|
+| 1 | The customs canopy comes through the wall as a blank teal slab | `1-office-canopy-through-wall` | `51-office` | Canopy box is deeper than the wall | Pending |
+| 2 | Roof trusses poke out of B's outside wall | `2-roof-trusses-through-b-wall` | `64-court-to-b` | Trusses are longer than the room | Pending |
+| 3 | A roller door is half buried in the gallery floor | `3-gallery-door-half-buried` | `45-gallery` | Door placed at street level behind the raised deck | Pending |
+| 4 | Air conditioners hang over a window and shutters | `4-aircon-over-window` | `55-connector-b` | Older props and new windows share the spot | Pending |
+| 5 | Drainpipe is buried in a corner, leaving loose brackets | `5-drainpipe-buried-in-corner` | `54-connector-a-door` | Pipe placed inside the adjoining wall | Pending |
+| 6 | A "B" sign reads backwards | `6-b-sign-mirrored` | `50-window`, `40-attack-start` | The sign overhangs the building corner, so its back shows from mid | Pending |
+| 7 | The Dispatch canopy covers both direction signs | `7-dispatch-canopy-over-signs` | `62-court` | Canopy and signs overlap | Pending |
+
+Wider weaknesses: bricks and cobbles are too large, new trim casts no shadows, paint is flat and clean, windows repeat, both sites and the long outer wall are bare, and no water is visible.
+
+## Camera locations
+
+Map coordinates in centimetres (x, y, z). Attackers start at negative x, defenders at positive x, and site A is at positive y.
+
+| Picture | Place | Camera | Looking at |
+|---|---|---|---|
+| `40-attack-start` | Attacker spawn | -4500, 0, 164 | -3000, 0, 140 |
+| `41-street-to-a` | Street from attacker spawn to A | -3800, 700, 164 | -3850, 2100, 130 |
+| `42-a-main` | A main | -3350, 2950, 164 | -1900, 3000, 140 |
+| `43-a-main-end` | End of A main | -1500, 3050, 164 | 100, 2950, 140 |
+| `44-gallery-ramp` | Gallery ramp | -1530, 2450, 164 | -1000, 2130, 200 |
+| `45-gallery` | Inside the gallery | -880, 2120, 364 | 300, 2200, 250 |
+| `46-gallery-over-a` | Site A from the gallery | 40, 2180, 364 | 1500, 2650, 60 |
+| `47-mid-gate` | Gate into mid | -2700, 250, 164 | -1000, 100, 130 |
+| `48-mid` | Mid | -1650, -100, 164 | 600, 100, 140 |
+| `49-mid-deck` | Raised deck in mid | -1250, 790, 304 | 650, 120, 150 |
+| `49b-mid-from-a` | Mid from the A connector | 300, 1400, 164 | -600, -300, 120 |
+| `49c-mid-above` | Mid from above | -2100, -700, 1500 | -100, 150, 0 |
+| `50-window` | Customs window, looking west | 780, 190, 164 | -900, 100, 130 |
+| `51-office` | Inside the customs office | 1200, 480, 164 | 700, 60, 130 |
+| `52-pass` | Pass beside the office | 1580, -230, 164 | 300, -400, 120 |
+| `53-connector-a` | Connector from mid to A | -200, 620, 164 | -150, 1600, 140 |
+| `54-connector-a-door` | A door in the connector | 1000, 1470, 164 | 1150, 2100, 140 |
+| `55-connector-b` | Connector from mid to B | 525, -650, 164 | 560, -1600, 130 |
+| `56-alley` | Alley towards B | -1520, -650, 164 | -1520, -2000, 130 |
+| `57-alley-end` | End of the alley | -1200, -2150, 164 | 400, -2150, 130 |
+| `58-street-to-b` | Street from attacker spawn to B | -3700, -900, 164 | -3850, -2300, 130 |
+| `59-b-lane` | B lane | -3400, -2350, 164 | -1900, -2350, 130 |
+| `60-hall` | Hall into B | -2000, -3000, 164 | -300, -3100, 130 |
+| `61-b-from-hall` | Site B from the hall | 100, -3050, 164 | 1500, -2600, 130 |
+| `62-court` | Defender yard and Dispatch | 3100, 0, 164 | 2300, 300, 140 |
+| `63-court-to-a` | Defender yard towards A | 2300, 800, 164 | 2500, 2000, 140 |
+| `64-court-to-b` | Defender yard towards B | 2250, -800, 164 | 2500, -2000, 140 |
+| `65-a-from-defenders` | Site A from the defenders' side | 2700, 2200, 164 | 1400, 2400, 120 |
+| `66-b-from-defenders` | Site B from the defenders' side | 2700, -2200, 164 | 1400, -2400, 120 |
+| `67-above` | Whole map from above | -5600, -600, 5200 | -300, 0, 0 |
