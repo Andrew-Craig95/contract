@@ -27,6 +27,9 @@ void AOperatorMatch::SetupTower(){
     if(SimRounds||!FParse::Param(Cmd,TEXT("OperatorTower"))||FParse::Value(Cmd,TEXT("OperatorTour="),Tour)||
        !GetWorld()->GetMapName().EndsWith(TEXT("Operator_Customs")))return;
     bTowerCover=FParse::Param(Cmd,TEXT("OperatorTowerCover"));
+    bFloorViews=FParse::Param(Cmd,TEXT("OperatorTowerFloors"));
+    bSwapDistricts=FParse::Param(Cmd,TEXT("OperatorSwapDistricts"));
+    if(bFloorViews)FParse::Value(Cmd,TEXT("OperatorFloorPreview="),PreviewFloor);
     auto Add=[&](const TCHAR* Name,FVector At){
         FParse::Value(Cmd, *FString::Printf(TEXT("Tower%sX="),Name),At.X);
         FParse::Value(Cmd, *FString::Printf(TEXT("Tower%sY="),Name),At.Y);

@@ -34,6 +34,7 @@ namespace OC=OperatorContracts;
 void AOperatorState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(AOperatorState,TowerRound);
+    DOREPLIFETIME(AOperatorState,TowerView);
     DOREPLIFETIME(AOperatorState,ExtractEnds);
     DOREPLIFETIME(AOperatorState,Lifts);
     DOREPLIFETIME(AOperatorState,bLobby);DOREPLIFETIME(AOperatorState,SeatsPerTeam);
@@ -517,6 +518,7 @@ void AOperatorMatch::StartRound(){
             Device->Place(AOperatorItem::Bomb,0,FVector(0,0,-2000));
         }
     }
+    if(bFloorViews)AdvanceTowerView();
     // Halves of six, then overtime with the sides alternating every round.
     const int32 Past=S->Round-1;S->bOvertime=SimRounds==0&&Past>=ContractMatch::MaxRounds;
     S->Attack=int8(S->bOvertime?Past%2:ContractMatch::Attacker(Past));

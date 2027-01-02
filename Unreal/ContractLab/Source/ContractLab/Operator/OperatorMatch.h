@@ -60,6 +60,8 @@ public:
     UPROPERTY(Replicated) int32 SeatsPerTeam=5;
     UPROPERTY(Replicated) int32 Round=0;
     UPROPERTY(Replicated) int32 TowerRound=0;
+    UPROPERTY(ReplicatedUsing=OnRep_TowerView) uint8 TowerView=0;
+    UFUNCTION() void OnRep_TowerView();
     UPROPERTY(Replicated) double ExtractEnds=0;
     UPROPERTY(Replicated) TArray<FOperatorLiftState> Lifts;
     UPROPERTY(Replicated) int32 Blue=0;
@@ -101,6 +103,8 @@ public:
     TArray<FOperatorKill> Feed;
     UPROPERTY() TObjectPtr<AOperatorSite> Built[2];
 private:
+    UPROPERTY(Transient) TObjectPtr<AActor> TowerBackdrop;
+    UPROPERTY(Transient) TArray<TObjectPtr<class UMaterialInstanceDynamic>> TowerLooks;
     struct FLamp{TWeakObjectPtr<USceneComponent> Light;float Full,Low;};
     TArray<FLamp> Lamps;
     float ShownDark=0;
@@ -317,6 +321,9 @@ public:
     static FVector Feet(const AOperatorCharacter* C);
 private:
     void SetupTower();
+    void AdvanceTowerView();
+    bool bFloorViews=false,bSwapDistricts=false;
+    int32 PreviewFloor=0;
     bool BeginExtraction(bool bFinished,int32 Living);
     void TickExtraction();
     void FinishExtraction();
