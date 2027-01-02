@@ -1,4 +1,5 @@
 #include "OperatorGun.h"
+#include "OperatorMatch.h"
 #include "OperatorRules.h"
 #include "OperatorSentry.h"
 #include "OperatorArmory.h"
@@ -375,6 +376,7 @@ void UOperatorGun::Judge(const FVector& Aim,uint16 Id,uint8 FromSlot,const FOper
         if(bTells)ClientFate(Id,uint8(EFate::Refused),-1,0);
         if(const auto* Who=Me();TraceShots()&&Who&&Who->IsPlayerControlled())ShotLog(TEXT("rejected"),Who,Id,FString::Printf(TEXT(" reason=%s"),Why));};
     if(!OperatorRules::NextShotId(Acknowledged,Id)){Reject(TEXT("sequence"));return;}
+    if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>();M&&M->Extracting())M->ResolveSeals();
     Acknowledged=Id;   // Refused requests are acknowledged too, so the ammo display recovers.
     auto* C=Me();const auto* W=Weapon();
     if(!C||!W||FromSlot!=Slot||!C->CanAct()||C->bUnarmed||C->NadeAim>=0||bReloading||(!IsBlade()&&(!Ammo.IsValidIndex(Slot)||Ammo[Slot].Loaded<=0))){Reject(TEXT("state_or_ammo"));return;}

@@ -42,8 +42,8 @@ void AOperatorMatch::EconomyTick(){
 }
 void AOperatorMatch::EconomyEnd(bool bOver) const{
     const auto* S=State();const bool Carries=!bOver&&S->Round!=ContractMatch::MaxRounds/2;   // Gear and money start again at halftime.
-    UE_LOG(LogTemp,Display,TEXT("OPERATOR_ECO_TIMES round=%d length=%.2f contact=%.2f down0=%.2f down1=%.2f site=%.2f attack=%d"),S->Round,LiveFor(),FirstContact,Economy.FirstDown[0],Economy.FirstDown[1],Economy.FirstSite,S->Attack);
-    Seats(S,[&](const AOperatorPlayer& P,const AOperatorCharacter& C){if(C.IsAlive())UE_LOG(LogTemp,Display,TEXT("OPERATOR_ECO_KEEP round=%d team=%d seat=%d carries=%d %s"),S->Round,P.Team,C.Seat%5,int32(Carries),*GearOf(&P));});
+    UE_LOG(LogTemp,Display,TEXT("OPERATOR_ECO_TIMES round=%d length=%.2f contact=%.2f down0=%.2f down1=%.2f site=%.2f attack=%d"),S->Round,Extracting()?Lengths.Last():LiveFor(),FirstContact,Economy.FirstDown[0],Economy.FirstDown[1],Economy.FirstSite,S->Attack);
+    Seats(S,[&](const AOperatorPlayer& P,const AOperatorCharacter& C){if(Extracting()?P.Transfer.Outcome==EOperatorExit::Saved:C.IsAlive())UE_LOG(LogTemp,Display,TEXT("OPERATOR_ECO_KEEP round=%d team=%d seat=%d carries=%d %s"),S->Round,P.Team,C.Seat%5,int32(Carries),*GearOf(&P));});
     for(int32 T=0;T<2;++T)UE_LOG(LogTemp,Display,TEXT("OPERATOR_ECO_END round=%d team=%d won=%d clause=%s done=%d income=%d pay=%d capped=%d owed=%d bank=%d carries=%d"),S->Round,T,int32(T==S->Winner),
         *FString(Clause(T).Name).Replace(TEXT(" "),TEXT("_")),int32(Bets[T].State==2),Economy.Clause[T],Economy.Pay[T],FMath::Max(0,Economy.Before[T]+Economy.Pay[T]-40000),Economy.Owed[T],Bank[T],int32(Carries));
 }

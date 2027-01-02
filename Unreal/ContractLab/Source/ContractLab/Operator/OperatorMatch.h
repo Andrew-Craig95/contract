@@ -257,6 +257,10 @@ public:
     float Drag() const{return HasPerk(1,OperatorContracts::Reinforced)?1.35f:1;}   // How much longer the attackers' work takes: bots buy that perk now and then.
     void Grant(int32 Team,int32 Money){Bank[Team]=Money;ShowMoney();}
     static int32 PriceFor(const AOperatorCharacter* C,uint8 Item);
+    bool Extracting() const{return State()&&State()->Phase==EOperatorPhase::Extract;}
+    bool CanFight() const{return IsLive()||Extracting();}
+    void ResolveSeals();
+    void LiftAction(AOperatorCharacter* C,int32 Sequence,int32 Pad);
     bool IsLive() const{return State()&&State()->Phase==EOperatorPhase::Live;}
     FString Accused;                            // A name for the kill feed when no operator did it.
     void OnSentryDown(const AOperatorCharacter* By);
@@ -309,6 +313,16 @@ public:
     bool IsQuiet(int32 Site) const;
     static FVector Feet(const AOperatorCharacter* C);
 private:
+    void SetupTower();
+    bool BeginExtraction(bool bFinished,int32 Living);
+    void TickExtraction();
+    void FinishExtraction();
+    void SavePassenger(AOperatorCharacter* C,AOperatorPlayer* PS,int32 Pad);
+    bool RestoreTransfer(AOperatorCharacter* C,AOperatorPlayer* PS,bool bFresh);
+    void TraceExit(const TCHAR* Event,const AOperatorCharacter* C,const AOperatorPlayer* PS) const;
+    double SampledAt[OperatorTower::PadCount]={};
+    TSet<TWeakObjectPtr<AOperatorCharacter>> Boarding[OperatorTower::PadCount];
+    double NextTowerEvent=0;
     bool bWatch=false,bLobby=false;   // ?Watch=1: bots take every seat and people look on.
     int32 Size=5,Level=2,SimRounds=0,ForceJob=-1,ForceSetup=-1;
     float PlanTime=16,LockTime=4,BriefTime=0,RoundTime=115,OverTime=6;

@@ -190,6 +190,7 @@ void AOperatorCharacter::BeginPlay(){
 }
 void AOperatorCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const{
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(AOperatorCharacter,bTransferred);
     DOREPLIFETIME(AOperatorCharacter,bLight);DOREPLIFETIME(AOperatorCharacter,bQuick);DOREPLIFETIME_CONDITION(AOperatorCharacter,NadeAim,COND_SkipOwner);DOREPLIFETIME(AOperatorCharacter,Armor);DOREPLIFETIME(AOperatorCharacter,bHelmet);DOREPLIFETIME(AOperatorCharacter,bKit);DOREPLIFETIME(AOperatorCharacter,Health);DOREPLIFETIME(AOperatorCharacter,Team);DOREPLIFETIME(AOperatorCharacter,Seat);DOREPLIFETIME(AOperatorCharacter,bFrozen);DOREPLIFETIME(AOperatorCharacter,bHauling);DOREPLIFETIME(AOperatorCharacter,bUnarmed);
     DOREPLIFETIME_CONDITION(AOperatorCharacter,Nades,COND_OwnerOnly);DOREPLIFETIME_CONDITION(AOperatorCharacter,Prompt,COND_OwnerOnly);DOREPLIFETIME_CONDITION(AOperatorCharacter,PromptPart,COND_OwnerOnly);
 }
@@ -306,9 +307,10 @@ void AOperatorCharacter::ReleaseQueuedThrow(){
     const uint8 Kind=uint8(NadeAim);const FVector Aim=QueuedAim;const bool bShort=bQueuedShort;
     auto* Match=GetWorld()->GetAuthGameMode<AOperatorMatch>();
     PutNadeAway();
-    if(Kind>=4||!CanAct()||bUnarmed||!Nades[Kind]||(Match&&!Match->IsLive()))return;
+    if(Match&&Match->Extracting())Match->ResolveSeals();
+    if(Kind>=4||!CanAct()||bUnarmed||!Nades[Kind]||(Match&&!Match->CanFight()))return;
     if(Match&&!IsPlayerControlled())++Match->Thrown[Kind];
-    SetUsing(false);if(Match)Match->Warn(this,Kind,Aim,bShort);
+    SetUsing(false);if(Match&&Match->IsLive())Match->Warn(this,Kind,Aim,bShort);
     if(Match){--Nades[Kind];if(auto* PS=GetPlayerState<AOperatorPlayer>())PS->Nade[Kind]=Nades[Kind];}   // The range never runs out.
     Gun->Stow();AOperatorGrenade::Throw(this,Kind,Aim,bShort);
 }
@@ -371,12 +373,29 @@ void AOperatorCharacter::Primary(){PutNadeAway();if(InputAllowed()&&!bFrozen)Gun
 void AOperatorCharacter::Sidearm(){PutNadeAway();if(InputAllowed()&&!bFrozen)Gun->Swap(1);}
 void AOperatorCharacter::Last(){if(NadeAim>=0){PutNadeAway();return;}if(InputAllowed())Gun->SwapLast();}
 
-void AOperatorCharacter::SetUsing(bool bOn){if(bUsing==bOn)return;bUsing=bOn;
+void AOperatorCharacter::ServerLift_Implementation(int32 Sequence,int32 Pad){
+    if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())M->LiftAction(this,Sequence,Pad);
+}
+void AOperatorCharacter::SetUsing(bool bOn){
+    if(bOn)if(const auto* S=GetWorld()->GetGameState<AOperatorState>();S&&S->Phase==EOperatorPhase::Extract){
+        if(IsLocallyControlled()&&IsPlayerControlled()&&CanAct()){
+            const FVector Here=AOperatorMatch::Feet(this);
+            const int32 Pad=S->Lifts.IndexOfByPredicate([&](const FOperatorLiftState& L){
+                const FVector D=Here-L.Center;return OperatorTower::Inside(D.X,D.Y,D.Z);
+            });
+            ServerLift(S->TowerRound,Pad);
+        }
+        return;
+    }
+    if(bUsing==bOn)return;bUsing=bOn;
     if(!HasAuthority())ServerUse(bOn);
     else if(auto* Match=GetWorld()->GetAuthGameMode<AOperatorMatch>())Match->UseChanged(this);
 }
 void AOperatorCharacter::ServerDrop_Implementation(){if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>())M->DropKey(this);}
-void AOperatorCharacter::ServerUse_Implementation(bool bOn){SetUsing(bOn);}
+void AOperatorCharacter::ServerUse_Implementation(bool bOn){
+    if(bOn)if(auto* M=GetWorld()->GetAuthGameMode<AOperatorMatch>();M&&M->Extracting())return;
+    SetUsing(bOn);
+}
 
 // --- Movement events -------------------------------------------------------------------
 void AOperatorCharacter::OnStartCrouch(float H,float Scaled){
@@ -570,6 +589,7 @@ void AOperatorCharacter::CalcCamera(float Dt,FMinimalViewInfo& Out){
     Out.PerspectiveNearClipPlane=3.f;   // The default 10 cm cuts into the stock and forearm.
 }
 void AOperatorCharacter::Pose(float Dt){
+    if(bTransferred)return;
     const auto* W=Gun->Weapon();if(!W)return;const bool Nade=NadeAim>=0;if(Nade)if(const auto* Hold=OperatorArmory::Gun(OperatorArmory::Glock))W=Hold;   // Held like a pistol, in one hand.
     // Passing this on to what is attached rebuilds every part in the scene, also when nothing changes. Only when it does, then.
     const bool NoArms=bUnarmed||ScopeBlend>.6f;
@@ -662,7 +682,8 @@ float AOperatorCharacter::TakeDamage(float Amount,const FDamageEvent& Event,ACon
     if(!HasAuthority()||!IsAlive()||Amount<=0||!CanBeDamaged())return 0;
     if(auto* Match=GetWorld()->GetAuthGameMode<AOperatorMatch>()){
         Match->SettleWork();   // What they had finished before this hit counts, and may have ended the round.
-        if(!Match->IsLive())return 0;
+        if(Match->Extracting())Match->ResolveSeals();
+        if(!Match->CanFight()||!IsAlive())return 0;
     }
     auto* Shooter=Cast<AOperatorCharacter>(Causer);
     if(Shooter&&Shooter!=this&&IsFriend(Shooter))return 0;
@@ -712,7 +733,18 @@ void AOperatorCharacter::MulticastHurt_Implementation(FVector_NetQuantizeNormal 
     if(IsLocallyControlled()&&IsPlayerControlled())Audio->Hurt();
     if(bKilled){Fall(FVector(Way));if(GetMesh()->IsSimulatingPhysics())GetMesh()->AddImpulse(FVector(Way)*5200,Bone);}
 }
+void AOperatorCharacter::OnRep_Transferred(){
+    GetMesh()->SetHiddenInGame(bTransferred,true);
+    Arms->SetHiddenInGame(bTransferred,true);
+    if(bTransferred){
+        Gun->Halt();GetCharacterMovement()->StopMovementImmediately();
+        GetCharacterMovement()->DisableMovement();
+        GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    }else if(!HasAuthority()&&Health>0)Revive(GetActorTransform());
+}
 void AOperatorCharacter::OnRep_Health(float Before){
+    if(bTransferred)return;
     // Covers a missed hurt message and a late join.
     if(!IsAlive())Fall(GetActorForwardVector()*-1);
     else if(Before<=0)Revive(GetActorTransform());

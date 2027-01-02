@@ -154,6 +154,7 @@ void AOperatorMatch::InitGame(const FString& Map,const FString& Options,FString&
 void AOperatorMatch::StartPlay(){
     Super::StartPlay();
     State()->SeatsPerTeam=Size;
+    SetupTower();
     State()->bLobby=bLobby&&!bWatch&&SimRounds==0;
     for(TActorIterator<AStaticMeshActor> It(GetWorld());It;++It)if(It->GetActorEnableCollision())Area+=It->GetComponentsBoundingBox(false);
     for(TActorIterator<APlayerStart> It(GetWorld());It;++It)
@@ -299,6 +300,11 @@ void AOperatorMatch::Depart(AController* Leaving){
     if(!PS||!S)return;
     SettleWork();   // Leaving can't undo what they had finished either.
     const int32 Team=PS->Team;
+    if(Extracting())ResolveSeals();
+    if(Team>=0&&!S->Lifts.IsEmpty()){
+        if(auto* Body=Cast<AOperatorCharacter>(Leaving->GetPawn()))TraceExit(TEXT("disconnect"),Body,PS);
+        PS->TowerClaim={};PS->Transfer={};
+    }
     PS->PendingTeam=-1;PS->Team=-2;
     if(Team<0)return; // PawnLeavingGame can precede Logout.
     if(PS->Plan.bBuyGuide&&PS->Plan.BuyCall)RefreshBuyCalls(Team);
@@ -498,6 +504,10 @@ void AOperatorMatch::Lock(){
 }
 void AOperatorMatch::StartRound(){
     bRetreatChecked=false;RetreatGoals.Reset();
+    if(!State()->Lifts.IsEmpty()){
+        ++State()->TowerRound;State()->ExtractEnds=0;
+        for(auto& Pad:State()->Lifts){Pad.Cycle=0;Pad.SealAt=0;}
+    }
     auto* S=State();++S->Round;S->Reason.Reset();S->Winner=-1;S->bLastPush=S->bLocked=false;S->FuseEnds=0;S->FuseSite=S->Loose=-1;S->RelaySite=-1;S->RelayEnds=0;
     if(Decoy){
         Signals={};PublishSignals();
@@ -546,7 +556,7 @@ void AOperatorMatch::StartRound(){
                 C->Possess(P);
             }
             auto* PS=C->GetPlayerState<AOperatorPlayer>();
-            const bool Lived=P->IsAlive()&&!Fresh&&PS->Own[1]!=OC::None;   // Survivors keep what they carry.
+            const bool Lived=S->Lifts.IsEmpty()?(P->IsAlive()&&!Fresh&&PS->Own[1]!=OC::None):RestoreTransfer(P,PS,Fresh);
             if(!Lived){PS->Own[0]=OC::None;PS->Own[1]=OperatorArmory::Free(T==S->Attack);P->Armor=0;P->bHelmet=P->bKit=false;for(uint8& N:PS->Nade)N=0;}
             P->SetTeam(T,I);P->Revive(At);Equip(PS,P);P->bFrozen=true;P->SetUsing(false);
             const FRotator Face(0,At.Rotator().Yaw,0);
@@ -600,6 +610,10 @@ void AOperatorMatch::OnHurt(AOperatorCharacter* Who,AController* By,float Amount
 }
 void AOperatorMatch::OnDown(AOperatorCharacter* Who,AController* By,bool bHead){
     auto* Lost=Who->GetPlayerState<AOperatorPlayer>();auto* Won_=By?By->GetPlayerState<AOperatorPlayer>():nullptr;auto* S=State();
+    if(Extracting()){
+        if(Lost){Lost->Transfer.Outcome=EOperatorExit::Killed;Lost->ForceNetUpdate();}
+        LetGo(Who);return;
+    }
     if(SimRounds>0&&S->Phase==EOperatorPhase::Live&&Who->Team==S->Attack){
         const bool HadFake=Decoy&&Decoy->Carrier==Who;
         int32 NearestCm=-1;
@@ -639,7 +653,7 @@ void AOperatorMatch::LetGo(AOperatorCharacter* Who){
     auto* S=State();
     // Whatever they carried stays where they fell.
     for(AOperatorItem* I:{Trophies[0].Get(),Trophies[1].Get(),Bomb.Get(),Decoy.Get()})if(I&&I->Carrier==Who){const FVector At=Grid.Snap(I->Where());I->Carrier=nullptr;I->At=At;I->ForceNetUpdate();DeviceLog(TEXT("dropped"),I);}
-    if(const int32 Slot=Who->Gun->HasMain()?0:1;S->Phase==EOperatorPhase::Live&&!Who->bUnarmed&&(!Slot||Who->Gun->Held(1)!=OperatorArmory::Free(!SideOf(Who->Team))))Leave(Who,Slot,Feet(Who)+Who->GetActorRightVector()*85);
+    if(const int32 Slot=Who->Gun->HasMain()?0:1;CanFight()&&!Who->bUnarmed&&(!Slot||Who->Gun->Held(1)!=OperatorArmory::Free(!SideOf(Who->Team))))Leave(Who,Slot,Feet(Who)+Who->GetActorRightVector()*85);
     for(auto& G:Guns)if(G&&G->Keeper==Who)G->Keeper=nullptr;   // Anyone's now.
     if(Who->bKit){
         Who->bKit=false;
@@ -670,9 +684,10 @@ AOperatorItem* AOperatorMatch::GunFor(const AOperatorCharacter* C) const{
     return Best;
 }
 void AOperatorMatch::DropKey(AOperatorCharacter* Who){
+    if(Extracting())ResolveSeals();
     auto* S=State();if(!Who||!Who->IsAlive())return;
     if(S->Phase==EOperatorPhase::Ready){PutInPool(Who->GetPlayerState<AOperatorPlayer>());return;}
-    if(S->Phase!=EOperatorPhase::Live||Who->NadeAim>=0)return;
+    if(!CanFight()||Who->NadeAim>=0)return;
     Who->SetUsing(false);
     if(!Who->bHauling){   // Throw the gun in front of you, for a teammate or for good.
         const int32 I=Who->Gun->HasMain()?0:1;const uint8 Item=Who->Gun->Held(I),Spare=OperatorArmory::Free(!SideOf(Who->Team));if(Who->bUnarmed||Item==OperatorArmory::None||(I&&Item==Spare))return;
@@ -1099,7 +1114,7 @@ void AOperatorMatch::EndRound(int32 Winner,const FString& Why,AOperatorState::EW
     if(Winner==0)++S->Blue;else if(Winner==1)++S->Orange;
     int32 Count[2];Alive(Count);const bool Attack=Winner==S->Attack;
     AtSite=OperatorRules::PaidSite(Attack,AtSite,S->FuseSite);
-    // Settlement is final. Retain survivors and stop input before the next loadout snapshot.
+    // Stop live actions before payment. Eligible tower survivors resume after settlement.
     for(TActorIterator<AOperatorCharacter> It(GetWorld());It;++It){
         It->bFrozen=true;It->SetUsing(false);It->SetPrompt(EOperatorUse::None,0);
         It->Gun->Halt();It->ForceNetUpdate();
@@ -1131,6 +1146,7 @@ void AOperatorMatch::EndRound(int32 Winner,const FString& Why,AOperatorState::EW
     const int32 Extra=S->Round-ContractMatch::MaxRounds;
     const bool Over=SimRounds>0?S->Round>=SimRounds:Extra<0||(Extra==0&&S->Blue!=S->Orange)?ContractMatch::MatchOver(S->Blue,S->Orange,S->Round):
         Extra>0&&Extra%2==0&&(S->Blue!=S->Orange||Extra>=6);
+    if(!S->Lifts.IsEmpty()&&BeginExtraction(Over,Count[0]+Count[1]))return;
     if(bEconomy)EconomyEnd(Over);
     if(Over&&SimRounds>0){S->Phase=EOperatorPhase::Over;Report();return;}
     if(Over)S->Winner=int8(ContractMatch::MatchWinner(S->Blue,S->Orange));
@@ -1197,6 +1213,7 @@ void AOperatorMatch::Tick(float Dt){
             if(!Active||Now>PushUntil)EndRound(1-A,S->bLastPush?TEXT("Last push stopped"):TEXT("Time ran out"),AOperatorState::Clock);else S->bLastPush=true;
         }
         break;}
+    case EOperatorPhase::Extract:TickExtraction();break;
     case EOperatorPhase::Over:if(S->Left()<=0)StartRound();break;
     case EOperatorPhase::Finished:if(S->Left()<=0){NewMatch();StartRound();}break;
     }

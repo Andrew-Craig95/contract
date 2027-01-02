@@ -116,7 +116,9 @@ public:
     struct FPose{float At;TArray<FTransform,TInlineAllocator<24>> Bones;};TArray<FPose> Poses;   // One for each of the mesh's physics bodies, in the world.
     void LogPoseAt(float When,const FTransform& Then,FName Bone,const FVector& Impact) const;
 
-    bool IsAlive() const{return Health>0;}
+    UPROPERTY(ReplicatedUsing=OnRep_Transferred) bool bTransferred=false;
+    UFUNCTION() void OnRep_Transferred();
+    bool IsAlive() const{return Health>0&&!bTransferred;}
     /** -1 outside a match. Teammates can't hurt each other. */
     UPROPERTY(ReplicatedUsing=OnRep_Team) int8 Team=-1;
     /** Held in place before a round. Looking around still works. */
@@ -193,6 +195,7 @@ private:
     uint64 FlashFrame=0;
     bool bFeetKnown=false,bFell=false,bUsing=false;
     float FellAt=-10;
+    UFUNCTION(Server,Reliable) void ServerLift(int32 Sequence,int32 Pad);
     UFUNCTION(Server,Reliable) void ServerUse(bool bOn);
     UFUNCTION(Client,Reliable) void ClientDazzle(float Power);
     struct FPast{float At;FTransform Body;FVector Head;bool Crouched;};TArray<FPast> Past;
