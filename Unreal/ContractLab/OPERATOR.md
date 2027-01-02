@@ -155,7 +155,9 @@ From Unreal/ContractLab in a clean Unreal worktree with no hand edits to the Cus
 .\Tools\SetupOperator.ps1 -Rebuild customs -Launch Customs -LiveWire
 ```
 
-The tracked map is unchanged until rebuilt. Look for the water tower over A, the clock over mid and the striped beacon over B. The new details use six nonblocking meshes. No cover or navigation edits are intended. Return to the menu to try direct map selection. Restart without the switch to return to normal voting.
+Rebuilding replaces the local generated level. Leave any hand-edited copy alone. The tracked map stays unchanged on this branch. The Customs generator adds the port skyline, inspection gate, Dispatch signs, street markings and site landmarks as batched, nonblocking details. It uses the existing wall and road textures in Customs-specific materials. Rebuilding Customs leaves lighting on the other maps alone.
+
+For a quick visual check, look through the twin gates at the office window, follow the orange signs to A, then cross the defenders' yard past Dispatch and look into the shaded B entrance. Check player silhouettes against the shutters and the doorway, and read both site letters from the yard. Return to the menu to try direct map selection. Restart without the switch to return to normal voting.
 
 The M4 carrier, mechanical sound, smoother view springs, metal impact sparks, confirmed finish markers and round recap run automatically. The optional graphite material remains a separate range experiment. For a quick check, fire single shots at the steelwork, finish an enemy, then empty a magazine and reload.
 

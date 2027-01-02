@@ -168,13 +168,14 @@ def hlsl(m,code,size,**inputs):
 # People are painted, places are not. This much of every wall's, crate's and door's own colour is taken out, on top of its own setting.
 CALM=.6
 def calm(c):l=.3*c[0]+.59*c[1]+.11*c[2];return tuple(v+(l-v)*CALM for v in c)
-def coated(name,stem,size,tint=(1,1,1),grey=.5,lift=1.,shine=1.,metal=0,bump=1.,grime=.35,band=None,band_top=105):
+def coated(name,stem,size,tint=(1,1,1),grey=.5,lift=1.,shine=1.,metal=0,bump=1.,grime=.35,band=None,band_top=105,quay=False):
     """grey: how much of the photo's own colour is dropped. Backgrounds stay calm so people stand out.
     band: a painted strip up to band_top cm, used to tell the two sites apart."""
-    grey+=(1-grey)*CALM;tint=calm(tint);band=band and calm(band)
+    if not quay:
+        grey+=(1-grey)*CALM;tint=calm(tint);band=band and calm(band)
     path=f"{SCENE}/Materials/{name}"
     if lib.does_asset_exist(path):
-        if not {"scenery","looks"}&REBUILD:return
+        if not {"scenery","looks"}&REBUILD and not (quay and "customs" in REBUILD):return
         m=need(path);edit.delete_all_material_expressions(m)
     else:m=tools.create_asset(name,SCENE+"/Materials",u.Material,u.MaterialFactoryNew())
     m.set_editor_property("tangent_space_normal",False)
@@ -185,6 +186,18 @@ def coated(name,stem,size,tint=(1,1,1),grey=.5,lift=1.,shine=1.,metal=0,bump=1.,
         s.set_editor_property("sampler_type",{"diff":u.MaterialSamplerType.SAMPLERTYPE_COLOR,"nor":u.MaterialSamplerType.SAMPLERTYPE_NORMAL,"rough":u.MaterialSamplerType.SAMPLERTYPE_MASKS}[kind])
         link(uv,s,"UVs");return s
     paint=f"float edge=smoothstep({band_top+1.5},{band_top-1.5},P.z+(n-.5)*3);c=lerp(c,float3({band[0]},{band[1]},{band[2]})*(.8+.4*l),top?0:edge*.9);\n" if band else ""
+    if quay:
+        # Use existing projected diffuse and noise samples. Thin colour wash on
+        # shaded plaster, rain under the cornice, irregular salt line at the foot.
+        paint+="""
+        float foot=1-smoothstep(6,52,P.z+(n-.5)*38+(l-.4)*18);
+        float wash=smoothstep(0.15,0.83,l+.24*n);
+        float streak=sin((P.x+P.y)*.105+3*n)*.5+.5;
+        float rust=smoothstep(.68,1,streak)*saturate((P.z-260)/110);
+        float3 fade=lerp(float3(.72,.76,.74),float3(1.08,1.05,1.0),wash);
+        c*=top ? float3(1,1,1)*lerp(.91,1.04,wash) : fade*(1-.11*rust);
+        if(!top)c=lerp(c,c*float3(.79,.76,.72)+.033,foot);
+        """
     to(hlsl(m,(NOISE%"(abs(N.z)>.6?P.xy:float2(P.x+P.y,P.z))/170")+AXIS+
         f"float l=dot(C,float3(.3,.59,.11));float3 c=lerp(C,l.xxx,{grey})*float3({tint[0]},{tint[1]},{tint[2]})*{lift};\n"+paint+
         f"c*=.88+.24*n;if(!top)c*=1-{grime}*smoothstep(55,0,P.z+n*30);return saturate(c);",3,C=sample("diff",0),P=P3,N=N),P.MP_BASE_COLOR)
@@ -513,12 +526,14 @@ def box(label,lo,hi,m,tag,rot=(0,0,0),solid=True):
 def lamp(at,power=11.,reach=900.,rgb=(255,236,210)):
     c=spawn(u.PointLight,at).point_light_component;c.set_editor_property("mobility",u.ComponentMobility.MOVABLE)
     for k,v in dict(intensity=power,attenuation_radius=reach,source_radius=20.,light_color=u.Color(r=rgb[0],g=rgb[1],b=rgb[2],a=255)).items():c.set_editor_property(k,v)
-def outdoors(fill=1.15,air=1.):
+def outdoors(fill=1.15,air=1.,quay=False):
     # Movable light, so edits to the map need no light build.
     spawn(u.SkyAtmosphere,(0,0,0)).get_component_by_class(u.SkyAtmosphereComponent).set_editor_property("sky_luminance_factor",u.LinearColor(air,air,air,1))
-    sun=spawn(u.DirectionalLight,(0,0,1500),(-48,-32,0));c=sun.get_component_by_class(u.DirectionalLightComponent)
+    sun=spawn(u.DirectionalLight,(0,0,1500),(-43,-38,0) if quay else (-48,-32,0));c=sun.get_component_by_class(u.DirectionalLightComponent)
     c.set_editor_property("mobility",u.ComponentMobility.MOVABLE)
-    for k,v in dict(intensity=3.2,light_color=u.Color(r=255,g=243,b=226,a=255),atmosphere_sun_light=True,dynamic_shadow_distance_movable_light=6500.,dynamic_shadow_cascades=4).items():c.set_editor_property(k,v)
+    warmth=u.Color(r=255,g=235,b=208,a=255) if quay else u.Color(r=255,g=243,b=226,a=255)
+    if quay:c.set_editor_property("light_source_angle",1.6)
+    for k,v in dict(intensity=3.2,light_color=warmth,atmosphere_sun_light=True,dynamic_shadow_distance_movable_light=6500.,dynamic_shadow_cascades=4).items():c.set_editor_property(k,v)
     sky=spawn(u.SkyLight,(0,0,900));c=sky.get_component_by_class(u.SkyLightComponent);c.set_editor_property("mobility",u.ComponentMobility.MOVABLE)
     c.set_editor_property("real_time_capture",True);c.set_editor_property("intensity",fill);c.set_editor_property("lower_hemisphere_is_black",False)
 def trophy():
@@ -610,8 +625,8 @@ def ceiling_light(i,x,y,z):
     look(f"Lamp_{i}",x-70,y-9,z-9,x+70,y+9,z,"M_Lamp");look(f"LampCase_{i}",x-76,y-14,z,x+76,y+14,z+7,"M_Trim")
     c=spawn(u.SpotLight,(x,y,z-12),(-90,0,0)).spot_light_component;c.set_editor_property("mobility",u.ComponentMobility.MOVABLE)
     for k,v in dict(intensity=26.,attenuation_radius=900.,outer_cone_angle=76.,inner_cone_angle=38.,source_radius=30.,cast_shadows=False,light_color=u.Color(r=255,g=244,b=226,a=255)).items():c.set_editor_property(k,v)
-def air():
-    outdoors(1.35,2.)   # Lit shadows, so nobody disappears in them.
+def air(quay=False):
+    outdoors(1.47 if quay else 1.35,2.,quay)   # Lit shadows, so nobody disappears in them.
     f=spawn(u.ExponentialHeightFog,(0,0,0)).component
     for k,v in dict(fog_density=.012,fog_height_falloff=.05,start_distance=5200.,fog_max_opacity=.75).items():f.set_editor_property(k,v)
     v=spawn(u.PostProcessVolume,(0,0,0));v.set_editor_property("unbound",True);s=v.get_editor_property("settings")
@@ -724,9 +739,10 @@ def arena():
     air()
     close_map(u.OperatorMatch)
 
-def port_landmarks():
+def port_landmarks(roofs):
     """Batch the non-playable geometry. Keep the map's collision and navigation unchanged."""
-    import customs_art
+    import customs_art, customs_quay, importlib
+    importlib.reload(customs_art);importlib.reload(customs_quay)
     import hashlib
     folder=ROOT/"Saved/Port"
     folder.mkdir(parents=True,exist_ok=True)
@@ -736,8 +752,13 @@ def port_landmarks():
         "Iron":surface("M_PortIron",(.057,.085,.109),.48,.42),
         "Ivory":surface("M_PortEnamel",(.74,.66,.49),.56,.06),
         "Glass":surface("M_PortGlass",(.035,.085,.12),.24,.28),
+        "Stone":surface("M_QuayStone",(.53,.49,.40),.81),
+        "Stripe":surface("M_QuayStripe",(.64,.49,.26),.84,pattern="(.68+.25*n)"),
+        "Grate":surface("M_QuayGrate",(.18,.19,.19),.65,.26),
         "Light":need(BASE+"/Materials/M_Lamp")}
-    for (group,solid),parts in customs_art.architecture().items():
+    groups=customs_art.architecture()
+    groups.update(customs_quay.architecture(roofs))
+    for (group,solid),parts in groups.items():
         if solid:raise ValueError("Customs art must be nonblocking")
         data=customs_art.obj(parts)
         # New geometry gets a new package. Never delete a mesh used by an open map.
@@ -746,6 +767,12 @@ def port_landmarks():
         path=folder/(name+".obj")
         path.write_text(data,encoding="ascii")
         mesh=imported(path,name,SCENE+"/Port",u.StaticMesh)
+        bounds=mesh.get_bounding_box()
+        points=[p for section in parts.values() for p in section]
+        expected=[op(axis) for op in (min,max) for axis in zip(*points)]
+        actual=[v for q in (bounds.min,bounds.max) for v in (q.x,q.y,q.z)]
+        if max(abs(a-b) for a,b in zip(expected,actual))>5:
+            raise RuntimeError(f"Port mesh {group} rotated or rescaled during import")
         settings=mesh.get_editor_property("nanite_settings")
         settings.set_editor_property("enabled",False)
         mesh.set_editor_property("nanite_settings",settings)
@@ -765,6 +792,20 @@ def port_landmarks():
         actor.static_mesh_component.set_editor_property("cast_shadow",False)
 
 
+def quay_finishes():
+    # Private to Customs. Keep identical concrete, plaster and container assets
+    # in other maps untouched even if the editor builds all four in one run.
+    coated("M_QuayLime","grey_plaster_02",330,(1.08,1.02,.92),.74,1.28,quay=True)
+    coated("M_QuayBrick","factory_brick",275,(1.12,.95,.82),.58,1.22,quay=True)
+    coated("M_QuayA","yellow_plaster",340,(1.12,1.,.84),.70,1.58,band=(.51,.22,.095),band_top=82,quay=True)
+    coated("M_QuayB","wall",310,(.90,1.03,1.04),.84,1.15,band=(.068,.26,.28),band_top=82,quay=True)
+    coated("M_QuayQuoin","wall",320,(1.04,1.,.94),.82,1.12,grime=.24,quay=True)
+    coated("M_QuayLane","asphalt_02",420,(1.,1.02,1.06),.90,1.44,grime=0,quay=True)
+    coated("M_QuayCargo","container_side",240,(.82,.42,.265),.95,1.28,.87,.10,quay=True)
+    return {"M_Brick":"M_QuayBrick","M_Factory":"M_QuayBrick","M_WallA":"M_QuayA",
+            "M_WallB":"M_QuayB","M_Plaster":"M_QuayLime","M_Concrete":"M_QuayQuoin"}
+
+
 def customs():
     """A freight port with a customs office over mid. Every size and place is in customs_plan.py."""
     import random,sys
@@ -772,36 +813,30 @@ def customs():
     sys.path.insert(0,str(ROOT/"Tools"));import customs_plan as P,importlib;importlib.reload(P)
     X0,X1,Y0,Y1,H,HB=P.X0,P.X1,P.Y0,P.Y1,P.H,P.HB
     # Places written here are as drawn; P.Y moves them along with the plan.
+    finishes=quay_finishes()
+    def facade(n,x0,y0,x1,y1,m="M_Concrete",h=360):
+        wall(n,x0,y0,x1,y1,finishes.get(m,m),h)
     def place(name,at,*r,**k):prop(name,(at[0],P.Y(at[1]),at[2]),*r,**k)
     def say(word,at,*r):sign(word,(at[0],P.Y(at[1]),at[2]),*r)
-    box("Floor",(X0,Y0,-40),(X1,Y1,0),"M_Asphalt","stone")
+    box("Floor",(X0,Y0,-40),(X1,Y1,0),"M_QuayLane","stone")
     for n,r,m in (("Mid_West",(-3500,-700,-1700,700),"M_Cobble"),("Mid",(-1700,-950,650,950),"M_Cobble"),("Mid_East",(650,-950,1650,550),"M_Cobble"),("Conn_A",(-350,950,1450,2250),"M_Cobble"),("Conn_B",(200,-2210,1450,-950),"M_Cobble"),("Alley",(-1850,-2700,200,-950),"M_Cobble"),
         ("A",(100,2250,2230,3620),"M_Slab"),("B",(590,-3620,2230,-2250),"M_Slab"),("Hall",(-2250,-3620,-150,-3000),"M_Slab"),("Court",(1650,-2210,2900,2210),"M_Slab"),("Yard",(-4740,-900,-4100,900),"M_Slab")):look("Ground_"+n,r[0],P.Y(r[1]),-1,r[2],P.Y(r[3]),1,m)
-    for n,r in dict(West=(X0-40,Y0,X0,Y1),East=(X1,Y0,X1+40,Y1),South=(X0-40,Y0-40,X1+40,Y0),North=(X0-40,Y1,X1+40,Y1+40)).items():wall("Outer_"+n,*r,m="M_Concrete",h=520)
-    def windows(n,x0,y0,x1,y1,h):
-        """Shuttered windows and a ledge on the long faces, so a street has a front. Flat enough to run along."""
-        for side,(a,b,at,flat) in enumerate(((x0,x1,y0,1),(x0,x1,y1,1),(y0,y1,x0,0),(y0,y1,x1,0))):
-            if (flat and abs(at) in (Y1,)) or (not flat and at in (X0,X1)) or b-a<700:continue
-            s=-1 if side in (0,2) else 1;k=int((b-a)/440)
-            def put(tag,u0,u1,z0,z1,d,m):
-                q=sorted((at,at+s*d))
-                look(f"{n}_{tag}",*((u0,q[0],z0,u1,q[1],z1) if flat else (q[0],u0,z0,q[1],u1,z1)),m)
-            put(f"Ledge{side}",a,b,236,244,5,"M_Trim")
-            for i in range(k):
-                c=a+(b-a)*(i+.5)/k;put(f"Win{side}{i}",c-62,c+62,262,356,3,"M_Steel");put(f"Sill{side}{i}",c-72,c+72,254,262,8,"M_Trim");put(f"Top{side}{i}",c-68,c+68,356,364,6,"M_Trim")
+    for n,r in dict(West=(X0-40,Y0,X0,Y1),East=(X1,Y0,X1+40,Y1),South=(X0-40,Y0-40,X1+40,Y0),North=(X0-40,Y1,X1+40,Y1+40)).items():facade("Outer_"+n,*r,m="M_Concrete",h=520)
     R=random.Random(11)
+    roofs={}
     for n,x0,y0,x1,y1,m,h in P.BLOCKS:
-        m={"M_Brick":"M_Factory"}.get(m,m);wall(n,x0,y0,x1,y1,m,h);windows(n,x0,y0,x1,y1,h)
+        m=finishes.get(m,m);wall(n,x0,y0,x1,y1,m,h)
         if min(x1-x0,y1-y0)>650 and h<HB:   # An upper floor set back behind the edge, with a tiled roof. Out of reach, and out of the way of grenades thrown over.
-            up=R.choice((170,240,310));look(n+"_Upper",x0+150,y0+150,h,x1-150,y1-150,h+up,m);look(n+"_Tiles",x0+125,y0+125,h+up,x1-125,y1-125,h+up+16,"M_RoofTile")
-    for n,a,b,c,d,m,h in P.WALLS:wall(n,min(a,c),min(b,d),max(a,c),max(b,d),{"M_Brick":"M_Factory"}.get(m,m),h)
-    for n,x0,y0,x1,y1,h in P.CONTAINERS:container(n,x0,y0,x1,y1,h)
+            up=R.choice((170,240,310));roofs[n]=h+up
+            look(n+"_Upper",x0+150,y0+150,h,x1-150,y1-150,h+up,m);look(n+"_Tiles",x0+125,y0+125,h+up,x1-125,y1-125,h+up+16,"M_RoofTile")
+    for n,a,b,c,d,m,h in P.WALLS:wall(n,min(a,c),min(b,d),max(a,c),max(b,d),finishes.get(m,m),h)
+    for n,x0,y0,x1,y1,h in P.CONTAINERS:container(n,x0,y0,x1,y1,h,"M_QuayCargo" if n in ("Gate_Container","Court_Container_N","Apron_Container") else "M_Container")
     for n,x,y,s,h in P.CRATES:crate(n,x,y,s,h)
     # The window room.
     o=P.OFFICE;x0,x1,y0,y1,T,R0=(o[k] for k in ("x0","x1","y0","y1","t","high"));(w0,w1),(e0,e1),(s0,s1)=o["window"],o["east"],o["south"]
-    for n,*r in (("W1",x0,y0,x0+T,w0),("W2",x0,w1,x0+T,y1),("E1",x1-T,y0,x1,e0),("E2",x1-T,e1,x1,y1),("S1",x0,y0,s0,y0+T),("S2",s1,y0,x1,y0+T)):wall("Office_"+n,*r,m="M_Plaster",h=R0)
-    box("Office_Sill",(x0,w0,0),(x0+T,w1,108),"M_Plaster","stone").tags=["Step_stone","Plan"];box("Office_Over",(x0,w0,232),(x0+T,w1,R0),"M_Plaster","stone")
-    box("Office_Door_E",(x1-T,e0,232),(x1,e1,R0),"M_Plaster","stone");box("Office_Door_S",(s0,y0,232),(s1,y0+T,R0),"M_Plaster","stone")
+    for n,*r in (("W1",x0,y0,x0+T,w0),("W2",x0,w1,x0+T,y1),("E1",x1-T,y0,x1,e0),("E2",x1-T,e1,x1,y1),("S1",x0,y0,s0,y0+T),("S2",s1,y0,x1,y0+T)):facade("Office_"+n,*r,m="M_Plaster",h=R0)
+    box("Office_Sill",(x0,w0,0),(x0+T,w1,108),"M_QuayLime","stone").tags=["Step_stone","Plan"];box("Office_Over",(x0,w0,232),(x0+T,w1,R0),"M_QuayLime","stone")
+    box("Office_Door_E",(x1-T,e0,232),(x1,e1,R0),"M_QuayLime","stone");box("Office_Door_S",(s0,y0,232),(s1,y0+T,R0),"M_QuayLime","stone")
     look("Office_Ledge",x0-8,w0-10,106,x0+T+8,w1+10,113,"M_Trim");look("Office_Head",x0-8,w0-10,226,x0+T+8,w1+10,234,"M_Trim")
     for y in (e0,e1):look(f"Office_JambE{y}",x1-T-7,y-7,0,x1+7,y+7,232,"M_Trim")
     for x in (s0,s1):look(f"Office_JambS{x}",x-7,y0-7,0,x+7,y0+T+7,232,"M_Trim")
@@ -825,7 +860,7 @@ def customs():
     def gate(n,along,lo,hi,at,z,top,m,deep=20):
         lo,hi,at=(lo,hi,P.Y(at)) if along=="x" else (P.Y(lo),P.Y(hi),at)
         r=(lo,at-deep,z,hi,at+deep,top) if along=="x" else (at-deep,lo,z,at+deep,hi,top)
-        box("Lintel_"+n,r[:3],r[3:],m,"stone")
+        box("Lintel_"+n,r[:3],r[3:],finishes.get(m,m),"stone")
         for k,v in enumerate((lo,hi)):look(f"Jamb_{n}_{k}",*((v-9,at-deep-7,0,v+9,at+deep+7,z) if along=="x" else (at-deep-7,v-9,0,at+deep+7,v+9,z)),"M_Trim")
         look("Head_"+n,*((lo-9,at-deep-7,z-7,hi+9,at+deep+7,z+7) if along=="x" else (at-deep-7,lo-9,z-7,at+deep+7,hi+9,z+7)),"M_Trim")
     gate("A_Mid","x",1010,1270,2230,265,H,"M_WallA");gate("A_Court","x",2330,2650,2230,265,H,"M_WallA");gate("B_Mid","x",1010,1270,-2230,265,HB,"M_WallB");gate("B_Court","x",2330,2650,-2230,265,HB,"M_WallB")
@@ -843,27 +878,22 @@ def customs():
     for i in range(34):
         side=i%4;a=R.uniform(-5200,4600);d=R.uniform(700,1900);n=R.randint(2,4)
         x,y=((a,Y1+d),(a,Y0-d),(X1+d,a*.75),(X0-d,a*.75))[side];w,l=(620,250) if side<2 else (250,620)
-        for k in range(n):o1,o2=R.uniform(-20,20),R.uniform(-20,20);look(f"Stack_{i}_{k}",x-w/2+o1,y-l/2+o2,k*262,x+w/2+o1,y+l/2+o2,k*262+258,"M_Container")
-    for i,(x,y) in enumerate(((5600,-2600),(5900,900),(5500,3600),(-1200,6200),(1900,-6100))):
-        for dx in (-350,350):
-            for dy in (-260,260):look(f"Crane_{i}_{dx}_{dy}",x+dx-35,y+dy-35,0,x+dx+35,y+dy+35,2300,"M_Trim")
-            look(f"Crane_{i}_Leg_{dx}",x+dx-30,y-260,1150,x+dx+30,y+260,1210,"M_Trim")
-        look(f"Crane_{i}_Arm",x-1500,y-70,2300,x+2100,y+70,2420,"M_Steel");look(f"Crane_{i}_Cab",x-160,y-130,2130,x+120,y+130,2300,"M_Trim");look(f"Crane_{i}_Mast",x-50,y-50,2420,x+50,y+50,3000,"M_Trim")
-    for i in range(38):
-        a=2*math.pi*i/38+R.uniform(-.05,.05);d=R.uniform(9000,14500);w=R.uniform(700,1500);x,y=math.cos(a)*d,math.sin(a)*d
-        look(f"Tower_{i}",x-w/2,y-w/2,-200,x+w/2,y+w*R.uniform(.35,.6),R.uniform(900,3300)*(d/10500),"M_Tower")
+        for k in range(n):o1,o2=R.uniform(-20,20),R.uniform(-20,20);look(f"Stack_{i}_{k}",x-w/2+o1,y-l/2+o2,k*262,x+w/2+o1,y+l/2+o2,k*262+258,"M_QuayCargo" if (i+k)%4==1 else "M_Container")
     for side,l in P.STARTS.items():
         for i,(x,y) in enumerate(l):s=spawn(u.PlayerStart,(x,y,95),(0,180 if side=="Defend" else 0,0));s.set_editor_property("player_start_tag",side);s.set_actor_label(f"Start_{side}_{i}")
     for n,l in dict(P.POINTS,Site_A=[P.SITE_A],Site_B=[P.SITE_B]).items():
         for i,(x,y) in enumerate(l):s=spawn(u.TargetPoint,(x,y,0));s.tags=[n];s.set_actor_label(f"{n}_{i}")
     for side,lane,depth,l in P.POSTS:post(side,lane,depth,*l)
-    port_landmarks()
+    port_landmarks(roofs)
     say("A",(2208,3267,247),180,157);say("B",(2208,-3267,247),180,157)
     say("WATERWORKS",(2208,3267,159),180,28);say("COLD STORE",(2208,-3267,159),180,28)
     for word,y in (("A  >",700),("<  B",-700)):say(word,(-3508,y,235),180,140)
+    for x,yaw in ((2460,0),(2140,180)):
+        say("DISPATCH",(x,75,354),yaw,32)
+        say("A",(x,218,307),yaw,43);say("B",(x,-68,307),yaw,43)
     say("MID",(-2348,0,300),180,80);say("A",(1140,2195,320),-90,75);say("A",(2490,2195,320),-90,75);say("B",(1140,-2195,320),90,75);say("B",(2490,-2195,320),90,75)
     say("A  >",(250,1642,250),-90,130);say("B",(500,-942,330),90,75);say("B",(-1425,-942,330),90,75);say("CUSTOMS",(626,190,284),180,55)
-    air();close_map(u.OperatorMatch)
+    air(quay=True);close_map(u.OperatorMatch)
 
 def cala_town():
     """Cala, from the cala-visual-overhaul branch. Its plan and architecture are used as they are; see cala_match.py."""
