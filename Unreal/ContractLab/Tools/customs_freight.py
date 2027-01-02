@@ -71,7 +71,7 @@ def freight(m):
             if (yaw in (0,pi)) == (x1-x0>=y1-y0):
                 doors(m,w,h,paint)
             else:
-                u=w*.29
+                u=min(w*.29,w/2-59)   # Clear of the corner post on short ones.
                 panel(m,"Iron",1,u,h-53,84,53,4)
                 mark(m,1.45,u,h-50,1.55)
                 for s in (-1,1):
@@ -142,19 +142,21 @@ def bays(m):
             y=side*594
             m.box("Iron",x,y,1.38,228,31,.52)
             if side==1:
-                for i in range(-8,9):
-                    m.box("Grate",x+i*13,y,1.79,5,28,.28)
+                # Wide slats: finer ones turn to moire across the site.
+                for i in range(-5,6):
+                    m.box("Grate",x+i*19,y,1.79,9,28,.28)
             else:
                 m.box("Grate",x,y,1.78,218,23,.28)
                 for i in range(-2,3):
                     m.box("Teal",x+i*44,y,2,21,21,.16)
+        # Wide enough not to break into dashes when seen from across the site.
         for sy in (-1,1):
-            for x in (-845,-714,-583):
-                m.box("Stripe",x,sy*285,1.45,78,7,.4)
-            m.box("Clay" if side>0 else "Teal",-539,sy*221,1.45,9,132,.4)
+            for x in (-855,-724,-593):
+                m.box("Stripe",x,sy*285,1.45,78,12,.4)
+            m.box("Clay" if side>0 else "Teal",-542.5,sy*221,1.45,16,132,.4)
             if side<0:
                 for x in (-789,-716,-643):
-                    m.box("Ivory",x,sy*248,1.45,45,4,.4)
+                    m.box("Ivory",x,sy*248,1.45,45,7,.4)
 
 
 def details(m):
